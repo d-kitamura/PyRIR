@@ -6,5 +6,7 @@
 逆設計とIR推定は ``pyrir.inverse``、全長の線形畳み込みは ``pyrir.convolution``。
 切出し・窓は ``pyrir.windowing``、周波数応答は ``pyrir.analysis``。
 静的な診断図は任意のplot依存を導入して ``pyrir.plotting`` から使う。
+主ピーク遅延は ``pyrir.delay``、事前校正の集計は ``pyrir.calibration``、
+明示した校正による座標・位相の派生補正は ``pyrir.correction`` を使う。
 パッケージの読み込みだけではデバイス選択や録再を開始しない。
 """

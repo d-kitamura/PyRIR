@@ -2,7 +2,7 @@
 
 更新: 2026-11-10。P2.3で得た全長IRを保持し、切出し・窓処理・周波数応答・静的な図を扱うPython API。
 技術選定はD026、設定の選び方は[設定ガイドP23–P28](parameter-guide.md#7-irの派生解析と表示)に記録する。
-遅延の推定・電気ループバック補正はP2.5、測定データのファイル保存はP3、録再はP4、GUIはP7の範囲である。
+遅延の推定・電気ループバック校正による座標補正は[P2.5の遅延API](delay-estimation.md)で追加した。測定データのファイル保存はP3、録再はP4、GUIはP7の範囲である。
 
 ## 1. 読む順序と小さい使用例
 
@@ -202,3 +202,16 @@ P16の`InverseConfig.memory_budget_bytes`を元IRの設計から引き継ぎ、�
 式の基礎は[測定理論](measurement-theory.md)、[逆処理仕様](sweep-inverse-spec.md)、[文献台帳](references.md)の既読範囲と対応付ける。
 Tukey窓はSciPyの公開定義に従い、時間原点・尺度・差の上界は上記の離散有限和から明示的に定義した。
 窓の設定値や−120 dBの表示下限を、文献が保証した音響精度・規格値として扱わない。
+
+## 6. P2.5の遅延推定・校正との接続
+
+`estimate_peak_delay`の入力は`view.source`で参照できる元の全長`ImpulseResponse`であり、窓付きviewそのものではない。
+同じ原IRの推定結果と、明示して選んだ暫定校正を`apply_delay_correction`へ渡すと、viewの標本値を保った別の時間座標が得られる。
+切出し後のviewへ補正を適用しても、残差指標は全長IRで推定した主ピーク時刻の差である。
+
+`correct_frequency_response`はその補正と同じviewの未補正応答を受け取り、`H_corrected(f)=H_array(f) exp(+j2πfτ_loop)`を返す。
+元の`FrequencyResponse`、周波数列、振幅dB、評価帯域・未定義位相のマスクを保持し、複素値とwrapped位相は別の読取専用配列になる。
+単位複素数の乗算にも丸めがあるため、複素値から再計算した絶対値が最終bitまで同じとは主張しない。補正の無効化は元結果を使う操作とし、逆方向の補正を繰り返して原データを復元しない。
+取得条件・実x/q・解析法等が不適合な校正や、別の原IR／viewを組み合わせた補正は拒否する。通常の解析結果や録音は保持する。
+P2.5では`plot_time_response`が`DelayCorrection`、`plot_frequency_response`が`CorrectedFrequencyResponse`も受け取れるように拡張した。補正した時間軸・位相を使い、図の題名に暫定状態と、該当する場合は経路差を表示する。校正ID・版は結果オブジェクトから参照できる。元のview・応答を渡せば未補正の図を作れる。
+意味・状態・資源制約と使用例は[遅延API](delay-estimation.md)を参照する。図の表示だけで補正の適合性や実機精度を新たに認定しない。

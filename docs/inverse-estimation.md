@@ -41,7 +41,7 @@ print(design.attempts[-1].evaluation.passed)  # 採用候補の数値判定
 
 `result.samples`は有限帯域のIR推定値zであり、帯域制限前の理想デルタそのものにはならない。
 配列添字iのラグは`i - design.offset_samples`、秒ではそれを`config.sample_rate_hz`で割る。Dを除くことと、実機の往復遅延を校正することは別である。
-前無音を追加で差し引いたり、主ピークを0へ移動したりしない。表示・切出しは[P2.4の解析API](response-analysis.md)で実装した。主ピーク推定と校正補正はP2.5で扱う。
+前無音を追加で差し引いたり、主ピークを0へ移動したりしない。表示・切出しは[P2.4の解析API](response-analysis.md)、主ピーク推定と校正による座標補正は[P2.5の遅延API](delay-estimation.md)で実装した。
 
 既定の`MeasurementConfig()`は前後無音を含む720000標本となり、逆設計・検証に数GiB規模の資源を使う。空きメモリを確認して実行する。実施した条件とOS、結果は[現在地](status.md)へ記録する。
 
@@ -105,6 +105,7 @@ qのL1/L2ノルム、κのM以降の尾部ノルム、循環折返しとの差�
 原録音のDCや雑音はそのままフィルタへ伝わる。波形が計算できたことをSNRの保証や、取得が成功したとの判定にはしない。
 
 P2.4の`prepare_impulse_response(result)`はこの全長・尺度を保つ派生`IRView`を作り、`frequency_response(view)`は元のラグに対する有限和を計算する。
+P2.5の`estimate_peak_delay(result)`は全長IRの離散絶対主ピーク近傍を全係数で補間する。切出し・窓による別の推定量へ暗黙に切り替えない。校正補正も元の標本値を保持し、同じ原IRに由来するviewの時間座標・位相へ適用する。
 明示して切出し・窓を指定した場合も、原`ImpulseResponse`は保持し、切出し位置を新たな時刻0にはしない。周波数応答をKやBで再除算せず、FS入力／FS出力の相対尺度を維持する。
 元IRとの差のノルムは処理による変更量として記録する。窓・切出しにより振幅・位相は変わり得るため、逆設計の合格をそのまま処理後の応答にも適用しない。FFTのゼロ埋めで欠落した録音尾部を回復できない点も共通である。
 
@@ -127,4 +128,4 @@ P2.4の`prepare_impulse_response(result)`はこの全長・尺度を保つ派生
 [`inverse.py`](../src/pyrir/inverse.py)で入力・探索・結果保持、[`_spectral.py`](../src/pyrir/_spectral.py)で帯域・有限和・候補係数、[`_inverse_validation.py`](../src/pyrir/_inverse_validation.py)で採用判定、[`convolution.py`](../src/pyrir/convolution.py)で全長畳み込みと資源検査を確認する。
 テストでは8点DFTの有限和、直接畳み込み、既知ゲイン・整数遅延・FIR/IIRの解析応答、雑音・有限記録DCの伝播を使い、同じ逆フィルタから生成したκだけを正解にしない。
 小さな独立試験と、既定・変更プロファイルでの資源を含む確認は分ける。結果・未達・未実施は[現在地](status.md)に記録し、後から試験の許容差を緩めて合格にしない。
-P2.3はオフラインの設計と推定の段階である。P2.4の周波数解析・IR切出し・窓・静的な図の規約と検証は[解析ガイド](response-analysis.md)と[数値基準§6](numerical-acceptance.md#6-p24--切出し窓周波数応答の独立基準)を参照する。分数遅延推定・校正補正、保存、音声取得、GUI/exeは対応する後続工程で進める。
+P2.3はオフラインの設計と推定の段階である。P2.4の周波数解析・IR切出し・窓・静的な図の規約と検証は[解析ガイド](response-analysis.md)と[数値基準§6](numerical-acceptance.md#6-p24--切出し窓周波数応答の独立基準)、P2.5の分数遅延推定・暫定校正・座標補正は[遅延API](delay-estimation.md)と[数値基準§7](numerical-acceptance.md#7-p25--主ピーク遅延暫定校正座標補正の基準)を参照する。保存、音声取得、GUI/exeは対応する後続工程で進める。

@@ -2,7 +2,7 @@
 
 更新: 2026-11-10。状態: **仕様定義・限定した数値確認を完了。D015-A/Bの両推奨案をユーザー承認済み**。製品の実装状況は以下に記し、音声取得・実機検証は後続工程。
 P1.2の[スイープ・逆処理](sweep-inverse-spec.md)を前提に、初期の1入力1出力・通常ESS・相対LTI応答を対象とする。
-数値の検証基準は[数値受入仕様](numerical-acceptance.md)、機器構成は[対応表](audio-support-matrix.md)に分ける。P2.1で[設定・配列基盤](software-foundation.md)、P2.2で[励振生成](excitation-generation.md)、P2.3で[逆設計・IR推定](inverse-estimation.md)、P2.4で[切出し・窓・時間/周波数解析と静的な図](response-analysis.md)を実装した。音声取得・遅延の自動推定・校正補正・GUIは未実装。
+数値の検証基準は[数値受入仕様](numerical-acceptance.md)、機器構成は[対応表](audio-support-matrix.md)に分ける。P2.1で[設定・配列基盤](software-foundation.md)、P2.2で[励振生成](excitation-generation.md)、P2.3で[逆設計・IR推定](inverse-estimation.md)、P2.4で[切出し・窓・時間/周波数解析と静的な図](response-analysis.md)、P2.5で[主ピーク推定・暫定校正・座標補正](delay-estimation.md)を実装した。音声取得・GUIは未実装。
 各設定の決め方・測定への影響・値の大小の注意は[設定パラメータガイド](parameter-guide.md)にまとめ、設定追加・変更時にも同じ変更で更新する（D023）。
 
 ## 1. MATLAB公開設定との関係
@@ -66,6 +66,9 @@ P2.4の`prepare_impulse_response`は全長・窓なしを既定とし、明示�
 `frequency_response`は`H_v(f)=Σ v[m] exp(−j2πf(a+m)/fs)`を計算し、切出し後も元の原点を保持する。dBは応答ゲイン基準1、位相はwrappedで、絶対振幅の閾値と評価帯域は別々のマスクにする。
 切出し・窓の影響は元IRとの差のL1/L2として記録し、元の逆設計の合格を処理後にも保証したとは表示しない。FFTのゼロ埋めによる格子の細分化は、録音長・情報量・物理的な周波数分離能力の増加とは区別する。
 静的な図の描画下限は見やすさのための処理であり、解析結果の尺度や値を変更しない。操作・限界・資源条件は[解析ガイド](response-analysis.md)を参照する。
+
+P2.5の主ピーク推定は元の全長IRに対して行い、採用した校正はそのIRから作ったviewの時間座標と周波数位相へ別結果として適用する。窓付きviewの主ピークを再推定した値と混同しない。負の残差・原データ・未補正軸を保持する。
+事前校正のクリッピング候補や取得不明／無効は理由を残して数値採用から除くが、正常な音響IRを捨てる理由にはしない。取得条件の宣言・照合と実機の正常性は別で、適用時も暫定状態を残す。[遅延API](delay-estimation.md)を参照する。
 
 ## 4. 録音長と尾部
 

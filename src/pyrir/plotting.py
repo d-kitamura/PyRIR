@@ -18,33 +18,43 @@ except ModuleNotFoundError as exc:
 
 from pyrir.analysis import FrequencyResponse
 from pyrir.config import _finite_real
+from pyrir.correction import CorrectedFrequencyResponse, DelayCorrection
 from pyrir.windowing import IRView
 
 
-def _processing_label(view: IRView) -> str:
+def _processing_label(view: IRView | DelayCorrection) -> str:
     """元の逆設計の合格を、窓処理後の精度保証として表示しない。"""
+    if isinstance(view, DelayCorrection):
+        qualifier = "; path differs" if view.compatibility.path_difference else ""
+        return f"Provisional loopback correction{qualifier}; {_processing_label(view.view)}"
     return "Derived IR (cropped/windowed)" if view.is_modified else "Full unprocessed IR"
 
 
-def plot_time_response(view: IRView) -> Figure:
+def plot_time_response(view: IRView | DelayCorrection) -> Figure:
     """既知Dと切り出し位置を反映した秒軸で、相対IR係数を描く。
 
     ピーク位置への移動、振幅正規化、間引きを行わず、viewの全標本を使う。
     負のラグも保持する。Figure.savefig等による保存は呼出し側で指定する。
     """
-    if not isinstance(view, IRView):
-        raise TypeError("view must be an IRView")
+    if not isinstance(view, (IRView, DelayCorrection)):
+        raise TypeError("view must be an IRView or DelayCorrection")
     figure = Figure(figsize=(9, 4), layout="constrained")
     axes = figure.subplots()
     axes.plot(view.times_s, view.samples)
-    axes.set_xlabel("Time relative to analysis origin [s]")
+    axes.set_xlabel(
+        "Time after provisional loopback correction [s]"
+        if isinstance(view, DelayCorrection)
+        else "Time relative to analysis origin [s]"
+    )
     axes.set_ylabel("Relative IR coefficient")
     axes.set_title(_processing_label(view))
     axes.grid(True, alpha=0.3)
     return figure
 
 
-def plot_frequency_response(response: FrequencyResponse, *, db_floor: float = -120.0) -> Figure:
+def plot_frequency_response(
+    response: FrequencyResponse | CorrectedFrequencyResponse, *, db_floor: float = -120.0
+) -> Figure:
     """指定された評価帯域内の振幅とwrapped位相を描く。
 
     振幅の単位は20log10(abs(H))、基準1のdBで、dBFSやSPLではない。
@@ -55,8 +65,8 @@ def plot_frequency_response(response: FrequencyResponse, *, db_floor: float = -1
     周波数は対数軸を使う。帯域内にFFT標本がなければValueErrorとして、
     空の図を有効な周波数応答として返さない。unwrapや平滑化は行わない。
     """
-    if not isinstance(response, FrequencyResponse):
-        raise TypeError("response must be a FrequencyResponse")
+    if not isinstance(response, (FrequencyResponse, CorrectedFrequencyResponse)):
+        raise TypeError("response must be a FrequencyResponse or CorrectedFrequencyResponse")
     floor = _finite_real("db_floor", db_floor)
     band = response.passband_mask
     if not np.any(band):
@@ -69,7 +79,10 @@ def plot_frequency_response(response: FrequencyResponse, *, db_floor: float = -1
     magnitude_axes, phase_axes = figure.subplots(2, 1, sharex=True)
     magnitude_axes.semilogx(frequencies, magnitude)
     magnitude_axes.set_ylabel("Magnitude [dB re 1]")
-    magnitude_axes.set_title(f"{_processing_label(response.view)}; display floor {floor:g} dB")
+    view = (
+        response.correction if isinstance(response, CorrectedFrequencyResponse) else response.view
+    )
+    magnitude_axes.set_title(f"{_processing_label(view)}; display floor {floor:g} dB")
     phase_axes.semilogx(frequencies, phase)
     phase_axes.set_xlabel("Frequency [Hz]")
     phase_axes.set_ylabel("Wrapped phase [rad]")

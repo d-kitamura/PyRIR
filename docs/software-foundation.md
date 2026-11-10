@@ -1,7 +1,7 @@
 # P2.1 — パッケージ・設定・配列の実装規約
 
 更新: 2026-11-10。P2.1で、インストール可能な`pyrir`パッケージ、設定の検査、数値コアへ渡す配列の境界を実装した。
-P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計・IR推定](inverse-estimation.md)、P2.4で[切出し・窓・時間/周波数解析と静的な図](response-analysis.md)を追加した。遅延推定・音声取得・GUIは後続工程。設定を作成したりパッケージをimportしたりしても録再は始まらない。
+P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計・IR推定](inverse-estimation.md)、P2.4で[切出し・窓・時間/周波数解析と静的な図](response-analysis.md)、P2.5で[主ピーク推定・暫定校正・座標補正](delay-estimation.md)を追加した。音声取得・GUIは後続工程。設定を作成したりパッケージをimportしたりしても録再は始まらない。
 導入・依存固定・対応するPythonの条件は[依存関係と開発環境](dependencies.md)、測定上の選び方は[設定ガイド](parameter-guide.md)を参照する。
 
 ## 1. コードを読む順序
@@ -16,6 +16,8 @@ P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計�
 | [tests/test_arrays.py](../tests/test_arrays.py) | 配列の値・形状・所有関係、実出力からの参照、異常入力 |
 | [src/pyrir/windowing.py](../src/pyrir/windowing.py) / [src/pyrir/analysis.py](../src/pyrir/analysis.py) | 未加工IRを保持する切出し・対称窓と、時間原点・尺度を保つ周波数応答 |
 | [tests/test_analysis_config.py](../tests/test_analysis_config.py) | P2.4の整数ラグ・窓・FFT・位相閾値の設定境界 |
+| [src/pyrir/delay.py](../src/pyrir/delay.py) / [src/pyrir/_sinc.py](../src/pyrir/_sinc.py) | 全長有限sincによる主ピーク、探索範囲・候補・未確定理由 |
+| [src/pyrir/calibration.py](../src/pyrir/calibration.py) / [src/pyrir/correction.py](../src/pyrir/correction.py) | 全試行と宣言条件を保持する暫定校正、原波形を動かさない時間・位相補正 |
 
 `src/`配下のコードをパッケージとしてインストールして使用する。研究用の`docs/research/`スクリプトを製品APIへそのまま取り込まない。
 英語の識別子に単位を含め、日本語のdocstringとコメントで前提・式・判断理由を説明する。D013/D014の選定経緯は[Decisions](decisions.md)に記録する。
@@ -43,6 +45,9 @@ P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計�
 
 P2.4の切出し端点は秒数の丸めではなく、既知Dを除いた符号付き整数ラグで指定する。省略した端点は元IRの端とし、指定した両端は`start<stop`を要求する。型のboolや実数値`5.0`を標本添字へ変換しない。
 窓・周波数解析の配列は独立した読取専用のfloat64/complex128/boolで、元IRと設定への参照も保持する。応答の厳密な零に対する−∞ dB、未定義位相のNaNは、有限入力の検査とは別の明示した表示規約である。
+
+P2.5では`DelayConfig`の秒単位の探索境界を、実数ラグとして全長IRの範囲と交差させる。未確定結果の採用遅延は`None`とし、0秒を失敗の代用にしない。`CalibrationConfig.repetitions`は事前取得の予定数で、集計で有効値を切り詰める上限ではない。5回という安定性評価の下限も、予定数に合わせて変更しない。
+取得条件は`AcquisitionContext`の不変スナップショットに明示し、必須キー・非空文字列・一意IDを検査する。値の一致は実機検証の代替ではない。校正の状態・適合理由と補正結果の参照関係は[遅延API](delay-estimation.md)に記載する。
 
 周波数の条件は`0 < start < passband_start < passband_stop < stop < sample_rate_hz/2`。
 レベルは有限かつ0 dBFS以下で、公称振幅上限は`amplitude = 10**(output_level_dbfs/20)`とする。
@@ -125,7 +130,7 @@ P2.1のテストは設定と配列境界の検証であり、P1で定義したIR
 - P2.2（実装済み）: [励振生成](excitation-generation.md)で、設定からESS・フェード・実出力波形を生成し、実波形の条件を検査する。
 - P2.3（実装済み）: [有限逆FIRとIR推定](inverse-estimation.md)で、完全な線形畳み込み、実効カーネル、数値基準と資源見積もりを実装した。
 - P2.4（実装済み）: [切出し・窓と応答解析](response-analysis.md)で、派生IR、時間原点を保つ複素周波数応答、任意のMatplotlib依存による静的な図を実装した。
-- P2.5: 主ピーク推定・校正参照による補正を実装する。
+- P2.5（実装済み）: [主ピーク推定・暫定校正・座標補正](delay-estimation.md)。全長IRで推定し、適合性を確認した明示参照を別の時間軸・位相へ適用する。実機取得・保存形式は後続工程へ残す。
 - P3/P4: 保存スキーマと再解析、デバイスの選択・録再・時刻・取得異常・実機校正を実装する。
 - P7: このガイドと設定の規約をGUIヘルプへつなぐ。
 

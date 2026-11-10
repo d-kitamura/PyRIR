@@ -1,0 +1,205 @@
+"""明示選択した事前校正による時間座標・周波数位相の派生補正。
+
+zの値・長さ・原点情報は保持し、t'=t−τ_loop、H'=H exp(+j2πfτ_loop)
+を別の結果として返す。API報告遅延・前無音・既知Dを重ねて差し引かない。
+補正は常に暫定で、物理的な直接音や純粋な空気伝搬時間を認定しない。
+"""
+
+import math
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+from pyrir.analysis import FrequencyResponse
+from pyrir.arrays import Float64Array
+from pyrir.calibration import (
+    AcquisitionContext,
+    CalibrationCompatibility,
+    LoopbackCalibration,
+    check_calibration_compatibility,
+)
+from pyrir.config import _finite_real
+from pyrir.delay import PeakDelayEstimate
+from pyrir.windowing import IRView
+
+
+class CorrectionError(ValueError):
+    """補正の前提が成立しない。正常な原録音・IRを破棄する理由ではない。"""
+
+    def __init__(self, message: str, compatibility: CalibrationCompatibility | None = None):
+        self.compatibility = compatibility
+        super().__init__(message)
+
+
+class CorrectionMemoryError(MemoryError):
+    """派生座標または位相の作業見積もりがP16を超えた。"""
+
+    def __init__(self, estimated_workspace_bytes: int, memory_budget_bytes: int):
+        self.estimated_workspace_bytes = estimated_workspace_bytes
+        self.memory_budget_bytes = memory_budget_bytes
+        super().__init__(
+            f"correction requires an estimated {estimated_workspace_bytes} bytes, "
+            f"exceeding memory_budget_bytes={memory_budget_bytes}"
+        )
+
+
+@dataclass(frozen=True, slots=True)
+class DelayCorrection:
+    """原波形への参照と、明示した校正版による新しい秒軸を保持する。
+
+    残差は全長IRの主ピーク指標の差。viewを切り出していても、その派生列で
+    遅延を再推定した値ではない。波形・未補正軸はviewに残る。
+    """
+
+    view: IRView
+    estimate: PeakDelayEstimate
+    calibration: LoopbackCalibration
+    context: AcquisitionContext
+    compatibility: CalibrationCompatibility
+    times_s: Float64Array
+    residual_delay_samples: float
+    residual_delay_s: float
+    estimated_workspace_bytes: int
+
+    @property
+    def samples(self) -> Float64Array:
+        return self.view.samples
+
+    @property
+    def correction_samples(self) -> float:
+        return self.calibration.median_samples
+
+    @property
+    def correction_seconds(self) -> float:
+        return self.calibration.delay_s
+
+
+@dataclass(frozen=True, slots=True)
+class CorrectedFrequencyResponse:
+    """補正前の応答と位相補正後の複素列。振幅の表示値・定義マスクは保持。
+
+    単位複素数の乗算にも丸めはあるため、abs(values)の最終bitまでの不変性は
+    主張しない。magnitude_dbは理論上変化しない元の値をそのまま参照する。
+    """
+
+    response: FrequencyResponse
+    correction: DelayCorrection
+    values: NDArray[np.complex128]
+    phase_rad: Float64Array
+    estimated_workspace_bytes: int
+
+    @property
+    def frequencies_hz(self) -> Float64Array:
+        return self.response.frequencies_hz
+
+    @property
+    def magnitude_db(self) -> Float64Array:
+        return self.response.magnitude_db
+
+    @property
+    def phase_defined(self) -> NDArray[np.bool_]:
+        return self.response.phase_defined
+
+    @property
+    def passband_mask(self) -> NDArray[np.bool_]:
+        return self.response.passband_mask
+
+
+def _check_budget(view: IRView, estimate: int) -> None:
+    budget = view.source.design.inverse_config.memory_budget_bytes
+    if estimate > budget:
+        raise CorrectionMemoryError(estimate, budget)
+
+
+def apply_delay_correction(
+    view: IRView,
+    estimate: PeakDelayEstimate,
+    calibration: LoopbackCalibration,
+    context: AcquisitionContext,
+) -> DelayCorrection:
+    """選択した校正を照合し、元のIRを動かさず補正時間軸を作る。
+
+    校正ID・版・構成・ブロック・経路差・暫定状態を結果から参照できる。
+    初期状態はこの関数を呼ばない未補正表示。無効化時はviewへ戻ればよく、
+    逆方向の補正を繰り返して丸めを蓄積しない。二重補正用の入力型は受けない。
+    作業見積もり32*N byteをP16で検査する。描画・全RSSの保証ではない。
+    """
+    if not isinstance(view, IRView) or not isinstance(estimate, PeakDelayEstimate):
+        raise TypeError("view and estimate must be an IRView and a PeakDelayEstimate")
+    if not isinstance(calibration, LoopbackCalibration) or not isinstance(
+        context, AcquisitionContext
+    ):
+        raise TypeError(
+            "calibration and context must be a LoopbackCalibration and AcquisitionContext"
+        )
+    if view.source is not estimate.source:
+        raise CorrectionError("view and peak estimate must refer to the same original IR")
+    compatibility = check_calibration_compatibility(calibration, estimate, context)
+    if not compatibility.can_apply:
+        raise CorrectionError(
+            "calibration is incompatible: " + "; ".join(compatibility.reasons), compatibility
+        )
+    if estimate.status != "success" or estimate.lag_samples is None:
+        raise CorrectionError("a successful original-IR peak estimate is required", compatibility)
+
+    delay = _finite_real("calibration.delay_s", calibration.delay_s)
+    median = _finite_real("calibration.median_samples", calibration.median_samples)
+    residual = _finite_real("estimate.lag_samples", estimate.lag_samples) - median
+    residual_s = residual / view.sample_rate_hz
+    if not math.isfinite(residual) or not math.isfinite(residual_s):
+        raise CorrectionError("residual delay must be finite", compatibility)
+    workspace = 32 * view.samples.size
+    _check_budget(view, workspace)
+    try:
+        with np.errstate(over="raise", invalid="raise", under="ignore"):
+            times = np.asarray(view.times_s, dtype=np.float64) - delay
+    except FloatingPointError as exc:
+        raise CorrectionError("corrected time coordinates must be finite", compatibility) from exc
+    if not np.all(np.isfinite(times)):
+        raise CorrectionError("corrected time coordinates must be finite", compatibility)
+    times.setflags(write=False)
+    return DelayCorrection(
+        view, estimate, calibration, context, compatibility, times, residual, residual_s, workspace
+    )
+
+
+def correct_frequency_response(
+    response: FrequencyResponse, correction: DelayCorrection
+) -> CorrectedFrequencyResponse:
+    """同じviewの応答へ+2πfτ_loopの位相を加える。振幅・零のマスクは保持。
+
+    遅延の整数部はDFT格子上で(k*d_integer)%Pを整数演算し、大きな角度を
+    三角関数へ入れない。分数部だけk/Pを掛ける。時間列の再標本化や
+    rFFTの再実行ではなく、有限列の時間座標を変えた応答の評価である。
+    """
+    if not isinstance(response, FrequencyResponse) or not isinstance(correction, DelayCorrection):
+        raise TypeError(
+            "response and correction must be uncorrected FrequencyResponse and DelayCorrection"
+        )
+    if response.view is not correction.view:
+        raise CorrectionError("frequency response and correction must refer to the same IRView")
+    delay_samples = _finite_real("correction_samples", correction.correction_samples)
+    integer = math.floor(delay_samples)
+    fraction = delay_samples - integer
+    length = response.fft_length
+    remainder = integer % length
+    if (length // 2) * remainder > np.iinfo(np.int64).max:
+        raise CorrectionError("phase index product exceeds exact int64 arithmetic")
+    workspace = 128 * response.values.size
+    _check_budget(response.view, workspace)
+    indices = np.arange(response.values.size, dtype=np.int64)
+    cycles = ((indices * remainder) % length).astype(np.float64) / length
+    cycles += (indices / length) * fraction
+    try:
+        with np.errstate(over="raise", invalid="raise", under="ignore"):
+            values = response.values * np.exp(2j * np.pi * cycles)
+            if not np.all(np.isfinite(values)):
+                raise CorrectionError("corrected complex response must be finite")
+            phase = np.full(response.values.shape, np.nan, dtype=np.float64)
+            phase[response.phase_defined] = np.angle(values[response.phase_defined])
+    except FloatingPointError as exc:
+        raise CorrectionError("phase correction cannot be evaluated in float64") from exc
+    values.setflags(write=False)
+    phase.setflags(write=False)
+    return CorrectedFrequencyResponse(response, correction, values, phase, workspace)
