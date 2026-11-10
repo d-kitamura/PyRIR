@@ -123,3 +123,89 @@ Windows上の公開手順、他の音響ソフトのWAV互換性、PyRIR APIの�
 - 独立レビューでWindows予約名を避けるID prefix、成功／失敗の逆設計に対応する固定基準版、保存往復と読込整合検査の丸め規約を具体化した。OS別のno-clobber公開手順と具体的な読込丸め許容値はP3.2の試験前に定義する。
 
 P3.1は仕様・対応表・形式例・レビューを完了。完全なJSON Schema validatorやPyRIRの保存／読込APIはこの工程で追加していない。
+
+## 5. float32 WAV併存への仕様変更と限定確認
+
+確認日: **2026-11-11（Asia/Tokyo）**。ユーザーの提案を受け、D028を「NPYは値を厳密に保持し、交換用WAVは既定onのIEEE float32」とする。
+§2のfloat64 WAV確認は当時のライブラリ機能の確認として残す。float64 WAVを初期の出力形式として採用し続ける意味ではない。
+正本の型・値・解析条件は変えず、float64からfloat32への丸めはWAV派生ファイルだけに適用する。
+
+### 5.1 表現できる振幅範囲と、有効桁の違い
+
+導入済みNumPyの`finfo(np.float32)`とIEEE binary32の構成を照合した。
+24 bitの有効仮数（通常値の暗黙の先頭bitを含む）は十進で約7桁であり、正規化数の範囲で最近接・偶数丸めを行うと相対丸め誤差の上界は`2**-24 ≈ 5.96e-8`となる。
+これは丸め操作の性質であって、音響測定のSNRやFFT・逆処理全体の誤差上界ではない。
+非正規化数の領域では相対精度が低下し、十分小さい非零値は零へ丸められる。
+
+| 振幅比の定義 | `20 log10`で換算した値 |
+| --- | --- |
+| 最大有限値／最小正規化正数 | 約1529.23 dB |
+| 最大有限値／最小非正規化正数 | 約1667.71 dB |
+
+「1500 dB超」は表現範囲の説明として妥当だが、各標本が1500 dB相当の有効桁を持つ意味ではない。
+float32 WAVを通常の波形確認・交換用に選ぶことと、厳密な再解析へNPYを使うことは両立する。
+任意の後処理・極端な倍率・悪条件の計算までWAVの精度が十分と一律に認定するものではない。
+
+### 5.2 変換とWAVの小さい確認
+
+CPython 3.12.14 / NumPy 2.3.5 / SciPy 1.17.0、Linuxの同じ環境で次を実行した。
+最近接偶数丸めの期待値は隣接するfloat32のビット列から定め、WAV読込後を**変換後のfloat32列**と照合する。
+元float64列とのビット一致をWAVへ要求しない。
+
+```python
+from io import BytesIO
+import math
+
+import numpy as np
+from scipy.io import wavfile
+
+limits = np.finfo(np.float32)
+print("normal_range_db", 20 * (math.log10(float(limits.max))
+                                - math.log10(float(limits.tiny))))
+print("including_subnormal_range_db", 20 * (math.log10(float(limits.max))
+                                             - math.log10(float(limits.smallest_subnormal))))
+
+# 1近傍の二つの中点と、最小非正規化数近傍の中点を含める。
+source = np.array([
+    0.0, -0.0, 1 + 2**-24, 1 + 3 * 2**-24,
+    2.0, -2.0, 2**-150, 3 * 2**-150, 2**-149,
+], dtype="<f8")
+source_bytes = source.tobytes()
+with np.errstate(under="ignore"):
+    converted = source.astype("<f4")
+expected_bits = np.array([
+    0x00000000, 0x80000000, 0x3F800000, 0x3F800002,
+    0x40000000, 0xC0000000, 0x00000000, 0x00000002, 0x00000001,
+], dtype="<u4")
+assert converted.tobytes() == expected_bits.tobytes()
+assert source.tobytes() == source_bytes
+
+stream = BytesIO()
+wavfile.write(stream, 48000, converted)
+stream.seek(0)
+rate, loaded = wavfile.read(stream)
+assert rate == 48000 and loaded.dtype == np.dtype("float32")
+assert loaded.tobytes() == converted.tobytes()
+assert np.signbit(loaded[1])
+assert loaded[4] == 2.0 and loaded[5] == -2.0
+
+promoted = converted.astype(np.float64)
+print("changed_sample_count", int(np.count_nonzero(source != promoted)))
+print("max_abs_error", float(np.max(np.abs(source - promoted))))
+print("underflow_to_zero_count", int(np.count_nonzero((source != 0) & (converted == 0))))
+print("subnormal_count", int(np.count_nonzero(
+    (converted != 0) & (np.abs(converted) < limits.tiny))))
+
+# 製品の拒否処理ではなく、非有限変換を検出する必要性の確認。
+with np.errstate(over="ignore"):
+    overflowed = np.array([float(limits.max) * 2], dtype="<f8").astype("<f4")
+assert not np.all(np.isfinite(overflowed))
+print("conversion_overflow_detected", True)
+```
+
+結果は、通常範囲約1529.232377 dB、非正規化数込み約1667.706175 dB、変更標本数4、最大絶対差`5.960464477539063e-8`、非零から零への丸め1標本、非正規化出力2標本。
+負の零と±2のWAV往復は変換後のビットを保持し、元配列は不変だった。大きな有限float64から非有限float32になる例も検出した。
+
+P3.2ではWAVの元配列ID・元dtype・出力dtype・丸め・正規化なし・変換誤差と件数をmetadataへ残す。
+零への丸め・非正規化出力は診断し、非有限への変換は成功書出しとして扱わない。±1へ切り詰めたり、成功させるためにピーク正規化したりしない。
+この確認は標準ライブラリの小規模な変換・メモリ内WAV往復であり、既定onの製品API、metadata保存、全ファイルの一括公開、Windowsや他アプリとの互換性は未実装・未検証である。

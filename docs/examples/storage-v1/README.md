@@ -7,6 +7,7 @@
 取得状態はunknown、励振への参照はnull、その理由もJSONに残す。
 
 公称fsを意図的に48000.5 Hzとし、正本では保持できるが、整数レートのWAVへは無断で丸めない例とした。
+2026-11-11にWAVの既定をonへ改訂した後は、この例はP30を明示offとして正本だけを保存する場合に相当する。例の元JSON・NPYは変更していない。
 配列はfloat64、64 byteのpayload、NPY v1.0のヘッダー込み192 byte。
 負の零も保持する。producerはこの例を書き出した環境、processed_atは合成列の作成時刻であり、captured_atは未取得なのでnull。
 

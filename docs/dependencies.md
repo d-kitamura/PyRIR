@@ -47,7 +47,7 @@ GUIの採用判断は後続工程で行い、Matplotlibの導入をGUIフレー�
 数値解析のみの利用では`plot` extraを省略できる。
 
 P3.1/D028の保存正本は標準ライブラリのJSONと、既存NumPyのNPYで定義した。
-任意のfloat32/64 WAV書出しは既存SciPyを第一候補とする。[形式の資料・限定確認](research/p3-1-format-notes.md)を実施したが、製品の保存・読込・Windows試験はP3.2で行う。
+2026-11-11のD028改訂で、交換用WAVは既定onのfloat32（offも可）とした。書出しは既存SciPyを第一候補とする。[形式・丸めの限定確認](research/p3-1-format-notes.md)を実施したが、製品の保存・読込・Windows試験はP3.2で行う。
 この仕様段階で新しいライブラリを追加したり、依存版・lockを変更したりしない。soundfile/libsndfileやHDF5の必要性が生じた場合は、その要件と配布負担を改めて比較する。
 
 NumPy/SciPyにはcp312用のLinux x86_64とWindows amd64 wheelが掲載されている。pytest/build/setuptoolsは汎用wheel、RuffにはWindows amd64 wheelがある。
