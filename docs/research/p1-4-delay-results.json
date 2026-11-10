@@ -1,0 +1,4831 @@
+{
+  "scope": "mathematical feasibility only; no product, acquisition, clock, or hardware validation",
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "preregistered_limits": {
+    "noiseless_delay_error_samples": 0.001,
+    "grid_or_record_refinement_difference_samples": 1e-05,
+    "analytic_interpolation_tail_position_bound_samples": 1e-05,
+    "closed_form_vs_quadrature_absolute_error": 1e-11,
+    "integer_translation_or_gain_invariance_samples": 1e-08
+  },
+  "configuration": {
+    "sample_rate_hz": 48000,
+    "band_hz": [
+      20.0,
+      25.0,
+      18000.0,
+      20000.0
+    ],
+    "half_lengths_to_try": [
+      2048,
+      4096,
+      8192,
+      16384,
+      32768,
+      65536
+    ],
+    "selected_half_length": 32768,
+    "grid_densities": [
+      32,
+      64
+    ],
+    "local_radius_samples": 1.0,
+    "optimizer_xatol": 1e-10,
+    "optimizer_maxiter": 100,
+    "relative_tie_tolerance": 1.4210854715202004e-14
+  },
+  "closed_form_oracle_check": [
+    {
+      "time_samples": 0.0,
+      "closed_form": 0.7907291666666665,
+      "quadrature": 0.7907291666666665,
+      "absolute_difference": 0.0
+    },
+    {
+      "time_samples": 0.5,
+      "closed_form": 0.601652392016863,
+      "quadrature": 0.6016523920168633,
+      "absolute_difference": 2.220446049250313e-16
+    },
+    {
+      "time_samples": 13.25,
+      "closed_form": 0.016907132332613616,
+      "quadrature": 0.016907132332613577,
+      "absolute_difference": 3.8163916471489756e-17
+    },
+    {
+      "time_samples": 100.75,
+      "closed_form": -0.0008984442173992973,
+      "quadrature": -0.000898444217399291,
+      "absolute_difference": 6.288372600415926e-18
+    },
+    {
+      "time_samples": 4999.5,
+      "closed_form": -4.074223081222251e-05,
+      "quadrature": -4.0742230812210284e-05,
+      "absolute_difference": 1.2224379494774062e-17
+    }
+  ],
+  "record_and_grid_refinement": [
+    {
+      "half_length": 2048,
+      "cases": [
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 2048,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.24999999997547,
+          "local_offset_samples": 0.2499999999754703,
+          "peak_magnitude": 0.7907291666544698,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 21,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 2.452971159527806e-11,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 2048,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.249999999975383,
+          "local_offset_samples": 0.24999999997538364,
+          "peak_magnitude": 0.7907291666544698,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 7,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 2.461675308040867e-11,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 2048,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.500000000001684,
+          "local_offset_samples": 0.5000000000016842,
+          "peak_magnitude": 0.7907291666318568,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 1.6839862837514374e-12,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 2048,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.500000000001702,
+          "local_offset_samples": 0.5000000000017021,
+          "peak_magnitude": 0.7907291666318569,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 1.70174985214544e-12,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 2048,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.75000000002453,
+          "local_offset_samples": -0.24999999997547034,
+          "peak_magnitude": 0.7907291666544699,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 21,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 2.452971159527806e-11,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 2048,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.750000000024617,
+          "local_offset_samples": -0.2499999999753837,
+          "peak_magnitude": 0.7907291666544698,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 2.461675308040867e-11,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        }
+      ],
+      "grid_refinement_difference_samples": 8.704148513061227e-14,
+      "record_refinement_difference_samples": null,
+      "analytic_tail_bounds": {
+        "half_length": 2048,
+        "kernel_tail_constant": 14667811.228596305,
+        "local_curvature_lower_bound": 0.3592183471573733,
+        "interpolation_value_tail_bound": 0.0007252411613352501,
+        "local_positive_value_preserved": true,
+        "interpolation_derivative_tail_bound": 0.0022789436167378577,
+        "interpolation_second_derivative_tail_bound": 0.007161182521190524,
+        "local_strict_concavity_preserved": true,
+        "local_endpoint_derivative_signs_preserved": true,
+        "peak_position_tail_bound_samples": 0.006344173772781863
+      }
+    },
+    {
+      "half_length": 4096,
+      "cases": [
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 4096,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.249999999994762,
+          "local_offset_samples": 0.24999999999476233,
+          "peak_magnitude": 0.7907291666640621,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 8,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 5.238476319391339e-12,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 4096,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.249999999994744,
+          "local_offset_samples": 0.2499999999947438,
+          "peak_magnitude": 0.7907291666640621,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 8,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 5.256239887785341e-12,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 4096,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.500000000000359,
+          "local_offset_samples": 0.5000000000003588,
+          "peak_magnitude": 0.7907291666593225,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 3.588240815588506e-13,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 4096,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.500000000000362,
+          "local_offset_samples": 0.5000000000003627,
+          "peak_magnitude": 0.7907291666593224,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 3.623767952376511e-13,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 4096,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.750000000005237,
+          "local_offset_samples": -0.2499999999947624,
+          "peak_magnitude": 0.7907291666640621,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 7,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 5.236699962551938e-12,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 4096,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.750000000005256,
+          "local_offset_samples": -0.24999999999474387,
+          "peak_magnitude": 0.7907291666640621,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 7,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 5.256239887785341e-12,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        }
+      ],
+      "grid_refinement_difference_samples": 1.9539925233402755e-14,
+      "record_refinement_difference_samples": 1.936051319262333e-11,
+      "analytic_tail_bounds": {
+        "half_length": 4096,
+        "kernel_tail_constant": 14667811.228596305,
+        "local_curvature_lower_bound": 0.3592183471573733,
+        "interpolation_value_tail_bound": 9.062194626153534e-05,
+        "local_positive_value_preserved": true,
+        "interpolation_derivative_tail_bound": 0.00028473043142875824,
+        "interpolation_second_derivative_tail_bound": 0.0008946113295354237,
+        "local_strict_concavity_preserved": true,
+        "local_endpoint_derivative_signs_preserved": true,
+        "peak_position_tail_bound_samples": 0.0007926388885254184
+      }
+    },
+    {
+      "half_length": 8192,
+      "cases": [
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 8192,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.249999999999503,
+          "local_offset_samples": 0.2499999999995028,
+          "peak_magnitude": 0.7907291666664231,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 4.973799150320701e-13,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 8192,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.2499999999995,
+          "local_offset_samples": 0.2499999999995009,
+          "peak_magnitude": 0.7907291666664231,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 20,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 4.991562718714704e-13,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 8192,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.500000000000044,
+          "local_offset_samples": 0.5000000000000439,
+          "peak_magnitude": 0.7907291666659765,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 21,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 4.440892098500626e-14,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 8192,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.500000000000044,
+          "local_offset_samples": 0.5000000000000444,
+          "peak_magnitude": 0.7907291666659765,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 4.440892098500626e-14,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 8192,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.750000000000497,
+          "local_offset_samples": -0.24999999999950281,
+          "peak_magnitude": 0.7907291666664231,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 21,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 4.973799150320701e-13,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 8192,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.7500000000005,
+          "local_offset_samples": -0.24999999999950093,
+          "peak_magnitude": 0.7907291666664231,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 21,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 4.991562718714704e-13,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        }
+      ],
+      "grid_refinement_difference_samples": 1.7763568394002505e-15,
+      "record_refinement_difference_samples": 4.757083615913871e-12,
+      "analytic_tail_bounds": {
+        "half_length": 8192,
+        "kernel_tail_constant": 14667811.228596305,
+        "local_curvature_lower_bound": 0.3592183471573733,
+        "interpolation_value_tail_bound": 1.1325669110953412e-05,
+        "local_positive_value_preserved": true,
+        "interpolation_derivative_tail_bound": 3.558271279449349e-05,
+        "interpolation_second_derivative_tail_bound": 0.00011179290532737888,
+        "local_strict_concavity_preserved": true,
+        "local_endpoint_derivative_signs_preserved": true,
+        "peak_position_tail_bound_samples": 9.90559448760693e-05
+      }
+    },
+    {
+      "half_length": 16384,
+      "cases": [
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 16384,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.24999999999999,
+          "local_offset_samples": 0.24999999999998973,
+          "peak_magnitude": 0.7907291666666612,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 9,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 1.0658141036401503e-14,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 16384,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.24999999999999,
+          "local_offset_samples": 0.24999999999998965,
+          "peak_magnitude": 0.7907291666666612,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 21,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 1.0658141036401503e-14,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 16384,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.5,
+          "local_offset_samples": 0.4999999999999993,
+          "peak_magnitude": 0.7907291666666509,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 16384,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.5,
+          "local_offset_samples": 0.49999999999999944,
+          "peak_magnitude": 0.7907291666666509,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 16384,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.75000000000001,
+          "local_offset_samples": -0.24999999999998979,
+          "peak_magnitude": 0.790729166666661,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 8,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 1.0658141036401503e-14,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 16384,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.75000000000001,
+          "local_offset_samples": -0.24999999999998967,
+          "peak_magnitude": 0.790729166666661,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 20,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 1.0658141036401503e-14,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        }
+      ],
+      "grid_refinement_difference_samples": 0.0,
+      "record_refinement_difference_samples": 4.884981308350689e-13,
+      "analytic_tail_bounds": {
+        "half_length": 16384,
+        "kernel_tail_constant": 14667811.228596305,
+        "local_curvature_lower_bound": 0.3592183471573733,
+        "interpolation_value_tail_bound": 1.4155790268722904e-06,
+        "local_positive_value_preserved": true,
+        "interpolation_derivative_tail_bound": 4.447302275483612e-06,
+        "interpolation_second_derivative_tail_bound": 1.3972019345510497e-05,
+        "local_strict_concavity_preserved": true,
+        "local_endpoint_derivative_signs_preserved": true,
+        "peak_position_tail_bound_samples": 1.2380498687432723e-05
+      }
+    },
+    {
+      "half_length": 32768,
+      "cases": [
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 32768,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.25,
+          "local_offset_samples": 0.2500000000000003,
+          "peak_magnitude": 0.7907291666666669,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 7,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.25,
+          "gain": 1.0,
+          "half_length": 32768,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.25,
+          "local_offset_samples": 0.2500000000000002,
+          "peak_magnitude": 0.7907291666666669,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 8,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.18589445898753,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 10,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": -3
+            },
+            {
+              "lag_samples": 19,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": 6
+            },
+            {
+              "lag_samples": 5,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": -8
+            },
+            {
+              "lag_samples": 24,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": 11
+            },
+            {
+              "lag_samples": 1,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": -12
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": 15
+            },
+            {
+              "lag_samples": -4,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": -17
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 32768,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.5,
+          "local_offset_samples": 0.5,
+          "peak_magnitude": 0.7907291666666671,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 20,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.5,
+          "gain": 1.0,
+          "half_length": 32768,
+          "status": "estimated",
+          "integer_lag": 13,
+          "lag_samples": 13.5,
+          "local_offset_samples": 0.5000000000000001,
+          "peak_magnitude": 0.7907291666666671,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 2,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.5,
+          "local_candidates": [
+            {
+              "lag_samples": 13,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 1
+            },
+            {
+              "lag_samples": 9,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": -4
+            },
+            {
+              "lag_samples": 18,
+              "relative_magnitude": 0.11312357420911813,
+              "distance_from_selected_samples": 5
+            },
+            {
+              "lag_samples": 4,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": -9
+            },
+            {
+              "lag_samples": 23,
+              "relative_magnitude": 0.049413656265155995,
+              "distance_from_selected_samples": 10
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": -14
+            },
+            {
+              "lag_samples": 28,
+              "relative_magnitude": 0.026995641949334508,
+              "distance_from_selected_samples": 15
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.0
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 32768,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.75,
+          "local_offset_samples": -0.25000000000000033,
+          "peak_magnitude": 0.7907291666666669,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 32,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        },
+        {
+          "true_delay_samples": 13.75,
+          "gain": 1.0,
+          "half_length": 32768,
+          "status": "estimated",
+          "integer_lag": 14,
+          "lag_samples": 13.75,
+          "local_offset_samples": -0.2500000000000003,
+          "peak_magnitude": 0.7907291666666668,
+          "polarity_at_peak": 1,
+          "adjacent_equal_sample_count": 1,
+          "grid_density_per_sample": 64,
+          "optimizer_iterations": 6,
+          "stationary_root_iterations": 3,
+          "parabolic_lag_samples": 13.81410554101247,
+          "local_candidates": [
+            {
+              "lag_samples": 14,
+              "relative_magnitude": 1.0,
+              "distance_from_selected_samples": 0
+            },
+            {
+              "lag_samples": 17,
+              "relative_magnitude": 0.12532813765652168,
+              "distance_from_selected_samples": 3
+            },
+            {
+              "lag_samples": 8,
+              "relative_magnitude": 0.06860131218808511,
+              "distance_from_selected_samples": -6
+            },
+            {
+              "lag_samples": 22,
+              "relative_magnitude": 0.04507863308611307,
+              "distance_from_selected_samples": 8
+            },
+            {
+              "lag_samples": 3,
+              "relative_magnitude": 0.03169483803720321,
+              "distance_from_selected_samples": -11
+            },
+            {
+              "lag_samples": 26,
+              "relative_magnitude": 0.02342906459826625,
+              "distance_from_selected_samples": 12
+            },
+            {
+              "lag_samples": -1,
+              "relative_magnitude": 0.01832744344244567,
+              "distance_from_selected_samples": -15
+            },
+            {
+              "lag_samples": 31,
+              "relative_magnitude": 0.014336942119309614,
+              "distance_from_selected_samples": 17
+            }
+          ],
+          "absolute_error_samples": 0.0,
+          "parabolic_absolute_error_samples": 0.06410554101247001
+        }
+      ],
+      "grid_refinement_difference_samples": 0.0,
+      "record_refinement_difference_samples": 1.0658141036401503e-14,
+      "analytic_tail_bounds": {
+        "half_length": 32768,
+        "kernel_tail_constant": 14667811.228596305,
+        "local_curvature_lower_bound": 0.3592183471573733,
+        "interpolation_value_tail_bound": 1.769392783508729e-07,
+        "local_positive_value_preserved": true,
+        "interpolation_derivative_tail_bound": 5.5587923675955e-07,
+        "interpolation_second_derivative_tail_bound": 1.7463715734274616e-06,
+        "local_strict_concavity_preserved": true,
+        "local_endpoint_derivative_signs_preserved": true,
+        "peak_position_tail_bound_samples": 1.5474689451650413e-06
+      }
+    }
+  ],
+  "ideal_delay_cases": [
+    {
+      "true_delay_samples": 13.25,
+      "gain": 0.125,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.25,
+      "local_offset_samples": 0.2500000000000002,
+      "peak_magnitude": 0.09884114583333337,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.18589445898753,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.25,
+      "gain": -0.75,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.25,
+      "local_offset_samples": 0.2500000000000002,
+      "peak_magnitude": 0.5930468750000002,
+      "polarity_at_peak": -1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.18589445898753,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.1253281376565217,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.023429064598266252,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014336942119309616,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.25,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.25,
+      "local_offset_samples": 0.2500000000000002,
+      "peak_magnitude": 0.7907291666666669,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.18589445898753,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.25,
+      "gain": 2.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.25,
+      "local_offset_samples": 0.2500000000000002,
+      "peak_magnitude": 1.5814583333333339,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.18589445898753,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.5,
+      "gain": 0.125,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.5,
+      "local_offset_samples": 0.5000000000000001,
+      "peak_magnitude": 0.0988411458333334,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 2,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.5,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 1
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": 18,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": -9
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": -14
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": 15
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 13.5,
+      "gain": -0.75,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.5,
+      "local_offset_samples": 0.49999999999999994,
+      "peak_magnitude": 0.5930468750000004,
+      "polarity_at_peak": -1,
+      "adjacent_equal_sample_count": 2,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.5,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 1
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": 18,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": -9
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.02699564194933451,
+          "distance_from_selected_samples": -14
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.02699564194933451,
+          "distance_from_selected_samples": 15
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 13.5,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.5,
+      "local_offset_samples": 0.5000000000000001,
+      "peak_magnitude": 0.7907291666666671,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 2,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.5,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 1
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": 18,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": -9
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": -14
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": 15
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 13.5,
+      "gain": 2.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.5,
+      "local_offset_samples": 0.5000000000000001,
+      "peak_magnitude": 1.5814583333333343,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 2,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.5,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 1
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": 18,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": -9
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": -14
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": 15
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 13.75,
+      "gain": 0.125,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.75,
+      "local_offset_samples": -0.2500000000000003,
+      "peak_magnitude": 0.09884114583333335,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.81410554101247,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": 22,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": 3,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": 26,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.75,
+      "gain": -0.75,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.75,
+      "local_offset_samples": -0.2500000000000002,
+      "peak_magnitude": 0.5930468750000003,
+      "polarity_at_peak": -1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.81410554101247,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.1253281376565217,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": 22,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": 3,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": 26,
+          "relative_magnitude": 0.023429064598266252,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.014336942119309616,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.75,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.75,
+      "local_offset_samples": -0.2500000000000003,
+      "peak_magnitude": 0.7907291666666668,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.81410554101247,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": 22,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": 3,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": 26,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 13.75,
+      "gain": 2.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.75,
+      "local_offset_samples": -0.2500000000000003,
+      "peak_magnitude": 1.5814583333333336,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.81410554101247,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": 22,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": 3,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": 26,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": -13.75,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": -14,
+      "lag_samples": -13.75,
+      "local_offset_samples": 0.2500000000000002,
+      "peak_magnitude": 0.7907291666666669,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": -13.81410554101247,
+      "local_candidates": [
+        {
+          "lag_samples": -14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -17,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": -8,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": -22,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": -3,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": -26,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -31,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": -13.5,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": -14,
+      "lag_samples": -13.5,
+      "local_offset_samples": 0.5000000000000001,
+      "peak_magnitude": 0.7907291666666671,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 2,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": -13.5,
+      "local_candidates": [
+        {
+          "lag_samples": -14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 1
+        },
+        {
+          "lag_samples": -18,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": -9,
+          "relative_magnitude": 0.11312357420911813,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": -23,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": -9
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.049413656265155995,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": -28,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": -14
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.026995641949334508,
+          "distance_from_selected_samples": 15
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": -13.25,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": -13,
+      "lag_samples": -13.25,
+      "local_offset_samples": -0.2500000000000003,
+      "peak_magnitude": 0.7907291666666668,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": -13.18589445898753,
+      "local_candidates": [
+        {
+          "lag_samples": -13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -10,
+          "relative_magnitude": 0.12532813765652168,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": -19,
+          "relative_magnitude": 0.06860131218808511,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": -5,
+          "relative_magnitude": 0.04507863308611307,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": -24,
+          "relative_magnitude": 0.03169483803720321,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.02342906459826625,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -28,
+          "relative_magnitude": 0.01832744344244567,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.014336942119309614,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.06410554101247001
+    },
+    {
+      "true_delay_samples": 0.0,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 0,
+      "lag_samples": -1.734723475976807e-17,
+      "local_offset_samples": -1.734723475976807e-17,
+      "peak_magnitude": 0.7907291666666665,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 31,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 0.0,
+      "local_candidates": [
+        {
+          "lag_samples": 0,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -7,
+          "relative_magnitude": 0.053796815014585816,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 7,
+          "relative_magnitude": 0.053796815014585816,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": -12,
+          "relative_magnitude": 0.027532355854485036,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 12,
+          "relative_magnitude": 0.027532355854485036,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -17,
+          "relative_magnitude": 0.015378423895459974,
+          "distance_from_selected_samples": -17
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.015378423895459974,
+          "distance_from_selected_samples": 17
+        },
+        {
+          "lag_samples": -22,
+          "relative_magnitude": 0.008415320717291428,
+          "distance_from_selected_samples": -22
+        }
+      ],
+      "absolute_error_samples": 1.734723475976807e-17,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 13.0,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.0,
+      "local_offset_samples": -1.734723475976807e-17,
+      "peak_magnitude": 0.7907291666666665,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 31,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 13.0,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 6,
+          "relative_magnitude": 0.053796815014585816,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 20,
+          "relative_magnitude": 0.053796815014585816,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.027532355854485036,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 25,
+          "relative_magnitude": 0.027532355854485036,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.015378423895459974,
+          "distance_from_selected_samples": -17
+        },
+        {
+          "lag_samples": 30,
+          "relative_magnitude": 0.015378423895459974,
+          "distance_from_selected_samples": 17
+        },
+        {
+          "lag_samples": -9,
+          "relative_magnitude": 0.008415320717291428,
+          "distance_from_selected_samples": -22
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 137.0,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 137,
+      "lag_samples": 137.0,
+      "local_offset_samples": -1.734723475976807e-17,
+      "peak_magnitude": 0.7907291666666665,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 31,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 137.0,
+      "local_candidates": [
+        {
+          "lag_samples": 137,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 130,
+          "relative_magnitude": 0.053796815014585816,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 144,
+          "relative_magnitude": 0.053796815014585816,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": 125,
+          "relative_magnitude": 0.027532355854485036,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 149,
+          "relative_magnitude": 0.027532355854485036,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": 120,
+          "relative_magnitude": 0.015378423895459974,
+          "distance_from_selected_samples": -17
+        },
+        {
+          "lag_samples": 154,
+          "relative_magnitude": 0.015378423895459974,
+          "distance_from_selected_samples": 17
+        },
+        {
+          "lag_samples": 115,
+          "relative_magnitude": 0.008415320717291428,
+          "distance_from_selected_samples": -22
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0
+    },
+    {
+      "true_delay_samples": 13.1,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.1,
+      "local_offset_samples": 0.09999999999999935,
+      "peak_magnitude": 0.7907291666666665,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 13.069485219131526,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 11,
+          "relative_magnitude": 0.16898337783417922,
+          "distance_from_selected_samples": -2
+        },
+        {
+          "lag_samples": 20,
+          "relative_magnitude": 0.05534040456676505,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": 6,
+          "relative_magnitude": 0.050182474573976815,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 25,
+          "relative_magnitude": 0.027324889396601378,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02667978769550903,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.015386729256125152,
+          "distance_from_selected_samples": -17
+        },
+        {
+          "lag_samples": 30,
+          "relative_magnitude": 0.014798334406458972,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.030514780868474034
+    },
+    {
+      "true_delay_samples": 13.2,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.2,
+      "local_offset_samples": 0.1999999999999995,
+      "peak_magnitude": 0.7907291666666668,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.144364523320407,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 11,
+          "relative_magnitude": 0.13853160388448782,
+          "distance_from_selected_samples": -2
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06443195865534922,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.044563393986767334,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.030365546392448352,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02478125919453689,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.016391246694400945,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014831316009193539,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.055635476679592344
+    },
+    {
+      "true_delay_samples": 13.3,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.3,
+      "local_offset_samples": 0.300000000000001,
+      "peak_magnitude": 0.7907291666666668,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 18,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 13.218743006835723,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.12231732207056678,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.07227211234619411,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.045124403177112256,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.034319610153885044,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": 0,
+          "relative_magnitude": 0.02326724245495825,
+          "distance_from_selected_samples": -13
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.020207226810942867,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.013691284578702183,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0812569931642777
+    },
+    {
+      "true_delay_samples": 13.4,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.4,
+      "local_offset_samples": 0.4000000000000009,
+      "peak_magnitude": 0.7907291666666671,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 19,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 13.309638477591736,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.11223483444684404,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 18,
+          "relative_magnitude": 0.09196752243100258,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.04457875577556629,
+          "distance_from_selected_samples": -9
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.042033144847545494,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.02376849139686371,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.023566421679574966,
+          "distance_from_selected_samples": -14
+        },
+        {
+          "lag_samples": 33,
+          "relative_magnitude": 0.013646617412848505,
+          "distance_from_selected_samples": 20
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0903615224082639
+    },
+    {
+      "true_delay_samples": 13.6,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.6,
+      "local_offset_samples": -0.400000000000001,
+      "peak_magnitude": 0.7907291666666674,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.690361522408264,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.11223483444684404,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.09196752243100258,
+          "distance_from_selected_samples": -5
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.04457875577556629,
+          "distance_from_selected_samples": 9
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.042033144847545494,
+          "distance_from_selected_samples": -10
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.02376849139686371,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.023566421679574966,
+          "distance_from_selected_samples": 14
+        },
+        {
+          "lag_samples": -6,
+          "relative_magnitude": 0.013646617412848505,
+          "distance_from_selected_samples": -20
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0903615224082639
+    },
+    {
+      "true_delay_samples": 13.7,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.7,
+      "local_offset_samples": -0.3000000000000013,
+      "peak_magnitude": 0.7907291666666667,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 7,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.781256993164277,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.12231732207056678,
+          "distance_from_selected_samples": 3
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.07227211234619411,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": 22,
+          "relative_magnitude": 0.045124403177112256,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": 4,
+          "relative_magnitude": 0.034319610153885044,
+          "distance_from_selected_samples": -10
+        },
+        {
+          "lag_samples": 27,
+          "relative_magnitude": 0.02326724245495825,
+          "distance_from_selected_samples": 13
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.020207226810942867,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.013691284578702183,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.0812569931642777
+    },
+    {
+      "true_delay_samples": 13.8,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.8,
+      "local_offset_samples": -0.1999999999999993,
+      "peak_magnitude": 0.7907291666666669,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 19,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.855635476679593,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 16,
+          "relative_magnitude": 0.13853160388448782,
+          "distance_from_selected_samples": 2
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.06443195865534922,
+          "distance_from_selected_samples": -6
+        },
+        {
+          "lag_samples": 22,
+          "relative_magnitude": 0.044563393986767334,
+          "distance_from_selected_samples": 8
+        },
+        {
+          "lag_samples": 3,
+          "relative_magnitude": 0.030365546392448352,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": 26,
+          "relative_magnitude": 0.02478125919453689,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.016391246694400945,
+          "distance_from_selected_samples": -15
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.014831316009193539,
+          "distance_from_selected_samples": 17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.055635476679592344
+    },
+    {
+      "true_delay_samples": 13.9,
+      "gain": 1.0,
+      "half_length": 32768,
+      "status": "estimated",
+      "integer_lag": 14,
+      "lag_samples": 13.9,
+      "local_offset_samples": -0.09999999999999988,
+      "peak_magnitude": 0.7907291666666666,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.930514780868474,
+      "local_candidates": [
+        {
+          "lag_samples": 14,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 16,
+          "relative_magnitude": 0.16898337783417922,
+          "distance_from_selected_samples": 2
+        },
+        {
+          "lag_samples": 7,
+          "relative_magnitude": 0.05534040456676505,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 21,
+          "relative_magnitude": 0.050182474573976815,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": 2,
+          "relative_magnitude": 0.027324889396601378,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 26,
+          "relative_magnitude": 0.02667978769550903,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": 31,
+          "relative_magnitude": 0.015386729256125152,
+          "distance_from_selected_samples": 17
+        },
+        {
+          "lag_samples": -3,
+          "relative_magnitude": 0.014798334406458972,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "absolute_error_samples": 0.0,
+      "parabolic_absolute_error_samples": 0.030514780868474034
+    }
+  ],
+  "narrower_band": {
+    "band_hz": [
+      20.0,
+      200.0,
+      8000.0,
+      10000.0
+    ],
+    "cases": [
+      {
+        "true_delay_samples": 13.25,
+        "gain": 1.0,
+        "half_length": 32768,
+        "status": "estimated",
+        "integer_lag": 13,
+        "lag_samples": 13.25,
+        "local_offset_samples": 0.25000000000000017,
+        "peak_magnitude": 0.37041666666666667,
+        "polarity_at_peak": 1,
+        "adjacent_equal_sample_count": 1,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 20,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 13.236474192917976,
+        "local_candidates": [
+          {
+            "lag_samples": 13,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 17,
+            "relative_magnitude": 0.2300652602826366,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 9,
+            "relative_magnitude": 0.2032220980897623,
+            "distance_from_selected_samples": -4
+          },
+          {
+            "lag_samples": 20,
+            "relative_magnitude": 0.10679693425792162,
+            "distance_from_selected_samples": 7
+          },
+          {
+            "lag_samples": 7,
+            "relative_magnitude": 0.10290622540473987,
+            "distance_from_selected_samples": -6
+          },
+          {
+            "lag_samples": 4,
+            "relative_magnitude": 0.09395140292329614,
+            "distance_from_selected_samples": -9
+          },
+          {
+            "lag_samples": 22,
+            "relative_magnitude": 0.08041039137379342,
+            "distance_from_selected_samples": 9
+          },
+          {
+            "lag_samples": 28,
+            "relative_magnitude": 0.05300198500277739,
+            "distance_from_selected_samples": 15
+          }
+        ],
+        "absolute_error_samples": 0.0,
+        "parabolic_absolute_error_samples": 0.013525807082023888
+      },
+      {
+        "true_delay_samples": 13.5,
+        "gain": 1.0,
+        "half_length": 32768,
+        "status": "estimated",
+        "integer_lag": 13,
+        "lag_samples": 13.5,
+        "local_offset_samples": 0.5000000000000001,
+        "peak_magnitude": 0.3704166666666667,
+        "polarity_at_peak": 1,
+        "adjacent_equal_sample_count": 2,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 7,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 13.5,
+        "local_candidates": [
+          {
+            "lag_samples": 13,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 14,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 1
+          },
+          {
+            "lag_samples": 10,
+            "relative_magnitude": 0.22554649107065955,
+            "distance_from_selected_samples": -3
+          },
+          {
+            "lag_samples": 17,
+            "relative_magnitude": 0.22554649107065955,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 7,
+            "relative_magnitude": 0.11532503579560302,
+            "distance_from_selected_samples": -6
+          },
+          {
+            "lag_samples": 20,
+            "relative_magnitude": 0.11532503579560302,
+            "distance_from_selected_samples": 7
+          },
+          {
+            "lag_samples": 4,
+            "relative_magnitude": 0.09417535848434266,
+            "distance_from_selected_samples": -9
+          },
+          {
+            "lag_samples": 23,
+            "relative_magnitude": 0.09417535848434266,
+            "distance_from_selected_samples": 10
+          }
+        ],
+        "absolute_error_samples": 0.0,
+        "parabolic_absolute_error_samples": 0.0
+      },
+      {
+        "true_delay_samples": 13.75,
+        "gain": 1.0,
+        "half_length": 32768,
+        "status": "estimated",
+        "integer_lag": 14,
+        "lag_samples": 13.75,
+        "local_offset_samples": -0.24999999999999953,
+        "peak_magnitude": 0.3704166666666666,
+        "polarity_at_peak": 1,
+        "adjacent_equal_sample_count": 1,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 10,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 13.763525807082024,
+        "local_candidates": [
+          {
+            "lag_samples": 14,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 10,
+            "relative_magnitude": 0.2300652602826366,
+            "distance_from_selected_samples": -4
+          },
+          {
+            "lag_samples": 18,
+            "relative_magnitude": 0.2032220980897623,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 7,
+            "relative_magnitude": 0.10679693425792162,
+            "distance_from_selected_samples": -7
+          },
+          {
+            "lag_samples": 20,
+            "relative_magnitude": 0.10290622540473987,
+            "distance_from_selected_samples": 6
+          },
+          {
+            "lag_samples": 23,
+            "relative_magnitude": 0.09395140292329614,
+            "distance_from_selected_samples": 9
+          },
+          {
+            "lag_samples": 5,
+            "relative_magnitude": 0.08041039137379342,
+            "distance_from_selected_samples": -9
+          },
+          {
+            "lag_samples": -1,
+            "relative_magnitude": 0.05300198500277739,
+            "distance_from_selected_samples": -15
+          }
+        ],
+        "absolute_error_samples": 0.0,
+        "parabolic_absolute_error_samples": 0.013525807082023888
+      }
+    ]
+  },
+  "known_additive_noise": [
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -80,
+      "seed": 0,
+      "sigma": 7.406209146769221e-05,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.249972145569117,
+      "local_offset_samples": 0.24997214556911765,
+      "peak_magnitude": 0.7907469233241189,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 13.185889308616652,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.1253112865290908,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06866949538934168,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.04497518960985064,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.031739122561178466,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.023552295524203768,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.018229706263144154,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.01429503064486756,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "error_from_clean_component_samples": -2.7854430882712222e-05
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -80,
+      "seed": 1,
+      "sigma": 7.406209146769221e-05,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.250080166420904,
+      "local_offset_samples": 0.250080166420904,
+      "peak_magnitude": 0.7906571298750998,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 20,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 13.185926824486103,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.12524262270390782,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06859420496547841,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.045111222951022045,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.03183955920368456,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02339431844675177,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.018283625099349565,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014458680271312564,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "error_from_clean_component_samples": 8.016642090424853e-05
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -80,
+      "seed": 2,
+      "sigma": 7.406209146769221e-05,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.250065672433072,
+      "local_offset_samples": 0.2500656724330727,
+      "peak_magnitude": 0.7906647883308993,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 6,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 13.185913436120403,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.1252410130782963,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06860752284977133,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.045095145178871615,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.031645077574338314,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.02350934311029731,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 28,
+          "relative_magnitude": 0.018368394945193132,
+          "distance_from_selected_samples": 15
+        },
+        {
+          "lag_samples": -4,
+          "relative_magnitude": 0.014309525744701316,
+          "distance_from_selected_samples": -17
+        }
+      ],
+      "error_from_clean_component_samples": 6.56724330720948e-05
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -40,
+      "seed": 0,
+      "sigma": 0.0074062091467692204,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.247229556033943,
+      "local_offset_samples": 0.2472295560339439,
+      "peak_magnitude": 0.7925110775886042,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.185380324477826,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.12364861936008231,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 18,
+          "relative_magnitude": 0.07575343116812057,
+          "distance_from_selected_samples": 5
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.0494051849389884,
+          "distance_from_selected_samples": 10
+        },
+        {
+          "lag_samples": 6,
+          "relative_magnitude": 0.04792972013660839,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.03571124545815993,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": -6,
+          "relative_magnitude": 0.031275243299008236,
+          "distance_from_selected_samples": -19
+        },
+        {
+          "lag_samples": -1,
+          "relative_magnitude": 0.030114278875326497,
+          "distance_from_selected_samples": -14
+        }
+      ],
+      "error_from_clean_component_samples": -0.002770443966056746
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -40,
+      "seed": 1,
+      "sigma": 0.0074062091467692204,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.258092071052598,
+      "local_offset_samples": 0.25809207105259885,
+      "peak_magnitude": 0.7835779893116586,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.189189130182458,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.11812119486798606,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": 11,
+          "relative_magnitude": 0.11703308669618462,
+          "distance_from_selected_samples": -2
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06788120883033633,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.0483806361959344,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 24,
+          "relative_magnitude": 0.04635797773149668,
+          "distance_from_selected_samples": 11
+        },
+        {
+          "lag_samples": -51,
+          "relative_magnitude": 0.03015591879157871,
+          "distance_from_selected_samples": -64
+        },
+        {
+          "lag_samples": 101,
+          "relative_magnitude": 0.027864649205778996,
+          "distance_from_selected_samples": 88
+        }
+      ],
+      "error_from_clean_component_samples": 0.008092071052598016
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -40,
+      "seed": 2,
+      "sigma": 0.0074062091467692204,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.25666060964978,
+      "local_offset_samples": 0.2566606096497804,
+      "peak_magnitude": 0.7843267336440718,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 9,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.187840756597083,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 10,
+          "relative_magnitude": 0.11651929058972656,
+          "distance_from_selected_samples": -3
+        },
+        {
+          "lag_samples": 19,
+          "relative_magnitude": 0.06922924944863532,
+          "distance_from_selected_samples": 6
+        },
+        {
+          "lag_samples": 5,
+          "relative_magnitude": 0.0467481103200404,
+          "distance_from_selected_samples": -8
+        },
+        {
+          "lag_samples": 25,
+          "relative_magnitude": 0.036562381616110334,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": 1,
+          "relative_magnitude": 0.031545730981454106,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": -94,
+          "relative_magnitude": 0.029064609777402422,
+          "distance_from_selected_samples": -107
+        },
+        {
+          "lag_samples": 130,
+          "relative_magnitude": 0.026704111754063835,
+          "distance_from_selected_samples": 117
+        }
+      ],
+      "error_from_clean_component_samples": 0.0066606096497796585
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -20,
+      "seed": 0,
+      "sigma": 0.0740620914676922,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.223699126466478,
+      "local_offset_samples": 0.22369912646647738,
+      "peak_magnitude": 0.8090849649039686,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 9,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.180833738187646,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 60,
+          "relative_magnitude": 0.2569362093559904,
+          "distance_from_selected_samples": 47
+        },
+        {
+          "lag_samples": 2,
+          "relative_magnitude": 0.232553395647865,
+          "distance_from_selected_samples": -11
+        },
+        {
+          "lag_samples": -12,
+          "relative_magnitude": 0.22796040540305845,
+          "distance_from_selected_samples": -25
+        },
+        {
+          "lag_samples": -6,
+          "relative_magnitude": 0.22391882496875223,
+          "distance_from_selected_samples": -19
+        },
+        {
+          "lag_samples": -53,
+          "relative_magnitude": 0.22318903856114872,
+          "distance_from_selected_samples": -66
+        },
+        {
+          "lag_samples": 146,
+          "relative_magnitude": 0.2216863449017742,
+          "distance_from_selected_samples": 133
+        },
+        {
+          "lag_samples": 23,
+          "relative_magnitude": 0.21513235112435336,
+          "distance_from_selected_samples": 10
+        }
+      ],
+      "error_from_clean_component_samples": -0.02630087353352195
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -20,
+      "seed": 1,
+      "sigma": 0.0740620914676922,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.336440927837069,
+      "local_offset_samples": 0.336440927837069,
+      "peak_magnitude": 0.7243954520211298,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 9,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.225269208701759,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.4022308806678377,
+          "distance_from_selected_samples": -4
+        },
+        {
+          "lag_samples": -51,
+          "relative_magnitude": 0.3551724468960482,
+          "distance_from_selected_samples": -64
+        },
+        {
+          "lag_samples": 101,
+          "relative_magnitude": 0.3041235975554139,
+          "distance_from_selected_samples": 88
+        },
+        {
+          "lag_samples": 45,
+          "relative_magnitude": 0.2930461015613779,
+          "distance_from_selected_samples": 32
+        },
+        {
+          "lag_samples": 121,
+          "relative_magnitude": 0.26577858662769466,
+          "distance_from_selected_samples": 108
+        },
+        {
+          "lag_samples": -25,
+          "relative_magnitude": 0.25842587558188884,
+          "distance_from_selected_samples": -38
+        },
+        {
+          "lag_samples": 95,
+          "relative_magnitude": 0.2529660331861672,
+          "distance_from_selected_samples": 82
+        }
+      ],
+      "error_from_clean_component_samples": 0.08644092783706903
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": -20,
+      "seed": 2,
+      "sigma": 0.0740620914676922,
+      "status": "estimated",
+      "integer_lag": 13,
+      "lag_samples": 13.325178458631283,
+      "local_offset_samples": 0.3251784586312837,
+      "peak_magnitude": 0.7304055167036526,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 9,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 13.211261350297248,
+      "local_candidates": [
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -94,
+          "relative_magnitude": 0.33575617191952445,
+          "distance_from_selected_samples": -107
+        },
+        {
+          "lag_samples": 130,
+          "relative_magnitude": 0.2846999178388316,
+          "distance_from_selected_samples": 117
+        },
+        {
+          "lag_samples": 32,
+          "relative_magnitude": 0.2620909925611229,
+          "distance_from_selected_samples": 19
+        },
+        {
+          "lag_samples": -70,
+          "relative_magnitude": 0.26013259788217435,
+          "distance_from_selected_samples": -83
+        },
+        {
+          "lag_samples": 135,
+          "relative_magnitude": 0.2499108466605247,
+          "distance_from_selected_samples": 122
+        },
+        {
+          "lag_samples": 148,
+          "relative_magnitude": 0.24412407301365482,
+          "distance_from_selected_samples": 135
+        },
+        {
+          "lag_samples": 35,
+          "relative_magnitude": 0.230415311656324,
+          "distance_from_selected_samples": 22
+        }
+      ],
+      "error_from_clean_component_samples": 0.07517845863128336
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": 0,
+      "seed": 0,
+      "sigma": 0.740620914676922,
+      "status": "estimated",
+      "integer_lag": 60,
+      "lag_samples": 59.8420341245374,
+      "local_offset_samples": -0.15796587546259944,
+      "peak_magnitude": 2.0932519831290697,
+      "polarity_at_peak": -1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 10,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": 60.15115247233548,
+      "local_candidates": [
+        {
+          "lag_samples": 60,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -12,
+          "relative_magnitude": 0.8958215972609606,
+          "distance_from_selected_samples": -72
+        },
+        {
+          "lag_samples": 11,
+          "relative_magnitude": 0.8933210521503958,
+          "distance_from_selected_samples": -49
+        },
+        {
+          "lag_samples": 2,
+          "relative_magnitude": 0.8826828464036134,
+          "distance_from_selected_samples": -58
+        },
+        {
+          "lag_samples": -53,
+          "relative_magnitude": 0.8760646035468833,
+          "distance_from_selected_samples": -113
+        },
+        {
+          "lag_samples": 146,
+          "relative_magnitude": 0.8706459136596604,
+          "distance_from_selected_samples": 86
+        },
+        {
+          "lag_samples": 8,
+          "relative_magnitude": 0.8521154465788505,
+          "distance_from_selected_samples": -52
+        },
+        {
+          "lag_samples": -6,
+          "relative_magnitude": 0.8440369583884099,
+          "distance_from_selected_samples": -66
+        }
+      ],
+      "error_from_clean_component_samples": 46.5920341245374
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": 0,
+      "seed": 1,
+      "sigma": 0.740620914676922,
+      "status": "estimated",
+      "integer_lag": -51,
+      "lag_samples": -50.7409321683611,
+      "local_offset_samples": 0.25906783163890323,
+      "peak_magnitude": 2.477209366818043,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 8,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": -50.81812371424676,
+      "local_candidates": [
+        {
+          "lag_samples": -51,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 9,
+          "relative_magnitude": 0.8647792402067369,
+          "distance_from_selected_samples": 60
+        },
+        {
+          "lag_samples": 101,
+          "relative_magnitude": 0.8497565737526791,
+          "distance_from_selected_samples": 152
+        },
+        {
+          "lag_samples": 45,
+          "relative_magnitude": 0.8170842262386032,
+          "distance_from_selected_samples": 96
+        },
+        {
+          "lag_samples": 121,
+          "relative_magnitude": 0.7493003545740549,
+          "distance_from_selected_samples": 172
+        },
+        {
+          "lag_samples": -25,
+          "relative_magnitude": 0.729529389034409,
+          "distance_from_selected_samples": 26
+        },
+        {
+          "lag_samples": 95,
+          "relative_magnitude": 0.7061684176925996,
+          "distance_from_selected_samples": 146
+        },
+        {
+          "lag_samples": 99,
+          "relative_magnitude": 0.6959281483903873,
+          "distance_from_selected_samples": 150
+        }
+      ],
+      "error_from_clean_component_samples": -63.9909321683611
+    },
+    {
+      "noise_sigma_dB_relative_to_clean_sample_peak": 0,
+      "seed": 2,
+      "sigma": 0.740620914676922,
+      "status": "estimated",
+      "integer_lag": -94,
+      "lag_samples": -93.99265557965938,
+      "local_offset_samples": 0.007344420340610329,
+      "peak_magnitude": 2.220336633681602,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 9,
+      "stationary_root_iterations": 5,
+      "parabolic_lag_samples": -93.92104834321148,
+      "local_candidates": [
+        {
+          "lag_samples": -94,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 130,
+          "relative_magnitude": 0.841143297176547,
+          "distance_from_selected_samples": 224
+        },
+        {
+          "lag_samples": 32,
+          "relative_magnitude": 0.7912778655000096,
+          "distance_from_selected_samples": 126
+        },
+        {
+          "lag_samples": -70,
+          "relative_magnitude": 0.7680961601480631,
+          "distance_from_selected_samples": 24
+        },
+        {
+          "lag_samples": 135,
+          "relative_magnitude": 0.7451617519598479,
+          "distance_from_selected_samples": 229
+        },
+        {
+          "lag_samples": 148,
+          "relative_magnitude": 0.7280906659714278,
+          "distance_from_selected_samples": 242
+        },
+        {
+          "lag_samples": 35,
+          "relative_magnitude": 0.6641318361381772,
+          "distance_from_selected_samples": 129
+        },
+        {
+          "lag_samples": -54,
+          "relative_magnitude": 0.6417832928708022,
+          "distance_from_selected_samples": 40
+        }
+      ],
+      "error_from_clean_component_samples": -107.24265557965938
+    }
+  ],
+  "compact_finite_inverse": {
+    "configuration": {
+      "sample_rate_hz": 4800,
+      "sweep_samples": 4800,
+      "pre_samples": 480,
+      "post_samples": 1920,
+      "fade_samples_each": 48,
+      "band_hz": [
+        20.0,
+        25.0,
+        1800.0,
+        2000.0
+      ],
+      "alpha": 1e-08,
+      "inverse_length": 16384,
+      "known_processing_offset": 8192
+    },
+    "unshifted_estimate": {
+      "status": "estimated",
+      "integer_lag": 0,
+      "lag_samples": 2.3252233471993122e-14,
+      "local_offset_samples": 2.3252233471993122e-14,
+      "peak_magnitude": 0.7822916805813354,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 31,
+      "stationary_root_iterations": 3,
+      "parabolic_lag_samples": 0.0,
+      "local_candidates": [
+        {
+          "lag_samples": 0,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": -7,
+          "relative_magnitude": 0.06507740535087869,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 7,
+          "relative_magnitude": 0.06507740535087868,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": -12,
+          "relative_magnitude": 0.03836549192771897,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 12,
+          "relative_magnitude": 0.03836549192771896,
+          "distance_from_selected_samples": 12
+        },
+        {
+          "lag_samples": 17,
+          "relative_magnitude": 0.025832535624751067,
+          "distance_from_selected_samples": 17
+        },
+        {
+          "lag_samples": -17,
+          "relative_magnitude": 0.025832535624751064,
+          "distance_from_selected_samples": -17
+        },
+        {
+          "lag_samples": -15,
+          "relative_magnitude": 0.018657610094056677,
+          "distance_from_selected_samples": -15
+        }
+      ]
+    },
+    "integer_cases": [
+      {
+        "injected_integer_delay": 0,
+        "gain": 1.0,
+        "status": "estimated",
+        "integer_lag": 0,
+        "lag_samples": 2.3252233471993122e-14,
+        "local_offset_samples": 2.3252233471993122e-14,
+        "peak_magnitude": 0.7822916805813354,
+        "polarity_at_peak": 1,
+        "adjacent_equal_sample_count": 1,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 31,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 0.0,
+        "local_candidates": [
+          {
+            "lag_samples": 0,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": -7,
+            "relative_magnitude": 0.06507740535087869,
+            "distance_from_selected_samples": -7
+          },
+          {
+            "lag_samples": 7,
+            "relative_magnitude": 0.06507740535087868,
+            "distance_from_selected_samples": 7
+          },
+          {
+            "lag_samples": -12,
+            "relative_magnitude": 0.03836549192771897,
+            "distance_from_selected_samples": -12
+          },
+          {
+            "lag_samples": 12,
+            "relative_magnitude": 0.03836549192771896,
+            "distance_from_selected_samples": 12
+          },
+          {
+            "lag_samples": 17,
+            "relative_magnitude": 0.025832535624751067,
+            "distance_from_selected_samples": 17
+          },
+          {
+            "lag_samples": -17,
+            "relative_magnitude": 0.025832535624751064,
+            "distance_from_selected_samples": -17
+          },
+          {
+            "lag_samples": -15,
+            "relative_magnitude": 0.018657610094056677,
+            "distance_from_selected_samples": -15
+          }
+        ],
+        "translation_error_samples": 0.0
+      },
+      {
+        "injected_integer_delay": 13,
+        "gain": 0.125,
+        "status": "estimated",
+        "integer_lag": 13,
+        "lag_samples": 13.000000000000023,
+        "local_offset_samples": 2.3240090407661285e-14,
+        "peak_magnitude": 0.09778646007266692,
+        "polarity_at_peak": 1,
+        "adjacent_equal_sample_count": 1,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 31,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 13.0,
+        "local_candidates": [
+          {
+            "lag_samples": 13,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 6,
+            "relative_magnitude": 0.06507740535087869,
+            "distance_from_selected_samples": -7
+          },
+          {
+            "lag_samples": 20,
+            "relative_magnitude": 0.06507740535087868,
+            "distance_from_selected_samples": 7
+          },
+          {
+            "lag_samples": 1,
+            "relative_magnitude": 0.03836549192771897,
+            "distance_from_selected_samples": -12
+          },
+          {
+            "lag_samples": 25,
+            "relative_magnitude": 0.03836549192771896,
+            "distance_from_selected_samples": 12
+          },
+          {
+            "lag_samples": 30,
+            "relative_magnitude": 0.025832535624751067,
+            "distance_from_selected_samples": 17
+          },
+          {
+            "lag_samples": -4,
+            "relative_magnitude": 0.025832535624751064,
+            "distance_from_selected_samples": -17
+          },
+          {
+            "lag_samples": -2,
+            "relative_magnitude": 0.018657610094056677,
+            "distance_from_selected_samples": -15
+          }
+        ],
+        "translation_error_samples": 0.0
+      },
+      {
+        "injected_integer_delay": 13,
+        "gain": -0.75,
+        "status": "estimated",
+        "integer_lag": 13,
+        "lag_samples": 13.000000000000023,
+        "local_offset_samples": 2.325917236589703e-14,
+        "peak_magnitude": 0.5867187604360016,
+        "polarity_at_peak": -1,
+        "adjacent_equal_sample_count": 1,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 31,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 13.0,
+        "local_candidates": [
+          {
+            "lag_samples": 13,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 6,
+            "relative_magnitude": 0.06507740535087869,
+            "distance_from_selected_samples": -7
+          },
+          {
+            "lag_samples": 20,
+            "relative_magnitude": 0.06507740535087868,
+            "distance_from_selected_samples": 7
+          },
+          {
+            "lag_samples": 1,
+            "relative_magnitude": 0.038365491927718966,
+            "distance_from_selected_samples": -12
+          },
+          {
+            "lag_samples": 25,
+            "relative_magnitude": 0.03836549192771895,
+            "distance_from_selected_samples": 12
+          },
+          {
+            "lag_samples": 30,
+            "relative_magnitude": 0.025832535624751064,
+            "distance_from_selected_samples": 17
+          },
+          {
+            "lag_samples": -4,
+            "relative_magnitude": 0.02583253562475106,
+            "distance_from_selected_samples": -17
+          },
+          {
+            "lag_samples": -2,
+            "relative_magnitude": 0.018657610094056677,
+            "distance_from_selected_samples": -15
+          }
+        ],
+        "translation_error_samples": 0.0
+      },
+      {
+        "injected_integer_delay": 137,
+        "gain": 2.0,
+        "status": "estimated",
+        "integer_lag": 137,
+        "lag_samples": 137.00000000000003,
+        "local_offset_samples": 2.3238355684185308e-14,
+        "peak_magnitude": 1.5645833611626707,
+        "polarity_at_peak": 1,
+        "adjacent_equal_sample_count": 1,
+        "grid_density_per_sample": 64,
+        "optimizer_iterations": 31,
+        "stationary_root_iterations": 3,
+        "parabolic_lag_samples": 137.0,
+        "local_candidates": [
+          {
+            "lag_samples": 137,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 130,
+            "relative_magnitude": 0.06507740535087869,
+            "distance_from_selected_samples": -7
+          },
+          {
+            "lag_samples": 144,
+            "relative_magnitude": 0.06507740535087868,
+            "distance_from_selected_samples": 7
+          },
+          {
+            "lag_samples": 125,
+            "relative_magnitude": 0.03836549192771897,
+            "distance_from_selected_samples": -12
+          },
+          {
+            "lag_samples": 149,
+            "relative_magnitude": 0.03836549192771896,
+            "distance_from_selected_samples": 12
+          },
+          {
+            "lag_samples": 154,
+            "relative_magnitude": 0.025832535624751067,
+            "distance_from_selected_samples": 17
+          },
+          {
+            "lag_samples": 120,
+            "relative_magnitude": 0.025832535624751064,
+            "distance_from_selected_samples": -17
+          },
+          {
+            "lag_samples": 122,
+            "relative_magnitude": 0.018657610094056677,
+            "distance_from_selected_samples": -15
+          }
+        ],
+        "translation_error_samples": 0.0
+      }
+    ],
+    "two_path_example": {
+      "first_nonzero_true_FIR_lag": 13,
+      "stronger_true_FIR_lag": 61,
+      "true_FIR_gains": [
+        1.0,
+        1.4
+      ],
+      "status": "estimated",
+      "integer_lag": 61,
+      "lag_samples": 60.999566020995005,
+      "local_offset_samples": -0.0004339790049982938,
+      "peak_magnitude": 1.088674055564697,
+      "polarity_at_peak": 1,
+      "adjacent_equal_sample_count": 1,
+      "grid_density_per_sample": 64,
+      "optimizer_iterations": 14,
+      "stationary_root_iterations": 4,
+      "parabolic_lag_samples": 60.99990368830464,
+      "local_candidates": [
+        {
+          "lag_samples": 61,
+          "relative_magnitude": 1.0,
+          "distance_from_selected_samples": 0
+        },
+        {
+          "lag_samples": 13,
+          "relative_magnitude": 0.7101698729802948,
+          "distance_from_selected_samples": -48
+        },
+        {
+          "lag_samples": 54,
+          "relative_magnitude": 0.07252586351506886,
+          "distance_from_selected_samples": -7
+        },
+        {
+          "lag_samples": 68,
+          "relative_magnitude": 0.07060102784764863,
+          "distance_from_selected_samples": 7
+        },
+        {
+          "lag_samples": 20,
+          "relative_magnitude": 0.056643854121786914,
+          "distance_from_selected_samples": -41
+        },
+        {
+          "lag_samples": 6,
+          "relative_magnitude": 0.053949084187398605,
+          "distance_from_selected_samples": -55
+        },
+        {
+          "lag_samples": 49,
+          "relative_magnitude": 0.04567264595165188,
+          "distance_from_selected_samples": -12
+        },
+        {
+          "lag_samples": 73,
+          "relative_magnitude": 0.043357765313747264,
+          "distance_from_selected_samples": 12
+        }
+      ]
+    }
+  },
+  "invalid_cases": {
+    "zero": {
+      "status": "zero_search_signal"
+    },
+    "flat": {
+      "status": "flat_peak",
+      "tied_sample_count": 11
+    },
+    "nonfinite": {
+      "status": "nonfinite_or_invalid_array"
+    },
+    "search_boundary": {
+      "status": "search_boundary",
+      "integer_lag": 0
+    },
+    "separated_equal_paths": {
+      "status": "separated_equal_peaks",
+      "tied_lags": [
+        13,
+        73
+      ]
+    }
+  },
+  "declared_checks": {
+    "closed_form_vs_quadrature": true,
+    "noiseless_delay": true,
+    "integer_translation": true,
+    "fractional_gain_invariance": true,
+    "stronger_reflection_is_not_first_arrival": true,
+    "declared_invalid_cases": true
+  }
+}

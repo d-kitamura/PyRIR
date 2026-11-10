@@ -56,7 +56,7 @@ R18の公開APIは目標スイープ6秒・終端無音4秒等を既定とする
 
 ## 確認済みのライブラリ公開資料
 
-S01–S08は2026-11-10にGitHubの開発ブランチ上の公開文書を取得。S09は同日のP1.3で0.5.3タグの公開説明を追加確認した。採用リリースの確定時に再確認する。
+S01–S08は2026-11-10にGitHubの開発ブランチ上の公開文書を取得。S09は同日のP1.3で0.5.3タグの公開説明を追加確認し、S10はP1.4でWikiの指定範囲を確認した。採用リリースの確定時に再確認する。
 
 | ID | 取得元 | 実際に確認した範囲・計画への反映 |
 | --- | --- | --- |
@@ -69,6 +69,7 @@ S01–S08は2026-11-10にGitHubの開発ブランチ上の公開文書を取得�
 | S07 | [SciPy `correlate` / `correlation_lags` 公開 docstring](https://github.com/scipy/scipy/blob/2bc4099d1e83526edfab71b8af1c88b72af623d1/scipy/signal/_signaltools.py) | 引数順・ラグ符号・複素共役・mode・配列添字とラグの区別を確認。遅延推定法の最終選定ではない |
 | S08 | [PortAudio 公開 API 説明](https://github.com/PortAudio/portaudio/blob/1ca0eeedb678c3cca80f3306c474d69a7a4b5278/include/portaudio.h) | ADC/DAC 時刻、ストリーム時間、希望遅延と API 推定値、underflow / overflow、callback の制約を確認。実機の時刻精度は未検証 |
 | S09 | [sounddevice 0.5.3 installation](https://github.com/spatialaudio/python-sounddevice/blob/0.5.3/doc/installation.rst)、[公開API説明](https://github.com/spatialaudio/python-sounddevice/blob/0.5.3/sounddevice.py) | ASIO導入、列挙・設定照会・AsioSettings・WasapiSettingsのdocstringを確認。[対応表](audio-support-matrix.md)に取得ハッシュ・範囲・限界を記録。採用版の確定や実装全体の監査ではない |
+| S10 | [PortAudio公式Wiki: BufferingLatencyAndTimingImplementationGuidelines](https://github.com/PortAudio/portaudio/wiki/BufferingLatencyAndTimingImplementationGuidelines) | 文書状態、The User Model、User Model: Timingの指定範囲を確認。更新表示2020-09-30のDRAFTであり、現行ドライバの時刻精度を保証する資料ではない。[P1.4根拠記録L-E](research/p1-4-latency-sources.md)に取得日時・ハッシュ・解釈を保存 |
 
 ライブラリの存在確認やドキュメント読解は、PyRIR で導入・検証済みという意味ではない。
 S05–S08 は P1.1 で追加確認した範囲。[読書記録](research/p1-1-source-notes.md)に固定コミット、原本ハッシュ、読んだ節と解釈の限界を残した。
@@ -99,6 +100,8 @@ P0 / P1.1 開始時は通信先が制限され、Farina PDF、Novak 著者サイ
 R05・規格等の後続資料も未読のまま明記し、数値実装・実機精度・規格準拠の確認とは区別する。
 
 P1.3では2026-11-10 UTCにR13の公式ヘルプと手順解説、R18/R19の公式APIヘルプをHTTP 200で取得した。P0時点のR13接続拒否は過去の経緯として残し、現在の確認状態は上記のとおり更新した。取得版・確認節・画像との照合・未確認値は[比較記録](research/p1-3-matlab-reference.md)に残す。原HTML・画像はリポジトリへ転載せず、環境設定の変更・Publishも行っていない。
+
+P1.4ではR17の直結・開始ずれ・クロストーク、S07の相関符号、S08のAPI時刻、R13の公開ループバック機能を、既存取得原本のハッシュを確認して再読した。S10は新規取得。[根拠記録](research/p1-4-latency-sources.md)は原本再読・新規取得・独自の推論を区別する。今回の資料には普遍的な反復回数・誤差上限・校正有効期間の数値はなく、PyRIR側の技術案として別に定義する。
 
 ## 今後の読書記録テンプレート
 
