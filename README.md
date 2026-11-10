@@ -3,7 +3,7 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**P2.1のパッケージ・設定検証・配列規約を実装した段階**です。CPython 3.12向けのNumPy/SciPy依存を固定し、ソフトウェアテストとLinux/Windows CIを用意しました。CIの実施状況は[現在地](docs/status.md)を参照してください。スイープ生成・IR推定・録再・CLI・GUIは後続工程です。
+現在は**P2.2の励振生成までを実装した段階**です。通常の対数スイープを前後無音・フェード付きのfloat32配列として生成できます。CPython 3.12向けのNumPy/SciPy依存を固定し、ソフトウェアテストとLinux/Windows CIを用意しました。CIの実施状況は[現在地](docs/status.md)を参照してください。逆フィルタ・IR推定・録再・CLI・GUIは後続工程です。
 P1.1–P1.4の仕様定義・限定した数値確認は完了しています。D015の測定既定値とDC方針、D016の事前5回・暫定補正・主ピーク遅延を維持します。現在、回答待ちのDecisionはありません。
 
 コードを読む際は[基盤実装ガイド](docs/software-foundation.md)、環境を作る際は[依存管理・導入手順](docs/dependencies.md)から始めてください。
@@ -16,6 +16,7 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 | [Decisions](docs/decisions.md) | 回答済みの仕様、提案、今後の質問 |
 | [要求・設計方針](docs/project-brief.md) | 目的、実装の分離、ライブラリ候補、権利面の方針 |
 | [P2.1 基盤実装](docs/software-foundation.md) | コードの読む順序、設定の単位・検証、配列コピー、使用例と未実装範囲 |
+| [P2.2 励振生成](docs/excitation-generation.md) | 実行例、位相・フェード・量子化、独立した期待値による検証と限界 |
 | [Python・依存管理](docs/dependencies.md) | 採用版、Linux/Windowsの導入、lock更新、CIと実機の区別 |
 | [検証計画](docs/validation-plan.md) | 理論、数値実験、Windows 実機での検証 |
 | [測定理論](docs/measurement-theory.md) | 測定モデル、有限帯域、用語、非線形性、遅延の意味 |
@@ -62,7 +63,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・配列・パッケージの確認で、音響測定の精度検証ではありません。
+Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・配列・パッケージ・励振生成の確認で、音響測定の精度検証ではありません。
 
 MathWorks 製品の公開機能を要件検討の参考にしますが、内部実装や独自素材を流用せず、公開理論に基づいて独立実装します。
 当面は個人・研究室内利用です。リポジトリは非公開とのユーザー申告に基づき運用し、公開配布用ライセンスの選定は将来の方針変更時に検討します。

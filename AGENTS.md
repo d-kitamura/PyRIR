@@ -57,4 +57,4 @@ P2.1以降はリポジトリの`.venv`を使用する。導入・lock更新は`d
 クラウドではキャッシュを`PIP_CACHE_DIR=/workspace/.cache/pip`、`UV_CACHE_DIR=/workspace/.cache/uv`等の書込み可能な場所へ向ける。既存の`/workspace/.venvs/pyrir`は初期ツール用の履歴で、現在のアプリ環境とは区別する。環境設定の変更・Publishは不要。
 通常は`.venv/bin/python -m pytest`、`-m ruff check src tests`、`-m ruff format --check src tests`で確認する。CIはwheelをビルド・導入して同じテストを実行する。CIのWindows Server成功をWindows 11実機の録再・遅延成功としない。
 `docs/research/p1_2_*_checks.py`、`p1_3_*.py`、`p1_4_delay_checks.py`はP1の数式確認用で、製品実装とは別。無関係な変更で大規模プローブを再実行せず、変更に対応する試験を選ぶ。P1当時の実行環境・結果は各確認記録に保持する。
-P2.1の設定・配列基盤を実装し、D013/D014へ技術選定を記録した。D015-A/B・D016-A/Bは回答反映済み。次のP2.2の励振生成を別依頼なしに先行実装しない。
+P2.2の励振生成まで実装し、D024と`docs/excitation-generation.md`へAPI・有限精度の失敗条件・独立検証を記録した。基盤はD013/D014、D015-A/B・D016-A/Bは回答反映済み。現在の検証結果は`docs/status.md`を参照する。次のP2.3の逆処理を別依頼なしに先行実装しない。
