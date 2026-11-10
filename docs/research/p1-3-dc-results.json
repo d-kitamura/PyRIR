@@ -1,0 +1,72 @@
+{
+  "scope": "illustrative DC identities; no production defaults or measurement validation",
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.3.5"
+  },
+  "arithmetic_tolerance_example_only": 1e-12,
+  "config": {
+    "fs_Hz": 4096.0,
+    "Ns": 4096,
+    "Npre": 512,
+    "Npost": 1024,
+    "M": 16384,
+    "D": 8192,
+    "band_edges_Hz": [
+      20.0,
+      25.0,
+      1600.0,
+      1800.0
+    ],
+    "A": 0.1,
+    "fade_samples": 64,
+    "alpha_example_only": 1e-08
+  },
+  "known_FIR_taps": {
+    "64": 0.8,
+    "128": -0.2,
+    "512": 0.03
+  },
+  "known_constant_offset": 0.01,
+  "clean_record_mean": 0.0001870403559767364,
+  "inverse_DC_sum": -2.916503843986007e-17,
+  "clean_peak": 0.6560732127705037,
+  "cases": {
+    "constant_offset_uncorrected": {
+      "subtracted_value": 0.0,
+      "max_abs_error_all_lags": 9.187079066269386e-05,
+      "max_abs_error_lag_0_to_1023": 5.202616222234856e-06,
+      "roi_error_over_clean_peak": 7.929932393162265e-06,
+      "finite_offset_identity_error": 3.536657816906355e-17
+    },
+    "constant_offset_pre_mean": {
+      "subtracted_value": 0.01,
+      "max_abs_error_all_lags": 1.1102230246251565e-16,
+      "max_abs_error_lag_0_to_1023": 1.1102230246251565e-16,
+      "roi_error_over_clean_peak": 1.692224286885366e-16,
+      "finite_offset_identity_error": 1.1102230246251565e-16
+    },
+    "constant_offset_record_mean": {
+      "subtracted_value": 0.010187040355976736,
+      "max_abs_error_all_lags": 1.7183545389401617e-06,
+      "max_abs_error_lag_0_to_1023": 9.730991902198727e-08,
+      "roi_error_over_clean_peak": 1.4832173776926717e-07,
+      "finite_offset_identity_error": 5.215435192585784e-17
+    },
+    "clean_record_mean": {
+      "subtracted_value": 0.0001870403559767364,
+      "max_abs_error_all_lags": 1.7183545389437169e-06,
+      "max_abs_error_lag_0_to_1023": 9.730991902198727e-08,
+      "roi_error_over_clean_peak": 1.4832173776926717e-07,
+      "finite_offset_identity_error": 4.992286490683011e-17
+    }
+  },
+  "pre_mean_with_two_hz_interference": {
+    "interference_amplitude": 0.002,
+    "interference_frequency_Hz": 2.0,
+    "interference_phase_rad": 0.3,
+    "estimated_offset": 0.011591350256983487,
+    "offset_estimation_bias": 0.0015913502569834866,
+    "finite_record_identity_error": 2.7313000900688542e-17
+  }
+}

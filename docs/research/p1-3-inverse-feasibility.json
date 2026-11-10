@@ -1,0 +1,226 @@
+{
+  "scope": "one candidate profile; sampled feasibility only; no product or hardware validation",
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "configuration": {
+    "sample_rate_hz": 48000,
+    "sweep_samples": 480000,
+    "pre_samples": 48000,
+    "post_samples": 192000,
+    "fade_samples_each": 480,
+    "band_edges_hz": [
+      20.0,
+      25.0,
+      18000.0,
+      20000.0
+    ],
+    "amplitude_bound": 0.1,
+    "output_dtype": "float32",
+    "analysis_dtype": "float64",
+    "actual_reference_samples": 720000,
+    "alpha": 1e-08,
+    "excitation_energy": 2397.860241114354,
+    "lambda": 2.3978602411143538e-05,
+    "initial_M_rule_result": 2097152
+  },
+  "proposed_limits_declared_before_probe": {
+    "sampled_total_complex_error": 0.0001,
+    "sampled_regularization_bias": 1e-05,
+    "sampled_finite_FIR_error": 8e-05,
+    "sampled_M_doubling_difference": 1e-05,
+    "grid_refinement_maximum_change": 1e-06
+  },
+  "results": [
+    {
+      "inverse_length": 2097152,
+      "processing_offset": 1048576,
+      "linear_kernel_length": 2817151,
+      "linear_convolution_FFT_length": 4194304,
+      "linear_vs_folded_kernel_L1_bound": 4.91488754253619e-07,
+      "kernel_at_known_offset": 0.7907291450262122,
+      "inverse_energy": 0.0008786823666550985,
+      "grids": [
+        {
+          "grid_length": 16777216,
+          "total_complex_error": 2.6418622721912596e-06,
+          "regularization_bias": 5.1827123148662224e-08,
+          "finite_FIR_error": 2.6418622721912596e-06,
+          "passband_gain_error_dB": 2.1193806035137505e-05,
+          "passband_phase_error_rad": 3.267956883156468e-07,
+          "M_doubling_difference": null
+        },
+        {
+          "grid_length": 33554432,
+          "total_complex_error": 2.699766672504146e-06,
+          "regularization_bias": 5.1827123148662224e-08,
+          "finite_FIR_error": 2.699766672504146e-06,
+          "passband_gain_error_dB": 2.1193806021636955e-05,
+          "passband_phase_error_rad": 3.267956942133287e-07,
+          "M_doubling_difference": null
+        }
+      ],
+      "grid_refinement_maximum_change": 5.790440031288654e-08,
+      "off_grid_direct_DTFT": [
+        {
+          "frequency_hz": 20.137,
+          "finite_FIR_error": 1.0702933191715699e-07,
+          "regularization_bias": 3.9970414131285104e-13,
+          "total_complex_error": 1.0702919242767576e-07
+        },
+        {
+          "frequency_hz": 24.891,
+          "finite_FIR_error": 2.9469744915077353e-07,
+          "regularization_bias": 8.89351925437154e-11,
+          "total_complex_error": 2.9466424676965275e-07
+        },
+        {
+          "frequency_hz": 25.117,
+          "finite_FIR_error": 3.245767984221833e-07,
+          "regularization_bias": 9.394540700924381e-11,
+          "total_complex_error": 3.2463307075899333e-07
+        },
+        {
+          "frequency_hz": 997.123,
+          "finite_FIR_error": 1.1140243686517681e-11,
+          "regularization_bias": 2.8674216334678704e-09,
+          "total_complex_error": 2.8785595110647507e-09
+        },
+        {
+          "frequency_hz": 17999.731,
+          "finite_FIR_error": 4.131978698978291e-11,
+          "regularization_bias": 5.1761028241337215e-08,
+          "total_complex_error": 5.172665915307796e-08
+        },
+        {
+          "frequency_hz": 19997.113,
+          "finite_FIR_error": 3.4127907980971264e-12,
+          "regularization_bias": 1.1916916977142925e-11,
+          "total_complex_error": 9.842552386982326e-12
+        }
+      ],
+      "band_edge_direct_DTFT": [
+        {
+          "frequency_hz": 20.0,
+          "finite_FIR_error": 1.4346618105862933e-06,
+          "regularization_bias": 0.0,
+          "total_complex_error": 1.4346618105862933e-06
+        },
+        {
+          "frequency_hz": 25.0,
+          "finite_FIR_error": 1.4584264942476191e-06,
+          "regularization_bias": 9.210099349843404e-11,
+          "total_complex_error": 1.4583356775227527e-06
+        },
+        {
+          "frequency_hz": 18000.0,
+          "finite_FIR_error": 1.246954932381621e-10,
+          "regularization_bias": 5.1761894326318725e-08,
+          "total_complex_error": 5.188517089454084e-08
+        },
+        {
+          "frequency_hz": 20000.0,
+          "finite_FIR_error": 3.3385186037272507e-11,
+          "regularization_bias": 0.0,
+          "total_complex_error": 3.3385186037272507e-11
+        }
+      ]
+    },
+    {
+      "inverse_length": 4194304,
+      "processing_offset": 2097152,
+      "linear_kernel_length": 4914303,
+      "linear_convolution_FFT_length": 8388608,
+      "linear_vs_folded_kernel_L1_bound": 8.29702933228079e-08,
+      "kernel_at_known_offset": 0.790729145026166,
+      "inverse_energy": 0.0008786823666550915,
+      "grids": [
+        {
+          "grid_length": 16777216,
+          "total_complex_error": 4.1726372117751975e-07,
+          "regularization_bias": 5.1827123148662224e-08,
+          "finite_FIR_error": 4.1726372117751975e-07,
+          "passband_gain_error_dB": 2.306539438416818e-06,
+          "passband_phase_error_rad": 5.156922006766282e-08,
+          "M_doubling_difference": 2.627830421054336e-06
+        },
+        {
+          "grid_length": 33554432,
+          "total_complex_error": 4.2742238823857205e-07,
+          "regularization_bias": 5.1827123148662224e-08,
+          "finite_FIR_error": 4.2742238823857205e-07,
+          "passband_gain_error_dB": 2.306539449024423e-06,
+          "passband_phase_error_rad": 5.15692196261875e-08,
+          "M_doubling_difference": 2.6278304179407594e-06
+        }
+      ],
+      "grid_refinement_maximum_change": 1.0158667061052297e-08,
+      "off_grid_direct_DTFT": [
+        {
+          "frequency_hz": 20.137,
+          "finite_FIR_error": 3.9171238767952817e-08,
+          "regularization_bias": 3.9970414131285104e-13,
+          "total_complex_error": 3.91710139022266e-08
+        },
+        {
+          "frequency_hz": 24.891,
+          "finite_FIR_error": 1.5392667312017143e-09,
+          "regularization_bias": 8.89351925437154e-11,
+          "total_complex_error": 1.4901201382680505e-09
+        },
+        {
+          "frequency_hz": 25.117,
+          "finite_FIR_error": 3.314077660153963e-08,
+          "regularization_bias": 9.394540700924381e-11,
+          "total_complex_error": 3.3094885357183106e-08
+        },
+        {
+          "frequency_hz": 997.123,
+          "finite_FIR_error": 1.1274394996768704e-11,
+          "regularization_bias": 2.8674216334678704e-09,
+          "total_complex_error": 2.878694510959274e-09
+        },
+        {
+          "frequency_hz": 17999.731,
+          "finite_FIR_error": 3.9098346684736054e-11,
+          "regularization_bias": 5.1761028241337215e-08,
+          "total_complex_error": 5.172760828882244e-08
+        },
+        {
+          "frequency_hz": 19997.113,
+          "finite_FIR_error": 3.1618853961595868e-12,
+          "regularization_bias": 1.1916916977142925e-11,
+          "total_complex_error": 9.915211313796002e-12
+        }
+      ],
+      "band_edge_direct_DTFT": [
+        {
+          "frequency_hz": 20.0,
+          "finite_FIR_error": 2.411413647522725e-07,
+          "regularization_bias": 0.0,
+          "total_complex_error": 2.411413647522725e-07
+        },
+        {
+          "frequency_hz": 25.0,
+          "finite_FIR_error": 8.70341183561077e-08,
+          "regularization_bias": 9.210099349843404e-11,
+          "total_complex_error": 8.710836072200408e-08
+        },
+        {
+          "frequency_hz": 18000.0,
+          "finite_FIR_error": 1.246951932319805e-10,
+          "regularization_bias": 5.1761894326318725e-08,
+          "total_complex_error": 5.1885170561544277e-08
+        },
+        {
+          "frequency_hz": 20000.0,
+          "finite_FIR_error": 6.993163470097575e-12,
+          "regularization_bias": 0.0,
+          "total_complex_error": 6.993163470097575e-12
+        }
+      ]
+    }
+  ]
+}

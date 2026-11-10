@@ -6,6 +6,7 @@
 P1.2はR03の取得前に、当時取得済みの資料と独立導出で定義した（D022）。今回の[R03本文照合](research/p1-1-novak-notes.md)でも初期仕様との矛盾はなく、方式を維持する。
 式の採用と疑義の判断は [P1.2 数値仕様](sweep-inverse-spec.md)と[独立導出記録](research/p1-2-derivations.md)、算術・例示条件の確認は[数値確認記録](research/p1-2-numerical-checks.md)を参照する。
 具体的な取得 URL・ハッシュ・ページ・式・留保は[中核文献の読書記録](research/p1-1-literature-review.md)を参照。
+P1.3ではMathWorksの公式公開資料R13/R18/R19を確認し、アプリの既定設定例とAPIの既定値を分けて[比較記録](research/p1-3-matlab-reference.md)に整理した。PyRIRの既定値への採用はD015の判断対象であり、資料の確認だけで承認済みとはしない。
 
 ## 確認状態の定義
 
@@ -41,17 +42,21 @@ D011 の確定に伴い、個別デバイス間のクロック補償の文献探
 
 | ID | 資料 | 目的 | 今回の状態 |
 | --- | --- | --- | --- |
-| R13 | [MathWorks: Impulse Response Measurer 公開ヘルプ](https://www.mathworks.com/help/audio/ref/impulseresponsemeasurer-app.html) | 公開機能と設定項目の比較表。内部実装は参照しない | P0 時点は接続拒否、今回は再取得対象外・本文未確認 |
+| R13 | MathWorks: [Impulse Response Measurer 公開ヘルプ](https://www.mathworks.com/help/audio/ref/impulseresponsemeasurer-app.html)、[Measure and Manage Impulse Responses](https://www.mathworks.com/help/audio/ug/impulse-response-measurer-walkthrough.html) | 公開機能・設定項目とESSの既定設定例の比較。内部実装は参照しない | P1.3でR2026b表示の公式本文と例示画像を確認。確認節・ハッシュは[比較記録のMW-A/B](research/p1-3-matlab-reference.md)。アプリの実行試験は未実施 |
 | R14 | [Room EQ Wizard](https://www.roomeqwizard.com/) の公開ヘルプ | レベル、タイミング参照、測定手順等の実践的な注意点 | 未取得・調査候補 |
 | R15 | [pyfar](https://github.com/pyfar/pyfar)、[pyrato](https://github.com/pyfar/pyrato) | 科学音響 Python の用語・資料・独立比較候補 | pyrato README の案内とインストール節のみ確認。算法・妥当性の検証は未実施 |
 | R16 | [Novak: Synchronized Swept-Sine 著者解説](https://ant-novak.com/pages/sss/) | SSS の高調波位相同期、HHFR とモデル核の区別 | 指定節の説明・数式を確認。R03 の原論文とは別資料。掲載コードの移植・実行は未実施 |
 | R17 | 金田豊（2016）、[インパルス応答計測の基礎](https://www.kanedayyy.jp/asp/ASP/IRseminor2016.pdf)、日本音響学会第150回技術講習会 | ユーザー紹介の日本語資料。LTI、DFT、Log-SS、誤差・実務条件 | 取得済み・指定範囲を確認。[読書記録](research/p1-1-kaneda-notes.md)にスライド番号と適用条件を記載。全付録・全式の検証ではない |
+| R18 | MathWorks: [sweeptone 公開ヘルプ](https://www.mathworks.com/help/audio/ref/sweeptone.html) | 公開APIの時間・周波数・レベル設定と版による相違を比較 | P1.3でR2026bのDescription、既定例、引数、Version Historyを確認。[比較記録のMW-C](research/p1-3-matlab-reference.md)。GUIの数値既定値とは区別 |
+| R19 | MathWorks: [impzest 公開ヘルプ](https://www.mathworks.com/help/audio/ref/impzest.html) | 励振方式によるウォームアップ回数等のAPI上の区別を確認 | P1.3でR2026bのWarmupRuns、NumHarmonics、PaddingLength、SweepFrequencyRangeを確認。[比較記録のMW-D](research/p1-3-matlab-reference.md)。実装の移植・実行や出力比較は未実施 |
 
 製品マニュアルは査読論文や測定原理の代替にしない。他ソフトとの結果一致だけで正しさを保証しない。
+R13の公式ESS既定設定例では1 run・1 run当たり10秒・−6 dBFSを確認したが、開始／終了周波数・スイープ単体時間・終端無音の数値既定は今回のアプリ資料では未確認。44100 HzやASIOの表示は機器設定例として扱う。
+R18の公開APIは目標スイープ6秒・終端無音4秒等を既定とする一方、R2026bでは同期条件に合わせた時間調整が追加され、実スイープは約6.157秒になる。R13の10秒の内訳をこのAPIから推定しない。画像を作成したアプリの版も未確認であり、取得HTMLのR2026b表示と同一視しない。
 
 ## 確認済みのライブラリ公開資料
 
-いずれも 2026-11-10 に GitHub の開発ブランチ上の公開文書を取得。採用リリースの確定時に再確認する。
+S01–S08は2026-11-10にGitHubの開発ブランチ上の公開文書を取得。S09は同日のP1.3で0.5.3タグの公開説明を追加確認した。採用リリースの確定時に再確認する。
 
 | ID | 取得元 | 実際に確認した範囲・計画への反映 |
 | --- | --- | --- |
@@ -63,6 +68,7 @@ D011 の確定に伴い、個別デバイス間のクロック補償の文献探
 | S06 | [SciPy `fftconvolve` 公開 docstring](https://github.com/scipy/scipy/blob/2bc4099d1e83526edfab71b8af1c88b72af623d1/scipy/signal/_signaltools.py) | full の離散線形畳み込み、N+M−1 の長さ、same / valid の切り出しの意味を確認 |
 | S07 | [SciPy `correlate` / `correlation_lags` 公開 docstring](https://github.com/scipy/scipy/blob/2bc4099d1e83526edfab71b8af1c88b72af623d1/scipy/signal/_signaltools.py) | 引数順・ラグ符号・複素共役・mode・配列添字とラグの区別を確認。遅延推定法の最終選定ではない |
 | S08 | [PortAudio 公開 API 説明](https://github.com/PortAudio/portaudio/blob/1ca0eeedb678c3cca80f3306c474d69a7a4b5278/include/portaudio.h) | ADC/DAC 時刻、ストリーム時間、希望遅延と API 推定値、underflow / overflow、callback の制約を確認。実機の時刻精度は未検証 |
+| S09 | [sounddevice 0.5.3 installation](https://github.com/spatialaudio/python-sounddevice/blob/0.5.3/doc/installation.rst)、[公開API説明](https://github.com/spatialaudio/python-sounddevice/blob/0.5.3/sounddevice.py) | ASIO導入、列挙・設定照会・AsioSettings・WasapiSettingsのdocstringを確認。[対応表](audio-support-matrix.md)に取得ハッシュ・範囲・限界を記録。採用版の確定や実装全体の監査ではない |
 
 ライブラリの存在確認やドキュメント読解は、PyRIR で導入・検証済みという意味ではない。
 S05–S08 は P1.1 で追加確認した範囲。[読書記録](research/p1-1-source-notes.md)に固定コミット、原本ハッシュ、読んだ節と解釈の限界を残した。
@@ -91,6 +97,8 @@ P0 / P1.1 開始時は通信先が制限され、Farina PDF、Novak 著者サイ
 以前はHALの `hal-02504321` と出版社の公開先が403を返し、R03の本文照合を残していた。今回、ユーザー提供の著者稿で用語・位相条件・逆処理の前提を確認し、この残件を解消した。
 添付ファイルを使った確認であり、HAL／出版社への接続復旧は主張しない。環境設定の変更・Publishは行っていない。
 R05・規格等の後続資料も未読のまま明記し、数値実装・実機精度・規格準拠の確認とは区別する。
+
+P1.3では2026-11-10 UTCにR13の公式ヘルプと手順解説、R18/R19の公式APIヘルプをHTTP 200で取得した。P0時点のR13接続拒否は過去の経緯として残し、現在の確認状態は上記のとおり更新した。取得版・確認節・画像との照合・未確認値は[比較記録](research/p1-3-matlab-reference.md)に残す。原HTML・画像はリポジトリへ転載せず、環境設定の変更・Publishも行っていない。
 
 ## 今後の読書記録テンプレート
 
