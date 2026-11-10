@@ -1,0 +1,270 @@
+{
+  "scope": "formula checks only; settings illustrative; no product or hardware validation",
+  "versions": {
+    "python": "3.12.14",
+    "numpy": "2.3.5"
+  },
+  "arithmetic_tolerance": 9.094947017729282e-13,
+  "machine_epsilon": 2.220446049250313e-16,
+  "configuration": {
+    "fs_Hz": 4096.0,
+    "Nx": 512,
+    "A": 0.25,
+    "fade_samples": 32,
+    "duration_s": 0.125,
+    "f0_Hz": 100.0,
+    "f1_excluded_endpoint_Hz": 1200.0,
+    "B_edges_Hz": [
+      100.0,
+      160.0,
+      1000.0,
+      1200.0
+    ],
+    "alpha_example_only": 1e-08,
+    "excitation_energy": 14.762332250722267,
+    "lambda": 1.4762332250722268e-07,
+    "lambda_rule": "alpha * sum(x[n]**2)",
+    "known_FIR_taps": {
+      "31": 0.75,
+      "38": -0.28,
+      "73": 0.16
+    },
+    "Ny": 585
+  },
+  "DFT_convention": {
+    "forward_minus_sign_no_scale_error": 1.4178677272582726e-17,
+    "inverse_plus_sign_one_over_M_error": 2.7755575615628914e-17
+  },
+  "complete_linear_convolution_error": 1.942890293094024e-16,
+  "periodic_identities_and_negative_controls": {
+    "M": 2048,
+    "known_FIR_spectral_identity_error": 3.227861370170091e-14,
+    "explicit_periodic_shift_error": 4.017619709328628e-17,
+    "additive_noise_identity_error": 3.2239032052734576e-14,
+    "noise_seed": 1202,
+    "noise_sigma_example": 2e-05,
+    "scale_equivariance": {
+      "0.4": {
+        "lambda_ratio": 0.16,
+        "expected_c_squared": 0.16000000000000003,
+        "response_error": 9.616917641491616e-16
+      },
+      "-0.4": {
+        "lambda_ratio": 0.16,
+        "expected_c_squared": 0.16000000000000003,
+        "response_error": 9.616917641491616e-16
+      },
+      "2.0": {
+        "lambda_ratio": 4.0,
+        "expected_c_squared": 4.0,
+        "response_error": 0.0
+      }
+    },
+    "folded_linear_equals_periodic_error": 5.551115123125783e-17,
+    "initial_M_linear_crop_differs_by": 0.37464867782320255,
+    "truncated_capture_removed_samples": 90,
+    "truncated_capture_identity_error": 0.7838370123972354
+  },
+  "finite_FIR_inverse_diagnostics": [
+    {
+      "inverse_length": 1024,
+      "initial_placement_length_threshold": 1025,
+      "meets_initial_placement_heuristic": false,
+      "case_role": "below initial placement heuristic",
+      "processing_delay_samples": 512,
+      "max_imaginary_IFFT_residual": 1.6531705620428094e-15,
+      "linear_associativity_error": 5.551115123125783e-17,
+      "linear_FFT_padding_error": 5.551115123125783e-17,
+      "tail_fold_L1_actual": 0.3346564891925866,
+      "tail_fold_L1_expected": 0.3346564891925866,
+      "tail_fold_L2_actual": 0.01408620243682744,
+      "tail_fold_L2_expected": 0.01408620243682744,
+      "common_dense_grid_length": 65536,
+      "sampled_max_abs_K_minus_R": 0.046669499988733695,
+      "sampled_max_abs_R_minus_B": 2.2505540819839354e-08,
+      "sampled_max_abs_K_minus_B": 0.046669489205991926,
+      "sampled_passband_max_abs_gain_dB": 0.35145133854198984,
+      "sampled_passband_max_abs_phase_rad": 0.036656773268066496,
+      "sampled_previous_length_response_difference": null,
+      "raw_kappa_at_processing_delay": 0.4736328083333699,
+      "negative_gain_delay_13_reference_value": -0.35522460625002744,
+      "negative_gain_delay_identity_error": 2.7755575615628914e-17,
+      "off_bin_direct_DTFT": [
+        {
+          "Hz": 137.123,
+          "direct_convolution_DTFT_identity_error": 9.883479487474066e-16,
+          "abs_K_minus_R": 0.02375478625451794,
+          "regularization_bias_R_minus_B": -9.371582398998157e-10
+        },
+        {
+          "Hz": 379.337,
+          "direct_convolution_DTFT_identity_error": 6.202596289636584e-15,
+          "abs_K_minus_R": 0.007726267524285662,
+          "regularization_bias_R_minus_B": -4.272382780889927e-09
+        },
+        {
+          "Hz": 997.119,
+          "direct_convolution_DTFT_identity_error": 2.2382492681154142e-14,
+          "abs_K_minus_R": 0.03134263916026582,
+          "regularization_bias_R_minus_B": -1.027812646103854e-08
+        },
+        {
+          "Hz": 1090.173,
+          "direct_convolution_DTFT_identity_error": 6.101831827281757e-14,
+          "abs_K_minus_R": 0.04141052195471413,
+          "regularization_bias_R_minus_B": -1.9331249823117957e-08
+        }
+      ]
+    },
+    {
+      "inverse_length": 2048,
+      "initial_placement_length_threshold": 1025,
+      "meets_initial_placement_heuristic": true,
+      "case_role": "sampled convergence diagnostic",
+      "processing_delay_samples": 1024,
+      "max_imaginary_IFFT_residual": 2.614612372236881e-15,
+      "linear_associativity_error": 5.551115123125783e-17,
+      "linear_FFT_padding_error": 6.938893903907228e-17,
+      "tail_fold_L1_actual": 4.004941966646291e-05,
+      "tail_fold_L1_expected": 4.004941966646291e-05,
+      "tail_fold_L2_actual": 1.7017711040401622e-06,
+      "tail_fold_L2_expected": 1.7017711040401622e-06,
+      "common_dense_grid_length": 65536,
+      "sampled_max_abs_K_minus_R": 0.00010906279368000055,
+      "sampled_max_abs_R_minus_B": 2.2505540819839354e-08,
+      "sampled_max_abs_K_minus_B": 0.00010906427974943351,
+      "sampled_passband_max_abs_gain_dB": 0.0009430265084681125,
+      "sampled_passband_max_abs_phase_rad": 1.2245354294960224e-05,
+      "sampled_previous_length_response_difference": 0.04666949998878641,
+      "raw_kappa_at_processing_delay": 0.4736328083333683,
+      "negative_gain_delay_13_reference_value": -0.35522460625002616,
+      "negative_gain_delay_identity_error": 5.551115123125783e-17,
+      "off_bin_direct_DTFT": [
+        {
+          "Hz": 137.123,
+          "direct_convolution_DTFT_identity_error": 1.0177822359857331e-14,
+          "abs_K_minus_R": 4.237238998194428e-06,
+          "regularization_bias_R_minus_B": -9.371582398998157e-10
+        },
+        {
+          "Hz": 379.337,
+          "direct_convolution_DTFT_identity_error": 3.0730524095151777e-14,
+          "abs_K_minus_R": 1.0878705888049899e-06,
+          "regularization_bias_R_minus_B": -4.272382780889927e-09
+        },
+        {
+          "Hz": 997.119,
+          "direct_convolution_DTFT_identity_error": 8.35421432754717e-14,
+          "abs_K_minus_R": 1.3243779374028405e-05,
+          "regularization_bias_R_minus_B": -1.027812646103854e-08
+        },
+        {
+          "Hz": 1090.173,
+          "direct_convolution_DTFT_identity_error": 6.68309133437661e-14,
+          "abs_K_minus_R": 8.152205847134104e-07,
+          "regularization_bias_R_minus_B": -1.9331249823117957e-08
+        }
+      ]
+    },
+    {
+      "inverse_length": 4096,
+      "initial_placement_length_threshold": 1025,
+      "meets_initial_placement_heuristic": true,
+      "case_role": "sampled convergence diagnostic",
+      "processing_delay_samples": 2048,
+      "max_imaginary_IFFT_residual": 5.031437288407413e-15,
+      "linear_associativity_error": 5.551115123125783e-17,
+      "linear_FFT_padding_error": 8.326672684688674e-17,
+      "tail_fold_L1_actual": 1.7985050714640374e-06,
+      "tail_fold_L1_expected": 1.7985050714640374e-06,
+      "tail_fold_L2_actual": 7.178667586903082e-08,
+      "tail_fold_L2_expected": 7.178667586903083e-08,
+      "common_dense_grid_length": 65536,
+      "sampled_max_abs_K_minus_R": 2.6338248948384416e-05,
+      "sampled_max_abs_R_minus_B": 2.2505540819839354e-08,
+      "sampled_max_abs_K_minus_B": 2.6339751989480756e-05,
+      "sampled_passband_max_abs_gain_dB": 0.00022864019162253008,
+      "sampled_passband_max_abs_phase_rad": 6.019727358016455e-07,
+      "sampled_previous_length_response_difference": 0.00010014290281775594,
+      "raw_kappa_at_processing_delay": 0.47363280833336824,
+      "negative_gain_delay_13_reference_value": -0.3552246062500261,
+      "negative_gain_delay_identity_error": 5.551115123125783e-17,
+      "off_bin_direct_DTFT": [
+        {
+          "Hz": 137.123,
+          "direct_convolution_DTFT_identity_error": 3.807676538434838e-15,
+          "abs_K_minus_R": 8.866988041807958e-08,
+          "regularization_bias_R_minus_B": -9.371582398998157e-10
+        },
+        {
+          "Hz": 379.337,
+          "direct_convolution_DTFT_identity_error": 2.5526680742939735e-14,
+          "abs_K_minus_R": 4.673647452841731e-08,
+          "regularization_bias_R_minus_B": -4.272382780889927e-09
+        },
+        {
+          "Hz": 997.119,
+          "direct_convolution_DTFT_identity_error": 4.986433469587749e-15,
+          "abs_K_minus_R": 2.679231066126449e-07,
+          "regularization_bias_R_minus_B": -1.027812646103854e-08
+        },
+        {
+          "Hz": 1090.173,
+          "direct_convolution_DTFT_identity_error": 4.980352707068769e-14,
+          "abs_K_minus_R": 4.531295776764062e-08,
+          "regularization_bias_R_minus_B": -1.9331249823117957e-08
+        }
+      ]
+    },
+    {
+      "inverse_length": 8192,
+      "initial_placement_length_threshold": 1025,
+      "meets_initial_placement_heuristic": true,
+      "case_role": "sampled convergence diagnostic",
+      "processing_delay_samples": 4096,
+      "max_imaginary_IFFT_residual": 1.0591270133481731e-14,
+      "linear_associativity_error": 5.551115123125783e-17,
+      "linear_FFT_padding_error": 8.326672684688674e-17,
+      "tail_fold_L1_actual": 1.0381544684616634e-07,
+      "tail_fold_L1_expected": 1.0381544684616634e-07,
+      "tail_fold_L2_actual": 4.110035937872309e-09,
+      "tail_fold_L2_expected": 4.11003593787231e-09,
+      "common_dense_grid_length": 65536,
+      "sampled_max_abs_K_minus_R": 6.534371725368287e-06,
+      "sampled_max_abs_R_minus_B": 2.2505540819839354e-08,
+      "sampled_max_abs_K_minus_B": 6.535884854974341e-06,
+      "sampled_passband_max_abs_gain_dB": 5.6740068767336425e-05,
+      "sampled_passband_max_abs_phase_rad": 3.5450975240447626e-08,
+      "sampled_previous_length_response_difference": 2.40703239322641e-05,
+      "raw_kappa_at_processing_delay": 0.4736328083333682,
+      "negative_gain_delay_13_reference_value": -0.35522460625002616,
+      "negative_gain_delay_identity_error": 2.7755575615628914e-17,
+      "off_bin_direct_DTFT": [
+        {
+          "Hz": 137.123,
+          "direct_convolution_DTFT_identity_error": 7.090562575846724e-14,
+          "abs_K_minus_R": 9.853315513056646e-09,
+          "regularization_bias_R_minus_B": -9.371582398998157e-10
+        },
+        {
+          "Hz": 379.337,
+          "direct_convolution_DTFT_identity_error": 1.48340504153757e-13,
+          "abs_K_minus_R": 2.4420562186869185e-09,
+          "regularization_bias_R_minus_B": -4.272382780889927e-09
+        },
+        {
+          "Hz": 997.119,
+          "direct_convolution_DTFT_identity_error": 5.904017400965561e-14,
+          "abs_K_minus_R": 3.050049249576679e-08,
+          "regularization_bias_R_minus_B": -1.027812646103854e-08
+        },
+        {
+          "Hz": 1090.173,
+          "direct_convolution_DTFT_identity_error": 4.550359857127459e-13,
+          "abs_K_minus_R": 4.171792436059575e-09,
+          "regularization_bias_R_minus_B": -1.9331249823117957e-08
+        }
+      ]
+    }
+  ]
+}

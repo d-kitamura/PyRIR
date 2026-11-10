@@ -1,0 +1,49 @@
+{
+  "scope": "P1.2 derivation sanity checks; not product tests or measurement defaults",
+  "phase_and_fades": {
+    "sample_rate_hz": 48000.0,
+    "sample_count": 4800,
+    "duration_s": 0.1,
+    "start_frequency_hz": 100.0,
+    "end_frequency_hz": 10000.0,
+    "last_sample_instantaneous_hz": 9990.410496316477,
+    "boundary_instantaneous_hz": 10000.000000000004,
+    "phase_increment_relative_error": 3.2884805989397137e-13,
+    "valid_fade_cases": 5012,
+    "rejected_one_sample_fade_cases": 5,
+    "realized_peak": 0.12499999805553558,
+    "requested_peak_bound": 0.125
+  },
+  "muller_equations": {
+    "ratio_multiplier_hz_and_khz": 1.000959870836845,
+    "printed_difference_multiplier_hz": 1.0019185651864175,
+    "printed_difference_multiplier_khz": 1.0004777254822264,
+    "group_delay_boundaries": [
+      7.0,
+      119.0
+    ]
+  },
+  "periodic_folding": {
+    "ir_length": 5,
+    "period_samples": 4,
+    "folded_ir": [
+      1.0625,
+      0.5,
+      0.25,
+      0.125
+    ]
+  },
+  "kaneda_dc_and_group_delay": {
+    "dc_inverse_value": 1.0,
+    "maximum_reciprocal_identity_error": 5.551115123125783e-17,
+    "checked_group_delay_samples": [
+      0.0,
+      4.0,
+      8.0,
+      16.0
+    ],
+    "maximum_group_delay_error_samples": 1.7763568394002505e-15,
+    "maximum_complex_phase_modulus_error": 0.0,
+    "full_dft_synthesis_validated": false
+  }
+}
