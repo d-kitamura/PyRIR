@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P2.2の通常ESS励振生成を実装し、ローカルとwheel導入後の111テストが通過。GitHub CIの確認を進めている。**
+**P2.2の通常ESS励振生成を実装し、ローカルとLinux/Windows CIのソフトウェア検証を完了。各環境で全111テストが通過した。**
 
 - [励振生成API](excitation-generation.md): `generate_excitation(MeasurementConfig())`で前後無音・sin²フェードを含むfloat32配列を生成する。既定条件は720000標本（15秒）。
 - 位相は整数化後の長さと終端を含めない時刻でfloat64評価し、最後に一度float32へ変換する。実出力からfloat64参照を作り、自動正規化・DC補正を行わない。
@@ -57,7 +57,8 @@
 
 ## 実施した確認と未実施
 
-- **P2.2:** ローカルでRuff検査・整形、励振生成39件を含む全111テストが通過。sdistを経由したwheelビルド、wheelの再導入、`pip check`、isolated importでsite-packages内の製品を読むことを確認し、wheelに対して全111テストも通過した。独立期待値との許容差を試験失敗後に緩和する変更は行っていない。Linux/Windows CIは確認中で、完了後に記録する。
+- **P2.2:** ローカルでRuff検査・整形、励振生成39件を含む全111テストが通過。sdistを経由したwheelビルド、wheelの再導入、`pip check`、isolated importでsite-packages内の製品を読むことを確認し、wheelに対して全111テストも通過した。独立期待値との許容差を試験失敗後に緩和する変更は行っていない。確認後は開発用のeditable導入へ戻した。
+- [P2.2のGitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/42824934541)は実装コミット`dff4ccedcd176d89833288911d52469d442a4d43`に対し、Ubuntu 24.04 / Python 3.12.14とWindows Server 2025 / Python 3.12.10が成功。固定依存・lint・format・sdist/wheel・wheel導入・依存整合・テストの全ステップと、両OSのログで各111テスト通過を確認した。
 - 以下のP2.1の基盤確認は過去の結果として保持する。励振生成39件をこの過去のCIで検証したという意味ではない。
 - プロジェクト用venvへハッシュを検査して依存を導入し、`pip check`で矛盾がないことを確認した。
 - LinuxでRuff検査・整形、sdistを経由するwheelビルド、wheel導入後の72テストを確認した。開発用editable導入後も72テストを確認した。
@@ -77,7 +78,7 @@
 
 ## 次の一歩
 
-P2.2の検証完了後、次の別依頼で**P2.3（逆フィルタ・IR推定）**へ進む。
+P2.2は実装・ソフトウェア検証を完了。次の別依頼で**P2.3（逆フィルタ・IR推定）**へ進む。
 P1.2/P1.3の有限逆FIR・線形畳み込み、尺度・実効カーネル・独立評価・資源条件を実装する。録再・GUIは後続工程で扱う。
 
 ## 次の担当者へ
