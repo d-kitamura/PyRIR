@@ -1,6 +1,6 @@
 # 測定理論と検証計画
 
-状態: 提案。2026-11-10 時点ではアプリケーション未実装であり、PyRIR の測定・解析テストは未実行。
+状態: 段階的な検証計画。P2.1の設定・配列・パッケージのソフトウェア試験を追加した。PyRIRの測定・IR解析・実機テストは未実行。
 汎用 Python 環境の動作確認と、この計画の達成は区別する。
 文献の書誌情報・確認状況は [references.md](references.md) を参照する。
 P1.1 で確認した[主要論文](research/p1-1-literature-review.md)と[金田豊の日本語講習資料](research/p1-1-kaneda-notes.md)を根拠へ追加した。
@@ -8,6 +8,7 @@ P1.1 で確認した[主要論文](research/p1-1-literature-review.md)と[金田
 P1.2 の[数式確認](research/p1-2-numerical-checks.md)は実施済み。ただし、以下の製品に対する検証段階 V0 全体・V1–V5 を完了したという意味ではない。
 P1.3で[測定仕様](measurement-spec.md)、[数値受入基準](numerical-acceptance.md)、[対応表](audio-support-matrix.md)と[限定した数値確認](research/p1-3-numerical-notes.md)を追加した。D015-A/Bは両推奨案をユーザー承認済み。V1以降の製品試験は未実施。
 P1.4では[ループバック・時間原点・補正の仕様](latency-spec.md)と[独立基準解を使う数学プローブ](research/p1-4-delay-notes.md)を追加した。D016-Aは事前5回のみ・暫定補正、D016-Bは主ピーク指標をユーザー選択済み。下記のV1/V3を完了したという意味ではない。
+P2.1では[設定・配列規約](software-foundation.md)の単体試験、wheel/sdistのビルド・導入と依存検査を行う。Linux/Windows CIも同じソフトウェア範囲を確認する。実施結果は[現在地](status.md)へ記録し、V1のIR復元精度・V3の録再試験へ読み替えない。
 初期対象は ESS による 1 入力・1 出力の API と CLI、Windows 11 上でのスピーカーからマイクまでの室内測定系。
 機器の型番を実装条件にせず、同一インターフェース・同一ドライバ・共通クロックの範囲で ASIO 等の機器対応を検証する。
 別デバイス・非同期構成は対象外（D011）。相対応答と、利用者向けのループバック遅延測定を対象とする（D010、D019）。

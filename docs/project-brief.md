@@ -68,6 +68,7 @@ P1.3で[測定仕様](measurement-spec.md)と[数値受入基準](numerical-acce
 sounddevice を音響研究全体の唯一の標準とは位置付けない。必要性の薄い専門ライブラリは増やさない。
 pyfar / pyrato 等は関連実践の調査・比較候補で、初期必須依存ではない。
 採用時点の安定版、Python 対応、Windows wheel、ライセンスを確認し、依存バージョンを固定する。
+P2.1ではNumPy/SciPyと開発・ビルドツールを採用し、`pyproject.toml`とハッシュ付きlockへ固定した。比較・版・導入・更新は[依存管理](dependencies.md)、設定と配列の初期実装は[基盤実装](software-foundation.md)を参照する。表の録再・保存・描画・GUIは対応工程で選定する。
 ASIO は Windows の重要な候補だが、全環境の既定値・保証済み機能とはしない。WASAPI も含めて選択肢と制約を調べる。
 開発版の公開資料に加え、P1.3でsounddevice 0.5.3の公開説明を確認した。ASIO対応DLLは明示的な有効化が必要とされる。[対応表](audio-support-matrix.md)に根拠を記録し、実際に採用する版で再確認する。
 

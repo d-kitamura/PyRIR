@@ -2,7 +2,7 @@
 
 更新: 2026-11-10。状態: **仕様定義・限定した数値確認を完了。D015-A/Bの両推奨案をユーザー承認済み**。製品・実機検証は後続工程。
 P1.2の[スイープ・逆処理](sweep-inverse-spec.md)を前提に、初期の1入力1出力・通常ESS・相対LTI応答を対象とする。
-数値の検証基準は[数値受入仕様](numerical-acceptance.md)、機器構成は[対応表](audio-support-matrix.md)に分ける。製品コード・音声取得は未実装。
+数値の検証基準は[数値受入仕様](numerical-acceptance.md)、機器構成は[対応表](audio-support-matrix.md)に分ける。P2.1で[設定・配列基盤](software-foundation.md)を実装したが、励振生成・IR推定・音声取得は未実装。
 各設定の決め方・測定への影響・値の大小の注意は[設定パラメータガイド](parameter-guide.md)にまとめ、設定追加・変更時にも同じ変更で更新する（D023）。
 
 ## 1. MATLAB公開設定との関係

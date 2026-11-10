@@ -3,8 +3,10 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**P1.4 の電気的ループバック・遅延補正の技術定義を確定した段階**です。D016-A は事前5回の校正を暫定参照として使う手順、D016-B は補間した IR 主ピークを初期の遅延指標とする方針でユーザー回答を反映しました。既定条件では校正の録再は最低75秒で、配線切替等の時間は別にかかります。事後5回は初期の必須手順に含めません。
-P1.1 の文献確認範囲、P1.2 の定義、P1.3 の仕様定義・限定した数値確認は完了しています。D015-A（10秒スイープ＋前1秒＋後4秒）と D015-B（DC 自動補正なし・診断表示）も承認済みです。P1.4 の技術定義・限定的な数値確認を完了し、現在回答待ちの Decision はありません。P2 の製品実装は未開始です。測定アプリケーション、測定用依存関係、製品のテストはまだ実装していません。
+現在は**P2.1のパッケージ・設定検証・配列規約を実装した段階**です。CPython 3.12向けのNumPy/SciPy依存を固定し、ソフトウェアテストとLinux/Windows CIを用意しました。CIの実施状況は[現在地](docs/status.md)を参照してください。スイープ生成・IR推定・録再・CLI・GUIは後続工程です。
+P1.1–P1.4の仕様定義・限定した数値確認は完了しています。D015の測定既定値とDC方針、D016の事前5回・暫定補正・主ピーク遅延を維持します。現在、回答待ちのDecisionはありません。
+
+コードを読む際は[基盤実装ガイド](docs/software-foundation.md)、環境を作る際は[依存管理・導入手順](docs/dependencies.md)から始めてください。
 
 ## 開発文書
 
@@ -13,6 +15,8 @@ P1.1 の文献確認範囲、P1.2 の定義、P1.3 の仕様定義・限定し�
 | [ロードマップ](docs/roadmap.md) | 段階、小さな作業単位、成果物、完了条件 |
 | [Decisions](docs/decisions.md) | 回答済みの仕様、提案、今後の質問 |
 | [要求・設計方針](docs/project-brief.md) | 目的、実装の分離、ライブラリ候補、権利面の方針 |
+| [P2.1 基盤実装](docs/software-foundation.md) | コードの読む順序、設定の単位・検証、配列コピー、使用例と未実装範囲 |
+| [Python・依存管理](docs/dependencies.md) | 採用版、Linux/Windowsの導入、lock更新、CIと実機の区別 |
 | [検証計画](docs/validation-plan.md) | 理論、数値実験、Windows 実機での検証 |
 | [測定理論](docs/measurement-theory.md) | 測定モデル、有限帯域、用語、非線形性、遅延の意味 |
 | [P1.2 スイープ・逆処理仕様](docs/sweep-inverse-spec.md) | 標本化、実励振、有限逆 FIR、帯域、尺度、処理オフセット |
@@ -47,17 +51,18 @@ P1.1 の文献確認範囲、P1.2 の定義、P1.3 の仕様定義・限定し�
 測定の信頼性は、対象帯域、測定条件、校正状態、誤差評価、再現可能な生データによって示します。
 「研究用途」との表記だけで、任意の環境における正確さや規格準拠を保証するものではありません。
 
-## 現在のクラウド開発環境
+## 開発環境
+
+CPython 3.12を使い、リポジトリ内に開発環境を作ります。Linuxでの例:
 
 ```bash
-cd /workspace/PyRIR
-source /workspace/.venvs/pyrir/bin/activate
-export PIP_CACHE_DIR=/workspace/.cache/pip
+python3.12 -m venv .venv
+.venv/bin/python -m pip install --require-hashes --only-binary=:all: -r requirements-dev.lock
+.venv/bin/python -m pip install --no-deps --no-build-isolation -e .
+.venv/bin/python -m pytest
 ```
 
-Python 3.12.14、pytest 9.2.0、Ruff 0.17.4 を準備済みです。
-これはクラウド側の現状であり、Windows における依存バージョンの確定ではありません。
-セットアップ用の一時テスト3件は開発ツールの確認であり、PyRIR の測定精度検証ではありません。
+Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・配列・パッケージの確認で、音響測定の精度検証ではありません。
 
 MathWorks 製品の公開機能を要件検討の参考にしますが、内部実装や独自素材を流用せず、公開理論に基づいて独立実装します。
 当面は個人・研究室内利用です。リポジトリは非公開とのユーザー申告に基づき運用し、公開配布用ライセンスの選定は将来の方針変更時に検討します。
