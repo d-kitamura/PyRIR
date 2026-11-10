@@ -2,6 +2,7 @@
 
 実施: 2026-11-10、Linuxクラウド。P1の数学プローブを再実行した結果ではなく、インストールした`pyrir`の製品APIを使った確認である。
 CIのOS別結果は[現在地](../status.md)、使い方・読む順序は[逆設計ガイド](../inverse-estimation.md)を参照する。物理的な録再・音響測定の試験は含まない。
+実装コミット`1f42bd5`の[GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/42829902362)で、Ubuntu 24.04 / Python 3.12.14とWindows Server 2025 / Python 3.12.10の各256テストが通過した。下記の時間・RSSの測定値はローカルLinuxの別実行である。
 
 ## 1. 独立基準解による小さな試験
 
