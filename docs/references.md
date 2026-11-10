@@ -43,7 +43,7 @@ D011 の確定に伴い、個別デバイス間のクロック補償の文献探
 
 製品マニュアルは査読論文や測定原理の代替にしない。他ソフトとの結果一致だけで正しさを保証しない。
 
-## 今回確認したライブラリの公開資料
+## 確認済みのライブラリ公開資料
 
 いずれも 2026-11-10 に GitHub の開発ブランチ上の公開文書を取得。採用リリースの確定時に再確認する。
 
@@ -53,9 +53,14 @@ D011 の確定に伴い、個別デバイス間のクロック補償の文献探
 | S02 | [SoundFile README](https://github.com/bastibe/python-soundfile/blob/master/README.rst) | NumPy / CFFI / libsndfile、WAV 等の入出力、ライブラリの配布・ライセンスの区別。保存精度と native dependency を確認事項へ |
 | S03 | [PyInstaller README](https://github.com/pyinstaller/pyinstaller/blob/develop/README.rst) | クロスコンパイラではなく、Windows アプリは Windows で作成するという説明。Windows ビルド・クリーン環境試験を別工程へ |
 | S04 | [pyrato README](https://github.com/pyfar/pyrato/blob/main/README.md) | ドキュメント、ワークショップ、関連例の所在。今後の調査先として登録 |
+| S05 | [SciPy `chirp` 公開 docstring](https://github.com/scipy/scipy/blob/2bc4099d1e83526edfab71b8af1c88b72af623d1/scipy/signal/_waveforms.py) | logarithmic の瞬時周波数、位相との関係、cycles/radians、`phi` の度単位、既定の cosine / linear を確認。ESS 測定原理の論文の代替にはしない |
+| S06 | [SciPy `fftconvolve` 公開 docstring](https://github.com/scipy/scipy/blob/2bc4099d1e83526edfab71b8af1c88b72af623d1/scipy/signal/_signaltools.py) | full の離散線形畳み込み、N+M−1 の長さ、same / valid の切り出しの意味を確認 |
+| S07 | [SciPy `correlate` / `correlation_lags` 公開 docstring](https://github.com/scipy/scipy/blob/2bc4099d1e83526edfab71b8af1c88b72af623d1/scipy/signal/_signaltools.py) | 引数順・ラグ符号・複素共役・mode・配列添字とラグの区別を確認。遅延推定法の最終選定ではない |
+| S08 | [PortAudio 公開 API 説明](https://github.com/PortAudio/portaudio/blob/1ca0eeedb678c3cca80f3306c474d69a7a4b5278/include/portaudio.h) | ADC/DAC 時刻、ストリーム時間、希望遅延と API 推定値、underflow / overflow、callback の制約を確認。実機の時刻精度は未検証 |
 
 ライブラリの存在確認やドキュメント読解は、PyRIR で導入・検証済みという意味ではない。
-NumPy、SciPy、Matplotlib、PortAudio、Qt の採用版 API 文書・ライセンスも各導入工程で台帳へ追加する。
+S05–S08 は P1.1 で追加確認した範囲。[読書記録](research/p1-1-source-notes.md)に固定コミット、原本ハッシュ、読んだ節と解釈の限界を残した。
+今回読んだ開発ブランチの資料と、今後採用するリリース版は区別する。採用版の API・ライセンスは各導入工程で改めて確認する。
 
 ## 権利面で参照すべき一次資料
 
@@ -67,9 +72,18 @@ NumPy、SciPy、Matplotlib、PortAudio、Qt の採用版 API 文書・ライセ�
 
 ## 調査時の制約と次の手順
 
-現在のクラウド通信許可はパッケージ配布先等に限定され、`www.mathworks.com`、`www.angelofarina.it`、`www.japaneselawtranslation.go.jp` への接続はプロキシで 403 となった。
-GitHub の公開文書は取得できた。この制限のため、P0 では調査対象と確認状態を記録し、主要論文を読了したとはしていない。
-P1 の本文調査では、必要な公開資料のホスト（上記、DOI の参照先、AES/ISO 等）を特定して環境設定の通信許可を追加するか、適法に入手した資料を参照する。
+P0 では `www.mathworks.com`、`www.angelofarina.it`、`www.japaneselawtranslation.go.jp` への接続がプロキシで 403 となった。
+P1.1 開始時もパッケージ配布先等に限定された通信設定が適用中で、次の取得要求は 403 だった。
+
+- `https://www.angelofarina.it/Public/Papers/134-AES00.PDF` — Farina 本文。
+- `https://ant-novak.com/pages/sss/` — Novak 著者サイト候補。接続前に拒否されており、そのページの内容・リンクも未確認。
+- `https://doi.org/10.17743/jaes.2015.0071` — R03 の DOI 候補の照合。
+- `https://api.crossref.org/works/10.17743/jaes.2015.0071` — R03 の書誌照合。
+
+これら4ホストの許可を環境設定ドラフトへ追加・保存済み。既存の package_managers プリセットは保持した。
+保存後の runtime 確認ではカスタム許可ホストは空のままであり、実際の通信許可への反映は未確認。
+利用者が環境設定で変更を保存した後、設定状態と新しい接続で確認する。論文サイトへのリダイレクトで追加ホストが必要になれば、その具体的な取得先を調べる。
+P1.1 では取得可能な GitHub の API 文書を確認し、[理論初稿](measurement-theory.md)を作成したが、中核論文の本文照合は完了していない。
 未確認のホストを一括で許可したり、ネットワーク制限を迂回したりしない。
 
 ## 今後の読書記録テンプレート
