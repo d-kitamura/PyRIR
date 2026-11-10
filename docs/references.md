@@ -7,6 +7,7 @@ P1.2はR03の取得前に、当時取得済みの資料と独立導出で定義�
 式の採用と疑義の判断は [P1.2 数値仕様](sweep-inverse-spec.md)と[独立導出記録](research/p1-2-derivations.md)、算術・例示条件の確認は[数値確認記録](research/p1-2-numerical-checks.md)を参照する。
 具体的な取得 URL・ハッシュ・ページ・式・留保は[中核文献の読書記録](research/p1-1-literature-review.md)を参照。
 P1.3ではMathWorksの公式公開資料R13/R18/R19を確認し、アプリの既定設定例とAPIの既定値を分けて[比較記録](research/p1-3-matlab-reference.md)に整理した。PyRIRの独立した既定値はD015-A/Bでユーザーが承認した。資料の確認だけを承認と扱ったものではない。
+P2.4では採用済みSciPy 1.17.0の公開API説明S11/S12を確認し、窓・DFTの規約を[IRの時間・周波数解析](response-analysis.md)へ対応付けた。時間原点と処理前後の差の上界は離散有限和から独立に定義しており、未読の教科書・窓の論文を確認済みの根拠にはしない。
 
 ## 確認状態の定義
 
@@ -57,6 +58,7 @@ R18の公開APIは目標スイープ6秒・終端無音4秒等を既定とする
 ## 確認済みのライブラリ公開資料
 
 S01–S08は2026-11-10にGitHubの開発ブランチ上の公開文書を取得。S09は同日のP1.3で0.5.3タグの公開説明を追加確認し、S10はP1.4でWikiの指定範囲を確認した。採用リリースの確定時に再確認する。
+S11/S12は同日のP2.4で、リポジトリの`.venv`へ導入済みのSciPy 1.17.0の公開docstringと、下記の指定した公開ソース部分を確認した。リンクは対応版の参照先であり、今回Webページを新規取得したという意味ではない。
 
 | ID | 取得元 | 実際に確認した範囲・計画への反映 |
 | --- | --- | --- |
@@ -70,10 +72,13 @@ S01–S08は2026-11-10にGitHubの開発ブランチ上の公開文書を取得�
 | S08 | [PortAudio 公開 API 説明](https://github.com/PortAudio/portaudio/blob/1ca0eeedb678c3cca80f3306c474d69a7a4b5278/include/portaudio.h) | ADC/DAC 時刻、ストリーム時間、希望遅延と API 推定値、underflow / overflow、callback の制約を確認。実機の時刻精度は未検証 |
 | S09 | [sounddevice 0.5.3 installation](https://github.com/spatialaudio/python-sounddevice/blob/0.5.3/doc/installation.rst)、[公開API説明](https://github.com/spatialaudio/python-sounddevice/blob/0.5.3/sounddevice.py) | ASIO導入、列挙・設定照会・AsioSettings・WasapiSettingsのdocstringを確認。[対応表](audio-support-matrix.md)に取得ハッシュ・範囲・限界を記録。採用版の確定や実装全体の監査ではない |
 | S10 | [PortAudio公式Wiki: BufferingLatencyAndTimingImplementationGuidelines](https://github.com/PortAudio/portaudio/wiki/BufferingLatencyAndTimingImplementationGuidelines) | 文書状態、The User Model、User Model: Timingの指定範囲を確認。更新表示2020-09-30のDRAFTであり、現行ドライバの時刻精度を保証する資料ではない。[P1.4根拠記録L-E](research/p1-4-latency-sources.md)に取得日時・ハッシュ・解釈を保存 |
+| S11 | SciPy 1.17.0 [`signal.windows.tukey`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.signal.windows.tukey.html)、[公開ソース](https://github.com/scipy/scipy/blob/v1.17.0/scipy/signal/windows/_windows.py) | 導入版の同関数docstring全体と、`alpha`の分岐・半余弦区間・左右端を生成する式を確認。`alpha`はテーパー部分の割合、0は矩形、1はHann、`sym=True`は対称窓。PyRIRはIRへの対称窓として採用し、掲載例のピーク正規化・FFT振幅補正は採用しない。極小の正の`alpha`での演算上の問題と対処は[P2.4確認記録](research/p2-4-analysis-notes.md)に分けて記録 |
+| S12 | SciPy 1.17.0 [`fft.fft`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.fft.html)、[`fft.rfft`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.rfft.html)、[`fft.rfftfreq`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.rfftfreq.html)、[`fft.next_fast_len`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.next_fast_len.html) | 導入版の`rfft`・`rfftfreq`・`next_fast_len`のdocstring全体、および`fft`の`norm`引数・NotesのDFT定義と説明を確認。負符号の複素指数、既定の順変換は無正規化、実入力の非負周波数成分、偶奇長とNyquist、標本間隔とHz、全長以上の実FFT向け長さ選択を確認。`next_fast_len`の返値は将来の実装で変わり得る。PyRIRの尺度・ラグ・ゼロ埋めの規約は[API仕様](response-analysis.md)へ対応付け |
 
 ライブラリの存在確認やドキュメント読解は、PyRIR で導入・検証済みという意味ではない。
 S05–S08 は P1.1 で追加確認した範囲。[読書記録](research/p1-1-source-notes.md)に固定コミット、原本ハッシュ、読んだ節と解釈の限界を残した。
 今回読んだ開発ブランチの資料と、今後採用するリリース版は区別する。採用版の API・ライセンスは各導入工程で改めて確認する。
+S11に掲載されたHarris (1978), *On the use of Windows for Harmonic Analysis with the Discrete Fourier Transform*（DOI: `10.1109/PROC.1978.10837`）は参考文献欄で所在を確認しただけで、本文は未取得・未読。R11/R12の教科書も既存の未確認状態を維持する。ライブラリの窓やFFTの定義確認は、任意のIR切出し・窓設定が音響測定精度を満たすという立証ではない。
 
 ## 権利面で参照すべき一次資料
 

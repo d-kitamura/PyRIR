@@ -3,7 +3,7 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**P2.3の有限逆FIR設計・オフラインIR推定までを実装した段階**です。実際のfloat32励振から数値基準を満たした逆フィルタを作り、録音配列へ全長の線形畳み込みを適用できます。CPython 3.12向けのNumPy/SciPy依存を固定し、ソフトウェアテストとLinux/Windows CIを用意しました。検証状況は[現在地](docs/status.md)を参照してください。表示・遅延推定・保存・録再・CLI・GUIは後続工程です。
+現在は**P2.4の時間・周波数解析、IRの窓処理と切出しまでを実装した段階**です。実際のfloat32励振から有限逆FIRを作り、録音配列の全長IRを推定し、時間原点を保った派生解析と静的な診断図を作れます。CPython 3.12向けの依存を固定し、ソフトウェアテストとLinux/Windows CIを用意しました。検証状況は[現在地](docs/status.md)を参照してください。遅延推定・保存・録再・CLI・GUIは後続工程です。
 P1.1–P1.4の仕様定義・限定した数値確認は完了しています。D015の測定既定値とDC方針、D016の事前5回・暫定補正・主ピーク遅延を維持します。現在、回答待ちのDecisionはありません。
 
 コードを読む際は[基盤実装ガイド](docs/software-foundation.md)、環境を作る際は[依存管理・導入手順](docs/dependencies.md)から始めてください。
@@ -19,6 +19,8 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 | [P2.2 励振生成](docs/excitation-generation.md) | 実行例、位相・フェード・量子化、独立した期待値による検証と限界 |
 | [P2.3 逆設計・IR推定](docs/inverse-estimation.md) | 小さな合成系の使用例、受入基準、原録音・全長保持、資源と失敗条件 |
 | [P2.3 製品の数値確認](docs/research/p2-3-inverse-notes.md) | 独立試験、測定条件の行列、誤差・資源不足・実機との区別 |
+| [P2.4 時間・周波数解析](docs/response-analysis.md) | 整数ラグの切出し・対称窓、尺度と位相、任意のMatplotlib描画、使用例 |
+| [P2.4 窓・有限長・雑音の確認](docs/research/p2-4-analysis-notes.md) | 再現可能な合成例、窓による偏りと雑音の区別、比較図と限界 |
 | [Python・依存管理](docs/dependencies.md) | 採用版、Linux/Windowsの導入、lock更新、CIと実機の区別 |
 | [検証計画](docs/validation-plan.md) | 理論、数値実験、Windows 実機での検証 |
 | [測定理論](docs/measurement-theory.md) | 測定モデル、有限帯域、用語、非線形性、遅延の意味 |
@@ -65,7 +67,9 @@ python3.12 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・配列・パッケージ・励振生成・オフライン逆設計とIR推定の確認で、実機による音響測定の精度検証ではありません。
+開発lockは描画用のMatplotlibも含みます。数値コアだけを使う場合は`requirements.lock`、描画も使う場合は`requirements-plot.lock`で依存を固定できます。描画関数はFigureを返し、保存・表示は呼出し側で指定します。詳しい[解析例](docs/response-analysis.md)を用意しています。
+
+Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・配列・励振生成・逆設計・IR推定・派生解析と描画のソフトウェア確認で、実機による音響測定の精度検証ではありません。
 
 MathWorks 製品の公開機能を要件検討の参考にしますが、内部実装や独自素材を流用せず、公開理論に基づいて独立実装します。
 当面は個人・研究室内利用です。リポジトリは非公開とのユーザー申告に基づき運用し、公開配布用ライセンスの選定は将来の方針変更時に検討します。

@@ -1,7 +1,7 @@
 # P2.1 — パッケージ・設定・配列の実装規約
 
 更新: 2026-11-10。P2.1で、インストール可能な`pyrir`パッケージ、設定の検査、数値コアへ渡す配列の境界を実装した。
-P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計・IR推定](inverse-estimation.md)を追加した。遅延推定・音声取得・GUIは後続工程。設定を作成したりパッケージをimportしたりしても録再は始まらない。
+P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計・IR推定](inverse-estimation.md)、P2.4で[切出し・窓・時間/周波数解析と静的な図](response-analysis.md)を追加した。遅延推定・音声取得・GUIは後続工程。設定を作成したりパッケージをimportしたりしても録再は始まらない。
 導入・依存固定・対応するPythonの条件は[依存関係と開発環境](dependencies.md)、測定上の選び方は[設定ガイド](parameter-guide.md)を参照する。
 
 ## 1. コードを読む順序
@@ -14,6 +14,8 @@ P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計�
 | [src/pyrir/arrays.py](../src/pyrir/arrays.py) | 1次元・型・有限値の検査と、原配列から独立したコピー |
 | [tests/test_config.py](../tests/test_config.py) | 既定値、半標本丸め、帯域・フェード、異常値、変更時の再検査 |
 | [tests/test_arrays.py](../tests/test_arrays.py) | 配列の値・形状・所有関係、実出力からの参照、異常入力 |
+| [src/pyrir/windowing.py](../src/pyrir/windowing.py) / [src/pyrir/analysis.py](../src/pyrir/analysis.py) | 未加工IRを保持する切出し・対称窓と、時間原点・尺度を保つ周波数応答 |
+| [tests/test_analysis_config.py](../tests/test_analysis_config.py) | P2.4の整数ラグ・窓・FFT・位相閾値の設定境界 |
 
 `src/`配下のコードをパッケージとしてインストールして使用する。研究用の`docs/research/`スクリプトを製品APIへそのまま取り込まない。
 英語の識別子に単位を含め、日本語のdocstringとコメントで前提・式・判断理由を説明する。D013/D014の選定経緯は[Decisions](decisions.md)に記録する。
@@ -24,18 +26,23 @@ P2.2で[励振生成](excitation-generation.md)、P2.3で[逆フィルタ設計�
 設定は標準ライブラリの`dataclass`を使う。公開クラスはキーワード引数で構築し、構築後の属性を書き換えない`frozen=True`の設定とする。
 変更時は`dataclasses.replace`等で別の設定を作り、全条件を再検査する。過去の測定に使った設定を後から変更する操作とは分ける。
 
-| クラス | 実装した内容 | まだ行わない処理 |
+| クラス | 実装した内容 | この設定クラスでは行わない処理 |
 | --- | --- | --- |
 | `MeasurementConfig` | Hz・秒・peak dBFSの要求値、帯域の順序、振幅上限、標本数とフェード条件 | スイープの生成、デバイスが受け付けるレートの照会 |
 | `SampleCounts` | 有音・前後無音・前後フェードの整数長と合計標本数 | 配列確保、取得、保存スキーマの作成 |
 | `InverseConfig` | `regularization_alpha`と`memory_budget_bytes` | 実波形からのλ、M/G/Dの決定、作業メモリ見積もり、逆設計の合格判定 |
 | `DelayConfig` | 未補正の配列ラグによる探索下限・上限[s] | IR内の探索範囲・近傍の検査、主ピークの推定、補正 |
 | `CalibrationConfig` | 事前ループバック回数。既定5回、正整数 | 反復実行、中央値等の集計、校正の適合状態の判定 |
+| `IRWindowConfig` | `start_lag_samples` / `stop_lag_samples`の整数・半開区間、`taper_alpha`の有限な0〜1。既定は全長・矩形 | 原IRの長さに対する範囲検査・窓適用・時間座標の作成は`prepare_impulse_response`で行う |
+| `SpectrumConfig` | `fft_length`の任意指定と正整数、`phase_min_magnitude`の有限な非負値。既定は自動FFT長・閾値0 | 保持列より短いFFTの拒否・応答計算・位相と帯域のマスク作成は`frequency_response`で行う |
 
 各利用者設定と実装属性の対応は[設定ガイド§1.1](parameter-guide.md#11-p21で実装した設定との対応)に示す。
 `MeasurementConfig`の実数設定は、`numbers.Real`に当てはまる数値を受け取り、Pythonの`float`へ揃える。真偽値・文字列・複素数を暗黙に数値化しない。
 整数設定は`numbers.Integral`を受け取り、真偽値や`5.0`を回数・byte数へ自動変換しない。
 型の不適合は`TypeError`、非有限値・範囲・項目間の条件違反は`ValueError`とし、設定を黙って修正しない。
+
+P2.4の切出し端点は秒数の丸めではなく、既知Dを除いた符号付き整数ラグで指定する。省略した端点は元IRの端とし、指定した両端は`start<stop`を要求する。型のboolや実数値`5.0`を標本添字へ変換しない。
+窓・周波数解析の配列は独立した読取専用のfloat64/complex128/boolで、元IRと設定への参照も保持する。応答の厳密な零に対する−∞ dB、未定義位相のNaNは、有限入力の検査とは別の明示した表示規約である。
 
 周波数の条件は`0 < start < passband_start < passband_stop < stop < sample_rate_hz/2`。
 レベルは有限かつ0 dBFS以下で、公称振幅上限は`amplitude = 10**(output_level_dbfs/20)`とする。
@@ -117,7 +124,8 @@ P2.1のテストは設定と配列境界の検証であり、P1で定義したIR
 
 - P2.2（実装済み）: [励振生成](excitation-generation.md)で、設定からESS・フェード・実出力波形を生成し、実波形の条件を検査する。
 - P2.3（実装済み）: [有限逆FIRとIR推定](inverse-estimation.md)で、完全な線形畳み込み、実効カーネル、数値基準と資源見積もりを実装した。
-- P2.4/P2.5: 周波数解析・時間表示、主ピーク推定・校正参照による補正を実装する。
+- P2.4（実装済み）: [切出し・窓と応答解析](response-analysis.md)で、派生IR、時間原点を保つ複素周波数応答、任意のMatplotlib依存による静的な図を実装した。
+- P2.5: 主ピーク推定・校正参照による補正を実装する。
 - P3/P4: 保存スキーマと再解析、デバイスの選択・録再・時刻・取得異常・実機校正を実装する。
 - P7: このガイドと設定の規約をGUIヘルプへつなぐ。
 

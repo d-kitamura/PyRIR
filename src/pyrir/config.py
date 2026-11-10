@@ -167,7 +167,8 @@ class InverseConfig:
 
     αからλを計算するには実励振が必要。M・G・Dの決定や資源見積もりは
     この設定クラスで実装せず、inverseモジュールが数値基準とともに扱う。
-    予算はκとIRの線形畳み込みでも、それぞれの実配列長に対して確認する。
+    予算はκとIRの線形畳み込み、派生IR・周波数解析でも、実配列長と
+    各操作の作業見積もりに対して確認する。プロセス全体のRSS上限ではない。
     """
 
     regularization_alpha: float = 1e-8
@@ -215,3 +216,62 @@ class CalibrationConfig:
     def __post_init__(self) -> None:
         count = _integer("repetitions", self.repetitions, minimum=1)
         object.__setattr__(self, "repetitions", count)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class IRWindowConfig:
+    """未補正IRの整数ラグによる派生解析。既定は全長・矩形窓。
+
+    範囲は[start_lag_samples, stop_lag_samples)で、Noneは原IRの端。
+    単位はsampleで、逆処理の既知Dを除いた座標を使う。秒の暗黙丸めや
+    ピークへの整列は行わない。窓は対称Tukey、taper_alphaは両端を合わせた
+    テーパー区間の割合（0は矩形、1はHann）。実配列との範囲検査は適用時。
+    """
+
+    start_lag_samples: int | None = None
+    stop_lag_samples: int | None = None
+    taper_alpha: float = 0.0
+
+    def __post_init__(self) -> None:
+        for name in ("start_lag_samples", "stop_lag_samples"):
+            value = getattr(self, name)
+            if value is not None:
+                lag = _integer(name, value, minimum=-sys.maxsize)
+                if lag > sys.maxsize:
+                    raise ValueError(f"{name} exceeds the platform sample-index limit")
+                object.__setattr__(self, name, lag)
+        if (
+            self.start_lag_samples is not None
+            and self.stop_lag_samples is not None
+            and self.start_lag_samples >= self.stop_lag_samples
+        ):
+            raise ValueError("start_lag_samples must be less than stop_lag_samples")
+        alpha = _finite_real("taper_alpha", self.taper_alpha)
+        if not 0 <= alpha <= 1:
+            raise ValueError("taper_alpha must lie within [0, 1]")
+        object.__setattr__(self, "taper_alpha", alpha)
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class SpectrumConfig:
+    """派生IRの周波数表示用設定。有限列の尺度と時間原点を維持する。
+
+    fft_length=Noneは全IR長以上のnext_fast_lenを選ぶ。ゼロ埋めは周波数
+    格子を細かくするだけで、失われた時間情報や物理的分解能を追加しない。
+    phase_min_magnitudeは単位ゲイン1を基準とする非負の線形振幅閾値。
+    既定0は厳密な零のみ位相未定義とし、SNRに基づく自動判定はしない。
+    """
+
+    fft_length: int | None = None
+    phase_min_magnitude: float = 0.0
+
+    def __post_init__(self) -> None:
+        if self.fft_length is not None:
+            length = _integer("fft_length", self.fft_length, minimum=1)
+            if length > sys.maxsize:
+                raise ValueError("fft_length exceeds the platform sample-index limit")
+            object.__setattr__(self, "fft_length", length)
+        minimum = _finite_real("phase_min_magnitude", self.phase_min_magnitude)
+        if minimum < 0:
+            raise ValueError("phase_min_magnitude must be nonnegative")
+        object.__setattr__(self, "phase_min_magnitude", minimum)

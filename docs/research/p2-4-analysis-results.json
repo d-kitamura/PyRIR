@@ -1,0 +1,174 @@
+{
+  "scope": "Small synthetic product-API diagnostic; no physical measurement or broad SNR claim",
+  "metadata": {
+    "python": "3.12.14",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "pyrir": "0.1.0.dev0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8"
+  },
+  "measurement_config": {
+    "sample_rate_hz": 1024.0,
+    "start_frequency_hz": 32.0,
+    "stop_frequency_hz": 450.0,
+    "passband_start_hz": 64.0,
+    "passband_stop_hz": 400.0,
+    "sweep_duration_s": 0.25,
+    "pre_silence_s": 0.0,
+    "post_silence_s": 0.0,
+    "output_level_dbfs": -20.0,
+    "fade_in_s": 0.001953125,
+    "fade_out_s": 0.001953125
+  },
+  "inverse_config": {
+    "regularization_alpha": 1e-08,
+    "memory_budget_bytes": 4294967296
+  },
+  "design": {
+    "fft_length": 4096,
+    "offset_samples": 2048,
+    "accepted_sampled_design": true,
+    "excitation_samples": 256,
+    "recording_samples": 393,
+    "full_ir_samples": 4488
+  },
+  "known_system_taps": {
+    "0": 0.8,
+    "13": -0.2,
+    "137": 0.03
+  },
+  "noise": {
+    "generator": "NumPy default_rng / PCG64",
+    "seed": 20261110,
+    "std_fs": 0.001
+  },
+  "frequency_grid": {
+    "fft_length": 8192,
+    "spacing_hz": 0.125,
+    "passband_fft_samples": 2689,
+    "magnitude_unit": "dB re unit gain 1; not dBFS or SPL"
+  },
+  "window_cases": {
+    "full": {
+      "window_config": {
+        "start_lag_samples": null,
+        "stop_lag_samples": null,
+        "taper_alpha": 0.0
+      },
+      "retained_samples": 4488,
+      "first_lag_samples": -2048,
+      "stop_lag_samples": 2440,
+      "clean_processing_modification_l1": 0.0,
+      "clean_processing_modification_l2": 0.0,
+      "clean_processing_change_max_on_fft_grid": 0.0,
+      "clean_processing_bias_passband_rms": 0.0,
+      "propagated_noise_ir_l2": 0.016134832148042313,
+      "propagated_noise_passband_rms": 0.018862763744026814,
+      "total_error_to_full_clean_passband_rms": 0.018862763744026814
+    },
+    "crop": {
+      "window_config": {
+        "start_lag_samples": -32,
+        "stop_lag_samples": 80,
+        "taper_alpha": 0.0
+      },
+      "retained_samples": 112,
+      "first_lag_samples": -32,
+      "stop_lag_samples": 80,
+      "clean_processing_modification_l1": 0.09023823965516965,
+      "clean_processing_modification_l2": 0.02564010982286928,
+      "clean_processing_change_max_on_fft_grid": 0.03944571251715485,
+      "clean_processing_bias_passband_rms": 0.030092281069479674,
+      "propagated_noise_ir_l2": 0.00803459214548605,
+      "propagated_noise_passband_rms": 0.009418657609894316,
+      "total_error_to_full_clean_passband_rms": 0.031554550489138085
+    },
+    "tukey": {
+      "window_config": {
+        "start_lag_samples": -32,
+        "stop_lag_samples": 80,
+        "taper_alpha": 0.5
+      },
+      "retained_samples": 112,
+      "first_lag_samples": -32,
+      "stop_lag_samples": 80,
+      "clean_processing_modification_l1": 0.16350844120282856,
+      "clean_processing_modification_l2": 0.030884164020665555,
+      "clean_processing_change_max_on_fft_grid": 0.08186383643011123,
+      "clean_processing_bias_passband_rms": 0.0310457655707601,
+      "propagated_noise_ir_l2": 0.007175368141041064,
+      "propagated_noise_passband_rms": 0.008464575849443831,
+      "total_error_to_full_clean_passband_rms": 0.032112773476833924
+    }
+  },
+  "recording_tail_omission": {
+    "omitted_recording_samples": 64,
+    "omitted_recording_duration_s": 0.0625,
+    "missing_recording_l2": 0.016937713517190863,
+    "ir_change_l1_bound": 0.08662785098563099,
+    "response_change_max_on_fft_grid": 0.035946658213073954,
+    "response_change_passband_rms": 0.021244137235988548
+  },
+  "injected_exact_tap_fixture": {
+    "scope": "Artificial sample replacement, not the finite-band estimated response",
+    "omitted_late_tap_lag_samples": 137,
+    "omitted_late_tap_gain": 0.03,
+    "modification_l1": 0.03,
+    "response_change_magnitude_min": 0.0299999999999998,
+    "response_change_magnitude_max": 0.030000000000000138
+  },
+  "checks": {
+    "noise_linear_convolution_normalized_max_error": {
+      "observed": 1.2579455706263065e-16,
+      "limit": 1e-10,
+      "passed": true
+    },
+    "full_sampled_change_bound": {
+      "observed": 0.0,
+      "limit": 5e-13,
+      "passed": true
+    },
+    "full_direct_dtft_normalized_max_error": {
+      "observed": 1.477426117300469e-16,
+      "limit": 1e-10,
+      "passed": true
+    },
+    "crop_sampled_change_bound": {
+      "observed": 0.03944571251715485,
+      "limit": 0.09023823965566966,
+      "passed": true
+    },
+    "crop_direct_dtft_normalized_max_error": {
+      "observed": 3.398120919188713e-16,
+      "limit": 1e-10,
+      "passed": true
+    },
+    "tukey_sampled_change_bound": {
+      "observed": 0.08186383643011123,
+      "limit": 0.16350844120332855,
+      "passed": true
+    },
+    "tukey_direct_dtft_normalized_max_error": {
+      "observed": 3.326871450372801e-16,
+      "limit": 1e-10,
+      "passed": true
+    },
+    "missing_recording_convolution_normalized_max_error": {
+      "observed": 2.705135242328169e-16,
+      "limit": 1e-10,
+      "passed": true
+    },
+    "injected_late_tap_analytic_response_max_error": {
+      "observed": 2.2286003307722498e-15,
+      "limit": 1e-12,
+      "passed": true
+    },
+    "injected_late_tap_l1_bound_error": {
+      "observed": 0.0,
+      "limit": 1e-15,
+      "passed": true
+    }
+  },
+  "figure": "p2-4-analysis-example.png"
+}

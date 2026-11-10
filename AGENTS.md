@@ -58,4 +58,5 @@ P2.1以降はリポジトリの`.venv`を使用する。導入・lock更新は`d
 通常は`.venv/bin/python -m pytest`、`-m ruff check src tests`、`-m ruff format --check src tests`で確認する。CIはwheelをビルド・導入して同じテストを実行する。CIのWindows Server成功をWindows 11実機の録再・遅延成功としない。
 `docs/research/p1_2_*_checks.py`、`p1_3_*.py`、`p1_4_delay_checks.py`はP1の数式確認用で、製品実装とは別。無関係な変更で大規模プローブを再実行せず、変更に対応する試験を選ぶ。P1当時の実行環境・結果は各確認記録に保持する。
 P2.3の有限逆FIR設計・全長IR推定まで実装し、D025と`docs/inverse-estimation.md`へAPI・尺度・基準・資源制約を記録した。数値基準は固定し、M/2M・8M/16M・直接DTFTをすべて確認する。絶対正則化偏りの超過と格子細分化差の超過を混同しない。予定Nyを明示し、適用時の実Nyでも予算を確認する。96 kHzと30秒の既定変更例は4 GiBで設計未完了と記録しており、勝手な精度緩和・予算増額で成功扱いしない。
-基盤はD013/D014、励振はD024、D015-A/B・D016-A/Bは回答反映済み。結果は`docs/status.md`と`docs/research/p2-3-inverse-notes.md`を参照する。次のP2.4の周波数表示・窓・切出しを別依頼なしに先行実装しない。
+P2.4は`docs/response-analysis.md`とD026を参照する。整数ラグの切出し・対称Tukey窓は既定で全長・矩形。派生列は原IRを保持し、元の時間原点で周波数応答を評価する。窓で変わった応答へ元の逆設計の合格を引き継がない。dBは基準1、零は−∞、位相未定義はNaN。表示だけのdB下限を解析値へ適用しない。Matplotlibは任意のplot依存で、数値コアからimportしない。描画時のクラウドキャッシュは`MPLCONFIGDIR=/workspace/.cache/matplotlib`、`XDG_CACHE_HOME=/workspace/.cache`等を使う。
+基盤はD013/D014、励振はD024、D015-A/B・D016-A/Bは回答反映済み。結果は`docs/status.md`と関連する確認記録を参照する。次のP2.5の遅延推定・補正を別依頼なしに先行実装しない。
