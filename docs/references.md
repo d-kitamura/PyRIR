@@ -6,7 +6,7 @@
 P1.2はR03の取得前に、当時取得済みの資料と独立導出で定義した（D022）。今回の[R03本文照合](research/p1-1-novak-notes.md)でも初期仕様との矛盾はなく、方式を維持する。
 式の採用と疑義の判断は [P1.2 数値仕様](sweep-inverse-spec.md)と[独立導出記録](research/p1-2-derivations.md)、算術・例示条件の確認は[数値確認記録](research/p1-2-numerical-checks.md)を参照する。
 具体的な取得 URL・ハッシュ・ページ・式・留保は[中核文献の読書記録](research/p1-1-literature-review.md)を参照。
-P1.3ではMathWorksの公式公開資料R13/R18/R19を確認し、アプリの既定設定例とAPIの既定値を分けて[比較記録](research/p1-3-matlab-reference.md)に整理した。PyRIRの既定値への採用はD015の判断対象であり、資料の確認だけで承認済みとはしない。
+P1.3ではMathWorksの公式公開資料R13/R18/R19を確認し、アプリの既定設定例とAPIの既定値を分けて[比較記録](research/p1-3-matlab-reference.md)に整理した。PyRIRの独立した既定値はD015-A/Bでユーザーが承認した。資料の確認だけを承認と扱ったものではない。
 
 ## 確認状態の定義
 

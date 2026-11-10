@@ -6,7 +6,7 @@
 P1.1 で確認した[主要論文](research/p1-1-literature-review.md)と[金田豊の日本語講習資料](research/p1-1-kaneda-notes.md)を根拠へ追加した。
 ユーザー提供の[R03著者稿](research/p1-1-novak-notes.md)も照合し、P1.1の文献確認を完了した。SSSの位相条件・解析逆特性の近似と、初期のLTI仕様を区別する。
 P1.2 の[数式確認](research/p1-2-numerical-checks.md)は実施済み。ただし、以下の製品に対する検証段階 V0 全体・V1–V5 を完了したという意味ではない。
-P1.3で[測定仕様案](measurement-spec.md)、[数値受入基準](numerical-acceptance.md)、[対応表](audio-support-matrix.md)と[限定した数値確認](research/p1-3-numerical-notes.md)を追加した。D015-A/Bは回答待ち。V1以降の製品試験は未実施。
+P1.3で[測定仕様](measurement-spec.md)、[数値受入基準](numerical-acceptance.md)、[対応表](audio-support-matrix.md)と[限定した数値確認](research/p1-3-numerical-notes.md)を追加した。D015-A/Bは両推奨案をユーザー承認済み。V1以降の製品試験は未実施。
 初期対象は ESS による 1 入力・1 出力の API と CLI、Windows 11 上でのスピーカーからマイクまでの室内測定系。
 機器の型番を実装条件にせず、同一インターフェース・同一ドライバ・共通クロックの範囲で ASIO 等の機器対応を検証する。
 別デバイス・非同期構成は対象外（D011）。相対応答と、利用者向けのループバック遅延測定を対象とする（D010、D019）。
