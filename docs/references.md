@@ -1,9 +1,9 @@
 # 文献・資料台帳
 
 更新: 2026-11-10（日本時間）。調査範囲は継続的に広げる。資料の数だけでなく、採用した式・前提・検証への対応を残す。
-**R01/R02/R04 の本文の指定範囲と R16 の著者解説を確認済み。R03 の原論文は未取得で、P1.1 全体の完了判定は保留。**
+**R01/R02/R03/R04の本文指定範囲と補助資料を確認し、P1.1の文献照合を完了。R03はユーザー提供の著者稿を使用した。**
 
-P1.2 の初期仕様は取得済み資料と独立導出で定義した（D022）。R03 の未確認の式は使用していない。
+P1.2はR03の取得前に、当時取得済みの資料と独立導出で定義した（D022）。今回の[R03本文照合](research/p1-1-novak-notes.md)でも初期仕様との矛盾はなく、方式を維持する。
 式の採用と疑義の判断は [P1.2 数値仕様](sweep-inverse-spec.md)と[独立導出記録](research/p1-2-derivations.md)、算術・例示条件の確認は[数値確認記録](research/p1-2-numerical-checks.md)を参照する。
 具体的な取得 URL・ハッシュ・ページ・式・留保は[中核文献の読書記録](research/p1-1-literature-review.md)を参照。
 
@@ -15,13 +15,13 @@ P1.2 の初期仕様は取得済み資料と独立導出で定義した（D022�
 
 ## 中核論文・規格の調査候補
 
-初期候補に対する照合状況を更新する。R01/R02/R04 の取得版と R03 の書誌を確認し、未確認資料は候補のまま区別する。
+初期候補に対する照合状況を更新する。R01/R02/R03/R04の参照版を確認し、後続工程の未確認資料は候補のまま区別する。
 
 | ID | 文献候補 | 調べる内容 | 優先工程・状態 |
 | --- | --- | --- | --- |
 | R01 | A. Farina (2000), *Simultaneous measurement of impulse response and distortion with a swept-sine technique*, AES 108th Convention, paper 5093. [著者公開 PDF](https://www.angelofarina.it/Public/Papers/134-AES00.PDF) | ESS、逆フィルタ、高調波応答と線形応答の分離の前提 | P1、表紙・§2/§4–7 の指定範囲確認。審査前の会議 preprint |
 | R02 | S. Müller & P. Massarani (2001), *Transfer-Function Measurement with Sweeps*, JAES 49(6), 443–471. [AES](https://aes.org/publications/elibrary/elibrary-page/?id=10189) | スイープ測定の信号設計、S/N、ノイズ・非線形性、実務条件 | P1、§1/§2/§4/§5 の指定範囲確認。一部式の疑義は D021 |
-| R03 | A. Novak, P. Lotton & L. Simon (2015), *Synchronized Swept-Sine: Theory, Application, and Implementation*, JAES 63(10), 786–798. [DOI](https://doi.org/10.17743/jaes.2015.0071) | 通常の ESS と SSS の相違、位相条件、高調波分離 | 書誌確認済み。HAL／出版社403で原論文未取得。用語は別資料 R16 で確認 |
+| R03 | A. Novak, P. Lotton & L. Simon (2015), *Synchronized Swept-Sine: Theory, Application, and Implementation*, JAES 63(10), 786–798. [DOI](https://doi.org/10.17743/jaes.2015.0071) | 通常の ESS と SSS の相違、位相条件、高調波分離 | ユーザー提供のHAL著者稿で§1–8、付録A.1/A.2の説明・式を確認。[詳細](research/p1-1-novak-notes.md)。出版社確定版とは区別 |
 | R04 | G.-B. Stan, J.-J. Embrechts & D. Archambeau (2002), *Comparison of Different Impulse Response Measurement Techniques*, JAES 50(4), 249–262. [ORBi](https://orbi.uliege.be/handle/2268/34825) | ESS・MLS 等の選択、測定条件による誤差 | P1、著者稿 pp.1–19 本文、指定図表を確認。条件付き比較として扱う |
 | R05 | D. D. Rife & J. Vanderkooy (1989), *Transfer-Function Measurement with Maximum-Length Sequences*, JAES 37(6), 419–444. [AES](https://aes2.org/) | MLS の周期、線形性、非線形歪み、ESS との比較 | 他方式拡張、候補・本文未確認 |
 | R06 | ISO 18233:2006, *Acoustics — Application of new measurement methods in building and room acoustics*. [ISO](https://www.iso.org/) | 室内測定法の条件、妥当性、測定手順 | P1/P6、版・本文未確認 |
@@ -81,16 +81,15 @@ S05–S08 は P1.1 で追加確認した範囲。[読書記録](research/p1-1-so
 P0 / P1.1 開始時は通信先が制限され、Farina PDF、Novak 著者サイト、DOI、Crossref 等の取得が403だった。
 必要な4ホストの許可を環境設定ドラフトに保存して反映を待っていた。この経緯は[要求履歴](history/2026-11-10.md)に保持する。
 
-環境公開後の今回の再開時は unrestricted / enforced を確認し、新しい接続で以下を取得できた。設定の変更・再適用・Publish は行っていない。
+環境公開後の再開時は unrestricted / enforced を確認し、新しい接続で以下を取得できた。設定の変更・再適用・Publish は行っていない。
 
 - R01: 著者公開 PDF。
 - R02: 旧東京電機大学金田研究室の公開資料サイトの PDF。AES は書誌・購入案内、他の旧著者／機関リンクは503/404等で、これらから本文を読んだとはしない。
 - R04: Liège 大学 ORBi の公開著者稿。誌面版のコピー請求は行わず、公開著者稿を参照。
-- R03: Crossref・著者業績一覧による書誌のみ。R16: 著者公開解説の本文。
+- R03: 当初はCrossref・著者業績一覧による書誌のみ。その後、ユーザー添付で著者稿本文を入手・照合した。R16は別資料の著者公開解説。
 
-残件は R03 の原論文。HAL の `hal-02504321` と出版社の公開先が403を返し、取得できる別の公開 PDF は確認できなかった。
-現在のクラウド通信制限と同じ原因とは断定できず、環境の再 Publish を依頼する状態ではない。
-適法に入手できた本文の用語・位相条件を照合して P1.1 を完了する。R16 を読んだことを R03 の読了に置き換えない。
+以前はHALの `hal-02504321` と出版社の公開先が403を返し、R03の本文照合を残していた。今回、ユーザー提供の著者稿で用語・位相条件・逆処理の前提を確認し、この残件を解消した。
+添付ファイルを使った確認であり、HAL／出版社への接続復旧は主張しない。環境設定の変更・Publishは行っていない。
 R05・規格等の後続資料も未読のまま明記し、数値実装・実機精度・規格準拠の確認とは区別する。
 
 ## 今後の読書記録テンプレート
