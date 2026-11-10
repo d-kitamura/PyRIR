@@ -1,0 +1,74 @@
+{
+  "format": "pyrir-bundle",
+  "schema_version": "1.0.0",
+  "bundle_id": "03e1be9a-1641-42f6-9ba8-ba6976b8bc21",
+  "created_at": "2026-11-10T22:29:10Z",
+  "producer": {
+    "pyrir": "0.1.0.dev0",
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "platform": "Linux x86_64",
+    "implementation_revision": null,
+    "dependency_lock_sha256": null
+  },
+  "records": [
+    {
+      "id": "r_recording",
+      "kind": "recording",
+      "provenance": {
+        "origin": "synthetic",
+        "processed_at": "2026-11-10T22:29:10Z",
+        "software": {
+          "pyrir": "0.1.0.dev0",
+          "python": "3.12.14",
+          "numpy": "2.3.5",
+          "scipy": "1.17.0",
+          "platform": "Linux x86_64",
+          "implementation_revision": null,
+          "dependency_lock_sha256": null
+        },
+        "source_bundle_id": null,
+        "source_record_id": null
+      },
+      "samples_array_id": "a_recording",
+      "acquired_samples_array_id": null,
+      "excitation_id": null,
+      "sample_rate_hz": 48000.5,
+      "acquisition": {
+        "status": "unknown",
+        "completion": "unknown",
+        "expected_samples": null,
+        "captured_at": null,
+        "source_dtype": "<f8",
+        "encoding": null,
+        "context": null,
+        "reasons": [
+          "P3.1の形式説明用の合成8標本。実取得・励振・IR解析は実施していない。"
+        ],
+        "flags": {}
+      },
+      "quality": []
+    }
+  ],
+  "arrays": [
+    {
+      "id": "a_recording",
+      "path": "arrays/a_recording.npy",
+      "dtype": "<f8",
+      "shape": [
+        8
+      ],
+      "role": "recording",
+      "nbytes": 64,
+      "file_size": 192,
+      "sha256": "cc181cb88ca46af1c40a79431effe77f71359f3d25d6c04e877c0e371b381fcd"
+    }
+  ],
+  "roots": [
+    "r_recording"
+  ],
+  "artifacts": [],
+  "notes": "形式のレビュー用。非整数fsはNPY正本で保持し、WAVへ無断で丸めない。",
+  "extensions": {}
+}

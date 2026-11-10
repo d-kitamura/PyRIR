@@ -59,7 +59,7 @@ P1.3で[測定仕様](measurement-spec.md)と[数値受入基準](numerical-acce
 | --- | --- | --- |
 | 数値配列・FFT・信号処理 | NumPy、SciPy | 科学技術 Python の標準的な基盤。数式と API の規約を照合する |
 | 録再 | sounddevice / PortAudio | NumPy 配列との接続、クロスプラットフォーム。Windows の host API と配布物を検証して確定 |
-| 音声保存 | soundfile / libsndfile | WAV 等の入出力。浮動小数点・PCM の変換と native library の配布条件を確認 |
+| 保存正本・音声書出し | 標準JSON＋NumPy NPY、WAVは既存SciPyを第一候補 | P3.1/D028で全数値型・精度・履歴を保持する形式を選定。WAV製品往復はP3.2。soundfile/libsndfileは追加要件が生じた場合の候補として残す |
 | 診断図 | Matplotlib | 研究用途の静的な図と保存。数値コアから分離 |
 | テスト・静的チェック | pytest、Ruff | 数値、設定、保存、失敗経路の検証。実機試験は別管理 |
 | GUI | PySide6 等、未決定 | ライセンス、アクセシビリティ、配布容量を後段で比較 |
@@ -68,7 +68,7 @@ P1.3で[測定仕様](measurement-spec.md)と[数値受入基準](numerical-acce
 sounddevice を音響研究全体の唯一の標準とは位置付けない。必要性の薄い専門ライブラリは増やさない。
 pyfar / pyrato 等は関連実践の調査・比較候補で、初期必須依存ではない。
 採用時点の安定版、Python 対応、Windows wheel、ライセンスを確認し、依存バージョンを固定する。
-P2.1ではNumPy/SciPyと開発・ビルドツールを採用し、`pyproject.toml`とハッシュ付きlockへ固定した。P2.4ではMatplotlibを任意の静的描画依存に採用した。比較・版・導入・更新は[依存管理](dependencies.md)、設定と配列の初期実装は[基盤実装](software-foundation.md)、派生解析と図は[時間・周波数解析](response-analysis.md)を参照する。表の録再・保存・GUIは対応工程で選定する。
+P2.1ではNumPy/SciPyと開発・ビルドツールを採用し、`pyproject.toml`とハッシュ付きlockへ固定した。P2.4ではMatplotlibを任意の静的描画依存に採用した。比較・版・導入・更新は[依存管理](dependencies.md)、設定と配列の初期実装は[基盤実装](software-foundation.md)、派生解析と図は[時間・周波数解析](response-analysis.md)を参照する。P3.1では[保存仕様](storage-spec.md)を定義し、依存追加は不要と判断した。保存実装はP3.2、録再・GUIの選定は対応工程へ残す。
 ASIO は Windows の重要な候補だが、全環境の既定値・保証済み機能とはしない。WASAPI も含めて選択肢と制約を調べる。
 開発版の公開資料に加え、P1.3でsounddevice 0.5.3の公開説明を確認した。ASIO対応DLLは明示的な有効化が必要とされる。[対応表](audio-support-matrix.md)に根拠を記録し、実際に採用する版で再確認する。
 
