@@ -163,10 +163,11 @@ class MeasurementConfig:
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class InverseConfig:
-    """逆設計の設定。αは無次元、作業メモリ予算はbyte（1 GiB=2**30 byte）。
+    """逆設計・適用の設定。αは無次元、作業メモリ予算はbyte（1 GiB=2**30 byte）。
 
     αからλを計算するには実励振が必要。M・G・Dの決定や資源見積もりは
-    この設定クラスで実装せず、P2.3の逆設計が数値基準とともに扱う。
+    この設定クラスで実装せず、inverseモジュールが数値基準とともに扱う。
+    予算はκとIRの線形畳み込みでも、それぞれの実配列長に対して確認する。
     """
 
     regularization_alpha: float = 1e-8
