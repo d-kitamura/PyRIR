@@ -19,6 +19,7 @@ P1.1の文献確認範囲は完了し、P1.2のスイープ・逆処理は定義
 | [独立導出と文献疑義の判断](docs/research/p1-2-derivations.md) | D021 の判断理由・採用式・適用限界 |
 | [P1.2 数式確認](docs/research/p1-2-numerical-checks.md) | 再現用スクリプト、結果、製品試験との区別 |
 | [P1.3 測定仕様](docs/measurement-spec.md) | 承認済みの既定条件、相対尺度、録音余白、警告、DCの扱い |
+| [設定パラメータガイド](docs/parameter-guide.md) | 決め方の目安、測定への影響、大小の注意、関連設定。将来のヘルプ原稿と継続更新ルール |
 | [P1.3 数値評価基準](docs/numerical-acceptance.md) | 実効カーネルの誤差、収束、資源上限、未達時の扱い |
 | [音声 I/O 対応表](docs/audio-support-matrix.md) | 共通クロックの条件、host API の候補、未検証の構成 |
 | [P1.3 数値確認記録](docs/research/p1-3-numerical-notes.md) | 有限逆 FIR と DC の限定的な確認、結果と限界 |
