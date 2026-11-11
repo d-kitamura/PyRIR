@@ -94,3 +94,18 @@ Volt 4を使うDAW・通話アプリ等を終了する。機器を開く操作�
 成功時は全体と`duplex_probe.status`が`passed`、`reported_sample_rate_hz`が`48000.0`、`active`と`stream_started`が`false`となる。`clock_status`は`declared`へ変わるが、`physical_clock_verified`と`streaming_verified`は`false`のまま。API報告の入力／出力latencyは電気的ループバックの実測値ではない。
 
 `volt4-duplex-01.json`を共有する。失敗した場合も、生成されていればJSON、なければエラー表示を共有する。既存出力がある場合は新しい名前を使う。接続・機器設定の変更などで一覧が不一致になった場合は、§5の一覧取得からやり直してIDを確認する。録再を開始する取得層のP4.2は、別の開発依頼で進める。
+
+## 8. `audio catalog changed`で止まった場合
+
+このエラーは保存した一覧と現在の一覧が異なることを意味し、その試行では個別形式照会・全二重openへ進む前に停止する。比較には全デバイスの既定レート・API報告遅延・既定デバイス等も含まれるため、IDの変更や機器の抜差しだけが原因ではない。結果JSONの削除はこの照合に影響しない。
+
+1. 通話を終え、Discordはタスクトレイのアイコンからも終了する。Voltを使用する他の音声アプリも終了する。
+2. 同じPowerShell・フォルダーで、現在の一覧を新しい名前で保存する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output volt4-devices-02.json
+```
+
+3. `volt4-devices-02.json`を共有し、前回との差分・現在のASIOとデバイスIDを確認する。それまでは旧一覧でopenを繰り返さない。
+
+IDを再確認した後、`--inventory`を新しい一覧へ変更し、結果の出力先も`volt4-duplex-02.json`等の新しい名前にして再試行する。診断ファイルは失敗時も削除せず残す。初回openで報告レート等が変わった可能性や他アプリの影響は、新旧一覧と結果から切り分ける。Discordを使用していたことだけで原因や測定の成否を断定しない。
