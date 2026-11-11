@@ -295,7 +295,7 @@ class AudioTransport:
     output_asio_selector: int | None
     dtype: str = "float32"
     blocksize: int = 0
-    requested_latency: str = "high"
+    requested_latency: str | float = "high"
     wasapi_auto_convert: bool = False
     wasapi_explicit_sample_format: bool = False
     clip_off: bool = True

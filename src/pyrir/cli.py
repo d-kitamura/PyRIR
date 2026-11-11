@@ -1,4 +1,4 @@
-"""保存正本の確認と、明示的なオフライン再解析のCLI。
+"""保存正本の確認・再解析と、明示的な音声機器操作のCLI。
 
 解析条件の検査・計算はAPIへ委ねる。未指定の設定は保存された値を引き継ぎ、
 現在のConfigの既定値によって過去の解析条件を置換しない。
@@ -16,8 +16,11 @@ from pyrir.storage import load_bundle
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="pyrir",
-        description="PyRIR: 保存したJSON＋NPY正本の確認とオフライン再解析。",
-        epilog="音声デバイスの操作は行いません。設定の根拠はdocs/parameter-guide.mdを参照。",
+        description="PyRIR: 正本の確認・再解析、音声機器の照会と有限長録再。",
+        epilog=(
+            "audio acquireは保存した励振を再生して録音します。"
+            "設定の根拠はdocs/parameter-guide.mdを参照。"
+        ),
     )
     commands = parser.add_subparsers(dest="command", required=True)
     from pyrir._audio_cli import install_parser

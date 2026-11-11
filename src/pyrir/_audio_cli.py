@@ -1,4 +1,4 @@
-"""音声機器の照会CLI。ヘルプの表示だけではPortAudioを初期化しない。"""
+"""音声機器の照会・有限長録再CLI。ヘルプだけではPortAudioを初期化しない。"""
 
 import argparse
 import json
@@ -9,8 +9,8 @@ _MAX_INVENTORY_BYTES = 4 * 2**20
 
 
 def install_parser(commands: argparse._SubParsersAction) -> None:
-    """既存のオフラインCLIに、音声取得を開始しない照会コマンドを加える。"""
-    audio = commands.add_parser("audio", help="音声デバイスの列挙・設定照会（録再は開始しない）")
+    """照会と、明示したacquireだけが録再を開始するコマンドを加える。"""
+    audio = commands.add_parser("audio", help="音声機器の照会と、保存励振による有限長録再")
     actions = audio.add_subparsers(dest="audio_command", required=True)
     devices = actions.add_parser(
         "devices", help="host API・デバイス・チャンネル数を列挙してJSONへ記録"
@@ -29,43 +29,7 @@ def install_parser(commands: argparse._SubParsersAction) -> None:
             "成功でも実録再・共通クロック・物理的遅延の確認済みとはなりません。"
         ),
     )
-    check.add_argument(
-        "--inventory",
-        required=True,
-        help="audio devices --outputで保存したUTF-8 JSON一覧。古いIDの誤選択を照合",
-    )
-    for name, description in (
-        ("host-api", "一覧にあるhost APIの0始まりID。別APIへ自動変更しない"),
-        ("input-device", "一覧にある入力デバイスの0始まりID"),
-        ("output-device", "一覧にある出力デバイスの0始まりID。同じ機器の入出力を選ぶ"),
-        ("input-channel", "選択入力チャンネル（1始まり）。実機端子との対応は別途確認"),
-        ("output-channel", "選択出力チャンネル（1始まり）。実機端子との対応は別途確認"),
-    ):
-        check.add_argument(f"--{name}", type=int, required=True, help=description)
-    check.add_argument(
-        "--sample-rate",
-        type=float,
-        default=48_000.0,
-        help="要求レートHz（有限の正値、既定48000）。別レートへ自動変更しない",
-    )
-    check.add_argument(
-        "--wasapi-mode",
-        choices=("shared", "exclusive"),
-        help="WASAPIなら共有／排他を明示。他host APIでは指定しない。自動レート変換はoff",
-    )
-    for direction in ("input", "output"):
-        check.add_argument(
-            f"--{direction}-stream-channels",
-            type=int,
-            help=(
-                "実際に開くチャンネル数。非ASIOは省略時に選択ch番号まで、"
-                "明示値は選択ch以上・デバイス上限以下。ASIOは1のみ"
-            ),
-        )
-    check.add_argument(
-        "--clock-evidence",
-        help="同一インターフェース・同一ドライバ・共通クロックである根拠の利用者申告",
-    )
+    add_selection_arguments(check)
     check.add_argument(
         "--probe-duplex",
         action="store_true",
@@ -80,6 +44,54 @@ def install_parser(commands: argparse._SubParsersAction) -> None:
         command.add_argument(
             "--output", help="診断JSONを新しいUTF-8ファイルへ保存。既存ファイルは上書きしない"
         )
+
+    from pyrir._acquisition_cli import install_parser as install_acquisition_parser
+
+    install_acquisition_parser(actions)
+
+
+def add_selection_arguments(
+    parser: argparse.ArgumentParser, *, clock_required: bool = False
+) -> None:
+    """照会と録再でID・ch・host modeの意味を共通に保つ。"""
+    parser.add_argument(
+        "--inventory",
+        required=True,
+        help="audio devices --outputで保存したUTF-8 JSON一覧。古いIDの誤選択を照合",
+    )
+    for name, description in (
+        ("host-api", "一覧にあるhost APIの0始まりID。別APIへ自動変更しない"),
+        ("input-device", "一覧にある入力デバイスの0始まりID"),
+        ("output-device", "一覧にある出力デバイスの0始まりID。同じ機器の入出力を選ぶ"),
+        ("input-channel", "選択入力チャンネル（1始まり）。実機端子との対応は別途確認"),
+        ("output-channel", "選択出力チャンネル（1始まり）。実機端子との対応は別途確認"),
+    ):
+        parser.add_argument(f"--{name}", type=int, required=True, help=description)
+    parser.add_argument(
+        "--sample-rate",
+        type=float,
+        default=48_000.0,
+        help="要求レートHz（有限の正値、既定48000）。別レートへ自動変更しない",
+    )
+    parser.add_argument(
+        "--wasapi-mode",
+        choices=("shared", "exclusive"),
+        help="WASAPIなら共有／排他を明示。他host APIでは指定しない。自動レート変換はoff",
+    )
+    for direction in ("input", "output"):
+        parser.add_argument(
+            f"--{direction}-stream-channels",
+            type=int,
+            help=(
+                "実際に開くチャンネル数。非ASIOは省略時に選択ch番号まで、"
+                "明示値は選択ch以上・デバイス上限以下。ASIOは1のみ"
+            ),
+        )
+    parser.add_argument(
+        "--clock-evidence",
+        required=clock_required,
+        help="同一インターフェース・同一ドライバ・共通クロックである根拠の利用者申告",
+    )
 
 
 def _print_json(value: object, *, error: bool = False) -> None:
@@ -120,6 +132,11 @@ def _load_inventory(path):
 
 def dispatch(arguments: argparse.Namespace) -> int:
     """CLIの選択だけをAPIへ渡す。照会結果と、実機の検証状態を混同しない。"""
+    if arguments.audio_command == "acquire":
+        from pyrir._acquisition_cli import dispatch as dispatch_acquisition
+
+        return dispatch_acquisition(arguments)
+
     from pyrir.audio_devices import (
         AudioBackendError,
         AudioSelection,

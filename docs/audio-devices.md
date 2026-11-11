@@ -146,3 +146,6 @@ P4.1の全二重open確認はアプリ形式float32、`blocksize=0`、`latency="
 
 録再の開始・停止・キャンセル、取得標本・時刻・欠損・クリップの記録はP4.2以降、実機の電気的ループバックはP4.3以降で確認する。今回のJSONは機器照会の診断であり、測定正本のJSON＋NPY bundleや校正結果を生成しない。
 詳細なAPIの根拠・版・利用条件は[公開資料の確認](research/p4-1-audio-sources.md)、各設定の目安・影響は[パラメータガイド](parameter-guide.md)のP01・P12–P14・P37–P42を参照する。
+
+
+P4.2で[有限長録再API／CLI](acquisition.md)を実装した。`devices`／`check`は引き続き録再を開始しない。`audio acquire`だけが指定した保存済み励振を再生・録音し、部分結果・状態も正本へ保存する。
