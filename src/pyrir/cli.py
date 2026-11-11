@@ -20,6 +20,9 @@ def _parser() -> argparse.ArgumentParser:
         epilog="音声デバイスの操作は行いません。設定の根拠はdocs/parameter-guide.mdを参照。",
     )
     commands = parser.add_subparsers(dest="command", required=True)
+    from pyrir._audio_cli import install_parser
+
+    install_parser(commands)
     inspect = commands.add_parser("inspect", help="正本を検査し、結果IDと種類をJSONで表示")
     inspect.add_argument("input", help="保存済み正本フォルダー")
     analyze = commands.add_parser(
@@ -154,6 +157,10 @@ def _inspect(bundle) -> None:
 def main(argv: Sequence[str] | None = None) -> int:
     """コマンド終了コードを返す。KeyboardInterruptや内部実装エラーを成功へ変換しない。"""
     arguments = _parser().parse_args(argv)
+    if arguments.command == "audio":
+        from pyrir._audio_cli import dispatch
+
+        return dispatch(arguments)
     try:
         bundle = load_bundle(
             arguments.input, memory_budget_bytes=arguments.load_memory_budget_bytes

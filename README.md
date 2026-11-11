@@ -3,9 +3,10 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**P3.3のオフライン再解析API／CLIを実装した段階**です。[再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
+現在は**P4.1の音声デバイス・設定照会API／CLIを実装した段階**です。[Windows 11での確認手順](docs/audio-devices.md)から、機器・host APIの一覧、個別形式、任意の未開始duplex openを確認できます。実際の録再はP4.2以降です。
+[再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
 [保存API](docs/storage.md)はJSON＋NPY正本の値と共有参照を復元し、交換用float32 WAVも既定で保存します。IRごとに全長または計算上のオフセットを除いた1種類を選べ、WAVだけの失敗は正本保存と分けて警告します。
-数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。録再はP4、GUIは後続工程です。
+数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。録再の開始・取得はP4.2以降、GUIは後続工程です。
 P1.1–P1.4の仕様定義・限定した数値確認は完了しています。D015の測定既定値とDC方針、D016の事前5回・暫定補正・主ピーク遅延を維持します。[D029–D031](docs/decisions.md)には、WAVだけの失敗を警告として正本保存を完了する方針、全長NPYを維持してIRごとのWAVを1種類選ぶ保存形式（全長既定／計算遅延除去／計算遅延＋事前ループバック遅延除去）と、ループバック遅延が未計測ならその除去形式を選択不可にして理由を表示するヘルプ方針を記録しています。I/O校正を波形へ反映する数値方式は別の小工程で具体化します。
 
 コードを読む際は[基盤実装ガイド](docs/software-foundation.md)、環境を作る際は[依存管理・導入手順](docs/dependencies.md)から始めてください。
@@ -14,6 +15,8 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 
 | 文書 | 内容 |
 | --- | --- |
+| [P4.1 音声デバイス・設定照会](docs/audio-devices.md) | Windows 11の導入・CLI、IDとchの選択、形式照会・未開始open、診断の限界 |
+| [P4.1 採用版の公開API確認](docs/research/p4-1-audio-sources.md) | sounddevice／PortAudioの版・ASIO・WASAPI・配布物・取得できる情報 |
 | [ロードマップ](docs/roadmap.md) | 段階、小さな作業単位、成果物、完了条件 |
 | [Decisions](docs/decisions.md) | 回答済みの仕様、提案、今後の質問 |
 | [要求・設計方針](docs/project-brief.md) | 目的、実装の分離、ライブラリ候補、権利面の方針 |
@@ -77,11 +80,13 @@ python3.12 -m venv .venv
 .venv/bin/python -m pytest
 ```
 
-開発lockは描画用のMatplotlibも含みます。数値コアだけを使う場合は`requirements.lock`、描画も使う場合は`requirements-plot.lock`で依存を固定できます。描画関数はFigureを返し、保存・表示は呼出し側で指定します。詳しい[解析例](docs/response-analysis.md)を用意しています。
+開発lockは描画用のMatplotlibと音声照会用のsounddeviceも含みます。Linuxで音声照会する場合はPortAudio共有ライブラリ（Debian/Ubuntuでは`libportaudio2`）も必要です。数値コアだけを使う場合は`requirements.lock`、描画も使う場合は`requirements-plot.lock`、音声照会を使う場合は`requirements-audio.lock`で依存を固定できます。描画関数はFigureを返し、保存・表示は呼出し側で指定します。詳しい[解析例](docs/response-analysis.md)を用意しています。
 
-Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析のソフトウェア確認です。校正用の取得状態・構成は呼出し側の宣言で、実機による録再・音響精度の検証とは区別します。
+Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析・機器照会境界のソフトウェア確認です。校正用の取得状態・構成は呼出し側の宣言で、実機による録再・音響精度の検証とは区別します。
 
 導入後は`python -m pyrir inspect 保存フォルダー`で結果IDを確認し、`python -m pyrir reanalyze 保存フォルダー 新しい保存先 --record 結果ID`で再解析できます。設定変更・出力状態・終了コードは[再解析ガイド](docs/reanalysis.md)を参照してください。
+
+音声機器の一覧は`python -m pyrir audio devices --output audio-devices-01.json`で保存できます。WindowsのASIOを要求する場合は`--enable-asio`を付け、[照会ガイド](docs/audio-devices.md)に従って機器とチャンネルを明示します。
 
 MathWorks 製品の公開機能を要件検討の参考にしますが、内部実装や独自素材を流用せず、公開理論に基づいて独立実装します。
 当面は個人・研究室内利用です。リポジトリは非公開とのユーザー申告に基づき運用し、公開配布用ライセンスの選定は将来の方針変更時に検討します。

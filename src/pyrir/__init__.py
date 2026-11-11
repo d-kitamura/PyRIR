@@ -10,5 +10,6 @@
 明示した校正による座標・位相の派生補正は ``pyrir.correction`` を使う。
 正本の保存・読込みとfloat32 WAV書出しは ``pyrir.storage`` を使う。
 保存結果の明示的な再計算は ``pyrir.reanalysis``、CLIは ``python -m pyrir``。
+音声デバイスの列挙・未開始openの照会は ``pyrir.audio_devices`` を使う。
 パッケージの読み込みだけではデバイス選択や録再を開始しない。
 """

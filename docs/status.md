@@ -1,10 +1,16 @@
 # 現在地
 
-更新: 2026-11-11（Asia/Tokyo）。計画版 0.17。
+更新: 2026-11-11（Asia/Tokyo）。計画版 0.18。
 
 ## 今回の到達点
 
-**P3.3のオフライン再解析API／CLIを実装。保存済みqの再利用と明示的な再設計、保存設定の継承、元データを保持した派生保存、比較・失敗記録を追加した。ローカルとLinux／Windows CIでwheel・全回帰試験を完了。次工程はP4.1。ユーザーの回答待ちはない。**
+**P4.1の音声デバイス列挙・設定照会API／CLIを実装。sounddevice／PortAudioを音声用の任意依存に追加し、個別形式照会と明示した未開始の全二重openを分ける。ローカルwheelの全ソフトウェア試験を完了し、Linux／Windows CIを確認中。候補機器のWindows 11実機照会・録再は未検証。追加の設計判断の回答待ちはない。**
+
+- [音声デバイス照会の手順](audio-devices.md): Windowsへの導入、一覧JSON保存、明示したhost API・入出力・チャンネル・レートの照会と、任意の全二重open確認を説明する。P4.1では録再を開始しない。
+- [D034](decisions.md): ASIOのimport前要求・selector、非ASIOのstream ch数、WASAPI共有／排他と変換条件、利用者の同一クロック申告とソフト照会の区別を記録する。メーカーdriver版・端子名・物理クロックは公開APIから取得できなければ不明とする。
+- [採用版・公開資料](research/p4-1-audio-sources.md): sounddevice 0.5.6、CFFI 2.1.1、pycparser 3.12を追加。既存依存版と数値コアの式・既定値は維持する。ASIOあり／なしのWindows DLLの配布物を確認し、使用時の実ロード版は診断へ残す。
+
+以下は前工程P3.3までの到達点。
 
 - [再解析ガイド](reanalysis.md): record IDを選び、窓・FFT・主ピーク探索・校正参照等を変更する。`python -m pyrir inspect/reanalyze`と`pyrir`コマンドを追加。励振・録音を再取得せず、取得状態を成功へ書き換えない。
 - [D033](decisions.md): 原データ・旧結果・来歴を保持し、新しい結果と必須操作履歴を`AnalysisRun`（schema 1.1.0）へ保存する。旧schema 1.0.0も読める。校正再集計は版を増やし、補正対象が選んだ校正と合わなければ理由付き失敗にする。
@@ -93,6 +99,8 @@
 
 ## 実施した確認と未実施
 
+- **P4.1（ローカル）:** 新規116件を追加し、wheelに対する全1,089ケース中1,088成功・Windows junction専用1件対象外（45.43秒）。Ruff、sdist経由wheel・導入、依存整合、isolated importと音声backendの遅延読込みを確認。[確認記録](research/p4-1-audio-checks.md)に故障注入・初期化時点と制約を残す。クラウドはPortAudio共有ライブラリ未導入として明確なエラーを返し、実backend列挙成功とは扱わない。CIでLinux共有ライブラリとWindows通常／ASIO DLLのCLI列挙を確認する。
+
 - **P3.3（CI）:** [CI 42995952275](https://github.com/d-kitamura/PyRIR/actions/runs/42995952275)は`0922276c1056870fcf6f254019ad0c621e81fe96`で全ステップ成功。固定依存・Ruff・sdist/wheel・wheel導入・依存整合・全973ケースを実行し、Ubuntu 24.04 / Python 3.12.14は972成功・Windows junction専用1件対象外（45.45秒）、Windows Server 2025 / Python 3.12.10は972成功・POSIX named pipe専用1件対象外（58.84秒）。初回Windowsのテスト側パス表記の不一致は修正済み。Windows 11実機・録再・P33②の波形変換は含まない。
 
 - **P3.3（ローカル）:** 新規91件を含む全973ケース中972成功・Windows junction専用1件対象外。Ruff、sdist経由wheel・強制導入、依存整合、isolated importとCLI起動、そのwheelでの全試験（45.56秒）を確認した。[確認記録](research/p3-3-reanalysis-notes.md)にS09・独立期待値・比較・故障と制約を残す。その後のLinux／Windows CIでも下記の通り成功した。
@@ -135,7 +143,7 @@
 
 ## 次の一歩
 
-次の別依頼は**P4.1（音声デバイス・host API・チャンネル・レートの照会）**。Windows 11と候補機器の公式ドライバを前提に、ASIO／WASAPIの採用・有効化・同期条件を調べ、ローカルで実行する確認手順を用意する。クラウドから実機を操作したとは扱わない。
+ユーザーのWindows 11で[照会手順](audio-devices.md)を実行し、一覧・設定照会のJSONと実際の機器・公式ドライバ版を確認する。実機の確認結果は対応表へ追記する。次の実装工程は別依頼の**P4.2（録再取得層、開始・停止・中断・欠損の扱い）**。P4.1の成功を実録再や同期・遅延の合格とはしない。
 D031/P33の②は採用済み機能として、分数標本・端点・負時刻・誤差を別小工程で具体化してから実装する。事前5回・暫定補正・主ピーク指標を維持する。録再・GUIは後続工程。
 
 実機試験とMATLAB比較についての2026-11-11のユーザー希望を[ロードマップP4–P6](roadmap.md)と[履歴](history/2026-11-11.md)に記録した。P4でWindows 11の機器・電気ループバック、P5で音響測定、P6.2で同一環境のMATLAB比較を実施する。今回の追記は説明と文書のみで、実機試験の実施や後続工程への着手を意味しない。
