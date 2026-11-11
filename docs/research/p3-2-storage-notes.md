@@ -35,3 +35,11 @@
 最終の件数・wheel導入・Linux／Windows CIの結果は[現在地](../status.md#実施した確認と未実施)へ記録する。CIで使うWindows ServerはWindows 11実機の録再を検証しない。途中のI/Oエラーは故障注入で確認し、電源断の耐久性・ネットワーク共有・同期ソフト・実機の取得品質を試験したとは扱わない。
 
 P33の②はヘルプと選択不可理由・無断代替禁止の確認まで。分数時刻の波形移動、端点・負時刻・誤差を伴う成功出力は別小工程で検証する。保存ファイルのhash・整合性は、測定の物理的な正しさや、manifestを含む第三者改変の真正性保証ではない。
+
+## Windows CIで見つかった不具合と修正
+
+初回実装`882d7da`の[CI](https://github.com/d-kitamura/PyRIR/actions/runs/42942760999)はLinuxで877件成功・Windows専用1件対象外、Windowsでは保存I/Oとfixture読取りで失敗した。数値の許容差を広げて解消しない。
+
+CPython 3.12.10では、パスの`lstat`の`st_ctime`は互換性のため作成時刻へ置換される一方、`fstat`の`st_ctime`は変更時刻を返す経路がある。この異なる意味の時刻を開く前後で直接比較したため、正常な保存済みファイルを変更されたと誤判定した。[CPythonのパスstat実装](https://github.com/python/cpython/blob/v3.12.10/Modules/posixmodule.c)と[descriptor stat実装](https://github.com/python/cpython/blob/v3.12.10/Python/fileutils.c)で確認した。
+
+修正ではパスとdescriptorの同一性・サイズを照合し、時刻を含む変更検査は`lstat`同士と`fstat`同士で行う。時刻差の許容幅は導入せず、元バイト列に基づくhash検査も維持する。取得方法による時刻の相違を模擬した試験と、実際の同一取得方法での変更を拒否する試験を追加する。別件の日本語fixture読込みは、OS既定文字コードに依存しない`encoding="utf-8"`へ修正した。

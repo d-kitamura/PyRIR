@@ -210,7 +210,7 @@ def test_field_map_uses_documented_explicit_record_names(results):
 
 def test_preimplementation_fixture_loads_with_noninteger_rate_and_signed_zero():
     directory = Path(__file__).resolve().parents[1] / "docs/examples/storage-v1/raw-only"
-    manifest = json.loads((directory / "manifest.json").read_text())
+    manifest = json.loads((directory / "manifest.json").read_text(encoding="utf-8"))
     samples = np.load(directory / "arrays/a_recording.npy", allow_pickle=False)
     restored = decode_graph(manifest["records"], {"a_recording": samples}, manifest["roots"])
     recording = restored["r_recording"]

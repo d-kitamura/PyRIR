@@ -10,6 +10,7 @@ import threading
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pytest
@@ -417,6 +418,80 @@ def test_change_during_hashing_is_detected(tmp_path, monkeypatch):
     monkeypatch.setattr(storage_io, "_hash_stream", mutate)
     with pytest.raises(OSError, match="changed"):
         storage_io.read_arrays(tmp_path, [descriptor], 1024)
+
+
+def _changed_stat(info, **changes):
+    # stat_resultのtuple再構成ではns属性を精度損失なく保てないため、
+    # OS境界のテストでは読み取る属性だけをそのまま複製する。
+    fields = (
+        "st_dev",
+        "st_ino",
+        "st_mode",
+        "st_size",
+        "st_mtime_ns",
+        "st_ctime_ns",
+        "st_file_attributes",
+    )
+    return SimpleNamespace(**{**{key: getattr(info, key, 0) for key in fields}, **changes})
+
+
+def test_path_and_descriptor_ctime_may_have_different_windows_meanings(tmp_path, monkeypatch):
+    path = tmp_path / "manifest.json"
+    path.write_bytes(b'{"notes": "stable"}\n')
+    original = Path.lstat
+
+    def creation_time_lstat(self, *args, **kwargs):
+        info = original(self, *args, **kwargs)
+        if self == path:
+            return _changed_stat(info, st_ctime_ns=info.st_ctime_ns - 1_000_000_000)
+        return info
+
+    monkeypatch.setattr(Path, "lstat", creation_time_lstat)
+    assert storage_io.read_manifest(tmp_path) == {"notes": "stable"}
+
+
+@pytest.mark.parametrize("phase", ["opening", "reading"])
+def test_same_api_path_timestamp_change_is_still_rejected(tmp_path, monkeypatch, phase):
+    path = tmp_path / "manifest.json"
+    path.write_bytes(b'{"notes": "stable"}\n')
+    original = Path.lstat
+    visits = 0
+
+    def changed_lstat(self, *args, **kwargs):
+        nonlocal visits
+        info = original(self, *args, **kwargs)
+        if self == path:
+            visits += 1
+            trigger = 2 if phase == "opening" else 3
+            if visits >= trigger:
+                return _changed_stat(info, st_ctime_ns=info.st_ctime_ns + 100)
+        return info
+
+    monkeypatch.setattr(Path, "lstat", changed_lstat)
+    with pytest.raises(OSError, match=f"changed while {phase}"):
+        storage_io.read_manifest(tmp_path)
+
+
+def test_same_api_descriptor_timestamp_change_is_still_rejected(tmp_path, monkeypatch):
+    path = tmp_path / "manifest.json"
+    path.write_bytes(b'{"notes": "stable"}\n')
+    identity = storage_io._identity(path.stat())
+    original = os.fstat
+    visits = 0
+
+    def changed_fstat(descriptor):
+        nonlocal visits
+        info = original(descriptor)
+        if storage_io._identity(info) == identity:
+            visits += 1
+            # opened、read_manifest内のサイズ取得、終了時の順序。
+            if visits >= 3:
+                return _changed_stat(info, st_ctime_ns=info.st_ctime_ns + 100)
+        return info
+
+    monkeypatch.setattr(os, "fstat", changed_fstat)
+    with pytest.raises(OSError, match="changed while reading"):
+        storage_io.read_manifest(tmp_path)
 
 
 def test_verify_file_does_not_accept_missing_size_or_wrong_hash(tmp_path):

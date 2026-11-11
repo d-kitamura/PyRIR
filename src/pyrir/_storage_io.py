@@ -151,8 +151,16 @@ def _open_member(directory: Path, relative_path: str, *, create: bool = False):
             opened = os.fstat(descriptor)
             if not stat.S_ISREG(opened.st_mode):
                 raise ValueError(f"bundle member is not a regular file: {relative_path}")
-            if before is not None and _fingerprint(before) != _fingerprint(opened):
-                raise OSError(f"file changed while opening: {relative_path}")
+            if before is not None:
+                # CPython 3.12/Windowsのlstatはctimeを作成時刻として返すが、
+                # fstatは変更時刻を返し得る。時刻は同じAPI同士で厳密比較し、
+                # pathとdescriptorの対応はidentityとbyte数で検査する。
+                if _identity(before) != _identity(opened) or before.st_size != opened.st_size:
+                    raise OSError(f"file changed while opening: {relative_path}")
+                path_opened = full_path.lstat()
+                _no_link(path_opened, relative_path)
+                if _fingerprint(before) != _fingerprint(path_opened):
+                    raise OSError(f"file changed while opening: {relative_path}")
             with os.fdopen(descriptor, "wb" if create else "rb") as stream:
                 descriptor = -1
                 yield stream
@@ -160,9 +168,12 @@ def _open_member(directory: Path, relative_path: str, *, create: bool = False):
                 after = os.fstat(stream.fileno())
                 current = full_path.lstat()
                 _no_link(current, relative_path)
-                if _identity(current) != _identity(after):
+                if _identity(current) != _identity(after) or current.st_size != after.st_size:
                     raise OSError(f"file was replaced while accessing: {relative_path}")
-                if not create and _fingerprint(after) != _fingerprint(opened):
+                if not create and (
+                    _fingerprint(after) != _fingerprint(opened)
+                    or _fingerprint(current) != _fingerprint(before)
+                ):
                     raise OSError(f"file changed while reading: {relative_path}")
         finally:
             if descriptor != -1:
