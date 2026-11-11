@@ -78,3 +78,19 @@ Volt 4を接続・電源onにして、同じPowerShellで実行する。
 期待する結果は全体の`status`と`individual_input.status`／`individual_output.status`が`passed`。`duplex_probe.status`は`not_requested`、`clock_status`は`unknown`、`physical_clock_verified`と`streaming_verified`は`false`のままで正常。これらは今回まだ確認していない項目を表す。
 
 生成された`volt4-check-01.json`を共有する。エラーの場合も、生成されていればJSON、生成されなければエラー表示を共有する。出力ファイルが既にあれば`volt4-check-02.json`等を使う。`audio catalog changed`の場合は新しい名前で一覧を取り直し、IDを再確認してから進める。
+
+## 7. 録再を始めず入出力を同時に開く
+
+2026-11-11に受領した`volt4-check-01.json`では、ASIOの入力1・出力1、48 kHz／float32の個別形式照会が両方`passed`だった。次は同じ条件で全二重streamを開き、開始せず閉じられるか確認する。
+
+Volt 4を使うDAW・通話アプリ等を終了する。機器を開く操作は占有・レート設定を伴う場合がある。マイク・スピーカー・ループバックの配線はまだ不要。USB接続した同じ1台の初代Volt 4のASIO入出力を使う構成で、次を同じPowerShell・フォルダーから実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio check --inventory volt4-devices-01.json --host-api 2 --input-device 24 --output-device 24 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "USB接続した1台の初代Volt 4のASIO入力と出力を使用" --probe-duplex --output volt4-duplex-01.json
+```
+
+`--clock-evidence`は接続構成の利用者申告として記録する。上記と異なる接続なら、その文面のまま実行しない。共通クロックの根拠として同一機器・同一ASIO入出力を使うことを記録するが、同期の実測を行うオプションではない。
+
+成功時は全体と`duplex_probe.status`が`passed`、`reported_sample_rate_hz`が`48000.0`、`active`と`stream_started`が`false`となる。`clock_status`は`declared`へ変わるが、`physical_clock_verified`と`streaming_verified`は`false`のまま。API報告の入力／出力latencyは電気的ループバックの実測値ではない。
+
+`volt4-duplex-01.json`を共有する。失敗した場合も、生成されていればJSON、なければエラー表示を共有する。既存出力がある場合は新しい名前を使う。接続・機器設定の変更などで一覧が不一致になった場合は、§5の一覧取得からやり直してIDを確認する。録再を開始する取得層のP4.2は、別の開発依頼で進める。
