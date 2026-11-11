@@ -1,6 +1,6 @@
-# P3.1／P3.2 — 保存データ仕様 v1
+# P3.1–P3.3 — 保存データ仕様 v1
 
-更新: 2026-11-11（Asia/Tokyo）。D028のfloat32 WAV既定on、D029の正本と交換用の成否分離、D030/D031の全長NPY保持・IRごとに1種類のWAV保存形式を選ぶ方針とヘルプを反映。**P3.2の保存・読込みAPIと実装上の検査規約を本書に対応付けた。保存物からの再解析API／CLIはP3.3の対象。** 実行済みの試験・OS・未確認事項は[現在地](status.md)で区別し、本書の受入れ条件だけから試験済みとは扱わない。
+更新: 2026-11-11（Asia/Tokyo）。D028のfloat32 WAV既定on、D029の正本と交換用の成否分離、D030/D031の全長NPY保持・IRごとに1種類のWAV保存形式を選ぶ方針とヘルプを反映。P3.2の保存・読込み契約に、**P3.3の`analysis_run`（schema 1.1.0）と元bundleを保持した派生保存**を追加した。実行済みの試験・OS・未確認事項は[現在地](status.md)で区別し、本書の実装対応・受入れ条件だけから統合試験やCIを完了扱いにしない。
 現行オブジェクトの項目対応は[保存フィールド対応表](storage-field-map.md)、形式の限定確認は[確認記録](research/p3-1-format-notes.md)を参照する。
 追加回答（2026-11-11）: [D029](decisions.md)の推奨案をユーザーが承認した。WAVだけ失敗しても正常な正本保存を完了し、出力ごとの状態・理由を知らせる。D030/D031は全長NPYを保持し、P33「IRのWAV保存形式」で全長（既定）／①計算遅延Dのみ除去／②Dと事前ループバック遅延の両方を除去、から1種類を選ぶ。全長WAVと処理後WAVは自動併存させない。旧P34は未実装段階でP33の②へ統合し、独立設定や新しい意味へのID再利用はしない。P3.2は全長と①、採用済みの②は数値方式・保存拡張・試験を別小工程で定義して実装する。
 
@@ -29,8 +29,8 @@ measurement-001/                 # 利用者指定の新しい保存先
 
 ## 2. 形式・版・識別子
 
-- `format`は`"pyrir-bundle"`、`schema_version`は`"1.0.0"`。NPYの版・PyRIRの版・算法の版・校正の版とは独立。
-- 初期readerは**対応を明示したschema versionだけ**を受け入れる。未知版・未知kind・規定外のキーを黙って無視しない。互換性のある追加はminor、意味・必須項目・尺度の変更はmajor、意味を変えない文書訂正はpatchとし、対応版は明示的に増やす。
+- `format`は`"pyrir-bundle"`。P3.1/P3.2の`schema_version="1.0.0"`は引き続き読込可能。`analysis_run`を含むbundleはP3.3で追加した`"1.1.0"`として保存し、含まない通常保存は`"1.0.0"`を維持する。schemaはNPYの版・PyRIRの版・算法の版・校正の版とは独立。
+- 現readerは**1.0.0と1.1.0だけ**を受け入れる。未知版・未知kind・規定外のキーを黙って無視せず、1.0.0に`analysis_run`を混在させた場合も拒否する。旧1.0.0専用readerが1.1.0を読めるという意味ではない。互換性のある追加はminor、意味・必須項目・尺度の変更はmajor、意味を変えない文書訂正はpatchとし、対応版は明示的に増やす。
 - `bundle_id`は新しいUUID文字列。各record/array/artifactの`id`はbundle内でそれぞれ一意の`[a-z][a-z0-9_]{0,63}`。ファイル名になるarray IDは`a_`、artifact IDは`e_`を必須prefixとし、Windowsの予約名（CON/NUL等）を生成しない。IDは値の等価性や測定の成功を表さない。APIの`trial_id`や`calibration_id`と別の参照用IDである。
 - 親への参照は`*_id`、配列への参照は`*_array_id`。循環・欠けた参照・異なるkindへの参照を拒否する。参照解決は必ずbundle内で完結する。
 - 校正はAPIの`calibration_id`と正整数`version`も保持する。同じ組に異なる内容を割り当てない。再集計・条件変更は新しい版を作り、古い補正結果の参照先は変えない。
@@ -58,6 +58,7 @@ recordの共通キーは`id`, `kind`, `provenance`と、対応表の各kindの�
 `provenance`は次の固定キーを持つ: `origin`（`computed`/`synthetic`/`imported`/`unknown`）、`processed_at`（UTC日時またはnull）、`software`（producerと同じ環境形式またはnull）、`source_bundle_id`/`source_record_id`（ともに元IDまたはともにnull）。
 `origin`は物理測定の品質を証明しない。現在の結果オブジェクトから作成時刻・実行版が分からなければnullとし、保存時のproducerで代用しない。
 処理法の版は`inverse_design.method_version="finite-regularized-fir-v1"`、遅延は既存`method_version="finite-sinc-main-peak-v1"`を保持する。他の結果は処理時のPyRIR版／revisionを記録し、不明なら不明のままとする。
+再解析履歴は`analysis_run.method_version="offline-reanalysis-v1"`を使い、未知版を現行の操作意味へ読み替えない。元結果の処理時環境と、今回の再解析・保存時環境は別に保持する。
 `inverse_design.acceptance_criteria_version="inverse-acceptance-v1"`も必須とする。この版は総複素誤差1e−4、正則化偏り1e−5、有限FIR誤差8e−5、M/2M差1e−5、格子細分化差1e−6の固定基準を指す。`PairEvaluation`の合否・理由は保存した評価値と**その版の基準**から導出し、独立した過去判定を追加保存したとは扱わない。候補生成の虚部残差検査は`max(abs(imag))/max(1,max(abs(real)))≤1e−12`で別に照合する。未知の処理法・基準版はtyped loadを拒否し、現行閾値で読み替えない。
 
 ## 4. 配列・単位・時間基準
@@ -107,6 +108,21 @@ NPY v1.0のヘッダー長の制限は、今回の単純な1次元dtypeでは問
 | `delay_correction` | `view_id`, `estimate_id`, `calibration_id`（record ID）、構成、適合性、補正時刻列・残差。APIの校正名／版は親校正から取得 |
 | `corrected_frequency_response` | `response_id`, `correction_id`、補正後複素値・位相。元の周波数／振幅／maskは親を共有 |
 | `operation_failure` | `operation`, `error_type`, `message`, `input_ids`, `requested_settings`, `diagnostics`。失敗時の試行履歴・予算不足等を保持し、存在しない成功結果を作らない |
+| `analysis_run`（1.1.0） | `operation`, `method_version`, `input_ids`, `output_ids`, `failure_id`, `settings`, `comparisons`。1回の再解析の元入力、新しい結果／完成済み途中結果、失敗と比較を正本の参照グラフへ保持 |
+
+`analysis_run`の共通キー以外の必須項目は次のとおり。JSONからクラス名をimportする方式ではなく、既知の`AnalysisRun`だけへ復元する。
+
+| フィールド | 契約 |
+| --- | --- |
+| `operation` | `"reuse_inverse"`（保存済みqを使用）または`"redesign_inverse"`（保存済み実励振から逆設計をやり直す） |
+| `method_version` | `"offline-reanalysis-v1"`。固定値を照合 |
+| `input_ids` | 非空のrecord IDリスト。選択した元結果と、明示選択した校正等への参照 |
+| `output_ids` | 今回得た結果のrecord IDリスト。失敗時は完成済みの途中結果だけを含められる。`failure_id=null`のときは非空 |
+| `failure_id` | `operation_failure`への参照、または`null`。別kindへの参照は拒否 |
+| `settings` | stringキー、有限数・文字列・真偽値・null・リスト・objectだけを含むJSON object。今回の有効設定・入力指紋・処理順・環境等のスナップショット |
+| `comparisons` | 同じ有限JSON規約のobject。比較指標・状態・理由を記録し、比較不能な数値はnullと理由で示す。NaN/Infinityを数値として出力せず、失敗診断用の非有限タグを数値へ復号しない |
+
+`AnalysisRun.status`は`failure_id`がnullなら`"success"`、それ以外は`"failed"`と導出し、独立したstatusフィールドを重複保存しない。このsuccessは処理が例外なく終わった意味であり、遅延の確定・校正の成立・取得品質を認定しない。それぞれの結果recordの状態を保持する。必須入力・出力・失敗の参照はこの既知kindで表し、`extensions`や別添JSONのみに逃がさない。
 
 `recording.acquisition`の必須キーは`status`（valid/invalid/unknown）、`completion`（complete/partial/not_started/unknown）、`expected_samples`（非負整数またはnull）、`captured_at`（UTC日時またはnull）、`source_dtype`/`encoding`（文字列またはnull）、`context`（AcquisitionContextまたはnull）、`reasons`（文字列リスト）、`flags`（名前→文字列のsnapshot）。
 `samples_array_id=null`は未取得のときだけ許し理由を必須とする。空列・部分列・非有限を成功取得へ見せかけず、保存できたことと解析／取得が成功したことを区別する。
@@ -291,6 +307,16 @@ WAVの再読込列は**変換後のfloat32列とビット一致**を要求する
 具体的な回帰fixtureを結果を見る前に固定し、入力・共有参照・状態・maskは厳密、浮動小数点の演算値は項目別の事前基準で照合する。保存誤差へ逆設計の1e−4を流用して精度を落とさない。
 初期fixtureの比較方針は、既知タップのz／有限和スペクトルを既存P2の基準へ、有限sinc遅延を無雑音≤1e−3標本・並進／倍率≤1e−8標本へ対応させる。wrapped位相は複素位相で比較、零／未定義の分類は厳密。任意データ向けの万能な再計算許容差は定義しない。
 
+### 9.1 P3.3の派生保存と来歴
+
+`save_derived_bundle(destination, source, roots, ...)`は読込済み`LoadedBundle`を元に、新しい保存先だけへ書き出す。選択した結果の親に限らず、**元bundleの全record・全正本配列・取得情報・不明値を保持**し、新しい結果の閉包を追記する。元record/arrayのIDを維持し、新しいIDは既存IDと衝突させない。同じ元オブジェクトを親に持つ結果は同じrecordを参照する。値が一致する別の録音を統合しない。
+
+新bundleのrootsは元のrootsと今回渡したrootsの順にまとめ、同じオブジェクトの重複を除く。元IRとRecordingの関係は保存済みの参照を保持し、新IRの取得情報は`recording_sources`で対応を明示する。`acquired_samples`、取得構成、qualityを元IRから再推測しない。元のnotesは上書き指定がなければ保持し、extensionsも保持する。
+
+元recordの`origin`・`processed_at`・`software`はそのままにし、`source_bundle_id`/`source_record_id`を**直前の元bundle／同じrecord ID**にする。さらに前の出自はその元bundleからたどる来歴であり、過去の処理日時やunknownを今回のcomputedへ書き換えない。今回の結果のprovenanceは`RecordMetadata`で付け、派生保存のmetadataで元recordのprovenanceを上書きする指定は拒否する。数値・親参照の復元は新bundle内で完結するため、来歴の参照先が手元になくても新bundleの読込みに支障はない。
+
+元のフォルダー・読込済みmanifest・配列は変更しない。再解析を重ねたbundleや、その`LoadedBundle`の通常再保存でも履歴を維持する。WAVは元artifactを無検査でコピーせず、今回の選択から出力状態・診断を新しく作る。正本の検査・一時フォルダー・同名競合拒否・WAV失敗分離は通常保存と共通の処理を使う。
+
 ## 10. P3.2・P3.3へ渡す受入れ条件
 
 P3.1で形式・全現行項目・検査規約・未実装境界を定義し、製品試験に先立って以下の受入れ条件を固定した。
@@ -312,16 +338,16 @@ S01–S08はP3.2、S09はP3.3の受入れ要件であり、この表は試験結
 
 小さい[raw-only保存例](examples/storage-v1/README.md)には、実際に読めるJSONとNPYを添付する。形式をレビューするための合成8標本であり、測定結果・逆設計の合格例ではない。
 
-## 11. P3.2の実装との対応
+## 11. P3.2／P3.3の実装との対応
 
-公開境界は[pyrir.storage](../src/pyrir/storage.py)の`save_bundle`、`load_bundle`、`ir_wav_formats`。保存は`SaveResult`の正本パスとartifact／warningsを返し、読込は`LoadedBundle`のroots・共有record・配列・元manifest・warningsを返す。WAVの後日の欠落や破損はwarningsへ追加し、保存時のartifact状態を上書きしない。`ir_wav_formats`は指定ヘルプと利用可否の理由を返す共通データであり、GUI画面自体ではない。
+公開境界は[pyrir.storage](../src/pyrir/storage.py)の`save_bundle`、`save_derived_bundle`、`load_bundle`、`ir_wav_formats`。保存は`SaveResult`の正本パスとartifact／warningsを返し、読込は`LoadedBundle`のroots・共有record・配列・元manifest・warningsを返す。WAVの後日の欠落や破損はwarningsへ追加し、保存時のartifact状態を上書きしない。`ir_wav_formats`は指定ヘルプと利用可否の理由を返す共通データであり、GUI画面自体ではない。
 
 | 内部実装 | 本書との対応 |
 | --- | --- |
-| [_storage_models.py](../src/pyrir/_storage_models.py) | 取得境界・失敗・保存結果・警告を運ぶ型 |
-| [_storage_codec.py](../src/pyrir/_storage_codec.py) | 全フィールドの符号化、参照閉包、明示した録音対応、共有identityの復元 |
+| [_storage_models.py](../src/pyrir/_storage_models.py) | 取得境界・失敗・再解析履歴・保存結果・警告を運ぶ型 |
+| [_storage_codec.py](../src/pyrir/_storage_codec.py) | 全フィールドの符号化、参照閉包、明示した録音対応、共有identityの復元、派生保存の元ID保持 |
 | [_storage_io.py](../src/pyrir/_storage_io.py) | JSON／NPYの制限・固定パス・hash・読込予算・既存宛先を置換しない公開 |
 | [_storage_validation.py](../src/pyrir/_storage_validation.py) | §6の分野条件と軽量な数式の丸め幅。数値解析の再実行はしない |
 | [_storage_wav.py](../src/pyrir/_storage_wav.py) | §8の選択した1種類のWAVと成否記録、artifact構造・参照・原点の検査 |
 
-保存物からの新しいIR／周波数応答／遅延解析、GUI、音声機器の録再はこの境界に追加せず、後続工程で扱う。
+保存物からの新しいIR／周波数応答／遅延解析はP3.3の[pyrir.reanalysis](../src/pyrir/reanalysis.py)が明示的に行い、この保存境界へ結果と履歴を渡す。`load_bundle`自体では再解析しない。利用方法は[再解析API／CLI](reanalysis.md)を参照する。GUIと音声機器の録再は後続工程で扱う。

@@ -1,6 +1,6 @@
-# P3.1／P3.2 — 数値API・保存境界と保存項目の対応
+# P3.1–P3.3 — 数値API・保存境界と保存項目の対応
 
-更新: 2026-11-11。P2.5の数値コンテナの棚卸しに、P3.2の保存境界・codec・WAV出力の具体的な対応を追記した。公開APIは[pyrir.storage](../src/pyrir/storage.py)、符号化／共有参照の復元は[_storage_codec.py](../src/pyrir/_storage_codec.py)を参照する。実行済み試験の範囲・OSは[現在地](status.md)へ記録する。
+更新: 2026-11-11。P2.5の数値コンテナの棚卸しに、P3.2の保存境界・codec・WAV出力と、P3.3の再解析履歴・派生保存の対応を追記した。公開APIは[pyrir.storage](../src/pyrir/storage.py)、符号化／共有参照の復元は[_storage_codec.py](../src/pyrir/_storage_codec.py)を参照する。実行済み試験の範囲・OSは[現在地](status.md)へ記録し、本対応表から統合試験やCIの完了を推定しない。
 形式・版・単位・検証・失敗時の扱いは[保存仕様](storage-spec.md)を正本とする。
 ここでは現在のオブジェクトが持つ情報を落とさず、何を参照し、何を再導出できるかを示す。
 
@@ -12,7 +12,7 @@
 下表で「同名」とした項目は、対応するレコードまたは入れ子内に Python のフィールド名を維持する。
 すべての kind に共通の `provenance` を付ける。`origin`, `processed_at`, `software`, `source_bundle_id`, `source_record_id` の意味・nullable 条件は[保存仕様 §3](storage-spec.md#3-manifestの共通契約)に従う。
 
-P3.1で行ったP2.5数値コアの棚卸しの母数は **28 dataclass・173 constructor フィールド出現数**。P3.2で追加した保存境界型は次項で別に対応付け、この過去の母数へ混ぜない。
+P3.1で行ったP2.5数値コアの棚卸しの母数は **28 dataclass・173 constructor フィールド出現数**。P3.2で追加した保存境界型とP3.3の再解析履歴型は次項で別に対応付け、この過去の母数へ混ぜない。
 これには内部 `Candidate` と共通演算の `ConvolutionResult` も含む。すべてを独立した保存レコードにするという意味ではなく、直接保存しない項目の取込み先・限界も以下に記載する。
 
 | 保存するもの | 扱い |
@@ -45,6 +45,26 @@ NPY は v1.0、1 次元 C order、little endian の `<f4` / `<f8` / `<c16` と `
 | `WavFormatChoice(value, label, available, help_text, reason)` | `ir_wav_formats`が返す保存形式・ヘルプ・利用不可の理由。GUI/CLI向けの説明用で、数値recordにしない |
 
 保存前に境界へ渡した配列は所有する読取専用コピーにし、codecも確定した配列スナップショットを登録する。同じオブジェクトの参照共有は保持するが、同値の独立した測定や取得情報を同じrecordへ自動統合しない。
+
+### 1.2 P3.3の`AnalysisRun` → `analysis_run`
+
+`pyrir.storage.AnalysisRun`は再解析1回の必須履歴を参照グラフへ載せるfrozen dataclass。schema 1.1.0で追加し、1.0.0にこのkindを混ぜた保存物や未知の方法版は拒否する。1.0.0の読込みは維持し、`analysis_run`を含まない通常保存は引き続き1.0.0を出力する。既存1.0.0専用readerへ1.1.0の互換読込みを約束するものではない。
+
+| constructorフィールド | 保存先・条件 |
+| --- | --- |
+| `operation` | 同名。`reuse_inverse`／`redesign_inverse`のいずれか |
+| `inputs` | 非空タプルを順序付き`input_ids`へ。選択した元結果・選択校正等のrecord参照 |
+| `outputs` | 順序付き`output_ids`へ。今回完成した結果を参照し、失敗時の途中結果も保持。failureなしなら非空 |
+| `failure` | `failure_id` → `operation_failure`、またはnull。入力・診断・途中結果との共有参照を維持 |
+| `settings` | 同名のJSON object。全設定・入力指紋・処理順・処理環境等のスナップショット |
+| `comparisons` | 同名のJSON object。比較指標、状態、比較不能の理由。数値が定義できない箇所はnull |
+| `method_version` | 同名。`offline-reanalysis-v1`のみ受入れ |
+
+`settings`と`comparisons`はstringキー、有限数、文字列、真偽値、null、JSONリスト・objectだけを許す。NumPy scalarやタプル等を暗黙に許可せず、NaN/Infinityは拒否する。失敗用非有限タグの数値復号をこの2項目へ適用しない。`status`は保存せず、`failure is None`から`success`／`failed`を導出する。結果record自身の未確定状態・校正不成立・取得unknownは、この処理statusとは別に保つ。
+
+`AnalysisRun`は`extensions`や外部JSONに依存しない既知recordである。`input_ids`／`output_ids`／`failure_id`は通常の閉包・参照先kind・循環検査を受け、必須履歴として正本に含める。再解析APIの`ReanalysisResult`は呼出し側へ返す補助容器であり、そのPythonオブジェクト自体を任意クラスとして保存する方式ではない。
+
+`save_derived_bundle`は元のrecord/array IDを維持したグラフに新しい閉包を追記する。元のroots・全record・配列・取得情報・notes・extensionsを保持し、同一identityの親参照を共有する。元provenanceの処理時情報を保ちながら`source_bundle_id`／`source_record_id`を直前の元bundle／recordへ向ける。さらに前の来歴は元bundleからたどる。新しいmetadataで元recordの出自を置換する指定は拒否し、新IRだけの`recording_sources`を明示する。sourceのファイル、manifest、配列は変更しない。
 
 ## 2. 設定と標本数
 
@@ -315,7 +335,7 @@ H'=H exp(+j2πfτ_loop) の符号・単位・原点を保持し、既知 D・前
 
 復元時の軽量な数式照合は[_storage_validation.py](../src/pyrir/_storage_validation.py)と[保存仕様§6](storage-spec.md#6-読込時の検査とオブジェクト再構成)の事前固定した丸め幅に従う。点ごと64ε、和・ノルムは256ε×`(1+ceil(log2(max(1,N))))`を演算尺度へ掛け、最小subnormalの8倍を加える。位相は円周差64επ、dBは128ε×`max(1,abs(dB))`を用いる。整数・参照・型・非有限分類は厳密で、保存値を検査値へ置換しない。逆設計・FFT・主ピーク探索の再実行による出力保証はこの整合検査の対象外。
 
-実機のコールバック時刻・取得中断区間・デバイス状態を新たに取得する処理はP4、保存結果からの再解析APIはP3.3の対象とする。
+実機のコールバック時刻・取得中断区間・デバイス状態を新たに取得する処理はP4の対象。P3.3の[再解析API](reanalysis.md)は保存入力から新しい結果を作り、§1.2の履歴とともに別bundleへ保存する。読込みの軽量整合検査とは別の明示操作である。
 
 ## 11. WAV artifactへの対応
 
@@ -333,3 +353,5 @@ H'=H exp(+j2πfτ_loop) の符号・単位・原点を保持し、既知 D・前
 artifactの固定キーは`id`, `status`, `path`, `media_type`, `source_id`, `quantity`, `encoding`, `file_size`, `sha256`, `parameters`, `diagnostic`。パラメータ全キーとnullable条件は[保存仕様§8.2](storage-spec.md#82-wavの数値規約と失敗例)を参照する。`source_array_id`は実際の変換元へ、`source_start_index`/`source_stop_index`はその配列内の区間へ対応する。viewでは全長zの添字に見せかけず、view配列の`[0,N)`を指す。
 
 `coordinate_corrected_ir`だけ`delay_correction_applied=true`、`coordinate_correction_applied=true`、`calibration_record_id`あり。それでも`waveform_delay_correction_applied=false`であり、P33②の波形移動を適用したとは扱わない。他の現行出力では3つの補正flagはfalse、校正IDはnull。通常の丸め差は変換診断へ、零丸め・subnormalは件数と警告へ、出力不能は診断付きfailed/skippedへ分ける。IRの全長float64正本を含め、正本配列の値・dtype・長さ・参照は変更しない。
+
+P3.3の`ReanalysisResult.save`は成功時に`analysis_run`と利用者が選んだ最終結果をrootsへ追加する。その最終結果が`ir_view`／`delay_correction`なら上表の明示対象となる。runが参照する全途中viewをWAVへ自動展開するわけではなく、周波数応答の複素配列もWAVにはしない。派生保存のWAVは今回の保存設定から作り、元artifactのファイルをコピーする契約ではない。

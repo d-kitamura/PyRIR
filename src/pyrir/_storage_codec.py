@@ -11,6 +11,7 @@ import math
 import re
 import types
 from collections.abc import Mapping, Sequence
+from copy import deepcopy
 from dataclasses import dataclass, fields
 from datetime import datetime
 from typing import Literal, get_args, get_origin, get_type_hints
@@ -24,7 +25,7 @@ from pyrir._inverse_validation import (
     GridEvaluation,
     PairEvaluation,
 )
-from pyrir._storage_models import OperationFailure, Recording, StoredExcitation
+from pyrir._storage_models import AnalysisRun, OperationFailure, Recording, StoredExcitation
 from pyrir.analysis import FrequencyResponse
 from pyrir.calibration import (
     AcquisitionContext,
@@ -194,6 +195,15 @@ _SPECIAL_KEYS = {
         "requested_settings",
         "diagnostics",
     },
+    "analysis_run": {
+        "operation",
+        "input_ids",
+        "output_ids",
+        "failure_id",
+        "settings",
+        "comparisons",
+        "method_version",
+    },
 }
 _SPECIAL_ARRAYS = {
     "excitation": {"output_array_id": ("excitation", ("<f4",))},
@@ -206,6 +216,11 @@ _SPECIAL_REFS = {
     "excitation": {},
     "recording": {"excitation_id": ("excitation", False, True)},
     "operation_failure": {"input_ids": (None, True, False)},
+    "analysis_run": {
+        "input_ids": (None, True, False),
+        "output_ids": (None, True, False),
+        "failure_id": ("operation_failure", False, True),
+    },
     "inverse_design": {"excitation_id": ("excitation", False, False)},
     "impulse_response": {"recording_id": ("recording", False, False)},
 }
@@ -634,6 +649,26 @@ def _record_scalars(record: dict) -> dict:
             record["diagnostics"], f"{identifier}.diagnostics"
         )
         return result
+    if kind == "analysis_run":
+        if record["method_version"] != "offline-reanalysis-v1":
+            raise ValueError(f"{identifier}: unsupported analysis method version")
+        operation = _inline_decode(
+            record["operation"],
+            Literal["reuse_inverse", "redesign_inverse"],
+            f"{identifier}.operation",
+        )
+        if type(record["input_ids"]) is not list or not record["input_ids"]:
+            raise ValueError(f"{identifier}: analysis inputs must be nonempty")
+        if type(record["output_ids"]) is not list:
+            raise ValueError(f"{identifier}: analysis outputs must be a list")
+        if record["failure_id"] is None and not record["output_ids"]:
+            raise ValueError(f"{identifier}: successful analysis must contain outputs")
+        result = {"operation": operation, "method_version": record["method_version"]}
+        for name in ("settings", "comparisons"):
+            if type(record[name]) is not dict:
+                raise ValueError(f"{identifier}.{name}: expected a JSON object")
+            result[name] = _json_decode(record[name], f"{identifier}.{name}", diagnostic=False)
+        return result
     schema = _BY_KIND[kind]
     return {
         field.name: _inline_decode(
@@ -814,13 +849,25 @@ def _check_recording_reference(source: ImpulseResponse, recording: Recording) ->
 
 
 def encode_graph(
-    roots: Sequence[object], *, recording_sources: Mapping[int, Recording] | None = None
+    roots: Sequence[object],
+    *,
+    recording_sources: Mapping[int, Recording] | None = None,
+    retained: EncodedGraph | None = None,
 ) -> EncodedGraph:
-    """選択結果から親の閉包を登録する。値が等しいだけの別測定は統合しない。"""
+    """選択結果から親の閉包を登録する。値が等しいだけの別測定は統合しない。
+
+    retainedは読込済みの元グラフ。再解析の親を再符号化せず、元の取得情報・
+    共有配列・IDを保つ。新しい閉包だけを追記し、同値の別測定は統合しない。
+    """
     if isinstance(roots, (str, bytes)) or not isinstance(roots, Sequence) or not roots:
         raise ValueError("roots must be a nonempty sequence of supported result objects")
     records, arrays, roles, objects = [], {}, {}, {}
     object_ids, array_ids, active = {}, {}, set()
+    if retained is not None:
+        records = deepcopy(retained.records)
+        arrays, roles, objects = dict(retained.arrays), dict(retained.roles), dict(retained.objects)
+        object_ids = {id(obj): identifier for identifier, obj in objects.items()}
+        array_ids = {(id(array), roles[key]): key for key, array in arrays.items()}
     bindings = {} if recording_sources is None else dict(recording_sources)
     if any(type(key) is not int or type(value) is not Recording for key, value in bindings.items()):
         raise ValueError("recording_sources must map ImpulseResponse identities to Recording")
@@ -834,6 +881,12 @@ def encode_graph(
             recordings[id(obj.samples)] = obj
     recovered = {}
 
+    def next_id(prefix: str, existing: Mapping) -> str:
+        number = len(existing) + 1
+        while (identifier := f"{prefix}_{number:06d}") in existing:
+            number += 1
+        return identifier
+
     def add_array(samples: np.ndarray, role: str, dtypes: tuple[str, ...]) -> str:
         if type(samples) is not np.ndarray or samples.ndim != 1:
             raise ValueError(f"{role}: expected a one-dimensional ndarray")
@@ -842,7 +895,7 @@ def encode_graph(
             raise ValueError(f"{role}: dtype {samples.dtype.str} not in {dtypes}")
         key = (id(samples), role)
         if key not in array_ids:
-            identifier = f"a_{len(arrays) + 1:06d}"
+            identifier = next_id("a", arrays)
             array_ids[key] = identifier
             # 保存中に呼出し側の可変バッファが変わっても、同じ保存の値は一貫する。
             copied = np.array(samples, dtype=np.dtype(canonical), order="C", copy=True)
@@ -886,11 +939,12 @@ def encode_graph(
                 StoredExcitation: "excitation",
                 Recording: "recording",
                 OperationFailure: "operation_failure",
+                AnalysisRun: "analysis_run",
             }.get(cls)
         )
         if kind is None:
             raise TypeError(f"unsupported saved root/parent type {cls.__name__}")
-        identifier = f"r_{len(object_ids) + 1:06d}"
+        identifier = next_id("r", objects)
         object_ids[key] = identifier
         objects[identifier] = obj
         active.add(key)
@@ -932,6 +986,18 @@ def encode_graph(
                 requested_settings=requested,
                 diagnostics=encode_diagnostic(obj.diagnostics),
             )
+        elif cls is AnalysisRun:
+            record.update(
+                operation=obj.operation,
+                input_ids=[visit(parent) for parent in obj.inputs],
+                output_ids=[visit(result) for result in obj.outputs],
+                failure_id=None if obj.failure is None else visit(obj.failure),
+                settings=_json_decode(obj.settings, f"{identifier}.settings", diagnostic=False),
+                comparisons=_json_decode(
+                    obj.comparisons, f"{identifier}.comparisons", diagnostic=False
+                ),
+                method_version=obj.method_version,
+            )
         else:
             for field in fields(cls):
                 attr, value = field.name, getattr(obj, field.name)
@@ -964,7 +1030,11 @@ def encode_graph(
         records.append(record)
         return identifier
 
-    root_ids = [visit(root) for root in roots]
+    root_ids = [] if retained is None else list(dict.fromkeys(retained.roots))
+    for root in roots:
+        identifier = visit(root)
+        if retained is None or identifier not in root_ids:
+            root_ids.append(identifier)
     if set(bindings) != used_bindings:
         raise ValueError("recording_sources contains an ImpulseResponse outside the roots closure")
     validate_graph_structure(records, root_ids)
@@ -1042,6 +1112,13 @@ def decode_graph(
             elif kind == "operation_failure":
                 arguments["inputs"] = tuple(objects[k] for k in record["input_ids"])
                 obj = OperationFailure(**arguments)
+            elif kind == "analysis_run":
+                arguments.update(
+                    inputs=tuple(objects[k] for k in record["input_ids"]),
+                    outputs=tuple(objects[k] for k in record["output_ids"]),
+                    failure=None if record["failure_id"] is None else objects[record["failure_id"]],
+                )
+                obj = AnalysisRun(**arguments)
             else:
                 for field in fields(schema.cls):
                     name = field.name

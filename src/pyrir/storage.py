@@ -1,4 +1,4 @@
-"""JSON＋NPY正本の保存・復元と、選んだ1種類のIR WAV（P3.2）。
+"""JSON＋NPY正本の保存・復元、再解析履歴と選んだ1種類のIR WAV。
 
 save_bundleは存在しない保存先へだけ公開する。返却された正本は完成済みだが、
 WAVの失敗・表現限界はwarnings/artifactsで別に知らせる。load_bundleは型と
@@ -23,8 +23,9 @@ import numpy as np
 import scipy
 
 from pyrir import _storage_io as _io
-from pyrir._storage_codec import decode_graph, encode_graph, validate_graph_structure
+from pyrir._storage_codec import EncodedGraph, decode_graph, encode_graph, validate_graph_structure
 from pyrir._storage_models import (
+    AnalysisRun,
     LoadedBundle,
     OperationFailure,
     Recording,
@@ -44,6 +45,7 @@ from pyrir.calibration import LoopbackCalibration
 from pyrir.inverse import ImpulseResponse
 
 __all__ = [
+    "AnalysisRun",
     "LoadedBundle",
     "OperationFailure",
     "RecordMetadata",
@@ -59,9 +61,11 @@ __all__ = [
     "ir_wav_formats",
     "load_bundle",
     "save_bundle",
+    "save_derived_bundle",
 ]
 
 _SCHEMA = "1.0.0"
+_ANALYSIS_SCHEMA = "1.1.0"
 _FORMAT = "pyrir-bundle"
 _PENDING_PREFIX = ".pyrir-pending-"
 _MANIFEST_KEYS = {
@@ -196,10 +200,13 @@ def _provenance(value: object) -> None:
 def _manifest_structure(manifest: dict) -> dict[str, str]:
     """配列確保前に形式・版・参照閉包を検査し、必要な配列roleを返す。"""
     _keys(manifest, _MANIFEST_KEYS, "manifest")
-    if manifest["format"] != _FORMAT or manifest["schema_version"] != _SCHEMA:
+    if manifest["format"] != _FORMAT or manifest["schema_version"] not in (
+        _SCHEMA,
+        _ANALYSIS_SCHEMA,
+    ):
         raise StorageError(
             f"unsupported format/schema: {manifest['format']!r}/{manifest['schema_version']!r}; "
-            f"supported {_FORMAT}/{_SCHEMA}"
+            f"supported {_FORMAT}/{_SCHEMA}, {_ANALYSIS_SCHEMA}"
         )
     _uuid(manifest["bundle_id"], "bundle_id")
     _timestamp(manifest["created_at"], "created_at")
@@ -215,6 +222,8 @@ def _manifest_structure(manifest: dict) -> dict[str, str]:
         if not isinstance(record, dict) or "provenance" not in record:
             raise StorageError("record must contain provenance")
         _provenance(record["provenance"])
+        if manifest["schema_version"] == _SCHEMA and record.get("kind") == "analysis_run":
+            raise StorageError("analysis_run requires schema version 1.1.0")
     roles = validate_graph_structure(manifest["records"], manifest["roots"])
     actual_roles: dict[str, str] = {}
     for array in manifest["arrays"]:
@@ -274,6 +283,35 @@ def _metadata(
         by_id[identifier]["provenance"] = deepcopy(item.provenance)
 
 
+def _destination(destination: str | os.PathLike, wav: bool, ir_wav_format: str) -> Path:
+    if type(wav) is not bool:
+        raise TypeError("wav must be bool")
+    if ir_wav_format not in ("full", "lag_zero", "loopback_corrected"):
+        raise ValueError("unknown ir_wav_format")
+    path = Path(os.path.abspath(os.fspath(destination)))
+    if path.name.casefold().startswith(_PENDING_PREFIX):
+        raise ValueError("destination uses the reserved staging prefix")
+    if os.path.lexists(path):
+        raise FileExistsError(f"destination already exists: {path}")
+    return path
+
+
+def _recording_bindings(recording_sources: Sequence[tuple[ImpulseResponse, Recording]]) -> dict:
+    bindings = {}
+    for pair in recording_sources:
+        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
+            raise TypeError("recording_sources must contain (ImpulseResponse, Recording) pairs")
+        impulse_response, recording = pair
+        if not isinstance(impulse_response, ImpulseResponse) or not isinstance(
+            recording, Recording
+        ):
+            raise TypeError("recording_sources must contain (ImpulseResponse, Recording) pairs")
+        if id(impulse_response) in bindings:
+            raise ValueError("each ImpulseResponse may have only one explicit recording source")
+        bindings[id(impulse_response)] = recording
+    return bindings
+
+
 def save_bundle(
     destination: str | os.PathLike,
     roots: Sequence[object] | LoadedBundle,
@@ -287,7 +325,7 @@ def save_bundle(
 ) -> SaveResult:
     """親を含む正本を新しいフォルダーへ保存する。既存宛先は上書きしない。
 
-    rootsは数値結果・StoredExcitation・Recording・OperationFailureの列。
+    rootsは数値結果・StoredExcitation・Recording・OperationFailure・AnalysisRunの列。
     LoadedBundleを渡すと元の取得情報・全recordを保持し、新しいbundleとして
     元bundle/recordの出自を記録する。notes/extensionを省略すれば元の値を保つ。
     recording_sourcesは(IR, Recording)の明示対応。取得時の型・取得状態を
@@ -298,27 +336,8 @@ def save_bundle(
     fullへ切り替えない。正本が完成できればSaveResultと警告を返す（D029）。
     正本のI/O失敗ではStorageWriteError.staging_pathに一時保存先を残す。
     """
-    if type(wav) is not bool:
-        raise TypeError("wav must be bool")
-    if ir_wav_format not in ("full", "lag_zero", "loopback_corrected"):
-        raise ValueError("unknown ir_wav_format")
-    path = Path(os.path.abspath(os.fspath(destination)))
-    if path.name.casefold().startswith(_PENDING_PREFIX):
-        raise ValueError("destination uses the reserved staging prefix")
-    if os.path.lexists(path):
-        raise FileExistsError(f"destination already exists: {path}")
-    bindings = {}
-    for pair in recording_sources:
-        if not isinstance(pair, (tuple, list)) or len(pair) != 2:
-            raise TypeError("recording_sources must contain (ImpulseResponse, Recording) pairs")
-        impulse_response, recording = pair
-        if not isinstance(impulse_response, ImpulseResponse) or not isinstance(
-            recording, Recording
-        ):
-            raise TypeError("recording_sources must contain (ImpulseResponse, Recording) pairs")
-        if id(impulse_response) in bindings:
-            raise ValueError("each ImpulseResponse may have only one explicit recording source")
-        bindings[id(impulse_response)] = recording
+    path = _destination(destination, wav, ir_wav_format)
+    bindings = _recording_bindings(recording_sources)
     if isinstance(roots, LoadedBundle):
         if bindings:
             raise ValueError("a LoadedBundle already contains its original recording relations")
@@ -340,6 +359,90 @@ def save_bundle(
         graph = encode_graph(roots, recording_sources=bindings)
         records, arrays, roles = graph.records, graph.arrays, graph.roles
         root_ids, objects = graph.roots, graph.objects
+    return _save_encoded(
+        path,
+        EncodedGraph(records, arrays, roles, root_ids, objects),
+        wav=wav,
+        ir_wav_format=ir_wav_format,
+        notes=notes,
+        extensions=extensions,
+        metadata=metadata,
+    )
+
+
+def save_derived_bundle(
+    destination: str | os.PathLike,
+    source: LoadedBundle,
+    roots: Sequence[object],
+    *,
+    wav: bool = True,
+    ir_wav_format: str = "full",
+    notes: str | None = None,
+    metadata: Sequence[RecordMetadata] = (),
+    recording_sources: Sequence[tuple[ImpulseResponse, Recording]] = (),
+) -> SaveResult:
+    """元bundle全体と新しい解析閉包を別フォルダーへ保存する。
+
+    元record/arrayのID・取得情報・未知の由来を保持し、新しい根を追記する。
+    由来のsource_bundle_id/source_record_idは直前の正本への参照となる。
+    metadataは新しい結果だけへ指定でき、既存の測定履歴を上書きしない。
+    新IRと元録音の対応はrecording_sourcesで明示する。配列の値では推測しない。
+    """
+    if not isinstance(source, LoadedBundle):
+        raise TypeError("source must be a LoadedBundle")
+    metadata = tuple(metadata)
+    path = _destination(destination, wav, ir_wav_format)
+    roles = _manifest_structure(source.manifest)
+    source_records = source.manifest["records"]
+    if set(source.records) != {record["id"] for record in source_records}:
+        raise StorageError("source record mapping differs from its manifest")
+    if set(source.arrays) != set(roles):
+        raise StorageError("source array mapping differs from its manifest")
+    retained = EncodedGraph(
+        source_records,
+        dict(source.arrays),
+        roles,
+        list(source.manifest["roots"]),
+        dict(source.records),
+    )
+    graph = encode_graph(
+        roots, retained=retained, recording_sources=_recording_bindings(recording_sources)
+    )
+    original_ids = set(source.records)
+    original_objects = {id(obj) for obj in source.records.values()}
+    for item in metadata:
+        if not isinstance(item, RecordMetadata):
+            raise TypeError("metadata must contain RecordMetadata values")
+        if id(item.result) in original_objects:
+            raise StorageError("derived metadata cannot replace original record provenance")
+    for record in graph.records:
+        if record["id"] in original_ids:
+            record["provenance"]["source_bundle_id"] = source.bundle_id
+            record["provenance"]["source_record_id"] = record["id"]
+    return _save_encoded(
+        path,
+        graph,
+        wav=wav,
+        ir_wav_format=ir_wav_format,
+        notes=source.manifest["notes"] if notes is None else notes,
+        extensions=source.manifest["extensions"],
+        metadata=metadata,
+    )
+
+
+def _save_encoded(
+    path: Path,
+    graph: EncodedGraph,
+    *,
+    wav: bool,
+    ir_wav_format: str,
+    notes: str | None,
+    extensions: dict | None,
+    metadata: Sequence[RecordMetadata],
+) -> SaveResult:
+    """通常保存と再解析保存が同じ検査・一時保存・競合拒否を通る。"""
+    records, arrays, roles = graph.records, graph.arrays, graph.roles
+    root_ids, objects = graph.roots, graph.objects
     notes = "" if notes is None else notes
     extensions = {} if extensions is None else extensions
     if not isinstance(notes, str) or not isinstance(extensions, dict):
@@ -352,7 +455,9 @@ def save_bundle(
         raise StorageError(f"cannot save inconsistent result graph: {exc}") from exc
     manifest = {
         "format": _FORMAT,
-        "schema_version": _SCHEMA,
+        "schema_version": _ANALYSIS_SCHEMA
+        if any(record["kind"] == "analysis_run" for record in records)
+        else _SCHEMA,
         "bundle_id": str(uuid4()),
         "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "producer": _current_producer(),

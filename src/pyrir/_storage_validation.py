@@ -15,7 +15,7 @@ from collections.abc import Callable, Iterator, Mapping
 import numpy as np
 
 from pyrir._inverse_validation import _direct_frequencies
-from pyrir._storage_models import OperationFailure, Recording, StoredExcitation
+from pyrir._storage_models import AnalysisRun, OperationFailure, Recording, StoredExcitation
 from pyrir.analysis import FrequencyResponse
 from pyrir.calibration import (
     LoopbackCalibration,
@@ -815,6 +815,19 @@ def _failure(obj: OperationFailure) -> None:
         )
 
 
+def _analysis_run(obj: AnalysisRun) -> None:
+    # 復元時と保存前で同じ容器規約を検査する。数値処理は再実行しない。
+    AnalysisRun(
+        operation=obj.operation,
+        inputs=obj.inputs,
+        outputs=obj.outputs,
+        failure=obj.failure,
+        settings=obj.settings,
+        comparisons=obj.comparisons,
+        method_version=obj.method_version,
+    )
+
+
 _VALIDATORS = {
     StoredExcitation: _excitation,
     Recording: _recording,
@@ -828,6 +841,7 @@ _VALIDATORS = {
     DelayCorrection: _correction,
     CorrectedFrequencyResponse: _corrected_spectrum,
     OperationFailure: _failure,
+    AnalysisRun: _analysis_run,
 }
 
 

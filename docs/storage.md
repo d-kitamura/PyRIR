@@ -1,8 +1,8 @@
-# P3.2 — 保存・読込み API
+# P3.2／P3.3 — 保存・読込みと再解析の派生保存 API
 
-更新: 2026-11-11（Asia/Tokyo）。[`pyrir.storage`](../src/pyrir/storage.py)で、JSON＋NPY正本の保存・復元と、交換用float32 WAVの書出しを実装した。保存形式は[仕様](storage-spec.md)、現行の数値結果との対応は[全項目対応表](storage-field-map.md)、設定の選び方は[設定ガイド P29–P33](parameter-guide.md#8-保存読込みの設定)を参照する。
+更新: 2026-11-11（Asia/Tokyo）。[`pyrir.storage`](../src/pyrir/storage.py)のJSON＋NPY正本の保存・復元、交換用float32 WAVに、P3.3の再解析履歴と派生保存を追記した。保存形式は[仕様](storage-spec.md)、現行の数値結果との対応は[全項目対応表](storage-field-map.md)、設定の選び方は[設定ガイド P29–P33](parameter-guide.md#8-保存読込みの設定)を参照する。統合確認・CIの実行結果は[現在地](status.md)で確認する。
 
-P3.2は保存された値と参照関係の復元までを扱う。保存物から条件を変えて再解析するAPI／CLIはP3.3、録音再生はP4、GUIはP7の工程である。P33の全長と①計算遅延除去は使用できる。②事前ループバック遅延を波形から除く形式は、別工程で数値方式と境界条件を検証して実装する。
+P3.2は保存された値と参照関係の復元を扱い、P3.3の[再解析API／CLI](reanalysis.md)は保存入力から新しい結果を計算する。読込みだけでは再解析しない。録音再生はP4、GUIはP7の工程である。P33の全長と①計算遅延除去は使用できる。②事前ループバック遅延を波形から除く形式は、別工程で数値方式と境界条件を検証して実装する。
 
 ## 1. 録音だけを保存する最小例
 
@@ -48,26 +48,39 @@ save_bundle(
     recording_sources=(),
 )
 load_bundle(source, *, memory_budget_bytes=4 * 2**30)
+save_derived_bundle(
+    destination,
+    source,  # 読込済みLoadedBundle
+    roots,
+    *,
+    wav=True,
+    ir_wav_format="full",
+    notes=None,
+    metadata=(),
+    recording_sources=(),
+)
 ir_wav_formats(calibration=None)
 ```
 
 | 引数・戻り値 | 意味 |
 | --- | --- |
-| `destination` / `source` | 保存先／読込み元のパス。保存先には新しいフォルダー名を指定する |
-| `roots` | 保存対象の非空の列、または読込み済みの`LoadedBundle`。親データは自動的に含める |
+| `destination` / `source` | 保存先／読込み元のパス。保存先には新しいフォルダー名を指定する。`save_derived_bundle`のsourceだけは読込済み`LoadedBundle`を渡す |
+| `roots` | 保存対象の非空の列。親データを自動的に含める。`save_bundle`では`LoadedBundle`自体も渡せる。派生保存では元rootsに追加する結果の列 |
 | `wav` | 真偽値、既定`True`。`False`ではWAVの要求自体を作らず、警告にしない |
 | `ir_wav_format` | `"full"`、`"lag_zero"`、`"loopback_corrected"`。最後の形式はP3.2では未実装で、対象IRのWAVを作らず理由を返す |
-| `notes` | 任意の注記。通常の新規保存で`None`なら空文字。`LoadedBundle`の再保存では`None`なら元の注記を保持する |
-| `extensions` | JSON型だけで表す注釈用dict。通常は空、`LoadedBundle`の再保存で省略すれば元の値を保持する。解析条件や必須参照の追加には使わない |
-| `metadata` | `RecordMetadata(result, provenance)`の列。保存対象と同じオブジェクトを明示して出自を付ける |
+| `notes` | 任意の注記。通常の新規保存で`None`なら空文字。`LoadedBundle`の再保存・派生保存では`None`なら元の注記を保持する |
+| `extensions` | `save_bundle`の注釈用dict。通常は空、`LoadedBundle`の再保存で省略すれば元の値を保持する。派生保存は元の値を保持し、引数での置換は設けない。解析条件や必須参照の追加には使わない |
+| `metadata` | `RecordMetadata(result, provenance)`の列。保存対象と同じオブジェクトを明示して出自を付ける。派生保存で指定できるのは新しい結果のみ |
 | `recording_sources` | `(ImpulseResponse, Recording)`の組の列。IRに対応する取得列・取得情報を明示する。詳細は§3 |
 | `memory_budget_bytes` | 読込み用配列の見積もり上限。正整数byte、既定4 GiB。解析のメモリ予算とは独立 |
 | `SaveResult` | 完成した`path`、新しい`bundle_id`、出力ごとの`artifacts`、`warnings`、保存前の容量見積もり`size_estimate` |
 | `LoadedBundle` | `manifest`、IDから復元オブジェクトへの`records`、選択順の`roots`、正本配列の`arrays`、`warnings`。共有参照も復元する |
 
-`roots`には`StoredExcitation`、`Recording`、`OperationFailure`に加え、P2.3–P2.5の結果を渡せる。対応する数値結果は`InverseDesign`、`ImpulseResponse`、`IRView`、`FrequencyResponse`、`PeakDelayEstimate`、`LoopbackTrial`、`LoopbackCalibration`、`DelayCorrection`、`CorrectedFrequencyResponse`である。任意のPythonオブジェクトを保存するAPIではない。
+`roots`には`StoredExcitation`、`Recording`、`OperationFailure`、`AnalysisRun`に加え、P2.3–P2.5の結果を渡せる。対応する数値結果は`InverseDesign`、`ImpulseResponse`、`IRView`、`FrequencyResponse`、`PeakDelayEstimate`、`LoopbackTrial`、`LoopbackCalibration`、`DelayCorrection`、`CorrectedFrequencyResponse`である。任意のPythonオブジェクトを保存するAPIではない。
 
 例えば補正済みの周波数応答をrootにすると、補正前応答、窓、全長IR、録音、実励振、逆設計、校正の全試行まで含める。除外された校正回も保持する。同じ親を共有していた結果は読込み後も同じ親オブジェクトを参照する。値が偶然一致する別の測定を自動的に一つへまとめない。
+
+通常保存のschemaは引き続き1.0.0。`AnalysisRun`を含む保存物だけ1.1.0にする。現readerは両版を受け入れ、未知版や1.0.0内の`analysis_run`は拒否する。旧1.0.0専用readerで新しい再解析履歴を読めるわけではない。
 
 ## 3. 実励振・取得情報・処理時の出自
 
@@ -128,7 +141,7 @@ WAVはIEEE float32、最近接・偶数丸め。±1を超える有限値も保�
 
 ## 5. 正本の成功と WAV の警告を分ける
 
-`save_bundle`が`SaveResult`を返した時点で、正本は指定先へ完成している。WAVがすべて作成できたかは`artifacts`と`warnings`を確認する。`all_wavs_written`は要求されたartifactがすべて`written`であれば真で、`wav=False`の空集合でも真となる。WAV作成を要求したかどうかは`artifacts`も合わせて確認する。
+`save_bundle`または`save_derived_bundle`が`SaveResult`を返した時点で、正本は指定先へ完成している。WAVがすべて作成できたかは`artifacts`と`warnings`を確認する。`all_wavs_written`は要求されたartifactがすべて`written`であれば真で、`wav=False`の空集合でも真となる。WAV作成を要求したかどうかは`artifacts`も合わせて確認する。
 
 非整数fs、float32変換overflow、RIFF容量境界、書込み・検証の失敗などはWAVの診断に残す。正本・正確なmanifest・保存先への完成処理が可能なら、WAVだけの失敗で正本を捨てない。未対応の②を指定した場合も全長や①へ無断変更せず、当該WAVが未作成という警告を返す。
 
@@ -171,8 +184,36 @@ resaved = save_bundle(
 
 `LoadedBundle`を直接渡すと、元の取得情報・不明値・全recordを保持し、新しいbundle IDと保存時環境を付ける。各recordには元bundle／recordの出自を残す。WAVは元のファイルを無検査でコピーせず、今回の`wav`／`ir_wav_format`で生成する。省略時は通常どおり`wav=True`、`ir_wav_format="full"`なので、元の保存時選択を自動継承する指定ではない。読込み結果を外部で変更せず、そのまま再保存する使い方を基本とする。
 
+### 6.1 元の測定全体を保持して再解析結果を保存する
+
+`save_derived_bundle(destination, source, roots, ...)`は元bundleの全record・全配列を保持し、新しい解析結果と履歴の閉包を追記する。元のrecord/array IDを維持し、rootsは元roots＋今回のrootsの順に同じオブジェクトの重複を除いて保存する。選ばなかった別測定、過去の失敗、取得時の`acquired_samples`、quality、不明な取得日時も残る。元のフォルダー・manifest・配列は変更しない。
+
+元recordの`origin`・`processed_at`・`software`を保持し、`source_bundle_id`と`source_record_id`には直前の元bundleとrecordを記録する。さらに前の来歴はその元bundleからたどる。新しいrecordの出自を`RecordMetadata`で渡すことはできるが、元recordの出自を置換する指定は拒否する。データと親参照は新bundle内にそろうので、過去bundleなしでも新bundleを復元できる。
+
+元IRの録音対応は既存の参照を保持する。新しいIRへは`recording_sources=[(new_ir, original_recording)]`で取得境界を明示する。値が等しい別のRecordingへ自動的にまとめない。notes省略時は元注記を保持し、extensionsも保持する。保存先競合・一時保存・正本検査・WAVの成否分離は通常保存と共通である。
+
+通常の再解析では、[再解析API](reanalysis.md)の戻り値`ReanalysisResult.save(...)`を使うと、この派生保存に必要な録音対応・新しい結果の出自・`AnalysisRun`を渡せる。成功時はrunと選択した最終結果をrootsへ追加する。最終結果が窓後IRまたは座標補正なら§4の明示対象としてWAVを書き出せるが、run内の全途中viewを自動的にWAV化する設定ではない。失敗時も、元データ・完成済み途中結果・失敗理由を別bundleに保持できる。
+
+### 6.2 `AnalysisRun`に残るもの
+
+`AnalysisRun`は既知の保存境界型で、`pyrir.storage`からimportできる。履歴の参照は必須の`analysis_run` recordとして保存し、注釈用extensionsや外部の履歴ファイルだけには置かない。
+
+| 項目 | 保存する内容 |
+| --- | --- |
+| `operation` | `reuse_inverse`または`redesign_inverse` |
+| `method_version` | `offline-reanalysis-v1`。未知版は拒否 |
+| `inputs` | 選択した元結果・選択校正等の非空タプル。`input_ids`として共有参照を保存 |
+| `outputs` | 完成した今回の結果のタプル。`output_ids`として保存。失敗時は完成済み途中結果だけでもよい |
+| `failure` | `OperationFailure`または`None`。`failure_id`として保存。成功時はoutputsが非空であることを要求 |
+| `settings` | 今回の有効設定・入力指紋・実行環境・処理順等のJSON object |
+| `comparisons` | 比較状態・有限の誤差指標・比較不能の理由等のJSON object |
+
+settings/comparisonsはstringキー、有限数、文字列、真偽値、null、リスト・objectだけを許す。比較不能な数値は`None`と理由を使い、NaN/Infinityを保存しない。`status`はfailureの有無から`success`／`failed`と導出し、同じ事実を別フィールドとして重複保存しない。successは処理完了を表し、未確定の主ピークや不成立の校正を成功測定へ読み替えるものではない。結果recordの状態を別に確認する。
+
 ## 7. 確認範囲
 
 保存の受入条件S01–S08は、厳密な数値・全項目・共有参照の往復、取得失敗と解析失敗、WAV選択と丸め、WAV単独失敗、移動・破損、資源上限、同名競合を対象とする。実行結果とLinux／Windowsの区別は[現在地](status.md)へ記録する。P3.2の統合・wheel試験はLinux／Windows CIで完了した。
 
-WindowsのソフトウェアCIはWindows 11実機の録再試験ではない。実機I/O・SNR・取得タイミングの検証、②の分数標本波形移動、保存物からの再解析API／CLIはそれぞれ後続工程に残る。
+P3.3のS09では再解析と既存入力・設定・版の保持を確認する。派生保存の試験は元ファイル・元ID・正本payload・取得情報の保持、共有親参照、成功／失敗履歴、複数回の派生保存、版・不正参照の拒否を対象とする。試験の実行結果と統合・CIの完了状態は[現在地](status.md)を参照する。
+
+WindowsのソフトウェアCIはWindows 11実機の録再試験ではない。実機I/O・SNR・取得タイミングの検証と、②の分数標本波形移動は後続工程に残る。

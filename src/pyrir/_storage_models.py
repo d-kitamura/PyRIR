@@ -4,11 +4,12 @@
 取得日時や機器の品質を配列から推測せず、不明は不明のまま保持する。
 """
 
+import math
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import numpy as np
 
@@ -187,6 +188,69 @@ class OperationFailure:
             requested_settings={} if requested_settings is None else deepcopy(requested_settings),
             diagnostics=diagnostics,
         )
+
+
+def _analysis_json(value: object, name: str, *, depth: int = 0) -> object:
+    """再解析の設定・比較は有限なJSON値だけ。実行可能な診断型は含めない。"""
+    if depth > 32:
+        raise ValueError(f"{name}: JSON nesting/cycle exceeds 32 levels")
+    if type(value) is dict:
+        if any(type(key) is not str for key in value):
+            raise ValueError(f"{name}: JSON object keys must be strings")
+        return {
+            key: _analysis_json(item, f"{name}.{key}", depth=depth + 1)
+            for key, item in value.items()
+        }
+    if type(value) is list:
+        return [
+            _analysis_json(item, f"{name}[{index}]", depth=depth + 1)
+            for index, item in enumerate(value)
+        ]
+    if value is None or type(value) in (str, bool, int):
+        return value
+    if type(value) is float and math.isfinite(value):
+        return value
+    raise ValueError(f"{name}: expected a finite JSON value")
+
+
+@dataclass(frozen=True, slots=True)
+class AnalysisRun:
+    """再解析1回の入力・出力・失敗と比較記録。元結果を置換しない。
+
+    failureがある場合も、そこまでに完成したoutputsを保存できる。
+    比較不能な指標はnull（None）と理由で記録し、NaNをJSONへ流さない。
+    """
+
+    operation: Literal["reuse_inverse", "redesign_inverse"]
+    inputs: tuple[object, ...]
+    outputs: tuple[object, ...]
+    failure: OperationFailure | None
+    settings: dict[str, Any]
+    comparisons: dict[str, Any]
+    method_version: str = "offline-reanalysis-v1"
+
+    def __post_init__(self) -> None:
+        if self.operation not in ("reuse_inverse", "redesign_inverse"):
+            raise ValueError("unknown analysis operation")
+        if self.method_version != "offline-reanalysis-v1":
+            raise ValueError("unsupported analysis method version")
+        if type(self.inputs) is not tuple or not self.inputs:
+            raise ValueError("analysis inputs must be a nonempty tuple")
+        if type(self.outputs) is not tuple:
+            raise ValueError("analysis outputs must be a tuple")
+        if self.failure is not None and type(self.failure) is not OperationFailure:
+            raise ValueError("analysis failure must be OperationFailure or None")
+        if self.failure is None and not self.outputs:
+            raise ValueError("successful analysis must contain outputs")
+        for name in ("settings", "comparisons"):
+            value = getattr(self, name)
+            if type(value) is not dict:
+                raise ValueError(f"analysis {name} must be a JSON object")
+            object.__setattr__(self, name, _analysis_json(value, name))
+
+    @property
+    def status(self) -> str:
+        return "failed" if self.failure is not None else "success"
 
 
 @dataclass(frozen=True, slots=True)
