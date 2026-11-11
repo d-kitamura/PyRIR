@@ -109,3 +109,11 @@ Volt 4を使うDAW・通話アプリ等を終了する。機器を開く操作�
 3. `volt4-devices-02.json`を共有し、前回との差分・現在のASIOとデバイスIDを確認する。それまでは旧一覧でopenを繰り返さない。
 
 IDを再確認した後、`--inventory`を新しい一覧へ変更し、結果の出力先も`volt4-duplex-02.json`等の新しい名前にして再試行する。診断ファイルは失敗時も削除せず残す。初回openで報告レート等が変わった可能性や他アプリの影響は、新旧一覧と結果から切り分ける。Discordを使用していたことだけで原因や測定の成否を断定しない。
+
+2026-11-11に受領した`volt4-devices-02.json`では、ASIO host API `2`／入出力device `24`が引き続き同じVoltを指すと確認した。ASIO報告遅延と他APIの順序・報告レート等が変わっている。[差分の記録](research/p4-1-volt4-checks.md)を参照。同じ接続・音声アプリを終了した状態を維持し、次で再試行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio check --inventory volt4-devices-02.json --host-api 2 --input-device 24 --output-device 24 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "USB接続した1台の初代Volt 4のASIO入力と出力を使用" --probe-duplex --output volt4-duplex-02.json
+```
+
+生成された`volt4-duplex-02.json`を成功・失敗にかかわらず共有する。JSONができなければエラー表示を共有する。再生・録音は開始しない。現在のPython環境で実行でき、製品コードの更新は不要。再度一覧不一致になる場合は照合を無効化せず、最新の一覧とエラーから変動を調べる。
