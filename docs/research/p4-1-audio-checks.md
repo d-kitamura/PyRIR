@@ -24,10 +24,22 @@ sounddevice 0.5.6、CFFI 2.1.1、pycparser 3.12をaudio extra／audio lock／dev
 
 クラウドLinuxにはPortAudio共有ライブラリがなく、実際の`python -m pyrir audio devices`は終了1・`AudioBackendError`・`PortAudio library not found`を返した。機器0件の成功へ変換していない。sudo／環境のscoped package helperは利用できず、環境設定の再公開や独自DLLの配置は行っていない。この環境で実backend列挙成功とは記録しない。
 
-ローカルのRuff検査・整形、API/CLI関連132件（既存CLI16件を含む）は通過。sdist経由のwheelをビルド・強制導入し、isolated importがsite-packagesを指し、sounddeviceが未importであることを確認。そのwheelに対する全1,089ケースは1,088成功・Windows junction専用1件対象外（45.43秒）。確認後は開発用editableへ戻す。
+ローカルのRuff検査・整形、API/CLI関連132件（既存CLI16件を含む）は通過。sdist経由のwheelをビルド・強制導入し、isolated importがsite-packagesを指し、sounddeviceが未importであることを確認。そのwheelに対する全1,089ケースは1,088成功・Windows junction専用1件対象外（45.43秒）。確認後は開発用editableへ戻した。
 
 ## CIとWindows 11実機
 
-CIはLinuxでPortAudioのOSパッケージを導入し、Windowsではsounddevice同梱DLLを使う。ビルドしたwheelの`audio devices`を実際に起動し、WindowsではASIO要求付きの別プロセスも実行する。列挙の成功とデバイスの有無を分け、全二重streamを開いたり録再したりする試験にはしない。CI結果はpush後に記録する。
+CIはLinuxでPortAudioのOSパッケージを導入し、Windowsではsounddevice同梱DLLを使う。ビルドしたwheelの`audio devices`を実際に起動し、WindowsではASIO要求付きの別プロセスも実行する。列挙の成功とデバイスの有無を分け、全二重streamを開いたり録再したりする試験にはしない。CI結果は以下の通り。
 
 ユーザーのWindows 11＋URX44V／AG03／LiveTrak L-8の実機は全て未検証。[実行手順](../audio-devices.md)に従って利用者が一覧・設定照会JSONとメーカーdriver版・端子対応を保存する。結果に応じて[対応表](../audio-support-matrix.md)へ範囲を限定して追記する。個別形式／未開始openの成功を、共通クロック・連続取得・物理的精度の確認済みへ昇格させない。
+
+
+## CIの確定結果
+
+[CI 42999228672](https://github.com/d-kitamura/PyRIR/actions/runs/42999228672)、対象コミット`93d4dde34ec50fa3406168d9d22a097507453188`は両OSで全ステップ成功。固定Python依存導入、Ruff、sdist/wheel、wheel導入、依存整合、製品CLIによるbackend列挙、全1,089ケースを実行した。
+
+| 環境 | 全試験 | 製品CLIから確認した実backend |
+| --- | --- | --- |
+| Ubuntu 24.04 / Python 3.12.14 | 1,088成功、Windows junction専用1件対象外、35.58秒 | PortAudio版整数1246720、V19.6.0-devel、revision `396fe4b6699ae929d3a685b3ef8a7e97396139a4`。host APIはALSA／OSS、デバイス0件 |
+| Windows Server 2025 / Python 3.12.10 | 1,088成功、POSIX named pipe専用1件対象外、59.38秒 | PortAudio版整数1246976、V19.7.0-devel、revision unknown。通常時はMME／DirectSound／WASAPI／WDM-KS、ASIO要求時はASIOも列挙。いずれもデバイス0件 |
+
+Windowsでは`asio_requested`／`asio_requested_at_load`／`asio_available`が通常時すべてfalse、`--enable-asio`時すべてtrueだった。別プロセスで切替要求を評価し、既存backendをreloadしていない。実際にCLIが成功したことと、機器driver・stream open・録再・共通クロックの実機確認を分ける。これらのnative照会はstreamを開いていない。

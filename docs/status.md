@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P4.1の音声デバイス列挙・設定照会API／CLIを実装。sounddevice／PortAudioを音声用の任意依存に追加し、個別形式照会と明示した未開始の全二重openを分ける。ローカルwheelの全ソフトウェア試験を完了し、Linux／Windows CIを確認中。候補機器のWindows 11実機照会・録再は未検証。追加の設計判断の回答待ちはない。**
+**P4.1の音声デバイス列挙・設定照会API／CLIを実装。sounddevice／PortAudioを音声用の任意依存に追加し、個別形式照会と明示した未開始の全二重openを分ける。ローカルとLinux／Windows CIのwheel・全ソフトウェア試験を完了。候補機器のWindows 11実機照会・録再は未検証。追加の設計判断の回答待ちはない。**
 
 - [音声デバイス照会の手順](audio-devices.md): Windowsへの導入、一覧JSON保存、明示したhost API・入出力・チャンネル・レートの照会と、任意の全二重open確認を説明する。P4.1では録再を開始しない。
 - [D034](decisions.md): ASIOのimport前要求・selector、非ASIOのstream ch数、WASAPI共有／排他と変換条件、利用者の同一クロック申告とソフト照会の区別を記録する。メーカーdriver版・端子名・物理クロックは公開APIから取得できなければ不明とする。
@@ -99,7 +99,9 @@
 
 ## 実施した確認と未実施
 
-- **P4.1（ローカル）:** 新規116件を追加し、wheelに対する全1,089ケース中1,088成功・Windows junction専用1件対象外（45.43秒）。Ruff、sdist経由wheel・導入、依存整合、isolated importと音声backendの遅延読込みを確認。[確認記録](research/p4-1-audio-checks.md)に故障注入・初期化時点と制約を残す。クラウドはPortAudio共有ライブラリ未導入として明確なエラーを返し、実backend列挙成功とは扱わない。CIでLinux共有ライブラリとWindows通常／ASIO DLLのCLI列挙を確認する。
+- **P4.1（CI）:** [CI 42999228672](https://github.com/d-kitamura/PyRIR/actions/runs/42999228672)は`93d4dde34ec50fa3406168d9d22a097507453188`で両OS全ステップ成功。Ubuntu 24.04 / Python 3.12.14は1,088成功・Windows junction専用1件対象外（35.58秒）、Windows Server 2025 / Python 3.12.10は1,088成功・POSIX named pipe専用1件対象外（59.38秒）。導入した製品CLIでLinux PortAudio 19.6.0-devel、Windows 19.7.0-develを列挙でき、WindowsではASIO要求時にASIO host APIが加わることを確認した。各環境の音声デバイスは0件で、streamは開かず、Windows 11候補機器の試験は未実施。
+
+- **P4.1（ローカル）:** 新規116件を追加し、wheelに対する全1,089ケース中1,088成功・Windows junction専用1件対象外（45.43秒）。Ruff、sdist経由wheel・導入、依存整合、isolated importと音声backendの遅延読込みを確認。[確認記録](research/p4-1-audio-checks.md)に故障注入・初期化時点と制約を残す。クラウドはPortAudio共有ライブラリ未導入として明確なエラーを返し、実backend列挙成功とは扱わない。CIでLinux共有ライブラリとWindows通常／ASIO要求のCLI列挙は下記の通り成功した。
 
 - **P3.3（CI）:** [CI 42995952275](https://github.com/d-kitamura/PyRIR/actions/runs/42995952275)は`0922276c1056870fcf6f254019ad0c621e81fe96`で全ステップ成功。固定依存・Ruff・sdist/wheel・wheel導入・依存整合・全973ケースを実行し、Ubuntu 24.04 / Python 3.12.14は972成功・Windows junction専用1件対象外（45.45秒）、Windows Server 2025 / Python 3.12.10は972成功・POSIX named pipe専用1件対象外（58.84秒）。初回Windowsのテスト側パス表記の不一致は修正済み。Windows 11実機・録再・P33②の波形変換は含まない。
 
