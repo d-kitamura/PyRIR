@@ -43,3 +43,5 @@ P33の②はヘルプと選択不可理由・無断代替禁止の確認まで�
 CPython 3.12.10では、パスの`lstat`の`st_ctime`は互換性のため作成時刻へ置換される一方、`fstat`の`st_ctime`は変更時刻を返す経路がある。この異なる意味の時刻を開く前後で直接比較したため、正常な保存済みファイルを変更されたと誤判定した。[CPythonのパスstat実装](https://github.com/python/cpython/blob/v3.12.10/Modules/posixmodule.c)と[descriptor stat実装](https://github.com/python/cpython/blob/v3.12.10/Python/fileutils.c)で確認した。
 
 修正ではパスとdescriptorの同一性・サイズを照合し、時刻を含む変更検査は`lstat`同士と`fstat`同士で行う。時刻差の許容幅は導入せず、元バイト列に基づくhash検査も維持する。取得方法による時刻の相違を模擬した試験と、実際の同一取得方法での変更を拒否する試験を追加する。別件の日本語fixture読込みは、OS既定文字コードに依存しない`encoding="utf-8"`へ修正した。
+
+修正後のコミット`94db39d`の[CI 42943317544](https://github.com/d-kitamura/PyRIR/actions/runs/42943317544)はLinux／Windowsとも全ステップ成功。全882ケース中、両OSとも881件成功で、LinuxのWindows junction試験、WindowsのPOSIX named pipe試験だけが各1件対象外だった。数値基準の緩和は行っていない。

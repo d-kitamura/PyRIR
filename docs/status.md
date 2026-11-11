@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P3.2の保存・読込みAPIを実装。JSON＋NPYの正本へ原データと解析・校正の全試行を保存し、値と共有参照を復元する。交換用float32 WAVは既定on、IRごとに全長または①の1種類。D029のWAV単独失敗時の警告を実装した。ローカルのwheel試験は完了し、Linux／Windows CIを確認中。次工程はP3.3。ユーザーの回答待ちはない。**
+**P3.2の保存・読込みAPIを実装。JSON＋NPYの正本へ原データと解析・校正の全試行を保存し、値と共有参照を復元する。交換用float32 WAVは既定on、IRごとに全長または①の1種類。D029のWAV単独失敗時の警告を実装した。Linux／Windowsのwheel・全ソフトウェア試験を完了。次工程はP3.3。ユーザーの回答待ちはない。**
 
 - [保存APIと使用例](storage.md): `save_bundle/load_bundle`、取得情報を明示する`Recording`、失敗記録、出自と元bundle参照、WAVの選択・警告を説明する。取得情報のない配列を実機取得成功と推測しない。
 - [保存仕様](storage-spec.md)と[全項目対応](storage-field-map.md): schema 1.0.0を実装。float32/64・complex128・bool、符号付き零、許された非有限値のビットを保持する。保存時に数値を再生成せず、読込み時も逆設計・FFT・主ピーク推定を再実行しない。
@@ -88,7 +88,8 @@
 
 ## 実施した確認と未実施
 
-- **P3.2（ローカル）:** 保存関連297ケースを追加し、全878ケースのうち877件成功・Windows junction専用1件はLinux対象外。Ruff検査・整形、sdist経由のwheelビルド、wheel強制導入、`pip check`・isolated importでsite-packagesを確認し、そのwheelで全試験が通過した（39.12秒）。確認後はeditable導入へ戻した。[確認記録](research/p3-2-storage-notes.md)にS01–S08との対応、故障注入、共有配列・型／資源検査・書込後照合と制約を記録する。初回CIはLinux成功、Windowsでctimeの取得方法差による誤検知とfixtureの文字コード指定漏れが判明した。原因と修正は確認記録に残し、修正後のCIを確認する。
+- **P3.2（修正後のCI）:** [CI 42943317544](https://github.com/d-kitamura/PyRIR/actions/runs/42943317544)は実装修正コミット`94db39dc95fd2897d64c643fd63ef9ef6739b852`で全ステップ成功。固定依存・Ruff・sdist/wheel・wheel導入・依存整合・全882ケースを実行し、Ubuntu 24.04 / Python 3.12.14は881件成功・Windows junction専用1件対象外（47.73秒）、Windows Server 2025 / Python 3.12.10は881件成功・POSIX named pipe専用1件対象外（34.20秒）。保存関連は301ケース。修正後のローカル関連試験も189件成功・Windows専用1件対象外。Windows 11実機録再・再解析API・②の波形変換は含まない。
+- **P3.2（ローカル）:** 保存関連297ケースを追加し、全878ケースのうち877件成功・Windows junction専用1件はLinux対象外。Ruff検査・整形、sdist経由のwheelビルド、wheel強制導入、`pip check`・isolated importでsite-packagesを確認し、そのwheelで全試験が通過した（39.12秒）。確認後はeditable導入へ戻した。[確認記録](research/p3-2-storage-notes.md)にS01–S08との対応、故障注入、共有配列・型／資源検査・書込後照合と制約を記録する。初回CIはLinux成功、Windowsでctimeの取得方法差による誤検知とfixtureの文字コード指定漏れが判明した。原因と修正を確認記録に残し、上記の修正後CIで解消を確認した。
 - **P3.1:** 保存仕様と現行APIの項目照合、独立レビュー、標準形式のメモリ内往復、合成raw-only例のJSON・NPYヘッダー・型・長さ・hash・既知8標本のビット一致を確認した。文書・例のみの変更で、既存の大規模数値プローブは再実行していない。これはP3.1当時の確認。製品保存の試験はP3.2へ、再解析APIはP3.3へ分けた。
 - **2026-11-11のWAV仕様改訂:** [限定確認§5](research/p3-1-format-notes.md)で9標本の独立bit期待値、float64→float32の丸め、負零、±2、subnormal／零丸め、overflowと、変換後float32のWAV往復を確認した。NPY正本・数値コア・依存は変更していない。P3.2の製品変換・既定on/off・診断の試験を先取りしたという意味ではない。
 - **D030/D031の時間基準:** [照合記録](research/p3-1-lag-zero-notes.md)に金田資料の確認箇所と、既知D・電気ループバック校正・音響伝搬の区別を記録した。小さい整数遅延の例で、Dのみの切出しが物理遅延3＋5標本と正ラグの先行成分を残し、全長正本を変更しないことを確認した。製品WAV書出し・分数標本の移動・実機試験は未実施。
