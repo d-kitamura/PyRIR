@@ -1,6 +1,6 @@
 # 初代Volt 4とWindows 11での初回導入
 
-更新: 2026-11-11（Asia/Tokyo）。ユーザーの自宅デスクトップPCはPython 3.13が既に導入されており、初代UNIVERSAL AUDIO Volt 4（Gen 2ではない）で試す。Windows 11 x64を前提にする。目的はP4.1のデバイス一覧取得までで、録再・物理同期・測定精度はまだ確認しない。
+更新: 2026-11-11（Asia/Tokyo）。ユーザーの自宅デスクトップPCはPython 3.13が既に導入されており、初代UNIVERSAL AUDIO Volt 4（Gen 2ではない）で試す。Windows 11 x64を前提にする。目的はP4.1のデバイス一覧取得と個別形式の照会で、録再・物理同期・測定精度はまだ確認しない。
 
 ## 1. Volt 4の公式ドライバと接続
 
@@ -61,4 +61,20 @@ Volt 4を接続・電源onにして、同じPowerShellで実行する。
 
 取得したJSONを共有し、実際のhost API・デバイスIDを確認してから個別の入出力照会コマンドを具体化する。公式アプリ設定例のASIO名は`Universal Audio Volt`だが、PyRIRでの名前・IDを事前に決め打ちしない。Voltが見つからなくてもJSONは診断に使える。コマンドがエラーになった場合はコマンドとエラー全文を共有する。
 
-次段階の形式・全二重openの手順は[音声機器ガイド](audio-devices.md)。ここでPython 3.13対応、録再実装、機種固定のコード変更は行わない。Windowsのドライバ導入・接続・一覧結果は利用者の実行待ちであり、公開資料とCIを実機成功として記録しない。
+次段階の形式・全二重openの一般的な手順は[音声機器ガイド](audio-devices.md)。ここでPython 3.13対応、録再実装、機種固定のコード変更は行わない。
+
+## 6. 一覧確認後に48 kHzの形式を照会する
+
+2026-11-11にユーザーから受領した`volt4-devices-01.json`は正常に読め、ASIO host API `2`、デバイス`24`（`Universal Audio Volt`、最大4入力／4出力）を確認した。[確認記録](research/p4-1-volt4-checks.md)を参照。
+
+同じ接続・設定を維持し、§5と同じPowerShell・フォルダーで次を実行する。これは今回の一覧に対応する番号であり、他のPCや再列挙後に固定して使う値ではない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio check --inventory volt4-devices-01.json --host-api 2 --input-device 24 --output-device 24 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --output volt4-check-01.json
+```
+
+最初の形式照会として論理入力1・出力1を選ぶ。物理端子との対応や最終的な測定配線を確定する操作ではなく、マイク・スピーカー・ループバックの配線はまだ不要。録再や全二重streamのopenは行わない。ASIO一覧の既定レート44.1 kHzは利用可能なレート一覧ではないので、48 kHzを明示して照会する。
+
+期待する結果は全体の`status`と`individual_input.status`／`individual_output.status`が`passed`。`duplex_probe.status`は`not_requested`、`clock_status`は`unknown`、`physical_clock_verified`と`streaming_verified`は`false`のままで正常。これらは今回まだ確認していない項目を表す。
+
+生成された`volt4-check-01.json`を共有する。エラーの場合も、生成されていればJSON、生成されなければエラー表示を共有する。出力ファイルが既にあれば`volt4-check-02.json`等を使う。`audio catalog changed`の場合は新しい名前で一覧を取り直し、IDを再確認してから進める。
