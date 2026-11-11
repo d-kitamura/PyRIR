@@ -1,6 +1,6 @@
 # Windows 11 音声入出力の対応表と記録項目
 
-作成: 2026-11-10、P1.3。更新: 同日P1.4の校正・再開始条件を反映。状態: **対応表のひな型と取得条件の提案。全構成が実機未検証**。
+作成: 2026-11-10、P1.3。更新: 2026-11-11（Asia/Tokyo）、ユーザーの実機候補とメーカー公開情報を追記。状態: **対応表のひな型と取得条件の提案。全構成が実機未検証**。
 初期対象は、同一オーディオインターフェース・同一ドライバ・共通サンプルクロックによる1入力1出力の全二重録再（D011）。
 音声ライブラリの採用版はD013/P4.1、実機での可否はP4以降で確定する。P2.1ではNumPy/SciPyによる数値基盤を採用し、音声I/Oの依存は対応工程へ分けた。本書は機器の購入指定や、ASIO等の対応保証ではない。
 遅延の定義・座標補正・校正の状態は[ループバック・遅延仕様](latency-spec.md)を正とする。D016-Aで事前5回のみ・暫定参照、D016-Bで主ピーク指標をユーザーが選択済み。前後比較はP4の検証計画・将来の任意機能案として保持し、初期の利用手順には要求しない。仕様の確定をWindowsでの動作確認とは扱わない。
@@ -118,3 +118,24 @@ API説明はASTでdocstringだけを抽出して読んだ。上のハッシュ�
 PortAudio原本の版・ハッシュと既確認範囲は[公開API読書記録](research/p1-1-source-notes.md)に保持する。
 公開説明の確認から得られるのは調査・設定・試験設計の根拠までで、Windows 11実機の測定成功や精度ではない。
 P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅延関連の公開資料確認](research/p1-4-latency-sources.md)に記録する。PortAudioの説明や草稿のモデルを、特定のWindowsドライバで確認済みの挙動と同一視しない。
+
+
+## 7. ユーザーが予定する実機候補（2026-11-11）
+
+ユーザーはWindows 11へUSB接続する候補としてYAMAHA URX44V、AG-03、ZOOM Live track L-8を挙げた。各機器の標準ドライバを使用し、その同じ機器の出力へスピーカー、マイク入力へマイクを接続する計画。全機種で試すかは未定であり、3機種すべての試験を必須にしない。原文は[履歴](history/2026-11-11.md)に保持する。表記は公開製品名のAG03、LiveTrak L-8へ対応付け、AG03は初代として調査した。実物の正確な型番・版はP4.1で確認する。
+
+**全機種がPyRIRでは未検証。** 以下は公式仕様・説明の確認であり、ASIO等からの全二重録再、実チャンネル番号、共通クロック・開始対応・遅延の実測確認ではない。初期Python環境は従来どおりWindows x64を対象とし、Windows on Armの対応をこの確認で追加しない。
+
+| 検証候補 | 公開資料で確認した条件 | 初回試験で確認する経路 |
+| --- | --- | --- |
+| YAMAHA URX44V | [URX公式](https://jp.yamaha.com/audio/music-audio-production/products/interfaces/urx/)に実機名、6アナログ入力／4出力、USB MAIN・SUB、DSPミキサー／エフェクトを記載。USB MAINは18トラック録音／18トラック再生。[Yamaha Steinberg USB Driver](https://jp.yamaha.com/support/updates/yamaha-steinberg-usb-driver-for-win.html)のWindows 11向け配布とURXシリーズへの言及を確認 | USB MAIN側の選択マイク入力と出力を候補とし、ミックス／ループバック入力との区別、DSP、出力モニター経路を実機で確認する。詳細な画面操作・端子対応は未確定 |
+| YAMAHA AG03（初代として調査） | [公式仕様](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/specs.html)はUSB 2入力／2出力、最大192 kHz・24 bit、WindowsではYamaha Steinberg USB Driverを使用。[公式録音ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/mobile.html)はDRY CH 1-2とMONITOR MUTEの本体経路を説明 | マイクCH1、TO PC＝DRY CH 1-2、MONITOR MUTE onを初回候補にする。マイクをUSB録音へ送り、直接モニターからスピーカーへ戻さない。ソフト側の入力モニターもoff。ガイドの接続例はiPadであり、本体経路の確認とWindows/PyRIR動作確認を区別する |
+| ZOOM LiveTrak L-8 | [公式製品](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/)はUSB 12入力／4出力。[公式サポート](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/l-8-support/)にWindows 10/11 64-bit用L-8 Driver v1.2.0を掲載。[操作マニュアル](https://zoomcorp.com/media/documents/E_L-8_02.pdf)の印刷76–81ページではUSBオーディオを96 kHzで使用不可と説明 | 44.1／48 kHzで使用し、初回はPyRIR既定48 kHz。USB入力の並びはMASTER L/Rの後にCH1等があるため、録音はマイクの個別入力を選ぶ。PC戻りはCH7/8のUSB選択で出力へ送り、マイクを同じスピーカーへ戻さない。チャンネル番号はP4.1の列挙と端子試験で対応付ける |
+
+ドライバはメーカーが当該型番・OS向けに配布する公式版を想定する。上記ヤマハ配布ページの確認時タイトルはV2.1.12、Windows 11/10 64-bit。実際の導入版は試験時に記録する。AG03の[公式サポート](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/support.html)は、USB Driver V2.1.3以降に旧AG DSP Controllerが対応せずAG Controllerを使用する旨を案内している。制御ソフトとドライバを混同しない。
+
+測定経路は、PCの励振→選択した機器の出力→スピーカー→音響経路→マイク→同じ機器の入力→PC。アンプ内蔵スピーカーは適切なライン出力から接続し、パッシブスピーカーならアンプを介する。初期1入力1出力ではスピーカー1台分の出力とマイク1入力を選ぶ。複数インターフェースを接続していても、ある機器の出力と別機器の入力を組み合わせない。
+
+測定時は、意図しないCOMP・EQ・リバーブ・ゲート等を無効／フラットにし、PC再生音を録音へ直接混ぜる配信用ループバックを避ける。AG03の[公式配信ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/index.html)ではTO PC＝LOOPBACKにPC再生音が含まれる。これはケーブルで往復遅延を事前計測する電気的ループバックとは別である。また、マイク音を測定スピーカーへ戻す直接／ソフトモニター経路も避ける。発振しない程度でも測定対象の経路を変えるためである。
+
+まず使い慣れた1台・48 kHzでP4の録再と電気ループバックを確認し、P5の音響測定へ進む。別機器に切り替える場合は各機器の構成・設定を記録し、必要なループバック校正を取り直す。P4.1で選択する音声ライブラリ・ASIO等の有効化と実機結果がそろうまで「対応確認済み」にしない。機器型番を数値コアへ固定する変更や、音声I/Oの先行実装は行っていない。

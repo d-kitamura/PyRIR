@@ -131,6 +131,8 @@ D031/P33の②は採用済み機能として、分数標本・端点・負時刻
 
 実機試験とMATLAB比較についての2026-11-11のユーザー希望を[ロードマップP4–P6](roadmap.md)と[履歴](history/2026-11-11.md)に記録した。P4でWindows 11の機器・電気ループバック、P5で音響測定、P6.2で同一環境のMATLAB比較を実施する。今回の追記は説明と文書のみで、実機試験の実施や後続工程への着手を意味しない。
 
+ユーザーの実機候補はURX44V、AG03（初代として資料確認）、LiveTrak L-8。全機種での試験は未確定。[対応表§7](audio-support-matrix.md)にメーカー資料・ドライバ・経路の注意を記録した。すべてPyRIR実機未検証であり、P4でまず1台・48 kHzから確認する。
+
 ## 次の担当者へ
 
 `AGENTS.md` → 本書 → `decisions.md` → `roadmap.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
