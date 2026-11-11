@@ -18,7 +18,7 @@
 - ローカルLinux／Python 3.12.14でsdistからwheelをビルド・導入し、全1,223ケース中**1,222成功・Windows junction専用1件対象外（52.57秒）**。wheel内の全Pythonファイルが最終製品ソースと一致することを確認した。
 - 全体試験の後に、追加8件を含む取得層82件を導入済みwheelで確認し、すべて成功（1.92秒）。追加はmanifest容量・固定block・cleanup中断・時刻境界の回帰試験で、製品コードの変更を伴わない。取得保存30件と取得CLI30件を合わせたP4.2の新規試験142件も、導入済みwheelに対してすべて成功（2.95秒）。
 - Ruff、整形、依存整合、isolated importでのwheel導入先とPortAudioの遅延読込みを確認した。依存版・lockは変更していない。
-- Linux／Windows CIの結果は、実装コミットをpushした後にここへ記録する。
+- 実装コミット`5a5ae971d76198d5df0863e10bb4eee1e92e591b`の[GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/43026244638)は両OSとも成功。最終1,231ケースをビルド済みwheelに対して実行し、Ubuntu 24.04／Python 3.12.14で**1,230成功・1件対象外（64.40秒）**、Windows Server 2025／Python 3.12.10で**1,230成功・1件対象外（58.43秒）**。対象外はLinuxでWindows junction検査、WindowsでPOSIX名前付きパイプ検査である。両OSでlint・整形・build・依存整合・未開始のbackend照会も成功した。
 
 ## 残る実機確認
 
