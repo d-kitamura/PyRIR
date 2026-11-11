@@ -130,14 +130,14 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 ユーザーはWindows 11へUSB接続する候補としてYAMAHA URX44V、AG-03、ZOOM Live track L-8を挙げた。各機器の標準ドライバを使用し、その同じ機器の出力へスピーカー、マイク入力へマイクを接続する計画。全機種で試すかは未定であり、3機種すべての試験を必須にしない。原文は[履歴](history/2026-11-11.md)に保持する。表記は公開製品名のAG03、LiveTrak L-8へ対応付け、AG03は初代として調査した。実物の正確な型番・版はP4.1で確認する。
 
-**全機種の実録再は未検証。初代Volt 4のみWindows 11での一覧取得と48 kHz／float32の個別形式照会成功を確認。** 以下の公開資料と一覧照会は、ASIO等からの全二重録再、物理端子との対応、共通クロック・開始対応・遅延の実測確認ではない。初期Python環境は従来どおりWindows x64を対象とし、Windows on Armの対応をこの確認で追加しない。
+**全機種の実録再は未検証。初代Volt 4のみWindows 11での一覧取得と入力1／出力1・48 kHz／float32の個別形式照会・未開始全二重open／close成功を確認。** 以下の公開資料と一覧照会は、ASIO等からの全二重録再、物理端子との対応、共通クロック・開始対応・遅延の実測確認ではない。初期Python環境は従来どおりWindows x64を対象とし、Windows on Armの対応をこの確認で追加しない。
 
 | 検証候補 | 公開資料で確認した条件 | 初回試験で確認する経路 |
 | --- | --- | --- |
 | YAMAHA URX44V | [URX公式](https://jp.yamaha.com/audio/music-audio-production/products/interfaces/urx/)に実機名、6アナログ入力／4出力、USB MAIN・SUB、DSPミキサー／エフェクトを記載。USB MAINは18トラック録音／18トラック再生。[Yamaha Steinberg USB Driver](https://jp.yamaha.com/support/updates/yamaha-steinberg-usb-driver-for-win.html)のWindows 11向け配布とURXシリーズへの言及を確認 | USB MAIN側の選択マイク入力と出力を候補とし、ミックス／ループバック入力との区別、DSP、出力モニター経路を実機で確認する。詳細な画面操作・端子対応は未確定 |
 | YAMAHA AG03（初代として調査） | [公式仕様](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/specs.html)はUSB 2入力／2出力、最大192 kHz・24 bit、WindowsではYamaha Steinberg USB Driverを使用。[公式録音ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/mobile.html)はDRY CH 1-2とMONITOR MUTEの本体経路を説明 | マイクCH1、TO PC＝DRY CH 1-2、MONITOR MUTE onを初回候補にする。マイクをUSB録音へ送り、直接モニターからスピーカーへ戻さない。ソフト側の入力モニターもoff。ガイドの接続例はiPadであり、本体経路の確認とWindows/PyRIR動作確認を区別する |
 | ZOOM LiveTrak L-8 | [公式製品](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/)はUSB 12入力／4出力。[公式サポート](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/l-8-support/)にWindows 10/11 64-bit用L-8 Driver v1.2.0を掲載。[操作マニュアル](https://zoomcorp.com/media/documents/E_L-8_02.pdf)の印刷76–81ページではUSBオーディオを96 kHzで使用不可と説明 | 44.1／48 kHzで使用し、初回はPyRIR既定48 kHz。USB入力の並びはMASTER L/Rの後にCH1等があるため、録音はマイクの個別入力を選ぶ。PC戻りはCH7/8のUSB選択で出力へ送り、マイクを同じスピーカーへ戻さない。チャンネル番号はP4.1の列挙と端子試験で対応付ける |
-| UNIVERSAL AUDIO Volt 4（初代／Gen 1） | [初代公式マニュアル](https://help.uaudio.com/hc/en-us/articles/8588391492372-Volt-4-Hardware-Manual)は4入力／4出力、24-bit、44.1／48／88.2／96／176.4／192 kHz。[公式ASIO導入案内](https://help.uaudio.com/hc/en-us/articles/54032985528212-How-to-Install-the-Volt-ASIO-Driver-for-Windows)は全Voltモデルを対象とする | ユーザー自宅Windows 11で一覧取得と入力1／出力1・48 kHz／float32の個別形式照会成功を確認。ASIO host API `2`、同一入出力device `24`、最大4入力／4出力。[確認記録](research/p4-1-volt4-checks.md)と[初回手順](volt4-first-run.md)。番号は今回の一覧に限る。全二重open・録再は未検証 |
+| UNIVERSAL AUDIO Volt 4（初代／Gen 1） | [初代公式マニュアル](https://help.uaudio.com/hc/en-us/articles/8588391492372-Volt-4-Hardware-Manual)は4入力／4出力、24-bit、44.1／48／88.2／96／176.4／192 kHz。[公式ASIO導入案内](https://help.uaudio.com/hc/en-us/articles/54032985528212-How-to-Install-the-Volt-ASIO-Driver-for-Windows)は全Voltモデルを対象とする | ユーザー自宅Windows 11で一覧取得と入力1／出力1・48 kHz／float32の個別形式照会・未開始全二重open／close成功を確認。ASIO host API `2`、同一入出力device `24`、最大4入力／4出力。[確認記録](research/p4-1-volt4-checks.md)と[初回手順](volt4-first-run.md)。番号は今回の一覧に限る。実録再・物理同期・実測遅延は未検証 |
 
 ドライバはメーカーが当該型番・OS向けに配布する公式版を想定する。上記ヤマハ配布ページの確認時タイトルはV2.1.12、Windows 11/10 64-bit。実際の導入版は試験時に記録する。AG03の[公式サポート](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/support.html)は、USB Driver V2.1.3以降に旧AG DSP Controllerが対応せずAG Controllerを使用する旨を案内している。制御ソフトとドライバを混同しない。
 
@@ -145,6 +145,6 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 測定時は、意図しないCOMP・EQ・リバーブ・ゲート等を無効／フラットにし、PC再生音を録音へ直接混ぜる配信用ループバックを避ける。AG03の[公式配信ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/index.html)ではTO PC＝LOOPBACKにPC再生音が含まれる。これはケーブルで往復遅延を事前計測する電気的ループバックとは別である。また、マイク音を測定スピーカーへ戻す直接／ソフトモニター経路も避ける。発振しない程度でも測定対象の経路を変えるためである。
 
-追加回答を受けて、自宅の初代Volt 4で一覧照会を実施。ユーザーのJSONでPython 3.12.10とASIOの4入力／4出力の列挙を確認した。続くJSONで入力1／出力1・48 kHz／float32の個別照会成功を確認した。次は未開始全二重open／closeを確認する。
+追加回答を受けて、自宅の初代Volt 4で一覧照会を実施。ユーザーのJSONでPython 3.12.10とASIOの4入力／4出力の列挙を確認した。続くJSONで入力1／出力1・48 kHz／float32の個別照会成功を確認した。さらに未開始全二重open／closeが成功し、今回の構成でP4.1の初回確認を完了した。次の実装は別依頼のP4.2。
 
 まず使い慣れた1台・48 kHzでP4の録再と電気ループバックを確認し、P5の音響測定へ進む。別機器に切り替える場合は各機器の構成・設定を記録し、必要なループバック校正を取り直す。P4.1で音声ライブラリ・ASIO有効化と照会を実装したが、候補機器の実機結果がそろうまで「対応確認済み」にしない。機器型番を数値コアへ固定する変更は行わず、録再はP4.2以降で進める。
