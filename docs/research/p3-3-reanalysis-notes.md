@@ -35,6 +35,8 @@ Linux x64 / Python 3.12.14、NumPy 2.3.5、SciPy 1.17.0、pytest 9.2.0、Ruff 0.
 ## CIと未実施範囲
 
 初回[CI 42995521804](https://github.com/d-kitamura/PyRIR/actions/runs/42995521804)、実装コミット`be61d63fef09bd3946dbf702c65648cf8e00389f`はLinux972成功・1対象外（43.05秒）。Windowsは971成功・1対象外・1失敗（50.82秒）だった。
-失敗は新規保存試験の比較用dictがOS依存のパス区切りをキーにしており、manifestのPOSIX表記と一致しなかったことによる。`relative_to(...).as_posix()`へ修正し、ファイル内容のビット一致検査は維持する。製品コードや数値許容差は変更しない。修正後の両OS CIを確認して追記する。
+失敗は新規保存試験の比較用dictがOS依存のパス区切りをキーにしており、manifestのPOSIX表記と一致しなかったことによる。`relative_to(...).as_posix()`へ修正し、ファイル内容のビット一致検査は維持する。製品コードや数値許容差は変更しない。修正後は下記の両OS CIで全件成功した。
+
+修正後の[CI 42995952275](https://github.com/d-kitamura/PyRIR/actions/runs/42995952275)はコミット`0922276c1056870fcf6f254019ad0c621e81fe96`で完了・成功。固定依存・Ruff・sdist/wheel・wheel導入・依存整合を含む。Ubuntu 24.04 / Python 3.12.14は972成功・Windows junction専用1件対象外（45.45秒）、Windows Server 2025 / Python 3.12.10は972成功・POSIX named pipe専用1件対象外（58.84秒）。追加91ケースを含む全973ケースを確認した。ローカルの修正対象28件も成功し、開発環境はwheel確認後にeditable導入へ戻した。
 
 Windows 11実機、候補オーディオ機器・ASIO/WASAPI、録再・音響測定、MATLAB比較、P33②の分数波形移動は未実施。全履歴を保持するためデータ・メモリは増え、P16/P32は総RSSの上限ではない。長時間実測・任意条件の信頼性や物理的な真値の保証へ拡張しない。

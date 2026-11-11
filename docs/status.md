@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P3.3のオフライン再解析API／CLIを実装。保存済みqの再利用と明示的な再設計、保存設定の継承、元データを保持した派生保存、比較・失敗記録を追加した。ローカルのwheel・全回帰試験は通過し、Linux／Windows CIを確認中。次工程はP4.1。ユーザーの回答待ちはない。**
+**P3.3のオフライン再解析API／CLIを実装。保存済みqの再利用と明示的な再設計、保存設定の継承、元データを保持した派生保存、比較・失敗記録を追加した。ローカルとLinux／Windows CIでwheel・全回帰試験を完了。次工程はP4.1。ユーザーの回答待ちはない。**
 
 - [再解析ガイド](reanalysis.md): record IDを選び、窓・FFT・主ピーク探索・校正参照等を変更する。`python -m pyrir inspect/reanalyze`と`pyrir`コマンドを追加。励振・録音を再取得せず、取得状態を成功へ書き換えない。
 - [D033](decisions.md): 原データ・旧結果・来歴を保持し、新しい結果と必須操作履歴を`AnalysisRun`（schema 1.1.0）へ保存する。旧schema 1.0.0も読める。校正再集計は版を増やし、補正対象が選んだ校正と合わなければ理由付き失敗にする。
@@ -93,7 +93,9 @@
 
 ## 実施した確認と未実施
 
-- **P3.3（ローカル）:** 新規91件を含む全973ケース中972成功・Windows junction専用1件対象外。Ruff、sdist経由wheel・強制導入、依存整合、isolated importとCLI起動、そのwheelでの全試験（45.56秒）を確認した。[確認記録](research/p3-3-reanalysis-notes.md)にS09・独立期待値・比較・故障と制約を残す。Linux／Windows CIはpush後に確認する。
+- **P3.3（CI）:** [CI 42995952275](https://github.com/d-kitamura/PyRIR/actions/runs/42995952275)は`0922276c1056870fcf6f254019ad0c621e81fe96`で全ステップ成功。固定依存・Ruff・sdist/wheel・wheel導入・依存整合・全973ケースを実行し、Ubuntu 24.04 / Python 3.12.14は972成功・Windows junction専用1件対象外（45.45秒）、Windows Server 2025 / Python 3.12.10は972成功・POSIX named pipe専用1件対象外（58.84秒）。初回Windowsのテスト側パス表記の不一致は修正済み。Windows 11実機・録再・P33②の波形変換は含まない。
+
+- **P3.3（ローカル）:** 新規91件を含む全973ケース中972成功・Windows junction専用1件対象外。Ruff、sdist経由wheel・強制導入、依存整合、isolated importとCLI起動、そのwheelでの全試験（45.56秒）を確認した。[確認記録](research/p3-3-reanalysis-notes.md)にS09・独立期待値・比較・故障と制約を残す。その後のLinux／Windows CIでも下記の通り成功した。
 
 - **P3.2（修正後のCI）:** [CI 42943317544](https://github.com/d-kitamura/PyRIR/actions/runs/42943317544)は実装修正コミット`94db39dc95fd2897d64c643fd63ef9ef6739b852`で全ステップ成功。固定依存・Ruff・sdist/wheel・wheel導入・依存整合・全882ケースを実行し、Ubuntu 24.04 / Python 3.12.14は881件成功・Windows junction専用1件対象外（47.73秒）、Windows Server 2025 / Python 3.12.10は881件成功・POSIX named pipe専用1件対象外（34.20秒）。保存関連は301ケース。修正後のローカル関連試験も189件成功・Windows専用1件対象外。Windows 11実機録再・再解析API・②の波形変換は含まない。
 - **P3.2（ローカル）:** 保存関連297ケースを追加し、全878ケースのうち877件成功・Windows junction専用1件はLinux対象外。Ruff検査・整形、sdist経由のwheelビルド、wheel強制導入、`pip check`・isolated importでsite-packagesを確認し、そのwheelで全試験が通過した（39.12秒）。確認後はeditable導入へ戻した。[確認記録](research/p3-2-storage-notes.md)にS01–S08との対応、故障注入、共有配列・型／資源検査・書込後照合と制約を記録する。初回CIはLinux成功、Windowsでctimeの取得方法差による誤検知とfixtureの文字コード指定漏れが判明した。原因と修正を確認記録に残し、上記の修正後CIで解消を確認した。
