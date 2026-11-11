@@ -1,6 +1,6 @@
-# P3.1 — 現在の数値 API と保存項目の対応
+# P3.1／P3.2 — 数値API・保存境界と保存項目の対応
 
-更新: 2026-11-10。P2.5 時点のコードを調べた**保存仕様**であり、書込み・読込み API は未実装。
+更新: 2026-11-11。P2.5の数値コンテナの棚卸しに、P3.2の保存境界・codec・WAV出力の具体的な対応を追記した。公開APIは[pyrir.storage](../src/pyrir/storage.py)、符号化／共有参照の復元は[_storage_codec.py](../src/pyrir/_storage_codec.py)を参照する。実行済み試験の範囲・OSは[現在地](status.md)へ記録する。
 形式・版・単位・検証・失敗時の扱いは[保存仕様](storage-spec.md)を正本とする。
 ここでは現在のオブジェクトが持つ情報を落とさず、何を参照し、何を再導出できるかを示す。
 
@@ -12,7 +12,7 @@
 下表で「同名」とした項目は、対応するレコードまたは入れ子内に Python のフィールド名を維持する。
 すべての kind に共通の `provenance` を付ける。`origin`, `processed_at`, `software`, `source_bundle_id`, `source_record_id` の意味・nullable 条件は[保存仕様 §3](storage-spec.md#3-manifestの共通契約)に従う。
 
-棚卸しの母数は `src/pyrir/` の **28 dataclass・173 constructor フィールド出現数**。
+P3.1で行ったP2.5数値コアの棚卸しの母数は **28 dataclass・173 constructor フィールド出現数**。P3.2で追加した保存境界型は次項で別に対応付け、この過去の母数へ混ぜない。
 これには内部 `Candidate` と共通演算の `ConvolutionResult` も含む。すべてを独立した保存レコードにするという意味ではなく、直接保存しない項目の取込み先・限界も以下に記載する。
 
 | 保存するもの | 扱い |
@@ -27,6 +27,24 @@ NPY は v1.0、1 次元 C order、little endian の `<f4` / `<f8` / `<c16` と `
 各配列の `dtype`・`shape`・`role`・`path`・`nbytes`・`file_size`・`sha256` は記述子で検査する。
 本書の「原データ」は配列値を保持する意味であり、数値コアが取得していない機器情報まで証明する意味ではない。
 2026-11-11のD028改訂で、交換用float32 WAVを既定onとした。本表の完全な型・値の保持はNPY正本に対する規約であり、WAVは変換元配列への参照と丸め診断を伴う別のartifactとする。WAVの丸め済み値で本表の正本を置き換えない。
+
+### 1.1 P3.2の保存境界型
+
+[_storage_models.py](../src/pyrir/_storage_models.py)の型は、数値コアが持たない取得情報・出自・失敗を明示的に受け取る。`pyrir.storage`からimportする。
+
+| 境界型・フィールド | record／返却値との対応 |
+| --- | --- |
+| `StoredExcitation(samples, measurement_config, source, sample_counts)` | `excitation`。samplesを`output_array_id`へ、他は同名。sample_countsを省略した場合だけ指定設定から整数化し、実出力列の長さと照合 |
+| `Recording(samples, sample_rate_hz, excitation, acquired_samples, acquisition, quality)` | `recording`。配列2種を`*_array_id`、励振を`excitation_id`へ。他は同名。Noneのsamplesは未取得の理由付き境界として保持 |
+| `OperationFailure(operation, error_type, message, inputs, requested_settings, diagnostics)` | `operation_failure`。inputsを`input_ids`へ、他は同名。`from_exception`は既知例外のattempts・資源数値・適合性を取り込む。例外オブジェクト自体は保存しない |
+| `RecordMetadata(result, provenance)` | resultのidentityに対応するrecordの`provenance`。独立recordは作らない |
+| `SaveResult(path, bundle_id, artifacts, warnings, size_estimate)` | 完成保存の返却値。pathは返却情報でありmanifestの外部参照にしない。`all_wavs_written`は各artifactのstatusから導出 |
+| `StorageSizeEstimate(npy_bytes, wav_bytes, manifest_reserve_bytes, available_bytes)` | 書込み前の容量見積り。`total_bytes`は先頭3項目の和。返却情報でありschemaの必須recordには追加しない |
+| `LoadedBundle(path, manifest, records, roots, warnings, arrays)` | 復元オブジェクト・読取専用配列のID写像と元manifest。rootsは同じrecordsのオブジェクトを参照。再保存時は元bundle/recordをprovenanceに記録 |
+| `StorageWarning(artifact_id, code, message)` | 保存／読込時の交換用出力の診断。保存時のartifact状態と読込時の欠落診断を混同しない |
+| `WavFormatChoice(value, label, available, help_text, reason)` | `ir_wav_formats`が返す保存形式・ヘルプ・利用不可の理由。GUI/CLI向けの説明用で、数値recordにしない |
+
+保存前に境界へ渡した配列は所有する読取専用コピーにし、codecも確定した配列スナップショットを登録する。同じオブジェクトの参照共有は保持するが、同値の独立した測定や取得情報を同じrecordへ自動統合しない。
 
 ## 2. 設定と標本数
 
@@ -75,6 +93,10 @@ NPY は v1.0、1 次元 C order、little endian の `<f4` / `<f8` / `<c16` と `
 それしか残っていない場合、float32 への変換と float64 への再昇格で符号付き零を含む元値のビット一致を検査する。生成コードの再実行で実出力を推測しない。
 生録音 y の float64 コピーにはこの float32 由来の保証がないため、同じ推測を適用しない。元の float32/float64 の区別・PCM encoding・ADC 分解能は復元不能である。
 境界の生録音と解析コピーを両方保持できる場合は役割を区別し、正確な昇格・同一値の関係を検査する。すでに同じ float64 配列なら、仕様に従って配列参照を共有できる。
+
+P3.2の明示対応は`save_bundle(..., recording_sources=[(ir, recording)])`で渡す。`recording.samples`にIRが保持するfloat64解析列、残っている取得時列を`recording.acquired_samples`にする。codec内部ではIRのidentityからRecordingへの対応を作り、fs・shape・解析列のビットを検査する。励振も指定されていれば、その設定とfloat64へ昇格した実値がdesignに一致することを確認する。未参照IRへの対応や、1つのIRへの二重指定は拒否する。単に`Recording`をrootsへ追加して同じ値を渡しても、独立コピーの取得情報をIRへ推測で結び付けない。
+
+明示対応なしで数値IRだけを保存する場合は、IR内の解析列と取得unknownのRecordingを作る。float64から取得元dtypeを推測しない。読込済み`LoadedBundle`を再保存する場合は、元のrecording/acquisition/acquired_samples参照を保持し、`recording_sources`を追加指定しない。`StoredExcitation.source="recovered_from_design"`は正確な昇格関係を検査した実値の復元を示し、励振生成を再実行した意味ではない。
 
 ## 4. 逆フィルタ設計と受入試行
 
@@ -291,4 +313,23 @@ H'=H exp(+j2πfτ_loop) の符号・単位・原点を保持し、既知 D・前
 6. 配列値と dtype の往復、符号付き零、定義済み NaN マスク、nullable 診断を確認する。非有限入力を表示用の NaN として受け入れない。
 7. 数値コアの読取専用配列を復元し、設定・時間原点・尺度の不一致を成功結果として通さない。ファイルハッシュ一致だけでは数値関係が正しいとは限らない。
 
-この対応表は現 API のコンテナ情報を棚卸ししたもの。実機のコールバック時刻・取得中断区間・デバイス状態を新たに取得する処理は P4、書込み・読込みと異常ファイルの試験は P3.2、保存結果からの再解析 API は P3.3 の対象とする。
+復元時の軽量な数式照合は[_storage_validation.py](../src/pyrir/_storage_validation.py)と[保存仕様§6](storage-spec.md#6-読込時の検査とオブジェクト再構成)の事前固定した丸め幅に従う。点ごと64ε、和・ノルムは256ε×`(1+ceil(log2(max(1,N))))`を演算尺度へ掛け、最小subnormalの8倍を加える。位相は円周差64επ、dBは128ε×`max(1,abs(dB))`を用いる。整数・参照・型・非有限分類は厳密で、保存値を検査値へ置換しない。逆設計・FFT・主ピーク探索の再実行による出力保証はこの整合検査の対象外。
+
+実機のコールバック時刻・取得中断区間・デバイス状態を新たに取得する処理はP4、保存結果からの再解析APIはP3.3の対象とする。
+
+## 11. WAV artifactへの対応
+
+[_storage_wav.py](../src/pyrir/_storage_wav.py)が、正本を変更せず交換用float32 WAVを作る。`export_wavs`は出力ごとのwritten/failed/skippedを返し、`validate_artifacts`はrecord／descriptorとの構造・参照・時間原点を検査する。実ファイルの長さ・hash確認はI/O層が別に行い、後日のWAV欠落とmanifest構造違反を区別する。
+
+| 元record／配列 | quantityと出力対象 |
+| --- | --- |
+| `excitation.output_array_id` | `excitation`、全列を自動対象 |
+| `recording.samples_array_id` | `recording`、取得済み列を自動対象。nullは架空のWAVにしない。acquired_samplesから2本目を自動追加しない |
+| `impulse_response.samples_array_id` | 選んだ`full_ir`か`ir_from_lag_zero`の1本だけ。後者は正本zの添字`[D,N)`で、NPYに負ラグを保持 |
+| rootsに明示された`ir_view.samples_array_id` | `ir_view`。view自身の全列と元のfirst_lagを保持 |
+| rootsに明示された`delay_correction.view_id`のview列 | `coordinate_corrected_ir`。波形は不変、時間原点はviewの原点から親校正delay_sを引く |
+| 全長IRへの未実装`loopback_corrected`要求 | `ir_from_loopback_zero`の失敗専用記録。writtenや他形式へのfallbackは作らない |
+
+artifactの固定キーは`id`, `status`, `path`, `media_type`, `source_id`, `quantity`, `encoding`, `file_size`, `sha256`, `parameters`, `diagnostic`。パラメータ全キーとnullable条件は[保存仕様§8.2](storage-spec.md#82-wavの数値規約と失敗例)を参照する。`source_array_id`は実際の変換元へ、`source_start_index`/`source_stop_index`はその配列内の区間へ対応する。viewでは全長zの添字に見せかけず、view配列の`[0,N)`を指す。
+
+`coordinate_corrected_ir`だけ`delay_correction_applied=true`、`coordinate_correction_applied=true`、`calibration_record_id`あり。それでも`waveform_delay_correction_applied=false`であり、P33②の波形移動を適用したとは扱わない。他の現行出力では3つの補正flagはfalse、校正IDはnull。通常の丸め差は変換診断へ、零丸め・subnormalは件数と警告へ、出力不能は診断付きfailed/skippedへ分ける。IRの全長float64正本を含め、正本配列の値・dtype・長さ・参照は変更しない。

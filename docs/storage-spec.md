@@ -1,6 +1,6 @@
-# P3.1 — 保存データ仕様 v1
+# P3.1／P3.2 — 保存データ仕様 v1
 
-更新: 2026-11-11（Asia/Tokyo）。D028のfloat32 WAV既定on、D029の正本と交換用の成否分離、D030/D031の全長NPY保持・IRごとに1種類のWAV保存形式を選ぶ方針とヘルプを反映。**本書は仕様であり、保存・読込みAPIはP3.2、保存物からの再解析API／CLIはP3.3で実装する。**
+更新: 2026-11-11（Asia/Tokyo）。D028のfloat32 WAV既定on、D029の正本と交換用の成否分離、D030/D031の全長NPY保持・IRごとに1種類のWAV保存形式を選ぶ方針とヘルプを反映。**P3.2の保存・読込みAPIと実装上の検査規約を本書に対応付けた。保存物からの再解析API／CLIはP3.3の対象。** 実行済みの試験・OS・未確認事項は[現在地](status.md)で区別し、本書の受入れ条件だけから試験済みとは扱わない。
 現行オブジェクトの項目対応は[保存フィールド対応表](storage-field-map.md)、形式の限定確認は[確認記録](research/p3-1-format-notes.md)を参照する。
 追加回答（2026-11-11）: [D029](decisions.md)の推奨案をユーザーが承認した。WAVだけ失敗しても正常な正本保存を完了し、出力ごとの状態・理由を知らせる。D030/D031は全長NPYを保持し、P33「IRのWAV保存形式」で全長（既定）／①計算遅延Dのみ除去／②Dと事前ループバック遅延の両方を除去、から1種類を選ぶ。全長WAVと処理後WAVは自動併存させない。旧P34は未実装段階でP33の②へ統合し、独立設定や新しい意味へのID再利用はしない。P3.2は全長と①、採用済みの②は数値方式・保存拡張・試験を別小工程で定義して実装する。
 
@@ -117,6 +117,8 @@ NPY v1.0のヘッダー長の制限は、今回の単純な1次元dtypeでは問
 `requested_settings`は判明している設定のobject、`diagnostics`は対応表の例外項目から成るobject。入力が設定検証にも達していなければ、与えられたJSON型の値だけを残し、任意オブジェクトのrepr／実行可能表現は保存しない。
 逆設計失敗の`diagnostics`には`method_version`と`acceptance_criteria_version`も保存し、成功designが存在しなくてもattemptsを当時の固定基準へ対応付ける。
 
+P3.2の保存境界には`StoredExcitation`、`Recording`、`OperationFailure`を用いる。`Recording`は渡された配列を所有する読取専用コピーにし、取得情報を省略するとunknownを保持する。数値IRに取得時の列・状態を結び付ける場合は、`save_bundle(..., recording_sources=[(ir, recording)])`で対応を明示する。対応する`recording.samples`にはIRが使用したfloat64解析列を渡し、取得時のfloat32等が残っていれば`acquired_samples`へ分けて渡す。fs・shape・符号付き零を含む解析列のビットと、既知なら励振の条件・値を照合する。同じ数値の別測定を値比較だけで自動統合しない。明示対応のないIRでは、保存済み解析列と取得unknownの境界レコードを作る。`recording_sources`は保存する親閉包にあるIRだけを指せる。読込済み`LoadedBundle`の再保存では既存の取得対応を維持し、新しい対応を重ねて指定しない。
+
 ## 6. 読込時の検査とオブジェクト再構成
 
 1. manifestのbyte上限・JSON構造／深さ／項目数、版、必須キー、型、有限性、IDを確認する。未対応版ならデータを変換せず、保存版と対応版を含むエラーにする。
@@ -130,11 +132,20 @@ NPY v1.0のヘッダー長の制限は、今回の単純な1次元dtypeでは問
 hashはファイル破損の検出であり、manifestごと改変した第三者の真正性・物理精度・理論的合格を証明する署名ではない。
 保存した評価値を当時の固定基準へ照合した結果／保存された暫定状態と、今回のファイル完全性検査結果を分けて返す。正本の不適合なら成功した結果オブジェクトを部分的に返さず、該当ID／ファイル／期待値と実値を知らせる。
 artifactは§8の状態に従って別に検査する。`failed`/`skipped`にはファイル参照がないので欠落ファイルを要求しない。`written`なのにファイルがない・長さやhashが違う場合は、交換用の欠落／破損を明示し、そのWAVを正常な出力として返さない。正本の構造・参照・NPYが正常なら、正本オブジェクトは交換用の異常を伴う読込結果として返せる。保存時のartifact状態を読込時の検査結果で書き換えない。不正なパス・型・参照等のmanifest構造違反は、artifact内でも正本の検証失敗とする。
-検査で再評価する軽量な時刻式・周波数軸・窓・統計の演算値は、原配列を置換せず別の検査値として扱う。型・整数・参照・長さ・非有限分類は厳密、浮動小数点の式の整合はP3.2の試験前に項目別の丸め許容値を固定する。位相閾値ちょうど付近の丸めとmask保存値を区別し、異OSでの演算の最下位bitだけを理由に保存値を改変しない。物理遅延精度や逆設計の1e−4を読込整合性へ流用しない。
+検査で再評価する軽量な時刻式・周波数軸・窓・統計の演算値は、原配列を置換せず別の検査値として扱う。[分野検査の実装](../src/pyrir/_storage_validation.py)では、試験に先立って次の丸め許容値を固定した。`ε=np.finfo(float64).eps`、`η`はfloat64の最小正subnormal、`s`は保存値・検査値の絶対値と式に明示した演算前尺度の最大値、`N`は和・ノルム等の項数とする。
+
+| 検査する軽量な関係 | 丸め許容値 |
+| --- | --- |
+| 点ごとの時刻・座標・乗算等 | 絶対差 `≤64εs+8η`。桁落ちを絶対尺度1へ置き換えて隠さない |
+| 和・ノルム・集計 | 絶対差 `≤256ε(1+ceil(log2(max(1,N))))s+8η` |
+| wrapped位相 | 円周上の角度差 `≤64επ` rad |
+| dBと保存複素値の絶対値の関係 | 絶対差 `≤128ε max(1,abs(保存dB),abs(検査dB))+8η` |
+
+dtype・shape・添字・参照・状態・非有限の分類は厳密に確認する。実励振とそのfloat64参照、取得列から解析列への正確な昇格は符号付き零を含むビットで照合する。位相定義の閾値付近に限り、保存maskと`abs(H)>threshold`の差が上の点ごとの丸め幅内なら保存maskを維持する。ただし厳密な零振幅の位相は閾値0でも未定義とする。そのmaskとNaN分類、平坦帯域maskと保存周波数の対応は厳密に検査する。保存値は一切置換せず、逆設計・FFT・主ピーク探索を再実行しない。物理遅延精度や逆設計の1e−4を読込整合性へ流用しない。
 不完全フォルダーからの救出ツール、任意旧版の自動migration、遅延ロード／memmapは初期対象外。救出不能でも元のファイルを消さない。
 
 読込の資源予算は解析のP16と独立した明示引数とする。正整数byteで指定し、bool／floatは拒否する。既定4 GiB、主要配列の確保見積もりは`2*Σ(unique array nbytes)`（読み込みと所有コピー）。実RSSの上限保証ではない。
-manifestの上限は16 MiB、深さ32、record/array/artifact合計10万件、NPYヘッダー上限4096 byteをv1の実装防御値とする。byte予算内でも構造上限を超えたら明示エラー。実データに必要となれば版・理由・検証を伴って変更する。
+manifestの上限は16 MiB、深さ32、record/array/artifact合計10万件、NPYヘッダー上限4096 byte、保存時の親参照深さ128をv1の実装防御値とする。byte予算内でも構造上限を超えたら明示エラー。実データに必要となれば版・理由・検証を伴って変更する。
 
 ## 7. 書込み・上書き・版の更新
 
@@ -142,7 +153,7 @@ manifestの上限は16 MiB、深さ32、record/array/artifact合計10万件、NP
 - 全参照を列挙・検査し、正本と交換用それぞれのpayload量・一時領域を見積もってから書き始める。空き容量の事前検査だけで成功を保証せず、途中のdisk full／権限エラーも扱う。
 - 同じ親ディレクトリ内の一時フォルダーへ正本NPYを先に書き、長さ・hashを確認する。その後、要求されたexportsを個別に作成・検査する。成功・失敗・未実施を反映したmanifestを最後に書き、正本が正常に完結した場合だけ完成フォルダーとして公開する。完了公開まで通常のload対象にしない。
 - WAV単独の失敗では正本NPYを破棄しない。自分が作った当該artifactの部分ファイルを安全に除去し、その失敗をmanifestへ記録する。以後の要求を実施できない場合も`skipped`と理由を残す。正本の検査・manifestの保存・最終公開まで成立すれば「正本保存済み／WAVの一部または全部が未作成」として返す。利用者にWAVをoffにした正本の再保存を必須にしない。
-- 最終公開は**宛先が存在しない場合だけ**成功させる。同時に同名保存を開始した場合も一方だけ成功し、既存データを変更しない。事前の`exists()`と無条件`os.replace()`だけでは満たさない。OS別のno-clobber公開手順はP3.2で実装・競合試験する。
+- 最終公開は**宛先が存在しない場合だけ**成功させる。同時に同名保存を開始した場合も一方だけ成功し、既存データを変更しない。事前の`exists()`と無条件`os.replace()`だけでは満たさない。P3.2ではLinuxの`renameat2(RENAME_NOREPLACE)`とWindowsの`os.rename`を使い、未対応のOS・filesystemでは置換へfallbackせず失敗する。試験範囲は現在地を参照する。
 - 正本自体の失敗は一時フォルダーの所在と理由を返し、完成品の名を付けない。ディスク故障・容量枯渇等でmanifestを書けない場合や、部分artifactを安全に片付けられず完成条件を満たせない場合も、正本保存成功を保証しない。自身が作った一時物だけを後始末し、利用者の既存宛先を削除しない。renameの可視性と、電源断時の耐久性・ネットワーク共有／同期ソフトの動作保証を混同しない。初期検証はローカルfilesystemを対象とする。
 
 ## 8. 既定onのfloat32 WAVと任意の図
@@ -154,6 +165,18 @@ WAVは**既定on、IEEE 754 float32**とし、P30でoffにできる。bundleに�
 ### 8.1 artifactの成否とファイル参照
 
 `artifacts`の各要素は`id`, `status`, `path`, `media_type`, `source_id`, `quantity`, `encoding`, `file_size`, `sha256`, `parameters`, `diagnostic`を全て持つ。`source_id`は対象の正本record。PNG/SVGの描画設定（dB下限等）もparametersに記録する。図から解析値を逆算しない。
+
+P3.2で書出し・読込みを実装するartifactはWAVのみで、`media_type="audio/wav"`、`encoding="ieee_float32"`を固定する。PNG/SVGの保存APIは後続の対象で、現readerへ未知のquantityやencodingを渡して無視させない。writerは`e_<quantity>_<6桁連番>`のIDと`exports/<id>.wav`を生成する。同じsource recordのWAVを複数登録せず、同じ値でも別recordの出力は統合しない。
+
+| `quantity` | `source_id`のkindと出力 |
+| --- | --- |
+| `excitation` | `excitation.output_array_id`の全列 |
+| `recording` | `recording.samples_array_id`の全列。nullなら要求を作らない。`acquired_samples_array_id`から同じrecordの2本目を自動出力しない |
+| `full_ir` | `impulse_response.samples_array_id`の全列 |
+| `ir_from_lag_zero` | 同じ全長IRの`[D,len(z))` |
+| `ir_view` | rootsへ明示選択した`ir_view.samples_array_id`の全列 |
+| `coordinate_corrected_ir` | rootsへ明示選択した`delay_correction`のview列。波形は動かさず補正座標だけを記録 |
+| `ir_from_loopback_zero` | APIから未実装の`loopback_corrected`が要求されたことを残す失敗専用のquantity。writtenは不可。②の波形方式・成功出力schemaを定義したものではない |
 
 | status | ファイル情報 | 診断・意味 |
 | --- | --- | --- |
@@ -172,7 +195,7 @@ failed/skippedにも要求したmedia_type・quantity・encodingと、判明し�
 - 有限入力からの変換結果がInf/NaNになればWAV出力を拒否する。±1を超える有限値もfloat32へ表現できればその尺度を保ち、クリップしない。subnormalへの丸めと非零から零への丸めは許すが、件数を記録し警告する。値を増幅・打切り・正規化して回避しない。
 - float32の正規化数の有効桁は24 bit（十進約7桁）。最大／最小正規化数の振幅比は約1529 dBだが、相対精度や測定SNRとは別である。正規化範囲の最近接丸めでは相対誤差の上界が`2**-24`であり、零付近のsubnormalやunderflowへその相対上界を流用しない。WAVの用途を波形交換とし、厳密な値や再解析の正本はNPYに保持する。
 - P33で全長を選んだIR WAVはzの順序で、先頭が時刻0ではなく`−D/fs`である。①なら先頭は未補正ラグ0、②なら校正後0秒となり、どの時間基準かを記録する。窓後IRは`a/fs`から始まる。P22の座標補正だけなら同じ波形と補正座標のmetadataを対にし、P33の②を自動適用しない。②の波形出力は§8.4の別の派生処理とする。WAV単独はこの時間原点・校正版・品質を表さない。
-- P3.2では既存SciPyのWAV I/Oを第一候補にする。4 GiB級のRIFF境界を超える書出しは拒否し、NPY正本は維持する。RF64・別ライブラリが必要になれば別途選定する。
+- P3.2は既存SciPyのWAV I/Oを採用する。4 GiB級のRIFF境界を超える書出しは拒否し、NPY正本は維持する。RF64・別ライブラリが必要になれば別途選定する。
 
 通常の48 kHz・有限な音声レベルの短い測定で、float32という理由だけで失敗することを想定しているわけではない。主な失敗例は次の通り。
 
@@ -185,9 +208,26 @@ failed/skippedにも要求したmedia_type・quantity・encodingと、判明し�
 
 普通のfloat64→float32丸め、非零から零への丸め、subnormal出力は、それだけで保存失敗にはしない。後二者は既定の変換診断・警告へ記録する。整数PCM用のクリッピングを追加しない。
 
-WAV artifactの`encoding`は`"ieee_float32"`。`parameters`には`source_array_id`（正本descriptorへの参照）、`source_dtype`、`target_dtype="<f4"`、`rounding="nearest_ties_to_even"`、`normalization="none"`と、変換診断`changed_sample_count`, `max_abs_error`, `underflow_to_zero_count`, `subnormal_count`を保存する。変換元のfile hashはそのarray IDから参照する。
+WAV artifactの`parameters`は次の固定キーを全て持ち、未知のキーも拒否する。変換元のfile hashは`source_array_id`から参照する。
+
+| キー | 値・意味 |
+| --- | --- |
+| `source_array_id`, `source_dtype` | 正本descriptorのIDと正準dtype。励振・録音・IRのroleも参照先と照合 |
+| `target_dtype`, `rounding`, `normalization` | 順に`"<f4"`, `"nearest_ties_to_even"`, `"none"` |
+| `sample_rate_hz` | 元recordまたはdesignの公称fs。非整数fsの失敗時も丸めず保持 |
+| `source_start_index`, `source_stop_index` | 参照した配列内の半開区間。全列なら`[0,N)`、①なら全長zの`[D,N)`。派生viewではview配列自身の`[0,N)` |
+| `first_lag_samples`, `time_origin_s` | 先頭の未補正整数ラグと出力に対応する秒座標。通常は`first_lag_samples/fs`。座標補正済みなら後者だけから`calibration.delay_s`を引く |
+| `delay_correction_applied`, `coordinate_correction_applied` | P3.2では両方とも、`coordinate_corrected_ir`だけtrue。それ以外はfalse |
+| `waveform_delay_correction_applied` | P3.2では常にfalse。座標補正を②の波形移動として表示しない |
+| `calibration_record_id` | 座標補正済み出力が参照した校正record ID。それ以外はnull |
+| `requested_ir_wav_format` | 全長IRを対象とする要求では`full` / `lag_zero` / `loopback_corrected`、他のquantityはnull |
+| `changed_sample_count`, `max_abs_error`, `underflow_to_zero_count`, `subnormal_count` | 下記の変換診断。未計算時は4項目ともnull |
+
+未実装②の失敗では元の全長IR／配列とstopを残し、未設計の範囲・原点を捏造しないためstart・first_lag・time_originはnull、校正IDもnullとする。変換診断は未計算のまま。座標補正済み出力の`first_lag_samples`は補正前の整数ラグであり、分数の補正座標は`time_origin_s`と校正参照で区別する。WAV単独の再生アプリがこのmetadataを解釈する保証はない。
 診断は変換後列をfloat64へ正確に昇格して元列と比較する。`changed_sample_count`は数値が異なる標本数、`max_abs_error`は同じ尺度での最大絶対差（空列は0）、`underflow_to_zero_count`は非零から零になった数、`subnormal_count`は非零のfloat32 subnormal出力数。符号付き零は別途保持を確認する。変換不能なら診断値を偽造して完成artifactを作らない。
 WAVの再読込列は**変換後のfloat32列とビット一致**を要求する。元float64正本との丸め差は破損ではなく、定義した変換の結果として記録する。通常の微小な丸めだけで警告を乱発せず、表現限界の通知と区別する。
+
+実装はSciPyのmono IEEE float32を使用し、ヘッダー58 byteを含む`file_size=58+4N`を検査する。RIFFの長さ欄には先頭8 byteを含めず、`58+4N−8≤2**32−1`、byte rateには`4fs≤2**32−1`を要求する。全長float32変換を確保する前に形式上限を確認し、有限性・丸め診断と書込み後のbit照合は最大256 Ki標本の区間で走査する。出力を再読込みして型・fs・長さ・ビットを照合し、SHA-256を付けて初めてwrittenとする。失敗した自分の部分ファイルを除去できなければ、任意WAVの警告だけで完成扱いにせず正本の最終公開も停止する。
 
 ### 8.3 IRのWAV保存形式（P33）
 
@@ -253,9 +293,9 @@ WAVの再読込列は**変換後のfloat32列とビット一致**を要求する
 
 ## 10. P3.2・P3.3へ渡す受入れ条件
 
-P3.1の完了は、形式・全現行項目・検査規約・未実装境界の定義とレビュー。次工程の製品試験に先立って以下を固定する。
+P3.1で形式・全現行項目・検査規約・未実装境界を定義し、製品試験に先立って以下の受入れ条件を固定した。
 
-| ID | 次工程で実施する試験 |
+| ID | 製品試験の受入れ要件 |
 | --- | --- |
 | S01 | 正負零・極小値・float32/64・complex128・bool・NaN/−infの許容箇所のbitwise往復。禁止箇所の非有限は拒否 |
 | S02 | 実励振→IR→窓→応答→遅延→全校正試行→補正までの全項目／共有identity往復。暫定状態、負残差、取得unknownを維持 |
@@ -268,6 +308,20 @@ P3.1の完了は、形式・全現行項目・検査規約・未実装境界の�
 | S09 | P3.3で保存入力・当時の設定からオフライン再解析。既存qの適用と逆設計やり直しを区別し、事前fixtureと項目別基準・版差を記録 |
 
 S07のP33は全長と①の範囲。採用済みの②は別小工程で数値仕様と受入値を定義し、未計測／未選択／不適合／未実装時の選択不可と理由表示、API側の条件検証と無断代替禁止、補正の符号・整数／分数遅延・端点／負時刻・伝搬遅延の保持・全長NPY不変・選択した1種類だけの出力／保存履歴・指定ヘルプと実動作の一致を検証する。
-現在はS01–S09の**製品保存APIでの試験は未実施**。標準形式の限定確認は実装完了の代わりにしない。Windows 11実機の音声取得・物理精度もこの工程の対象ではない。
+S01–S08はP3.2、S09はP3.3の受入れ要件であり、この表は試験結果の一覧ではない。実行した製品試験・OSと未確認の範囲は[現在地](status.md)に記録する。標準形式の限定確認を製品試験の代わりにせず、Windows ServerのソフトウェアCIとWindows 11実機の音声取得・物理精度も区別する。
 
 小さい[raw-only保存例](examples/storage-v1/README.md)には、実際に読めるJSONとNPYを添付する。形式をレビューするための合成8標本であり、測定結果・逆設計の合格例ではない。
+
+## 11. P3.2の実装との対応
+
+公開境界は[pyrir.storage](../src/pyrir/storage.py)の`save_bundle`、`load_bundle`、`ir_wav_formats`。保存は`SaveResult`の正本パスとartifact／warningsを返し、読込は`LoadedBundle`のroots・共有record・配列・元manifest・warningsを返す。WAVの後日の欠落や破損はwarningsへ追加し、保存時のartifact状態を上書きしない。`ir_wav_formats`は指定ヘルプと利用可否の理由を返す共通データであり、GUI画面自体ではない。
+
+| 内部実装 | 本書との対応 |
+| --- | --- |
+| [_storage_models.py](../src/pyrir/_storage_models.py) | 取得境界・失敗・保存結果・警告を運ぶ型 |
+| [_storage_codec.py](../src/pyrir/_storage_codec.py) | 全フィールドの符号化、参照閉包、明示した録音対応、共有identityの復元 |
+| [_storage_io.py](../src/pyrir/_storage_io.py) | JSON／NPYの制限・固定パス・hash・読込予算・既存宛先を置換しない公開 |
+| [_storage_validation.py](../src/pyrir/_storage_validation.py) | §6の分野条件と軽量な数式の丸め幅。数値解析の再実行はしない |
+| [_storage_wav.py](../src/pyrir/_storage_wav.py) | §8の選択した1種類のWAVと成否記録、artifact構造・参照・原点の検査 |
+
+保存物からの新しいIR／周波数応答／遅延解析、GUI、音声機器の録再はこの境界に追加せず、後続工程で扱う。

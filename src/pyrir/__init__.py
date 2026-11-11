@@ -8,5 +8,6 @@
 静的な診断図は任意のplot依存を導入して ``pyrir.plotting`` から使う。
 主ピーク遅延は ``pyrir.delay``、事前校正の集計は ``pyrir.calibration``、
 明示した校正による座標・位相の派生補正は ``pyrir.correction`` を使う。
+正本の保存・読込みとfloat32 WAV書出しは ``pyrir.storage`` を使う。
 パッケージの読み込みだけではデバイス選択や録再を開始しない。
 """
