@@ -1,0 +1,82 @@
+# 学校のWindows 11＋YAMAHA URX44VでP4.3を始める
+
+更新: 2026-11-12（Asia/Tokyo）。学校のPCとURX44Vを使い、電気的ループバックで録再を検証する。自宅Volt 4の検証とは別の構成として記録する。URX44Vを第一候補とし、設定の切り分けが必要なら初代AG03、LiveTrak L-8も代替候補にする。型番固有の電源・USB端子・ドライバ・DSP設定を別機種へ流用せず、Python準備と一覧取得のコマンドは共通に使える。
+
+**最初に行うのは、環境の準備とデバイス一覧の保存まで。このページのコマンドは音声の再生・録音を開始しない。** 新しい一覧と機器設定を確認してから、配線と15秒の単発録再コマンドを具体化する。P4.3全体の順序・判断基準は[実機検証計画](research/p4-3-loopback-protocol.md)、判断はD036を参照。
+
+## 1. URX44Vとドライバを準備する
+
+学校のWindows 11 x64で、URX44V用の[Yamaha Steinberg USB Driver公式配布ページ](https://jp.yamaha.com/support/updates/yamaha-steinberg-usb-driver-for-win.html)を確認する。確認時のWindows 11/10 64-bit向け配布はV2.1.12。既に対象機器に対応する公式ドライバが入っていれば、まずその版を記録する。今回のために正常な既存環境を一律に再インストールする必要はない。
+
+未導入ならメーカーのインストール手順に従い、再起動を求められたら実行する。配布ページの版と学校PCに実際に入っている版は別に記録する。
+
+単独ドライバと[TOOLS for MGX/URX](https://jp.yamaha.com/support/updates/tools-for-mgx-urx-win.html)は別の配布物。確認時のTOOLS V1.5.0はWindows 11 25H2以降と本体ファームウェア更新を要求するため、今回の一覧取得のために一律にTOOLS／本体を更新しない。既存環境で列挙できない場合はOS・driver・本体の版を照合して対応する。
+
+[URX44V/URX44/URX22公式ユーザーガイド](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/)に従って電源を接続し、学校PCをURX44Vの**USB MAIN**へUSBデータケーブルで接続する。URX44VはUSBバスパワー非対応なので、本体の電源アダプターも必要。USB SUBやHDMIとの経路を混ぜない。UR44／UR44Cの説明をURX44Vへ読み替えない。
+
+Volt 4で使った`host-api 2`、`device 24`を入力しない。URX44VはDSPミキサーや複数のUSBチャンネルを持つため、入力1／出力1が適切な物理端子を指すと事前に決め付けない。
+
+この段階ではループバックケーブル、マイク、スピーカーの配線は不要。DAW・通話アプリ等、機器を使う他の音声アプリは終了しておく。既存のDSPシーンを初期化せず、後の経路確認で現在の設定を記録する。
+
+## 2. 学校PCにPython 3.12の64-bit版を用意する
+
+PowerShellで次を確認する。
+
+```powershell
+py -3.12 --version
+py -3.12 -c "import struct; print(struct.calcsize('P') * 8)"
+```
+
+Python 3.12と`64`が表示されれば、その環境から専用venvを作る。3.12がなければ[Python 3.12.10公式ページ](https://www.python.org/downloads/release/python-31210/)の「Windows installer (64-bit)」を使い、Python Launcherも導入する。これはWindows CIで使用している版であり、最新セキュリティ版という意味ではない。導入後はPowerShellを開き直して上の2行を確認する。
+
+既存のPython 3.13等は削除しない。現在のPyRIRの対応範囲は`>=3.12,<3.13`なので、別の版へ置き換えて先へ進めない。学校PCに導入できない場合は、表示された内容を共有して切り分ける。
+
+## 3. 最新版PyRIRを取得し、専用環境を作る
+
+1. 学校PCのブラウザでGitHubへログインし、[PyRIR](https://github.com/d-kitamura/PyRIR)の`main`を開く。
+2. 「Code」→「Download ZIP」で取得し、新しい作業フォルダーへ「すべて展開」する。
+3. `pyproject.toml`、`requirements-dev.lock`、`src`が直接入っているフォルダーでPowerShellを開く。ZIPの中から直接実行しない。
+4. 以下を1行ずつ実行する。エラーが出た行で止まり、その表示を確認する。最後の`.`もコマンドの一部。
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements-dev.lock
+.\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
+.\.venv\Scripts\python.exe -m pip check
+```
+
+最後は`No broken requirements found.`が目安。activateやPowerShell実行ポリシーの変更は不要。自宅PCの`.venv`をコピーせず、このPC・展開先で作る。Gitで管理する既存の学校用チェックアウトがある場合は、自分の変更や測定ファイルを保持して最新版へ更新し、その場所のvenvを使う。
+
+## 4. URX44Vの新しい一覧を保存する
+
+同じPowerShell・フォルダーで次を実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-audio-devices-01.json
+```
+
+これはASIOを有効にした一覧取得で、streamのopenや録再は行わない。同名ファイルが既にあれば`school-audio-devices-02.json`等の新しい名前にする。失敗した診断も削除せず残す。
+
+**ここまでできたら、`school-audio-devices-01.json`をチャットへ添付する。** JSONが作成されなければ、実行したコマンドとエラー表示を共有する。ASIOやURX44Vが見つからなくても、作成されたJSONは切り分けに使える。
+
+合わせて、分かる範囲で次を伝える。不明な値は推測せず「不明」でよい。
+
+- 実際に導入されているYamaha Steinberg USB Driverの版。分かればWindowsの詳細版（`winver`）と本体ファームウェア版。
+- ドライバ設定画面のサンプルレートとASIO buffer size。ここでは無理に変更しない。
+- USB MAINで接続したこと、使えるライン出力・ライン入力とループバックケーブルの種類。
+
+一覧JSONだけではドライバ実版、配線、DSP内部の経路・ゲインを確定できない。メーカー制御ソフトの表示や実機の状態と区別して記録する。
+
+## 5. 一覧確認後に行うこと
+
+エージェントがURX44VのASIO IDとチャンネル、公式マニュアルの経路を照合し、選択する入出力を明示した形式照会・未開始openのコマンドを提示する。続いて物理配線とDSP経路を確認し、既定48 kHz・15秒・−20 dBFSのスイープを1回録再する手順を提示する。ユーザーがPythonソースを書いたり、IDを推測したりする必要はない。
+
+電気的ループバックでは適切なライン出力を同じURX44Vのライン入力へつなぐ。端子の許容レベル・入力モード・ファンタム電源を機種に合わせ、入力を出力へ戻すモニター経路や、PC再生を録音へ直接混ぜる配信用ループバックを使わない。DSPのEQ・COMP・リバーブ等も経路ごとに確認する。これらは現在の設定と端子の確認後に具体化し、既存シーンの一律リセットで済ませない。
+
+初回録再の後は、出力bundleフォルダー全体をZIPにして共有する。JSONだけでは原波形・振幅・末尾を確認できない。結果を見てから同条件5回の反復へ進む。長時間連続取得は別に条件を定義する。今回の準備だけでP4.3を完了、URX44Vを対応検証済みとはしない。
+
+## 公式資料の確認範囲
+
+公式ガイドの[Windows接続](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11869685259.html)、[リアパネル](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11869617035.html)、[USB MAIN信号名](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11467795723.html)、[INPUT画面](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11864947467.html)、[Output Patch](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11864133131.html)を確認した。
+
+公式対照表の信号名「URX44V 1〜12」はCH 1–12 Rec Out／USB DAW 1–12に対応し、物理MIC/LINE端子との対応はInput Source・Rec Point・Output Patchによる。URX44VのHI-Zは入力3/4、HEADSETマイクは入力1への優先切替がある。Clip Safeは自動ゲイン変更を伴うため、定常測定ではoffとし、Auto Gainも測定中には使わずゲインを固定する。これらは後続の配線・設定確認に使う資料上の事実であり、学校の実機状態を確認済みという意味ではない。

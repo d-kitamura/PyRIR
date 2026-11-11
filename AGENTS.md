@@ -73,3 +73,5 @@ P4.1はD034・`docs/audio-devices.md`を参照する。sounddevice0.5.6を任意
 
 
 P4.2はD035・`docs/acquisition.md`を参照。`acquire`は準備済みStoredExcitationを1回だけ録再し、`audio acquire`は既存bundleの励振IDを明示して原録音を保存する。所定長・CallbackStop後のfinished／非active・stop／close成功でvalid、キャンセル・欠損・未完了・cleanup失敗は部分列と理由を返す。callbackでFFT・保存・ログを行わず、計画出力と提出数・DAC再生完了を区別。prime/never_drop_inputはFalse固定、ignore_errors=False。時刻不明だけでは音声を無効にしない。詳細診断はRecording.acquisition.flagsの`pyrir_acquisition_v1` JSON文字列へ保持し、loaderは文字列snapshotとして復元する。P43–P48の設定、16N+4096Cの管理領域見積りとmanifest16MiB予算を維持。native呼出しの強制タイムアウトを保証しない。実録再は未検証で次はP4.3、IR統合・利用者向け校正を先行しない。
+
+P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/research/p4-3-loopback-protocol.md`を参照。学校のWindows 11＋YAMAHA URX44Vで新しい一覧取得から進める。Volt 4の番号・実績を流用しない。単発15秒を確認後に同条件5回、長時間連続取得はcallback容量・manifest・メモリの条件を事前定義し、独立反復で代替しない。現在は実機結果待ちでP4.3未完了、利用者向け校正P4.4は未実装。新しい要求と回答は`docs/history/2026-11-12.md`へ記録する。
