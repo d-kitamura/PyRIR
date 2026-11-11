@@ -103,8 +103,11 @@ def _new_run(source):
 
 
 def _files(path):
+    # manifestの相対pathは全OSでPOSIX表記。比較キーも同じ規約へ揃える。
     return {
-        str(item.relative_to(path)): item.read_bytes() for item in path.rglob("*") if item.is_file()
+        item.relative_to(path).as_posix(): item.read_bytes()
+        for item in path.rglob("*")
+        if item.is_file()
     }
 
 
