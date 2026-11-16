@@ -49,3 +49,29 @@ ASIO host API 2／device 28／Yamaha Steinberg USB ASIO／最大12入力12出力
 名前・host API・入出力ch数を対応させると、WASAPIのURX A/B/C各入力・出力6件の報告既定レートは44.1→48 kHzへ変化。MME／DirectSound／WASAPIの一覧順にも変更がある。WDM-KSの対応位置6件も48 kHzへ変わり、名前の括弧内のURX表記が消失した。名前変更の原因は推定しない。WASAPI既定出力はB→A、WDM-KS既定出力もB系→A系へ変化しており、番号だけの変化とは区別する。今回使うASIOは明示選択する。
 
 新一覧に対するhost 2／入出力device 28／論理ch1/1／48 kHzの引数・transportをオフラインで検査した。各1アプリch・ASIO selector各0で成立。論理ch選択は物理端子の確認ではない。次は[準備手順§7](../urx44v-first-run.md#7-48-khzで録再を始めず入出力を同時に開く)の個別形式照会＋未開始全二重open／close。結果`school-audio-check-01.json`はまだ未受領で、実機の形式・open・録再を合格にしない。製品コード・依存の変更なし。
+
+## 48 kHzでの未開始全二重open／closeに成功
+
+2026-11-17に`school-audio-check-01.json`（35,838 bytes）を受領。SHA-256は`d959c3c87df2bcc06060fc29634f7dd204abe8c4553c6977f81832b6ebbaa77e`。埋込一覧の取得日時は`2026-11-16T23:25:43.449656Z`（日本時間08:25:43）で、open完了時刻ではない。
+
+JSONの重複キー・非有限定数を拒否して読み、埋込一覧をAudioInventory.from_dict、選択をAudioSelectionで検査。計算したtransportとJSONの一致、一覧02との指紋一致も確認した。
+
+| 項目 | 結果 |
+| --- | --- |
+| 選択 | ASIO host API 2、同一入出力device 28、論理入力1／出力1、float32 |
+| 個別入力・個別出力・全体 | すべてpassed、エラーなし |
+| 全二重open／close | passed、error／close_errorはnull |
+| stream報告レート | 48,000.0 Hz、要求と一致 |
+| active／stream_started | ともにfalse |
+| API報告入力latency | 0.014666666666666666秒（約14.667 ms） |
+| API報告出力latency | 0.017666666666666667秒（約17.667 ms） |
+| clock_status | declared、1台のURX44VのASIO入出力を使用という利用者申告 |
+| physical_clock_verified／streaming_verified | ともにfalse。未開始の今回として正常 |
+
+今回の学校Windows 11／URX44V／driver v2.1.11／ASIO論理1/1／48 kHz／float32で、個別形式照会と未開始open／closeを確認した。一覧のASIO報告既定値44.1 kHzが残っていても、今回の要求48 kHzでopenは成功した。API報告latencyはまだ実測往復遅延ではない。
+
+次は[手順§8](../urx44v-first-run.md#8-未開始open成功後に本体の音声経路を確認する)でOUTPUT LINE L→入力1 XLRの配線前にCH1 INPUT・CH SETTING・Output Patch ANALOGの現状を確認する。実録再、物理端子とDSP経路、ケーブルによる遅延、反復・長時間安定性は未検証。P4.3は未完了。
+
+ユーザーが再生先をPHONES 1、接続案をTS→XLR→入力1と指定した。PHONES側のTS直接挿入による右出力のGND接続を避け、ステレオTRSからLだけを分岐する方法を提案。分岐の入手可否と実配線は未確認。PHONES音量はMONITORの音量と独立、HEADSET接続による端子切替も確認対象にする。
+
+その後ユーザーは分岐を持たず、TRS→XLRオスを使えると回答してLINE接続を提案した。今回の電気的ループバックにスピーカー・ヘッドホンは不要と説明し、OUTPUT LINE L→入力1 XLRを採用する方針へ整理。PHONESでの将来の確認は別経路として保持する。実配線・DSP設定・録再はまだ未確認。

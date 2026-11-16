@@ -152,3 +152,7 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 ### 2026-11-12: P4.3の最初の候補をURX44Vへ変更
 
 自宅にループバックケーブルがないという追加回答を受け、学校のWindows 11＋URX44Vで新しい一覧から進める。[準備手順と公式資料の確認範囲](urx44v-first-run.md)を参照。USB MAINと本体用電源を使い、DSPのInput Source／Rec Point／Output Patchを確認する。Volt 4のIDや実機成功を流用せず、2026-11-17に学校のURX44Vの一覧01・driver画面を確認した。driver v2.1.11／Standard／512 Samples、一覧時点で44.1 kHz。その後ユーザーが48 kHzへ変更し、一覧02でもASIO host 2／device 28を確認。ASIOの報告既定値は44.1 kHzのままなので、要求48 kHzの未開始openで確認する。[確認記録](research/p4-3-urx44v-checks.md)を参照。未開始open・実録再は未確認。単独DriverとTOOLS同梱の版・更新要件を区別する。
+
+2026-11-17、URX44VのASIO 2／device 28／論理入力1出力1／48 kHz／float32で個別形式照会と未開始全二重open／closeに成功。streamは48 kHz、未開始でactive=false、エラーなし。実録再は未検証。ユーザー指定の再生先はPHONES 1、入力はch1のXLRを予定し、PHONES側をステレオTRSで片側に分岐する接続を提案している。TS直接挿入の許容をメーカー確認済みとはしない。
+
+その後ユーザーが分岐なし・TRS→XLRオスありと回答してLINEを提案し、今回の電気的確認をOUTPUT LINE L→入力1 XLRへ整理した。スピーカーやヘッドホンは使わない。後でPHONES経路を使う場合は、その経路の遅延・音量・接続を別に確認する。

@@ -110,3 +110,47 @@ py -3.12 -m venv .venv
 全体と個別入力／出力、`duplex_probe.status`が`passed`、`reported_sample_rate_hz`が`48000.0`、`active`／`stream_started`がfalse、open／closeエラーなしを期待する。API報告latencyはまだ実測往復遅延ではない。
 
 生成された`school-audio-check-01.json`を成功・失敗にかかわらず共有する。JSONができなければ表示されたエラーを共有する。出力名が既存なら新しい名前を使い、失敗した診断も削除しない。再び`audio catalog changed`なら一覧を新しい名前で取得してIDを確認し、照合を無効化しない。
+
+## 8. 未開始open成功後に本体の音声経路を確認する
+
+2026-11-17に`school-audio-check-01.json`を受領。個別入力・出力、全二重open／closeはすべて成功し、streamは48 kHzを報告した。再生・録音は未開始。[実機記録](research/p4-3-urx44v-checks.md)に確認範囲を保存した。
+
+### 今回はケーブルだけで確認する
+
+P4.3の電気的ループバックは、オーディオ出力をケーブルで同じ機器の入力へ戻し、録再と遅延を確認する段階。スピーカー・ヘッドホンやマイクは不要である。
+
+ユーザーは当初、スピーカーをLINEへ接続できないためPHONES 1を想定し、TS→XLRを提案した。その後、ステレオの片側分岐はないが**TRS→XLRオスのケーブルはある**と回答し、LINEの使用を提案した。今回の電気的検証はそのケーブルで**OUTPUT LINE L→入力1のXLR**を使う案へ整理した。後でPHONESを使う場合は別の経路として検証し、このLINE経路の遅延を無条件に流用しない。
+
+### 本体で先に確認する3画面
+
+まだケーブルを接続せず、本体の次の画面の写真で現在の経路を確認する。表示が異なる場合は現在の画面を共有する。本体画面でありASIO設定画面とは別。
+
+1. **CH1 → INPUT**：Input Source、A.Gain、+48V、Clip Safe、HPF。
+2. **CH1のチャンネル設定（CH SETTING）**：Rec Point、Signal Type。
+3. **SETUP → Output Patch → ANALOG**：MAIN OUT、LINE OUTの送り先。
+
+入力1の+48Vはoffにする。写真確認後に再生CHとSTEREOへの送りを具体化し、入力を出力へ戻す経路を切ってからケーブルを接続する。既存シーンは保持し、一括Defaultや工場初期化は使わない。DAW Integration中は通常のUSB DAW入力・STEREOバスが使えないため、DAWを終了して本体のモードも確認する。本体のStandardモードはASIO Mode Standardとは別である。
+
+### 写真確認後に具体化する候補経路
+
+```text
+PyRIR ASIO出力1 → USB DAW 1 → 再生用CH3 → STEREO L
+→ 背面OUTPUT LINE L → TRS–XLRオス → 背面MIC/LINE INPUT 1のXLR
+→ 録音用CH1 → CH1 Rec Out → PyRIR ASIO入力1
+```
+
+物理端子名はOUTPUT LINE **L**であり、OUTPUT MAIN Lとは別。標準的なTRS–XLRの結線で片側のライン出力をXLR入力へ送る。XLRはMIC入力で、中央フォーンのLINE入力とは許容レベル・ゲインが異なる。A.Gainは小さい値から固定し、原録音のクリッピング候補を確認する。HEADSETマイクを接続すると物理INPUT 1が置き換わるため使用しない。
+
+公式Output Patch ANALOGにはUSB DAW直結の選択肢がない。CH1/2のInput SourceをMIC/LINE 1/2、別のCH3/4をUSB DAW 1/2とし、再生用CH3だけをSTEREOへ送り、LINE OUTのソースをSTEREOとする構成を候補にする。CH3はMONOで左へPAN、CH4や他チャンネル・FX戻りからSTEREOへの送りはoff。録音用CH1はONを維持し、各バスへのSENDをoffにする。チャンネル自体のミュートでRec Outも消える可能性に頼らず、戻りの送出を切る。
+
+CH1のRec Pointは公式画面で確認できたPRE FADERを候補とし、HPF・GATE・COMP/EQ・FXなどを外して経路を記録する。+48V・Clip Safe・Auto Gainをoff、A.Gainを固定し、再生CHのD.Gainとレベル、STEREOの処理とレベルも記録する。未確認のPRE HPF等の選択肢は仮定しない。
+
+スピーカーは電源off、ヘッドホンは外して電気経路だけを試す。設定が決まってから既定−20 dBFS・15秒の1回取得を案内する。この段階で録再コマンドは実行しない。
+
+### PHONES 1を使う場合に引き継ぐ注意
+
+PHONES 1はTRSステレオ出力で、LINE Lのバランス接続とは異なる。PHONESへTSを直接挿すと右側出力がsleeve/GNDへ接続されるため、片側を取り出すステレオTRS→L/R分岐を提案した。メーカーがTS直接挿入を許可したと確認したわけではなく、故障が必ず起きるとも断定しない。ストレートTRSをバランス入力へ入れると一般にL−Rの差を受けるため、通常のL単独接続とも区別する。
+
+将来PHONESを使う場合は、MONITOR 1のSource、CUE Interrupt、MONO、独立したPhones→1の音量、ヘッドホンアンプを含めて経路を記録する。HEADSETのヘッドホンを挿すとPHONES 1がミュートされる。今回LINEで確認した遅延・振幅をPHONESへそのまま適用しない。
+
+根拠：[公式URXガイドPDF](https://jp.yamaha.com/download/files/2926941)の印刷19–21（端子）、63（Output Patch画像）、73–75・166（MONITOR／PHONES）、101（PRE FADER画像例）、111–113（入力・ゲイン）、132（SEND）、175（DAW Integration）、196–197（アナログ仕様）、205（USB／ASIO信号対応）。TS挿入と差動接続の説明は一般的な端子結線に基づく。

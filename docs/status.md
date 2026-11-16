@@ -4,9 +4,9 @@
 
 ## 今回の到達点
 
-**P4.3の実機検証を開始し、学校のWindows 11＋YAMAHA URX44V向けの準備手順を作成した。一覧01のASIO列挙とdriver v2.1.11／Standard／512 Samplesを確認した。48 kHz手動変更後の一覧02でもASIO host 2／device 28を再確認した。次は48 kHzの個別形式照会・未開始全二重open／closeの結果を受領する。単発録再、反復、長時間・中断後の再取得は未実施で、P4.3は未完了。**
+**P4.3の実機検証を開始し、学校のWindows 11＋YAMAHA URX44V向けの準備手順を作成した。一覧01のASIO列挙とdriver v2.1.11／Standard／512 Samplesを確認した。48 kHz手動変更後の一覧02でもASIO host 2／device 28を再確認した。48 kHzの個別形式照会・未開始全二重open／closeも成功した。次は手元のTRS→XLRでOUTPUT LINE Lから入力1へ戻す配線とDSP経路を確認する。単発録再、反復、長時間・中断後の再取得は未実施で、P4.3は未完了。**
 
-- [学校PCの準備手順](urx44v-first-run.md): 一覧02を使う未開始openコマンドを§7へ記載。[URX44V確認記録](research/p4-3-urx44v-checks.md)と[今回の履歴](history/2026-11-17.md)へ、一覧01・driver画面・手動変更を区別して記録した。
+- [学校PCの準備手順](urx44v-first-run.md): §8でLINE L→入力1 XLRの接続・DSP経路を確認する。電気的検証にスピーカー／ヘッドホンは不要と説明し、手元のケーブルを使う方針へ整理した。[URX44V確認記録](research/p4-3-urx44v-checks.md)と[今回の履歴](history/2026-11-17.md)へ、一覧01・driver画面・手動変更を区別して記録した。
 - [P4.3実機検証計画](research/p4-3-loopback-protocol.md): 単発15秒→原データ確認→同条件5回→長時間・中断試験を区別し、条件・判断基準・未実施項目を残す。
 - [D036](decisions.md)と[今回の要求履歴](history/2026-11-12.md)へ機器変更と進め方を記録。今回は製品コード・依存・設定既定値を変更していない。
 
@@ -154,7 +154,7 @@
 
 ## 次の一歩
 
-P4.3に着手し、次は[学校PCの準備手順](urx44v-first-run.md)に従って、Windows 11＋YAMAHA URX44Vの48 kHz形式照会・未開始open結果`school-audio-check-01.json`を受領する。一覧01・02とdriver画面は確認済み。型番・driver実版・ID・物理端子とDSP経路を確認して単発録再コマンドを具体化する。原データを確認後、同条件5回、事前に資源条件を定義した長時間・中断後の再取得へ進む。P4.2のソフトウェア試験を実測精度の合格とはしない。
+P4.3に着手し、次は[学校PCの準備手順](urx44v-first-run.md)に従って、Windows 11＋YAMAHA URX44VでOUTPUT LINE Lから入力1 XLRへ戻す配線とDSP経路を確認する。一覧01・02、driver画面、48 kHz未開始open結果は確認済み。CH1 INPUT・CH SETTING・Output Patch ANALOGの実設定を確認して単発録再コマンドを具体化する。原データを確認後、同条件5回、事前に資源条件を定義した長時間・中断後の再取得へ進む。P4.2のソフトウェア試験を実測精度の合格とはしない。
 
 P4.1の一覧不一致は新しい一覧で再選択してopen／closeに成功した。変化の原因や削除された初回openの成否は未確定として[記録](research/p4-1-volt4-checks.md)を保持する。録再前にも現在の一覧を照合し、古いIDを自動再使用しない。
 
