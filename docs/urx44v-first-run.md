@@ -154,3 +154,17 @@ PHONES 1はTRSステレオ出力で、LINE Lのバランス接続とは異なる
 将来PHONESを使う場合は、MONITOR 1のSource、CUE Interrupt、MONO、独立したPhones→1の音量、ヘッドホンアンプを含めて経路を記録する。HEADSETのヘッドホンを挿すとPHONES 1がミュートされる。今回LINEで確認した遅延・振幅をPHONESへそのまま適用しない。
 
 根拠：[公式URXガイドPDF](https://jp.yamaha.com/download/files/2926941)の印刷19–21（端子）、63（Output Patch画像）、73–75・166（MONITOR／PHONES）、101（PRE FADER画像例）、111–113（入力・ゲイン）、132（SEND）、175（DAW Integration）、196–197（アナログ仕様）、205（USB／ASIO信号対応）。TS挿入と差動接続の説明は一般的な端子結線に基づく。
+
+## 9. メーターが振り切れる場合は送りを切って確認する
+
+ユーザーがHAを約−3.2まで下げないとメーターが振り切れると報告した。LINE OUT=STEREOという出力先だけでは、録音入力を出力へ戻す経路は切れない。`CH1→STEREO→LINE→ケーブル→CH1`の循環や、FX・別チャンネル等を経由する戻りがないかを確認する。
+
+1. HAを最小にし、ループバックケーブルを外す。+48Vをoffにし、音声アプリの再生を止め、スピーカー・ヘッドホンは使用しない。
+2. HOME／OverviewでCH1を選び、チャンネルインジケーター部分をタッチしてチャンネルビューを開く。**SEND → SEND TO**でSTEREO・MIX・FX等への送りのONをすべてoffにする。横へスクロールして残りの送りも確認する。録音するCH1自体のONは維持する。
+3. **STEREOチャンネル → SEND → SEND FROM**で、送出元を一旦すべてoffにする。CH1の複製入力、FX等の戻りを残さない。まだUSBソースを確認していない再生用CH3も、ここでは一旦offにする。
+4. このSEND FROM画面でCH1とCH3が見える部分の写真を共有する。必要な送りが切れたことと、再生CHのInput Source=USB DAW 1/2を確認してから、CH3だけをSTEREOへ送る構成にする。
+5. その後にOUTPUT LINE L→入力1 XLRを再接続し、低い固定ゲインから確認する。PHONESへつながったままならLINEのOutput Patch変更はPHONES経路を変えないため、再接続先を確かめる。
+
+HAを下げて発振が止まっても、送りが残れば測定対象は一方向の経路と異なる。ゲインだけを調整して測定へ進めず、経路を切ってから適切なレベルを設定する。現在は解消結果待ちであり、ソフトウェア取得の成功・失敗や機器故障をこの症状だけで判定しない。
+
+根拠：[公式URXガイド](https://jp.yamaha.com/download/files/2926941)の印刷132ページ（SEND TO／SEND FROMと送出先のON）、158ページ（HOMEからSENDへの操作）。現物の画面はまだ受領していない。
