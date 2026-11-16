@@ -39,3 +39,13 @@ driver更新は現時点で求めない。512 Samplesはdriver設定であり、
 一覧01を使ったASIO host 2／device 28／論理入力1・出力1／48 kHzの引数とtransportの構築をオフライン検査した。各1アプリch、ASIO selectorは各0となる。この検査はレート対応・open成功・物理端子への接続を証明しない。次コマンドには手動変更後の新一覧を使う。
 
 次は[準備手順§6](../urx44v-first-run.md#6-48-khzへの手動変更後に一覧を更新する)で一覧を更新。個別形式照会、未開始open／close、物理端子・DSP経路、単発録再、反復、長時間・中断後の再取得は未実施。P4.3は未完了。
+
+## 48 kHz変更後の一覧02を受領
+
+2026-11-17に`school-audio-devices-02.json`（32,180 bytes）を受領。SHA-256は`26bb6f625ff42a71fd27a3eb986316b129cf0557525a4d69128a98cb03f1d15c`、取得日時は`2026-11-16T23:22:18.602226Z`（日本時間08:22:18）。厳密loaderでschema・指紋を検査し、正常に読み込めた。指紋は`eea44eee85fb6f26e2c73272f3d1b00b6b4983185f158392acb5ca6458f6ccdc`。
+
+ASIO host API 2／device 28／Yamaha Steinberg USB ASIO／最大12入力12出力は変わらない。ASIO entryの報告既定レート44,100 Hzとlow／high latencyも以前と同じ。これをユーザーの手動変更失敗や48 kHz非対応の証拠とはせず、要求48 kHzで開いたstreamの報告値を次に確認する。
+
+名前・host API・入出力ch数を対応させると、WASAPIのURX A/B/C各入力・出力6件の報告既定レートは44.1→48 kHzへ変化。MME／DirectSound／WASAPIの一覧順にも変更がある。WDM-KSの対応位置6件も48 kHzへ変わり、名前の括弧内のURX表記が消失した。名前変更の原因は推定しない。WASAPI既定出力はB→A、WDM-KS既定出力もB系→A系へ変化しており、番号だけの変化とは区別する。今回使うASIOは明示選択する。
+
+新一覧に対するhost 2／入出力device 28／論理ch1/1／48 kHzの引数・transportをオフラインで検査した。各1アプリch・ASIO selector各0で成立。論理ch選択は物理端子の確認ではない。次は[準備手順§7](../urx44v-first-run.md#7-48-khzで録再を始めず入出力を同時に開く)の個別形式照会＋未開始全二重open／close。結果`school-audio-check-01.json`はまだ未受領で、実機の形式・open・録再を合格にしない。製品コード・依存の変更なし。

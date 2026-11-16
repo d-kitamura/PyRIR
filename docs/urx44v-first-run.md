@@ -94,3 +94,19 @@ py -3.12 -m venv .venv
 作成した`school-audio-devices-02.json`を共有する。これは列挙だけで録再を始めない。今回の新一覧でIDと報告レートを確認してから、48 kHzの形式照会・未開始openのコマンドを案内する。JSONの値を手作業で編集したり、古い一覧の照合を無効にしたりしない。
 
 ドライバ設定を再度見る場合は、Windowsスタートメニューの「Yamaha Steinberg USB Control Panel」を開く（[公式ガイドPDF](https://jp.yamaha.com/download/files/2926941)、印刷189ページ）。ASIOタブのDevice／Mode／Buffer Size、Aboutタブの版を確認する。今回ユーザーは既に画面を開いて値を回答しており、再回答やdriver更新は不要。
+
+## 7. 48 kHzで録再を始めず入出力を同時に開く
+
+2026-11-17に一覧02を受領し、ASIO host API `2`／device `28`が引き続きYamaha Steinberg USB ASIOを指すと確認した。ASIO entryの報告既定レートは44.1 kHzのままだが、対応レート一覧や現在の物理レートを証明する項目ではない。今回48 kHzを明示して形式照会と未開始openを行い、開いたstreamの報告値を確認する。
+
+同じ1台のURX44Vを接続し、Mode Standard／Buffer Size 512 Samplesのまま、DAW・通話アプリ等を終了する。ループバックケーブルの配線はまだ不要。同じPowerShell・プロジェクトフォルダーで次を実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio check --inventory school-audio-devices-02.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --probe-duplex --output school-audio-check-01.json
+```
+
+これは入出力の個別形式照会に成功した後、同時に開いて閉じる操作。再生・録音を開始しない。論理ch1/1はこの照会用で、最終的な物理端子・DSP経路を確定した意味ではない。clock-evidenceも接続構成の申告であり、物理同期の実測ではない。
+
+全体と個別入力／出力、`duplex_probe.status`が`passed`、`reported_sample_rate_hz`が`48000.0`、`active`／`stream_started`がfalse、open／closeエラーなしを期待する。API報告latencyはまだ実測往復遅延ではない。
+
+生成された`school-audio-check-01.json`を成功・失敗にかかわらず共有する。JSONができなければ表示されたエラーを共有する。出力名が既存なら新しい名前を使い、失敗した診断も削除しない。再び`audio catalog changed`なら一覧を新しい名前で取得してIDを確認し、照合を無効化しない。

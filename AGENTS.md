@@ -76,4 +76,4 @@ P4.2はD035・`docs/acquisition.md`を参照。`acquire`は準備済みStoredExc
 
 P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/research/p4-3-loopback-protocol.md`を参照。学校のWindows 11＋YAMAHA URX44Vで新しい一覧取得から進める。Volt 4の番号・実績を流用しない。単発15秒を確認後に同条件5回、長時間連続取得はcallback容量・manifest・メモリの条件を事前定義し、独立反復で代替しない。現在は実機結果待ちでP4.3未完了、利用者向け校正P4.4は未実装。新しい要求と回答は`docs/history/2026-11-12.md`へ記録する。
 
-2026-11-17に学校のURX44Vの一覧01とASIO画面を受領。driver v2.1.11／Standard／512 Samples、一覧時点のhost API 2／device 28／12入出力／44.1 kHzを確認。ユーザーが48 kHzへ手動変更したため、次は一覧02でIDを再確認して形式照会・未開始openへ進む。詳細は`docs/research/p4-3-urx44v-checks.md`、原文は`docs/history/2026-11-17.md`。実録再は未検証。
+2026-11-17に学校のURX44Vの一覧01とASIO画面を受領。driver v2.1.11／Standard／512 Samples、一覧時点のhost API 2／device 28／12入出力／44.1 kHzを確認。ユーザーが48 kHzへ手動変更し、一覧02でもASIO 2／28を再確認した。ASIO報告既定値は44.1 kHzのままで、48 kHz形式照会・未開始open結果を次に確認する。詳細は`docs/research/p4-3-urx44v-checks.md`、原文は`docs/history/2026-11-17.md`。実録再は未検証。
