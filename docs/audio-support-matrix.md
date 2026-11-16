@@ -151,4 +151,4 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 ### 2026-11-12: P4.3の最初の候補をURX44Vへ変更
 
-自宅にループバックケーブルがないという追加回答を受け、学校のWindows 11＋URX44Vで新しい一覧から進める。[準備手順と公式資料の確認範囲](urx44v-first-run.md)を参照。USB MAINと本体用電源を使い、DSPのInput Source／Rec Point／Output Patchを確認する。Volt 4のIDや実機成功を流用せず、現時点で学校のURX44Vは一覧・未開始open・実録再とも未確認。単独DriverとTOOLS同梱の版・更新要件を区別する。
+自宅にループバックケーブルがないという追加回答を受け、学校のWindows 11＋URX44Vで新しい一覧から進める。[準備手順と公式資料の確認範囲](urx44v-first-run.md)を参照。USB MAINと本体用電源を使い、DSPのInput Source／Rec Point／Output Patchを確認する。Volt 4のIDや実機成功を流用せず、2026-11-17に学校のURX44Vの一覧01・driver画面を確認した。driver v2.1.11／Standard／512 Samples、一覧時点で44.1 kHz。その後ユーザーが48 kHzへ変更し、新一覧02を待つ。[確認記録](research/p4-3-urx44v-checks.md)を参照。未開始open・実録再は未確認。単独DriverとTOOLS同梱の版・更新要件を区別する。

@@ -1,6 +1,6 @@
 # 学校のWindows 11＋YAMAHA URX44VでP4.3を始める
 
-更新: 2026-11-12（Asia/Tokyo）。学校のPCとURX44Vを使い、電気的ループバックで録再を検証する。自宅Volt 4の検証とは別の構成として記録する。URX44Vを第一候補とし、設定の切り分けが必要なら初代AG03、LiveTrak L-8も代替候補にする。型番固有の電源・USB端子・ドライバ・DSP設定を別機種へ流用せず、Python準備と一覧取得のコマンドは共通に使える。
+更新: 2026-11-17（Asia/Tokyo）。学校のPCとURX44Vを使い、電気的ループバックで録再を検証する。自宅Volt 4の検証とは別の構成として記録する。URX44Vを第一候補とし、設定の切り分けが必要なら初代AG03、LiveTrak L-8も代替候補にする。型番固有の電源・USB端子・ドライバ・DSP設定を別機種へ流用せず、Python準備と一覧取得のコマンドは共通に使える。
 
 **最初に行うのは、環境の準備とデバイス一覧の保存まで。このページのコマンドは音声の再生・録音を開始しない。** 新しい一覧と機器設定を確認してから、配線と15秒の単発録再コマンドを具体化する。P4.3全体の順序・判断基準は[実機検証計画](research/p4-3-loopback-protocol.md)、判断はD036を参照。
 
@@ -80,3 +80,17 @@ py -3.12 -m venv .venv
 公式ガイドの[Windows接続](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11869685259.html)、[リアパネル](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11869617035.html)、[USB MAIN信号名](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11467795723.html)、[INPUT画面](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11864947467.html)、[Output Patch](https://manual.yamaha.com/audio/music_audio_production/urx44_urx22/ug/ja-JP/11864133131.html)を確認した。
 
 公式対照表の信号名「URX44V 1〜12」はCH 1–12 Rec Out／USB DAW 1–12に対応し、物理MIC/LINE端子との対応はInput Source・Rec Point・Output Patchによる。URX44VのHI-Zは入力3/4、HEADSETマイクは入力1への優先切替がある。Clip Safeは自動ゲイン変更を伴うため、定常測定ではoffとし、Auto Gainも測定中には使わずゲインを固定する。これらは後続の配線・設定確認に使う資料上の事実であり、学校の実機状態を確認済みという意味ではない。
+
+## 6. 48 kHzへの手動変更後に一覧を更新する
+
+2026-11-17に一覧01とドライバ画面を受領した。driver v2.1.11、ASIOのDevice Yamaha URX44V／Standard／512 Samplesを記録した。一覧01ではASIO host API 2／device 28、最大12入力12出力を確認。メーカーdriverの版は本体ファームウェアの版とは別である。[確認記録](research/p4-3-urx44v-checks.md)を参照。
+
+ユーザーはdriverを44.1 kHzから48 kHzへ手動変更済み。本体はFollow USBとの申告。古い一覧01は44.1 kHz時点の情報なので、そのファイルは保持して新しく列挙する。ASIOのModeとBuffer Sizeは変更せず、音声アプリを閉じた状態で次を実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-audio-devices-02.json
+```
+
+作成した`school-audio-devices-02.json`を共有する。これは列挙だけで録再を始めない。今回の新一覧でIDと報告レートを確認してから、48 kHzの形式照会・未開始openのコマンドを案内する。JSONの値を手作業で編集したり、古い一覧の照合を無効にしたりしない。
+
+ドライバ設定を再度見る場合は、Windowsスタートメニューの「Yamaha Steinberg USB Control Panel」を開く（[公式ガイドPDF](https://jp.yamaha.com/download/files/2926941)、印刷189ページ）。ASIOタブのDevice／Mode／Buffer Size、Aboutタブの版を確認する。今回ユーザーは既に画面を開いて値を回答しており、再回答やdriver更新は不要。

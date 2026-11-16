@@ -1,0 +1,41 @@
+# 学校のURX44V — P4.3実機確認記録
+
+更新: 2026-11-17（Asia/Tokyo）。一覧JSON、ユーザーのドライバ画面と申告を確認した。クラウドから学校PCや機器を操作した結果ではない。**個別形式照会・未開始open・実録再はまだ未確認。**
+
+## 一覧01の受領
+
+`school-audio-devices-01.json`（32,270 bytes）のSHA-256は`448518d6823e1d7e1803bb828eeafcb9e40c98088db117c2f921a41dba738170`。取得日時は`2026-11-16T23:12:53.448031Z`（日本時間2026-11-17 08:12:53）。現行CLIの厳密loaderでschemaと指紋を検査し、正常に読み込めた。
+
+| 項目 | 一覧01の値 |
+| --- | --- |
+| Python／OS | CPython 3.12.10、AMD64、Windows-11-10.0.26300-SP0 |
+| PyRIR／sounddevice | 0.1.0.dev0／0.5.6 |
+| PortAudio | V19.7.0-devel、revision unknown |
+| 一覧件数 | host API 5、device 55 |
+| ASIO | 要求あり、初期化時要求あり、列挙あり |
+| ASIO host API | `2` |
+| ASIO device | `28`、`Yamaha Steinberg USB ASIO` |
+| API報告の最大ch数 | 入力12／出力12。物理端子の数とは区別する |
+| 報告既定レート | 44,100 Hz。対応レート一覧や48 kHz可否ではない |
+| API報告のlow／high latency | 入力・出力とも`0.011609977324263039`秒。実測往復遅延ではない |
+| 一覧指紋 | `380be17444e0a631ea3fc094f6e4ddbefc1969fdb9e3c6c58afdde19eae79399` |
+
+メーカーdriver版、物理ch名・clockはnull。これをエラーとはせず、APIで取得できない条件を別の証拠で記録する。番号はこの時点の一覧だけに有効。自宅Volt 4のdevice `24`を流用しない。
+
+## ドライバ画面とユーザー申告
+
+ユーザーがYamaha Steinberg USB Driver **v2.1.11**と回答。添付画像のASIOタブでDevice=`Yamaha URX44V`、Mode=`Standard`、Buffer Size=`512 Samples`、Input Latency=`15.601 msec`、Output Latency=`18.594 msec`を確認した。版はユーザーの申告であり、ASIOタブ画像に表示されていたとは扱わない。
+
+画像にはサンプルレートが写っていない。追加回答で、当初driver側44.1 kHz、本体Follow USBで44.1 kHzと確認した。画面のlatencyとPortAudioの報告値は取得元・時点が異なり、どちらもケーブルによる実測値とはしない。512 Samplesの表示を根拠とし、latencyからbufferを逆算しない。
+
+続いてユーザーがdriver側を**48 kHzへ手動変更済み**と回答。変更後の新一覧はまだ未受領。一覧01の44.1 kHzを書き換えず保持し、次は`school-audio-devices-02.json`を新規取得する。IDを再確認してから48 kHz／float32の形式照会・未開始openへ進む。
+
+driver更新は現時点で求めない。512 Samplesはdriver設定であり、P4.2のblocksize=0時の全callbackが512 frameになると実測確認した意味ではない。
+
+## 手順の確認と未確認範囲
+
+公式[URXユーザーガイドPDF](https://jp.yamaha.com/download/files/2926941)の印刷189ページに、Windowsのスタートメニューから「Yamaha Steinberg USB Control Panel」を開く手順がある。ユーザーは既に該当画面を開けている。
+
+一覧01を使ったASIO host 2／device 28／論理入力1・出力1／48 kHzの引数とtransportの構築をオフライン検査した。各1アプリch、ASIO selectorは各0となる。この検査はレート対応・open成功・物理端子への接続を証明しない。次コマンドには手動変更後の新一覧を使う。
+
+次は[準備手順§6](../urx44v-first-run.md#6-48-khzへの手動変更後に一覧を更新する)で一覧を更新。個別形式照会、未開始open／close、物理端子・DSP経路、単発録再、反復、長時間・中断後の再取得は未実施。P4.3は未完了。
