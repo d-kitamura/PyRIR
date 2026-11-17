@@ -318,3 +318,35 @@ Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school
 ```
 
 新一覧に対する選択・transport・各回のCLI引数はオフラインで確認済み。再開録再とPowerShellでのループの成功は未確認。製品ソース・測定条件・照合規則は変更しない。
+
+## 14. 反復確認後、60秒の連続録再を1回行う
+
+[5回の結果](research/p4-3-school-loopback-repeats.md)は全回正常取得・クリップ候補なし、主ピーク遅延約33.823 ms、反復範囲約0.000012標本で既定の0.1標本目標を満たした。開始部分のゼロとAPI時刻の特徴は引き続き保持する。次は1回のstreamを60秒継続し、長時間側の取得・終了・原波形を確認する。
+
+Audacity等は終了したまま、Windows再生先・URX本体48 kHz・driver512 Samples・HA−8・配線・送り・音声処理を維持する。この60秒は前無音1秒＋スイープ55秒＋後無音4秒。信号レベルと帯域は以前と同じ。長時間のIR設計対応を確認する試験ではない。
+
+既定blocksize0/high、callback容量10,000、取得予算256 MiBで、2,880,000標本の管理領域は87,040,000 byte。既に観測した512 frameが続く場合のcallback数は5,625。可変blockなので保証ではなく、実際の長さと診断を結果で確認する。待機期限は既定70秒。今回は添付サイズを抑えるため、励振準備・録音保存でWAVだけを省き、NPY正本・JSON・取得診断を保持する。製品のWAV保存の既定onは変更しない。
+
+各ブロックは1行。①でエラーが出たら②へ進まず、保存済みの同名フォルダーを削除しない。
+
+① 新しい60秒の信号を準備する。この操作では音は出ない。
+
+```powershell
+$PyrirLongExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.config import MeasurementConfig; from pyrir.excitation import generate_excitation; from pyrir.storage import StoredExcitation,save_bundle,load_bundle; c=MeasurementConfig(sweep_duration_s=55); r=save_bundle('school-excitation-long-01',[StoredExcitation(generate_excitation(c),c)],wav=False); print(load_bundle(r.path).manifest['roots'][0])"
+```
+
+② 同じPowerShellで、60秒の録再を1回実行する。実際にLINEへ信号を出す。途中で設定・ゲインを変えない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-long-01 --excitation-record $PyrirLongExcitationId --inventory school-audio-devices-03.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --no-wav --output school-loopback-long-01
+```
+
+③ 保存フォルダーができたらZIPを作り、`school-loopback-long-01.zip`を添付する。無効取得でも結果を削除せず保持し、表示内容を共有する。入力エラー等でフォルダーがない場合はZIP作成へ進まない。
+
+```powershell
+Compress-Archive -LiteralPath .\school-loopback-long-01 -DestinationPath .\school-loopback-long-01.zip
+```
+
+通常の見積りでは正本2本が計約23 MB、診断を含め約25 MBとなり、ZIPで共有する。実ファイルのサイズと保存結果を確認する。長時間結果を確認後、別の試行で中断・部分保存・再開のテストへ進む。今は中断テストを同時には行わない。
+
+準備用Python本文の生成・保存往復、実励振の型・長さ、一覧03に対する取得要求の資源検査・CLI引数をオフラインで確認した。60秒のWindows実録再とPowerShellでの実行は未確認。原15秒データの解析結果やCI成功をこの長時間取得の成功として引き継がない。

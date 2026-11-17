@@ -72,14 +72,24 @@ P3.3はD033・`docs/reanalysis.md`を参照する。`reanalyze`はrecord IDとq�
 P4.1はD034・`docs/audio-devices.md`を参照する。sounddevice0.5.6を任意audio依存に分離し、通常importでPortAudioを初期化しない。devices/checkで保存一覧と明示ID/chを照合する。IDは0始まり、選択chは1始まり。ASIOは同じentry・各1アプリchとselector、非ASIOは選択chまでのstream ch数を区別する。WASAPIの共有／排他は明示、auto_convertはFalse。共通クロックは利用者申告とし、APIから認定しない。probeは明示時だけconstructor→finally closeで行い、with Streamやstart/read/writeを使わない。個別対応・open・実録再は別。ASIOの現在環境変数・既知import時要求・列挙可用性を分け、既存backendをreloadしない。診断JSONを正本測定bundleや実機成功へ読み替えない。追加設定P37–P42、依存lock・実機候補の状態を維持し、ユーザーの初代Volt 4／Windows 11／ASIO／入力1出力1／48 kHz／float32で一覧・個別形式・未開始open／closeまで確認済み。記録は`docs/research/p4-1-volt4-checks.md`。実録再・物理同期・実測遅延は未検証で、取得層はその後P4.2で実装した。
 
 
-P4.2はD035・`docs/acquisition.md`を参照。`acquire`は準備済みStoredExcitationを1回だけ録再し、`audio acquire`は既存bundleの励振IDを明示して原録音を保存する。所定長・CallbackStop後のfinished／非active・stop／close成功でvalid、キャンセル・欠損・未完了・cleanup失敗は部分列と理由を返す。callbackでFFT・保存・ログを行わず、計画出力と提出数・DAC再生完了を区別。prime/never_drop_inputはFalse固定、ignore_errors=False。時刻不明だけでは音声を無効にしない。詳細診断はRecording.acquisition.flagsの`pyrir_acquisition_v1` JSON文字列へ保持し、loaderは文字列snapshotとして復元する。P43–P48の設定、16N+4096Cの管理領域見積りとmanifest16MiB予算を維持。native呼出しの強制タイムアウトを保証しない。実録再は未検証で次はP4.3、IR統合・利用者向け校正を先行しない。
+P4.2はD035・`docs/acquisition.md`を参照。`acquire`は準備済みStoredExcitationを1回だけ録再し、`audio acquire`は既存bundleの励振IDを明示して原録音を保存する。所定長・CallbackStop後のfinished／非active・stop／close成功でvalid、キャンセル・欠損・未完了・cleanup失敗は部分列と理由を返す。callbackでFFT・保存・ログを行わず、計画出力と提出数・DAC再生完了を区別。prime/never_drop_inputはFalse固定、ignore_errors=False。時刻不明だけでは音声を無効にしない。詳細診断はRecording.acquisition.flagsの`pyrir_acquisition_v1` JSON文字列へ保持し、loaderは文字列snapshotとして復元する。P43–P48の設定、16N+4096Cの管理領域見積りとmanifest16MiB予算を維持。native呼出しの強制タイムアウトを保証しない。P4.2完了時は実録再未検証だった。後続の実機結果は以下のP4.3へ区別して記録し、IR統合・利用者向け校正を先行しない。
 
-P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/research/p4-3-loopback-protocol.md`を参照。学校のWindows 11＋YAMAHA URX44Vで新しい一覧取得から進める。Volt 4の番号・実績を流用しない。単発15秒を確認後に同条件5回、長時間連続取得はcallback容量・manifest・メモリの条件を事前定義し、独立反復で代替しない。現在は実機結果待ちでP4.3未完了、利用者向け校正P4.4は未実装。新しい要求と回答は`docs/history/2026-11-12.md`へ記録する。
+### P4.3の経過（最新状態は末尾）
 
-2026-11-17に学校のURX44Vの一覧01とASIO画面を受領。driver v2.1.11／Standard／512 Samples、一覧時点のhost API 2／device 28／12入出力／44.1 kHzを確認。ユーザーが48 kHzへ手動変更し、一覧02でもASIO 2／28を再確認した。ASIO報告既定値は44.1 kHzのままだが、48 kHz形式照会・未開始open／closeに成功した。ユーザーは当初PHONES 1を希望したが、分岐なし・TRS→XLRありと回答してLINEを提案。今回の電気的検証はOUTPUT LINE L→入力1 XLRに整理した。スピーカー・ヘッドホンは不要。次は配線前にCH1 INPUT・CH SETTING・Output Patch ANALOGの現状を確認する。将来PHONESを使う場合は別経路として検証する。詳細は`docs/research/p4-3-urx44v-checks.md`、原文は`docs/history/2026-11-17.md`。実録再は未検証。
+P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/research/p4-3-loopback-protocol.md`を参照。学校のWindows 11＋YAMAHA URX44Vで新しい一覧取得から進めた。Volt 4の番号・実績を流用しない。単発15秒を確認後に同条件5回、長時間連続取得はcallback容量・manifest・メモリの条件を事前定義し、独立反復で代替しない。着手時は実機結果待ちだった。利用者向け校正P4.4は未実装。着手時の要求と回答は`docs/history/2026-11-12.md`、学校での実施経過は`docs/history/2026-11-17.md`へ記録する。
 
-ユーザーがCH1のHAを約−3.2まで下げないとメーターが振り切れると報告。実経路・波形は未確認。`docs/urx44v-first-run.md`§9でケーブルを外し、CH1 SEND TOとSTEREO SEND FROMを切って確認する手順を案内した。現在はSEND FROM画面・解消結果待ち。ゲインを下げただけで測定可とせず、未確認のUSB再生CHや戻り経路を有効にして再接続しない。
+2026-11-17に学校のURX44Vの一覧01とASIO画面を受領。driver v2.1.11／Standard／512 Samples、一覧時点のhost API 2／device 28／12入出力／44.1 kHzを確認。ユーザーが48 kHzへ手動変更し、一覧02でもASIO 2／28を再確認した。ASIO報告既定値は44.1 kHzのままだが、48 kHz形式照会・未開始open／closeに成功した。ユーザーは当初PHONES 1を希望したが、分岐なし・TRS→XLRありと回答してLINEを提案。今回の電気的検証はOUTPUT LINE L→入力1 XLRに整理した。スピーカー・ヘッドホンは不要。この段階では配線前にCH1 INPUT・CH SETTING・Output Patch ANALOGの現状確認を案内した。将来PHONESを使う場合は別経路として検証する。詳細は`docs/research/p4-3-urx44v-checks.md`、原文は`docs/history/2026-11-17.md`。この準備段階では実録再は未検証だった。
 
-その後ユーザーはCH1／STEREOをONのままCH1の全SEND TOをOFFにし、STEREO側のCH1 SEND FROMも連動してOFFと回答。直接の送りoffの申告として保持し、実波形・全経路の検証とはしない。写真の再提出を必須にせず`docs/urx44v-first-run.md`§10のCH3/4=USB DAW1/2・CH3だけSTEREO送り、低い固定HA、15秒1回の準備／取得／ZIP共有を案内した。次はschool-loopback-01.zipとHA値の確認。製品・依存変更なし。
+ユーザーがCH1のHAを約−3.2まで下げないとメーターが振り切れると報告。実経路・波形は未確認。`docs/urx44v-first-run.md`§9でケーブルを外し、CH1 SEND TOとSTEREO SEND FROMを切って確認する手順を案内した。この時点ではSEND FROM画面・解消結果待ちだった。ゲインを下げただけで測定可とせず、未確認のUSB再生CHや戻り経路を有効にして再接続しない。
 
-最新: school-loopback-01.zipを受領し、初回15秒のWindows 11/URX44V/48k/ASIO1/1録再・保存と全長IR解析を確認。`docs/research/p4-3-school-loopback-01.md`へハッシュ・再現コード・図・数値を記録。valid/complete720000標本、peak−22.722dBFS、主ピーク1623.488326標本=33.822673ms。HA表示−8はMIC入力の最小−8dBと整合。API時刻の全1406遷移に不連続、開始seq1→2に42ms間隔、冒頭1024標本ゼロを保持する。原因未確定で、音声欠損・クロックドリフトや補正値へ読み替えない。次は同条件の残り4回（変更なしなら初回を含め計5回）。反復/長時間/中断再開は未完了、P4.4校正統合は未実装。PowerShellは各ブロック1行で案内し、行末にバックスラッシュを付けない。原ZIPと派生bundleはworkspace保持、再利用環境の永続性を保証しない。
+その後ユーザーはCH1／STEREOをONのままCH1の全SEND TOをOFFにし、STEREO側のCH1 SEND FROMも連動してOFFと回答。直接の送りoffの申告として保持し、実波形・全経路の検証とはしない。写真の再提出を必須にせず`docs/urx44v-first-run.md`§10のCH3/4=USB DAW1/2・CH3だけSTEREO送り、低い固定HA、15秒1回の準備／取得／ZIP共有を案内した。この案内後にschool-loopback-01.zipとHA値の確認へ進んだ。製品・依存変更なし。
+
+初回取得: school-loopback-01.zipを受領し、初回15秒のWindows 11/URX44V/48k/ASIO1/1録再・保存と全長IR解析を確認。`docs/research/p4-3-school-loopback-01.md`へハッシュ・再現コード・図・数値を記録。valid/complete720000標本、peak−22.722dBFS、主ピーク1623.488326標本=33.822673ms。HA表示−8はMIC入力の最小−8dBと整合。API時刻の全1406遷移に不連続、開始seq1→2に42ms間隔、冒頭1024標本ゼロを保持する。原因未確定で、音声欠損・クロックドリフトや補正値へ読み替えない。この時点では残り4回を案内した。PowerShellは各ブロック1行で案内し、行末にバックスラッシュを付けない。原ZIPと派生bundleはworkspace保持、再利用環境の永続性を保証しない。
+
+### 最新: 2026-11-17、計画版0.22
+
+`school-loopback-01`〜`05`の15秒×5回を受領し、原データの保存・全長IR解析を完了。全回valid/complete、720000標本、callbackの連番・標本カウンタは連続、欠損通知・クリップ候補なし。全10本の励振／録音WAVは対応NPYとビット一致。実x・測定設定・選択ASIO記述は全回一致し、stream IDは各回異なる。主ピーク遅延の中央値1623.4883294290205標本=33.82267352977126ms、全範囲1.1786635923272115e−5標本、標本標準偏差4.777418606913628e−6標本。観測安定性目標の全範囲≤0.1標本を満たすが、絶対精度や将来の音響測定・校正値の有効性を保証しない。数値・図・原本識別は`docs/research/p4-3-school-loopback-repeats.md`を参照。
+
+01は一覧02を参照。初回後にWindows既定出力等が変わり一覧照合で停止した履歴を保持する。一覧03と初回のASIO host2／device28は全項目一致し、02〜05は同じ一覧03で成功した。全環境が不変だったとは書かない。全回の前無音内に冒頭1024標本ゼロ、API時刻に同様の不連続がある。開始時の原因は未確定で、波形移動・時刻補正をしない。機器設定HA−8・物理配線・DSP経路の申告と、ソフトウェア診断で確認できた範囲を区別する。
+
+次は`docs/urx44v-first-run.md`§14の60秒連続取得。前1秒＋スイープ55秒＋後4秒、48kHz、公称−20dBFS、blocksize0／latency high、診断容量C=10000・管理予算256MiB。実512標本callbackなら5625回、管理領域16N+4096C=87040000byte。この試験だけ共有サイズを抑えるため`--no-wav`を使い、製品のWAV既定onを変更しない。取得・原データの保存を確認する試験であり、55秒励振の逆設計を先行成功扱いしない。長時間・中断再開は未実施、P4.3全体は未完了。P4.4の利用者向け校正統合も未実装。

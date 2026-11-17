@@ -1,8 +1,8 @@
 # Windows 11 音声入出力の対応表と記録項目
 
-作成: 2026-11-10、P1.3。更新: 2026-11-11（Asia/Tokyo）、P4.1の照会実装と採用版を反映。状態: **機器・形式照会API／CLIを実装。全候補の実機録再は未検証**。
+作成: 2026-11-10、P1.3。更新: 2026-11-17（Asia/Tokyo）、計画版0.22。状態: **URX44VのWindows 11／ASIO／入力1出力1／48 kHzで15秒×5回の録再・保存・全長IR解析と主ピーク遅延の観測安定性を確認。長時間・中断再開と他構成の実録再は未検証**。
 初期対象は、同一オーディオインターフェース・同一ドライバ・共通サンプルクロックによる1入力1出力の全二重録再（D011）。
-D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用した。実機での録再成立はP4.2以降の検証として分ける。P2.1ではNumPy/SciPyによる数値基盤を採用し、音声I/Oの依存は対応工程へ分けた。本書は機器の購入指定や、ASIO等の対応保証ではない。
+D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有限長録再を実装した。P4.3の実機結果は§7と[反復結果・図](research/p4-3-school-loopback-repeats.md)へ記録する。P2.1ではNumPy/SciPyによる数値基盤を採用し、音声I/Oの依存は対応工程へ分けた。本書は機器の購入指定や、ASIO等の対応保証ではない。
 遅延の定義・座標補正・校正の状態は[ループバック・遅延仕様](latency-spec.md)を正とする。D016-Aで事前5回のみ・暫定参照、D016-Bで主ピーク指標をユーザーが選択済み。前後比較はP4の検証計画・将来の任意機能案として保持し、初期の利用手順には要求しない。仕様の確定をWindowsでの動作確認とは扱わない。
 
 ## 1. 対応状態の意味
@@ -21,7 +21,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用した。実機で
 
 | host API / モード | 今回の位置付け | 構成ごとに確認する事項 | 実機状態 |
 | --- | --- | --- | --- |
-| ASIO | 検証候補 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | 未検証 |
+| ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回を確認。長時間・中断再開・他構成の実録再は未検証 |
 | WASAPI 排他 | 検証候補 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 未検証 |
 | WASAPI 共有 | 検証候補 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 未検証 |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
@@ -80,7 +80,7 @@ P1.4の初期仕様は配列軸`(i−D)/fs`を使い、API時刻や遅延報告�
 
 ## 5. P4で分けて確認する開始・校正の条件
 
-各host API・機器構成で次のケースを別の試験として記録する。**現時点では全ケース未検証**で、ひとつのケースの合格で他を確認済みにしない。
+各host API・機器構成で次のケースを別の試験として記録する。**§7のURX44V構成で、試行ごとに新規openする15秒×5回を確認した。ほかの開始条件・長時間連続取得は未検証**で、ひとつのケースの合格で他を確認済みにしない。
 これは開発時のP4検証計画であり、通常の利用者に全ケースや事後校正を毎回要求する手順ではない。初期の利用手順は事前5回のみで、補正は暫定参照とする。
 
 | ケース | 必要な記録・比較 | 判定の限界・校正の扱い |
@@ -130,11 +130,11 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 ユーザーはWindows 11へUSB接続する候補としてYAMAHA URX44V、AG-03、ZOOM Live track L-8を挙げた。各機器の標準ドライバを使用し、その同じ機器の出力へスピーカー、マイク入力へマイクを接続する計画。全機種で試すかは未定であり、3機種すべての試験を必須にしない。原文は[履歴](history/2026-11-11.md)に保持する。表記は公開製品名のAG03、LiveTrak L-8へ対応付け、AG03は初代として調査した。実物の正確な型番・版はP4.1で確認する。
 
-**2026-11-17、URX44VのWindows 11／ASIO／入力1・出力1／48 kHz・float32で初回15秒の実録再・保存・全長IR解析を確認。** [初回結果](research/p4-3-school-loopback-01.md)を参照。反復・長時間・中断後再開と他構成は未検証。初代Volt 4は一覧・個別形式照会・未開始open／closeまでの確認。以下の公開仕様を実機成功と混同しない。初期Python環境はWindows x64で、Windows on Armを追加しない。
+**2026-11-17、URX44VのWindows 11／ASIO／入力1・出力1／48 kHz・float32で15秒×5回の実録再・保存・全長IR解析と主ピーク遅延の観測安定性を確認。** [反復結果・図](research/p4-3-school-loopback-repeats.md)と[初回結果](research/p4-3-school-loopback-01.md)を参照。長時間・中断後再開と他構成は未検証。初代Volt 4は一覧・個別形式照会・未開始open／closeまでの確認。以下の公開仕様を実機成功と混同しない。初期Python環境はWindows x64で、Windows on Armを追加しない。
 
 | 検証候補 | 公開資料で確認した条件 | 初回試験で確認する経路 |
 | --- | --- | --- |
-| YAMAHA URX44V | [URX公式](https://jp.yamaha.com/audio/music-audio-production/products/interfaces/urx/)に実機名、6アナログ入力／4出力、USB MAIN・SUB、DSPミキサー／エフェクトを記載。USB MAINは18トラック録音／18トラック再生。[Yamaha Steinberg USB Driver](https://jp.yamaha.com/support/updates/yamaha-steinberg-usb-driver-for-win.html)のWindows 11向け配布とURXシリーズへの言及を確認 | USB MAIN側の選択マイク入力と出力を候補とし、ミックス／ループバック入力との区別、DSP、出力モニター経路を実機で確認する。詳細な画面操作・端子対応は未確定 |
+| YAMAHA URX44V | [URX公式](https://jp.yamaha.com/audio/music-audio-production/products/interfaces/urx/)に実機名、6アナログ入力／4出力、USB MAIN・SUB、DSPミキサー／エフェクトを記載。USB MAINは18トラック録音／18トラック再生。[Yamaha Steinberg USB Driver](https://jp.yamaha.com/support/updates/yamaha-steinberg-usb-driver-for-win.html)のWindows 11向け配布とURXシリーズへの言及を確認 | USB MAIN、ASIO論理入力1・出力1。案内・ユーザー申告のLINE L→入力1 XLR、CH1の送りoff、USB DAW1/2→CH3/4→STEREO、HA−8で15秒×5回を確認。写真による全経路の同定は未実施。詳細は下記記録と[学校PCの手順](urx44v-first-run.md) |
 | YAMAHA AG03（初代として調査） | [公式仕様](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/specs.html)はUSB 2入力／2出力、最大192 kHz・24 bit、WindowsではYamaha Steinberg USB Driverを使用。[公式録音ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/mobile.html)はDRY CH 1-2とMONITOR MUTEの本体経路を説明 | マイクCH1、TO PC＝DRY CH 1-2、MONITOR MUTE onを初回候補にする。マイクをUSB録音へ送り、直接モニターからスピーカーへ戻さない。ソフト側の入力モニターもoff。ガイドの接続例はiPadであり、本体経路の確認とWindows/PyRIR動作確認を区別する |
 | ZOOM LiveTrak L-8 | [公式製品](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/)はUSB 12入力／4出力。[公式サポート](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/l-8-support/)にWindows 10/11 64-bit用L-8 Driver v1.2.0を掲載。[操作マニュアル](https://zoomcorp.com/media/documents/E_L-8_02.pdf)の印刷76–81ページではUSBオーディオを96 kHzで使用不可と説明 | 44.1／48 kHzで使用し、初回はPyRIR既定48 kHz。USB入力の並びはMASTER L/Rの後にCH1等があるため、録音はマイクの個別入力を選ぶ。PC戻りはCH7/8のUSB選択で出力へ送り、マイクを同じスピーカーへ戻さない。チャンネル番号はP4.1の列挙と端子試験で対応付ける |
 | UNIVERSAL AUDIO Volt 4（初代／Gen 1） | [初代公式マニュアル](https://help.uaudio.com/hc/en-us/articles/8588391492372-Volt-4-Hardware-Manual)は4入力／4出力、24-bit、44.1／48／88.2／96／176.4／192 kHz。[公式ASIO導入案内](https://help.uaudio.com/hc/en-us/articles/54032985528212-How-to-Install-the-Volt-ASIO-Driver-for-Windows)は全Voltモデルを対象とする | ユーザー自宅Windows 11で一覧取得と入力1／出力1・48 kHz／float32の個別形式照会・未開始全二重open／close成功を確認。ASIO host API `2`、同一入出力device `24`、最大4入力／4出力。[確認記録](research/p4-1-volt4-checks.md)と[初回手順](volt4-first-run.md)。番号は今回の一覧に限る。実録再・物理同期・実測遅延は未検証 |
@@ -145,16 +145,33 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 測定時は、意図しないCOMP・EQ・リバーブ・ゲート等を無効／フラットにし、PC再生音を録音へ直接混ぜる配信用ループバックを避ける。AG03の[公式配信ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/index.html)ではTO PC＝LOOPBACKにPC再生音が含まれる。これはケーブルで往復遅延を事前計測する電気的ループバックとは別である。また、マイク音を測定スピーカーへ戻す直接／ソフトモニター経路も避ける。発振しない程度でも測定対象の経路を変えるためである。
 
-追加回答を受けて、自宅の初代Volt 4で一覧照会を実施。ユーザーのJSONでPython 3.12.10とASIOの4入力／4出力の列挙を確認した。続くJSONで入力1／出力1・48 kHz／float32の個別照会成功を確認した。さらに未開始全二重open／closeが成功し、今回の構成でP4.1の初回確認を完了した。次の実装は別依頼のP4.2。
+P4.1当時の記録: 追加回答を受けて、自宅の初代Volt 4で一覧照会を実施。ユーザーのJSONでPython 3.12.10とASIOの4入力／4出力の列挙を確認した。続くJSONで入力1／出力1・48 kHz／float32の個別照会成功を確認した。さらに未開始全二重open／closeが成功し、この構成でP4.1の初回確認を完了した。その後、別依頼のP4.2で録再取得を実装した。
 
 まず使い慣れた1台・48 kHzでP4の録再と電気ループバックを確認し、P5の音響測定へ進む。別機器に切り替える場合は各機器の構成・設定を記録し、必要なループバック校正を取り直す。P4.1で音声ライブラリ・ASIO有効化と照会を実装したが、候補機器の実機結果がそろうまで「対応確認済み」にしない。機器型番を数値コアへ固定する変更は行わず、録再はP4.2以降で進める。
 
 ### 2026-11-12: P4.3の最初の候補をURX44Vへ変更
 
-自宅にループバックケーブルがないという追加回答を受け、学校のWindows 11＋URX44Vで新しい一覧から進める。[準備手順と公式資料の確認範囲](urx44v-first-run.md)を参照。USB MAINと本体用電源を使い、DSPのInput Source／Rec Point／Output Patchを確認する。Volt 4のIDや実機成功を流用せず、2026-11-17に学校のURX44Vの一覧01・driver画面を確認した。driver v2.1.11／Standard／512 Samples、一覧時点で44.1 kHz。その後ユーザーが48 kHzへ変更し、一覧02でもASIO host 2／device 28を確認。ASIOの報告既定値は44.1 kHzのままなので、要求48 kHzの未開始openで確認する。[確認記録](research/p4-3-urx44v-checks.md)を参照。未開始open・実録再は未確認。単独DriverとTOOLS同梱の版・更新要件を区別する。
+自宅にループバックケーブルがないという追加回答を受け、学校のWindows 11＋URX44Vで新しい一覧から進める。[準備手順と公式資料の確認範囲](urx44v-first-run.md)を参照。USB MAINと本体用電源を使い、DSPのInput Source／Rec Point／Output Patchを確認する。Volt 4のIDや実機成功を流用せず、2026-11-17に学校のURX44Vの一覧01・driver画面を確認した。driver v2.1.11／Standard／512 Samples、一覧時点で44.1 kHz。その後ユーザーが48 kHzへ変更し、一覧02でもASIO host 2／device 28を確認。ASIOの報告既定値は44.1 kHzのままなので、要求48 kHzの未開始openで確認する。[確認記録](research/p4-3-urx44v-checks.md)を参照。この準備時点では未開始open・実録再は未確認だった。単独DriverとTOOLS同梱の版・更新要件を区別する。
 
-2026-11-17、URX44VのASIO 2／device 28／論理入力1出力1／48 kHz／float32で個別形式照会と未開始全二重open／closeに成功。streamは48 kHz、未開始でactive=false、エラーなし。実録再は未検証。ユーザー指定の再生先はPHONES 1、入力はch1のXLRを予定し、PHONES側をステレオTRSで片側に分岐する接続を提案している。TS直接挿入の許容をメーカー確認済みとはしない。
+2026-11-17、URX44VのASIO 2／device 28／論理入力1出力1／48 kHz／float32で個別形式照会と未開始全二重open／closeに成功。streamは48 kHz、未開始でactive=false、エラーなし。この照会時点では実録再は未検証だった。ユーザー指定の再生先はPHONES 1、入力はch1のXLRを予定し、PHONES側をステレオTRSで片側に分岐する接続を提案している。TS直接挿入の許容をメーカー確認済みとはしない。
 
 その後ユーザーが分岐なし・TRS→XLRオスありと回答してLINEを提案し、今回の電気的確認をOUTPUT LINE L→入力1 XLRへ整理した。スピーカーやヘッドホンは使わない。後でPHONES経路を使う場合は、その経路の遅延・音量・接続を別に確認する。
 
 同日の初回15秒`school-loopback-01`で720,000標本のvalid/complete取得、全1,407 callbackで欠損通知なし、保存・WAV一致を確認。HA−8の申告を記録し、主ピーク遅延33.822673 msを算出した。開始時のゼロ区間とAPI時刻不連続は留意点として残す。物理配線は案内とユーザー申告に基づき、写真や独立した端子同定は未実施。この単発実績を別機器・PHONES経路・別設定・反復安定性へ一般化しない。
+
+### 2026-11-17: URX44Vの15秒×5回を確認
+
+`school-loopback-01`〜`05`の原録音・励振・全長IRを保持し、[反復結果・図](research/p4-3-school-loopback-repeats.md)へ記録した。今回確認した範囲は次のとおり。
+
+| 項目 | 確認結果と範囲 |
+| --- | --- |
+| 構成 | Windows 11、URX44V、Yamaha Steinberg USB Driver v2.1.11／Standard／512標本、ASIO host 2／入出力device 28／入力1出力1、48 kHz／float32。実励振・測定設定・選択ASIO記述は全回一致 |
+| 開始方式 | 各試行で独立したstreamをopen／start／終了／close。5つのstream IDは別。同じopen内でのstop/startや、再接続後の安定性とは区別 |
+| 取得・保存 | 全回valid/complete、720,000標本、1,407 callback、標本カウンタ連続、callback欠損通知・クリップ候補なし。原NPYと交換用WAV計10本がビット一致 |
+| 遅延の観測安定性 | 中央値1,623.4883294290205標本＝33.82267352977126 ms、全範囲1.1786635923272115e−5標本、標本標準偏差4.777418606913628e−6標本。全5回を含めて事前目標の全範囲≤0.1標本を満たす |
+| 一覧変更の履歴 | 初回は一覧02。その後Windows既定出力と他APIの並びが変わり照合で停止。一覧03のASIO記述は初回と全項目一致し、02〜05は同じ一覧03で成功。全OS設定が不変だったとは扱わない |
+| 開始部分・API時刻 | 全回で前無音内の冒頭1,024標本ゼロ、API時刻に同様の不連続を観測。開始時の原因は未確定で、音声欠損・クロックドリフトの認定や時刻補正はしない |
+
+遅延の小さいばらつきは今回条件での観測安定性であり、表示桁数の絶対精度や将来の校正値の有効性を保証しない。アナログ段の非飽和・物理クロック精度・音響測定時の原点対応も自動認定しない。P4.4の利用者向け校正統合は未実装。
+
+次は同じ機器設定で、前1秒＋55秒スイープ＋後4秒の60秒連続取得を行う。公称−20 dBFS、blocksize 0／latency high、診断容量10,000・管理予算256 MiB。実callbackが512標本なら5,625回、管理領域見積り87,040,000 byte。共有サイズを抑えるためこの試験だけ`--no-wav`を使用し、製品既定onは変えない。長時間・中断再開は未実施で、P4.3全体は未完了。詳細手順は[学校PCの手順](urx44v-first-run.md)§14。
