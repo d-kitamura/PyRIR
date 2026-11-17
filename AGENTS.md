@@ -108,7 +108,7 @@ P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/resear
 
 このP4.3完了時点では、次の依頼対象をP4.4の利用者向けループバック校正API／CLIとした。追加の実機操作を求めず、事前5回・暫定校正・主ピーク指標を維持して再利用条件を別途検証する方針だった。その後のP4.4実装は以下へ分けて記録する。
 
-### 最新: 2026-11-17、計画版0.25
+### P4.4実装時: 2026-11-17、計画版0.25
 
 P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.run_loopback`と`audio calibrate`で、既定の事前5回を独立openで取得し、各回の原録音を保存した後に全長IR・主ピーク遅延・暫定校正を計算する。数値基準・既定の測定信号・依存版は変更しない。実装時点では新コマンドのWindows 11実機確認は未実施だった。P4.3の実績や保存済み録音のオフライン再使用を、新しい録再成功へ転用しない。後続の実機索引確認は末尾を参照。
 
@@ -125,3 +125,12 @@ P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.ru
 同日、school-calibration-02の索引を受領。settings/setupは01と完全一致、別block・新規5stream、全5valid/success、stable_provisionalで範囲0.000009648302694標本。約1標本差は今回再発せず、毎回2回目に固定する所見ではないが、01の原因解消・将来の安定性とは扱わない。次は追加録再をせずユーザーPCの完全な02へaudio calibration-infoを実行し、school-calibration-02-info.jsonを共有する。calibration_verifiedは保存整合の検査で物理精度の認定ではない。02の原本/確認はdocs/research/p4-4-school-calibration-02-session.jsonと同名md。旧群の除外・差替えや基準緩和はしない。
 
 同日、02の完全保存物をユーザーWindowsでaudio calibration-infoに通した出力を受領。元02sessionの全fields一致、追加はcalibration_verified=trueとbundle_warnings=[]のみ。今回構成でP4.4の取得→解析→校正→保存→読込みの機能フローの実機確認を完了とする。クラウドで02の全NPYを直接検査したとはせず、01の1標本差の原因・独立stream開始原点・校正再利用・絶対精度・他構成のP4/V3評価残件を保持する。追加操作不要、次は依頼に応じP5.1。詳細はdocs/research/p4-4-school-calibration-02.md、検査出力原本はp4-4-school-calibration-02-info.json。製品・数値基準変更なし。
+
+
+### P5.1実装：2026-11-17、計画版0.26
+
+ユーザーの依頼でP5.1を実装する。D038とdocs/acoustic-measurement.mdを参照。run_measurement(mode=measure/level_check)を単発取得のAPIとし、CLI audio level-check/measure/measurement-infoへ対応。rawを先に保存し、measureだけ音出し前の逆設計・録再後の全長IRを計算する。clipは警告で有限valid録音のIRを保持、全ゼロは警告、無効取得・中断から正常IRを作らない。全区間のデジタルpeak/RMSはlevels.pyで要約し、無音/DCを含む。未取得・空・非有限・全ゼロを区別。setupは任意の文字列mappingでsnapshot保存しcontext=None、校正適用はP5.3へ分ける。P51/P52・D023のヘルプ更新を維持する。
+
+ユーザーは実機予定をPHONES/ヘッドホンからLINE L→小型ギターアンプ→マイクへ変更し、汎用アプリであることを再確認した。URXの機種名・固定ID・チャンネル数・512buffer・先頭1024ゼロや1標本差への機種固有補正を埋め込まない。LINE Lが同じでも入力/ゲイン/音響系が変わるため前回校正を自動流用しない。実機音響測定の成功はまだ未確認。P5.2/P5.3/GUI/WAV②をこの依頼で先行実装しない。
+
+P5.1の追加149件を含む配布wheelの全1,588件成功、LinuxでWindows junctionの1件対象外。独立レビューでclip＋原保存失敗の警告保持と、別実x由来のq/IR混入拒否を修正・回帰確認した。Ruff・ビルド・wheel import・pip check成功。ソフトウェア検証とCI結果はdocs/status.md、保存済み録音の再使用はdocs/research/p5-1-measurement-replay.md。次の開発は依頼に応じP5.2、音響実機確認はLINE L→ギターアンプ→マイクで別途段階的に進める。

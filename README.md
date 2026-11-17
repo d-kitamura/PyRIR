@@ -3,12 +3,14 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**P4.4の利用者向けループバック校正API／CLIを実装した段階**です。[校正ガイド](docs/loopback-calibration.md)の`run_loopback`／`audio calibrate`で、既定5回の電気的ループバック取得、全長IR・主ピーク推定、ばらつきの集計と保存をつなぎます。各回の原録音を先に保存し、中断・取得異常・解析失敗を残します。ドライバやゲインなど自動取得できない設定は利用者の申告として保存します。校正は暫定で、新しいコマンドのWindows 11実機確認は未実施です。
+現在は**P5.1のレベル確認・音響測定API／CLIを実装した段階**です。[音響測定ガイド](docs/acoustic-measurement.md)の`audio level-check`は実励振を1回録再し、原録音と録再後のデジタルpeak/RMSを保存します。`audio measure`は録音を先に保存してから全長の相対IRを推定し、`audio measurement-info`で保存物を検査できます。前後無音・実float32励振・原録音・全長IRを保持し、失敗や警告を残します。校正の自動適用・ピーク整列・自動ゲインは行いません。音響経路でのWindows 11実機確認は未実施です。
 
-P4.3では学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本の構成で、[15秒×5回の反復](docs/research/p4-3-school-loopback-repeats.md)、[60秒連続取得](docs/research/p4-3-school-loopback-long-01.md)、[中断・部分保存・新規15秒取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)を確認しました。API時刻・冒頭ゼロの原因、55秒スイープのIR・遅延、別構成は未評価です。この実績を新しい校正コマンドの実機成功や絶対精度の保証へ読み替えません。次の開発工程はP5.1の最小音響測定です。
+同一インターフェース・共通クロックの範囲を対象とする汎用アプリであり、特定機種・固定device ID・機種固有の遅延へ依存しません。URX44Vは今回の検証機器の一例です。ユーザーの次の実機予定はLINE L→小型ギターアンプ→マイクですが、前回の電気ループバックと同じ音響経路・入力設定とはみなさず、校正値を自動流用しません。
+
+P4.3では学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本で[15秒×5回](docs/research/p4-3-school-loopback-repeats.md)、[60秒取得](docs/research/p4-3-school-loopback-long-01.md)、[中断・新規取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)を確認しました。P4.4は[校正02](docs/research/p4-4-school-calibration-02.md)で取得から保存物読込みまでを確認。[校正01](docs/research/p4-4-school-calibration-01.md)の約1標本差の原因・校正再利用条件などは未解決で、別構成や物理精度の保証にはしません。
 [再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
 [保存API](docs/storage.md)はJSON＋NPY正本の値と共有参照を復元し、交換用float32 WAVも既定で保存します。IRごとに全長または計算上のオフセットを除いた1種類を選べ、WAVだけの失敗は正本保存と分けて警告します。
-数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。録再とIR解析をつなぐ音響測定・GUIは後続工程です。
+数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。追加の品質診断、校正の明示適用、音響実機評価、GUIは後続工程です。
 P1.1–P1.4の仕様定義・限定した数値確認は完了しています。D015の測定既定値とDC方針、D016の事前5回・暫定補正・主ピーク遅延を維持します。[D029–D031](docs/decisions.md)には、WAVだけの失敗を警告として正本保存を完了する方針、全長NPYを維持してIRごとのWAVを1種類選ぶ保存形式（全長既定／計算遅延除去／計算遅延＋事前ループバック遅延除去）と、ループバック遅延が未計測ならその除去形式を選択不可にして理由を表示するヘルプ方針を記録しています。I/O校正を波形へ反映する数値方式は別の小工程で具体化します。
 
 コードを読む際は[基盤実装ガイド](docs/software-foundation.md)、環境を作る際は[依存管理・導入手順](docs/dependencies.md)から始めてください。
@@ -17,6 +19,7 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 
 | 文書 | 内容 |
 | --- | --- |
+| [P5.1 音響測定 API／CLI](docs/acoustic-measurement.md) | 単発のレベル確認、原録音を先に保存する音響IR測定、結果の読込み、汎用機器選択 |
 | [P4.4 ループバック校正](docs/loopback-calibration.md) | 事前5回の取得・解析・保存、手動申告する設定、中断時の原録音保持、暫定校正と再利用条件 |
 | [P4.3 学校PCの準備](docs/urx44v-first-run.md) | Windows 11＋URX44Vの導入、最初の一覧取得、共有する情報 |
 | [P4.3 実機検証計画](docs/research/p4-3-loopback-protocol.md) | 単発・反復・長時間・中断、判断基準、今回構成での完了範囲と未検証項目 |
@@ -92,7 +95,7 @@ python3.12 -m venv .venv
 
 開発lockは描画用のMatplotlibと音声照会用のsounddeviceも含みます。Linuxで音声照会する場合はPortAudio共有ライブラリ（Debian/Ubuntuでは`libportaudio2`）も必要です。数値コアだけを使う場合は`requirements.lock`、描画も使う場合は`requirements-plot.lock`、音声照会を使う場合は`requirements-audio.lock`で依存を固定できます。描画関数はFigureを返し、保存・表示は呼出し側で指定します。詳しい[解析例](docs/response-analysis.md)を用意しています。
 
-Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析・機器照会・録再・校正統合境界のソフトウェア確認です。新しい校正APIは取得診断と利用者申告を分けて保存します。申告する機器設定の一致だけで物理構成や再利用の有効性を保証せず、Windows 11実機・音響精度の検証とは区別します。
+Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析・機器照会・録再・校正・単発音響測定統合境界のソフトウェア確認です。新しい校正APIは取得診断と利用者申告を分けて保存します。申告する機器設定の一致だけで物理構成や再利用の有効性を保証せず、Windows 11実機・音響精度の検証とは区別します。
 
 導入後は`python -m pyrir inspect 保存フォルダー`で結果IDを確認し、`python -m pyrir reanalyze 保存フォルダー 新しい保存先 --record 結果ID`で再解析できます。設定変更・出力状態・終了コードは[再解析ガイド](docs/reanalysis.md)を参照してください。
 

@@ -1,0 +1,322 @@
+{
+  "format": "pyrir-p5-1-offline-measurement-replay",
+  "scope": "Archived P4.3 electrical loopback reused offline; no new audio stream or acoustic measurement; numerical operations executed without substitution.",
+  "script_sha256": "31ad3e2923362789d656d18df8df7989387d5abe3096bd0493c0b53e2871e9de",
+  "capture_reconstruction_script_sha256": "36c79ac7aba75af2136cc31e66791e9987ec9fdfd970861168a65d7ec57668a1",
+  "implementation_base_revision": "d0999b481062addd2da6571dd6a94f1e8ac507b8",
+  "implementation_file_sha256": {
+    "src/pyrir/measurement.py": "c1a83526bae43a4d2614ef284e1db2519ef8061024ce1277a9d6c5d848d9c130",
+    "src/pyrir/_measurement_session.py": "7325327c5894f0b9d197473bbe54c894496773bdd216fed190f43029994fa5ea",
+    "src/pyrir/levels.py": "862c444a81e87fff5c52702f7cd72902a37acedfa7e34823d6c73eded40d6d31",
+    "src/pyrir/inverse.py": "f7e1085172b82a5626b3695cec85cc961fccd898a41456b7238181627acb0b5a",
+    "src/pyrir/storage.py": "efa0f0aa8bd8cfbfe07333ecda3425642fd1d59eaab7e63fa23f2adac1beed5f"
+  },
+  "implementation_files_unchanged_during_study": true,
+  "environment": {
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "source_bundle_id": "9dd51527-2696-4c3c-9ea6-4324bf0b6f5c",
+  "reference_bundle_id": "7220d0e4-ccb6-4854-9b3d-9982946a0ec2",
+  "source_file_sha256": {
+    "capture": {
+      "arrays/a_000001.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "manifest.json": "becb8c86bdada705af1b3f42bb539b548780663a54b711c4b8736099a0df978e"
+    },
+    "reference": {
+      "arrays/a_000001.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "arrays/a_000003.npy": "fb5d9bc9b9fe27bf8fab30ec86242c9bdc94f30e4640eeb4a2ab3dd48bef8a08",
+      "arrays/a_000004.npy": "62e9e9fb09ba67ac2274328c602bab54e4b1b3c3b9662d294aab34a8cfc3638f",
+      "arrays/a_000005.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "arrays/a_000006.npy": "e8fb78d1c4e8b573a2a3f30cc55f38acc265f2539f85590ac773958e545420ec",
+      "arrays/a_000007.npy": "bfcd57d34bac436027974430b299c9a4a1b3189bc1883547cca67045bd61306e",
+      "arrays/a_000008.npy": "adcabadbada34e64b838a3644272cdba6ea92ac7678518a8895e2dde8ccb3fd6",
+      "arrays/a_000009.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_excitation_000004.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_full_ir_000005.wav": "3cb11d550ec5b579a56d12214c5276bcbb092eb060d440b14bbbbf1c17bacef5",
+      "exports/e_recording_000002.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "exports/e_recording_000003.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "manifest.json": "a0c14d2c742ef616d381d42ddedefb0ab2f657716c019c17137ef4ba4023c3da"
+    }
+  },
+  "source_and_reference_files_unchanged": true,
+  "sounddevice_not_imported": true,
+  "cases": {
+    "level-check": {
+      "mode": "level_check",
+      "ir_wav_format": "full",
+      "status": "completed",
+      "calls": [
+        "acquire_from_archive"
+      ],
+      "raw_bits_and_original_diagnostic_values_preserved": true,
+      "excitation_provenance_preserved": true,
+      "no_peak_estimate_or_calibration_created": true,
+      "levels": {
+        "output": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.10000000149011612,
+          "rms_fs": 0.057709283880379776,
+          "peak_dbfs": -19.99999987057016,
+          "rms_dbfs": -24.775086297132617,
+          "rms_underflow": false
+        },
+        "input": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.07309691607952118,
+          "rms_fs": 0.0420256997000746,
+          "peak_dbfs": -22.722018906232393,
+          "rms_dbfs": -27.529700942254443,
+          "rms_underflow": false
+        }
+      },
+      "level_independent_comparison": {
+        "output": {
+          "direct_peak_fs": 0.10000000149011612,
+          "direct_rms_fs": 0.05770928388037977,
+          "rms_difference_fs": 6.938893903907228e-18,
+          "reported_peak_dbfs": -19.99999987057016,
+          "reported_rms_dbfs": -24.775086297132617,
+          "rms_comparison_rtol": 2e-15,
+          "rms_comparison_atol": 0
+        },
+        "input": {
+          "direct_peak_fs": 0.07309691607952118,
+          "direct_rms_fs": 0.042025699700074595,
+          "rms_difference_fs": 6.938893903907228e-18,
+          "reported_peak_dbfs": -22.722018906232393,
+          "reported_rms_dbfs": -27.529700942254443,
+          "rms_comparison_rtol": 2e-15,
+          "rms_comparison_atol": 0
+        }
+      },
+      "full_ir": null,
+      "raw_wav": {
+        "counts": {
+          "excitation": 1,
+          "recording": 1
+        },
+        "ir": null
+      },
+      "result_wav": {
+        "counts": {
+          "excitation": 2,
+          "recording": 1
+        },
+        "ir": null
+      },
+      "manifest_bytes": {
+        "raw": 582964,
+        "result": 585449
+      },
+      "total_session_bytes": 29972201,
+      "run_seconds": 0.21321429399540648,
+      "loader_warnings": []
+    },
+    "measure-full": {
+      "mode": "measure",
+      "ir_wav_format": "full",
+      "status": "completed",
+      "calls": [
+        "design_inverse_started",
+        "design_inverse_completed",
+        "acquire_from_archive",
+        "estimate_after_raw_checkpoint"
+      ],
+      "raw_bits_and_original_diagnostic_values_preserved": true,
+      "excitation_provenance_preserved": true,
+      "no_peak_estimate_or_calibration_created": true,
+      "levels": {
+        "output": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.10000000149011612,
+          "rms_fs": 0.057709283880379776,
+          "peak_dbfs": -19.99999987057016,
+          "rms_dbfs": -24.775086297132617,
+          "rms_underflow": false
+        },
+        "input": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.07309691607952118,
+          "rms_fs": 0.0420256997000746,
+          "peak_dbfs": -22.722018906232393,
+          "rms_dbfs": -27.529700942254443,
+          "rms_underflow": false
+        }
+      },
+      "level_independent_comparison": {
+        "output": {
+          "direct_peak_fs": 0.10000000149011612,
+          "direct_rms_fs": 0.05770928388037977,
+          "rms_difference_fs": 6.938893903907228e-18,
+          "reported_peak_dbfs": -19.99999987057016,
+          "reported_rms_dbfs": -24.775086297132617,
+          "rms_comparison_rtol": 2e-15,
+          "rms_comparison_atol": 0
+        },
+        "input": {
+          "direct_peak_fs": 0.07309691607952118,
+          "direct_rms_fs": 0.042025699700074595,
+          "rms_difference_fs": 6.938893903907228e-18,
+          "reported_peak_dbfs": -22.722018906232393,
+          "reported_rms_dbfs": -27.529700942254443,
+          "rms_comparison_rtol": 2e-15,
+          "rms_comparison_atol": 0
+        }
+      },
+      "full_ir": {
+        "samples": 2817151,
+        "offset_samples": 1048576,
+        "payload_sha256": "c7316bd6d3b92288f04d72879616843a8bd618bad429ed942adb624e5e75e851",
+        "reference_bit_match": true,
+        "inverse_coefficients_reference_bit_match": true
+      },
+      "raw_wav": {
+        "counts": {
+          "excitation": 1,
+          "recording": 1
+        },
+        "ir": null
+      },
+      "result_wav": {
+        "counts": {
+          "excitation": 3,
+          "recording": 2,
+          "full_ir": 1
+        },
+        "ir": {
+          "quantity": "full_ir",
+          "samples": 2817151,
+          "source_start_index": 0,
+          "source_stop_index": 2817151,
+          "first_lag_samples": -1048576,
+          "time_origin_s": -21.845333333333333,
+          "waveform_delay_correction_applied": false,
+          "float32_rounding_bit_match": true
+        }
+      },
+      "manifest_bytes": {
+        "raw": 582964,
+        "result": 1179704
+      },
+      "total_session_bytes": 126727849,
+      "run_seconds": 8.328787512997224,
+      "loader_warnings": []
+    },
+    "measure-lag-zero": {
+      "mode": "measure",
+      "ir_wav_format": "lag_zero",
+      "status": "completed",
+      "calls": [
+        "design_inverse_started",
+        "design_inverse_completed",
+        "acquire_from_archive",
+        "estimate_after_raw_checkpoint"
+      ],
+      "raw_bits_and_original_diagnostic_values_preserved": true,
+      "excitation_provenance_preserved": true,
+      "no_peak_estimate_or_calibration_created": true,
+      "levels": {
+        "output": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.10000000149011612,
+          "rms_fs": 0.057709283880379776,
+          "peak_dbfs": -19.99999987057016,
+          "rms_dbfs": -24.775086297132617,
+          "rms_underflow": false
+        },
+        "input": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.07309691607952118,
+          "rms_fs": 0.0420256997000746,
+          "peak_dbfs": -22.722018906232393,
+          "rms_dbfs": -27.529700942254443,
+          "rms_underflow": false
+        }
+      },
+      "level_independent_comparison": {
+        "output": {
+          "direct_peak_fs": 0.10000000149011612,
+          "direct_rms_fs": 0.05770928388037977,
+          "rms_difference_fs": 6.938893903907228e-18,
+          "reported_peak_dbfs": -19.99999987057016,
+          "reported_rms_dbfs": -24.775086297132617,
+          "rms_comparison_rtol": 2e-15,
+          "rms_comparison_atol": 0
+        },
+        "input": {
+          "direct_peak_fs": 0.07309691607952118,
+          "direct_rms_fs": 0.042025699700074595,
+          "rms_difference_fs": 6.938893903907228e-18,
+          "reported_peak_dbfs": -22.722018906232393,
+          "reported_rms_dbfs": -27.529700942254443,
+          "rms_comparison_rtol": 2e-15,
+          "rms_comparison_atol": 0
+        }
+      },
+      "full_ir": {
+        "samples": 2817151,
+        "offset_samples": 1048576,
+        "payload_sha256": "c7316bd6d3b92288f04d72879616843a8bd618bad429ed942adb624e5e75e851",
+        "reference_bit_match": true,
+        "inverse_coefficients_reference_bit_match": true
+      },
+      "raw_wav": {
+        "counts": {
+          "excitation": 1,
+          "recording": 1
+        },
+        "ir": null
+      },
+      "result_wav": {
+        "counts": {
+          "excitation": 3,
+          "recording": 2,
+          "ir_from_lag_zero": 1
+        },
+        "ir": {
+          "quantity": "ir_from_lag_zero",
+          "samples": 1768575,
+          "source_start_index": 1048576,
+          "source_stop_index": 2817151,
+          "first_lag_samples": 0,
+          "time_origin_s": 0.0,
+          "waveform_delay_correction_applied": false,
+          "float32_rounding_bit_match": true
+        }
+      },
+      "manifest_bytes": {
+        "raw": 582964,
+        "result": 1179717
+      },
+      "total_session_bytes": 122533562,
+      "run_seconds": 7.861934777996794,
+      "loader_warnings": []
+    }
+  }
+}

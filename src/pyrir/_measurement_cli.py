@@ -1,0 +1,247 @@
+"""単発のレベル確認・音響測定CLI。数値処理と保存はセッションAPIへ委ねる。"""
+
+import argparse
+
+
+def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
+    """録再条件は両モードで共通。レベル確認のための自動ゲインは追加しない。"""
+    from pyrir._acquisition_cli import _latency
+    from pyrir._audio_cli import add_selection_arguments
+
+    add_selection_arguments(parser, clock_required=True)
+    parser.add_argument(
+        "--setup-json",
+        help="任意の機材・ゲイン・設置条件の申告JSON。キーと値は非空文字列。64 KiB以下",
+    )
+    parser.add_argument(
+        "--measurement-config",
+        help=(
+            "MeasurementConfig属性のJSON。省略時は前1秒＋ESS10秒＋後4秒、peak −20 dBFS。"
+            "低い出力からの確認にはoutput_level_dbfsを明示。保存励振とは併用不可"
+        ),
+    )
+    parser.add_argument(
+        "--excitation-bundle", help="生成の代わりに使用する保存実励振の正本フォルダー"
+    )
+    parser.add_argument(
+        "--excitation-record", help="保存実励振のrecord ID。excitation-bundleと必ず組で指定"
+    )
+    parser.add_argument(
+        "--output", required=True, help="新しいsessionフォルダー。既存宛先は上書きしない"
+    )
+    parser.add_argument(
+        "--enable-asio", action="store_true", help="sounddevice import前にWindows ASIO DLLを要求"
+    )
+    parser.add_argument(
+        "--blocksize", type=int, default=0, help="要求callbackフレーム数（既定0=hostに委任）"
+    )
+    parser.add_argument(
+        "--latency", type=_latency, default="high", help="希望遅延low/high/正の秒数（既定high）"
+    )
+    parser.add_argument("--timeout", type=float, help="録再待機上限秒。既定は録再長＋10秒")
+    parser.add_argument(
+        "--max-callback-records", type=int, default=10_000, help="診断記録上限（既定10000）"
+    )
+    parser.add_argument(
+        "--memory-budget-bytes",
+        type=int,
+        default=256 * 2**20,
+        help="取得管理領域の見積り予算byte（既定256 MiB）。解析予算とは別",
+    )
+    parser.add_argument(
+        "--no-wav", action="store_true", help="交換用float32 WAVを省く（既定は保存）。NPY正本は保持"
+    )
+
+
+def install_parser(actions: argparse._SubParsersAction) -> None:
+    """helpでは音声backendを初期化しない。取得は明示した単発操作だけで行う。"""
+    epilog = (
+        "各コマンドは1回だけ録再します。出力レベルは自動調整しません。"
+        "Ctrl+Cは一度だけ押し、部分保存と終了を待ってください。"
+        "終了コード: 0=要求した取得・処理・正本保存完了（警告は別途確認）、"
+        "1=保存等の実行エラー、2=入力・設定エラー、3=中断・取得無効・処理失敗を保存済み。"
+    )
+    level = actions.add_parser(
+        "level-check",
+        help="励振を1回録再し、原録音とデジタルレベルを保存",
+        description=(
+            "実際にスピーカーへ信号を再生して録音します。低い出力から利用者が"
+            "調整するための単発確認です。既定では15秒の録再後に、無音を含む全取得区間の"
+            "peak/RMSを表示します。連続メーターではありません。"
+            "デジタルレベルは音圧やアナログ段の非飽和を"
+            "保証しません。IR推定は行いません。"
+        ),
+        epilog=epilog,
+    )
+    _add_capture_arguments(level)
+    measure = actions.add_parser(
+        "measure",
+        help="励振を1回録再し、原録音を先に保存して全長IRを推定・保存",
+        description=(
+            "実際にスピーカーへ信号を再生して録音します。取得が有効な有限録音から"
+            "全長の相対IRを推定します。録音のクリップ候補は警告として保持します。"
+            "ループバック補正やピーク整列は自動適用しません。"
+        ),
+        epilog=epilog,
+    )
+    _add_capture_arguments(measure)
+    measure.add_argument(
+        "--regularization-alpha", type=float, default=1e-8, help="逆FIRの正則化係数（既定1e-8）"
+    )
+    measure.add_argument(
+        "--analysis-memory-budget-bytes",
+        type=int,
+        default=4 * 2**30,
+        help="数値処理の作業領域見積り予算byte（既定4 GiB）。プロセス全体のRSS上限ではない",
+    )
+    measure.add_argument(
+        "--ir-wav-format",
+        choices=("full", "lag_zero"),
+        default="full",
+        help=(
+            "full=全長IR（既定）。lag_zero=インパルス応答の計算で発生する遅延を除去して"
+            "wavファイルを保存します。このオプションを選択しても、"
+            "入出力システムのループバック遅延は残ります。全長NPYは保持"
+        ),
+    )
+    info = actions.add_parser(
+        "measurement-info", help="保存した測定sessionと参照正本を検査して表示。録再は行わない"
+    )
+    info.add_argument("input", help="session.jsonを含むレベル確認／測定sessionフォルダー")
+
+
+def _setup(path: str | None) -> dict[str, str] | None:
+    """申告は任意。未申告の機材設定を推測せず、校正contextにも変換しない。"""
+    from pyrir._loopback_cli import _read_settings
+
+    if path is None:
+        return None
+    values = _read_settings(path)
+    for key, value in values.items():
+        if type(key) is not str or type(value) is not str:
+            raise TypeError("measurement setup keys and values must be strings")
+        if not key.strip() or not value.strip():
+            raise ValueError("measurement setup keys and values must not be empty")
+    return values
+
+
+def dispatch(arguments: argparse.Namespace) -> int:
+    from pyrir._audio_cli import _load_inventory, _print_json
+    from pyrir._loopback_cli import _excitation
+    from pyrir._storage_io import _directory_chain
+    from pyrir.acquisition import AcquisitionConfig
+    from pyrir.audio_devices import AudioBackendError, AudioSelection
+    from pyrir.config import InverseConfig
+    from pyrir.measurement import load_measurement_session, run_measurement
+    from pyrir.storage import _destination
+
+    if arguments.audio_command == "measurement-info":
+        try:
+            report = load_measurement_session(arguments.input)
+        except (ValueError, TypeError, OSError, MemoryError, RecursionError) as error:
+            _print_json(
+                {
+                    "status": "input_error",
+                    "error_type": type(error).__name__,
+                    "message": str(error),
+                },
+                error=True,
+            )
+            return 2
+        _print_json(report)
+        return 0
+    try:
+        mode = "level_check" if arguments.audio_command == "level-check" else "measure"
+        setup = _setup(arguments.setup_json)
+        acquisition_config = AcquisitionConfig(
+            blocksize=arguments.blocksize,
+            latency=arguments.latency,
+            timeout_s=arguments.timeout,
+            max_callback_records=arguments.max_callback_records,
+            memory_budget_bytes=arguments.memory_budget_bytes,
+        )
+        inverse_config = None
+        ir_wav_format = "full"
+        if mode == "measure":
+            inverse_config = InverseConfig(
+                regularization_alpha=arguments.regularization_alpha,
+                memory_budget_bytes=arguments.analysis_memory_budget_bytes,
+            )
+            ir_wav_format = arguments.ir_wav_format
+        selection = AudioSelection(
+            host_api=arguments.host_api,
+            input_device=arguments.input_device,
+            output_device=arguments.output_device,
+            input_channel=arguments.input_channel,
+            output_channel=arguments.output_channel,
+            sample_rate_hz=arguments.sample_rate,
+            wasapi_mode=arguments.wasapi_mode,
+            input_stream_channels=arguments.input_stream_channels,
+            output_stream_channels=arguments.output_stream_channels,
+            clock_evidence=arguments.clock_evidence,
+        )
+        inventory = _load_inventory(arguments.inventory)
+        destination = _destination(arguments.output, not arguments.no_wav, ir_wav_format)
+        _directory_chain(destination.parent)
+        excitation, provenance, warnings = _excitation(arguments, selection.sample_rate_hz)
+    except (ValueError, TypeError, OSError, MemoryError, RecursionError) as error:
+        _print_json(
+            {"status": "input_error", "error_type": type(error).__name__, "message": str(error)},
+            error=True,
+        )
+        return 2
+    try:
+        result = run_measurement(
+            destination,
+            excitation,
+            inventory,
+            selection,
+            mode=mode,
+            setup=setup,
+            acquisition_config=acquisition_config,
+            inverse_config=inverse_config,
+            enable_asio=arguments.enable_asio,
+            wav=not arguments.no_wav,
+            ir_wav_format=ir_wav_format,
+            excitation_provenance=provenance,
+            progress=lambda event: _print_json({"progress": event}, error=True),
+        )
+    except AudioBackendError as error:
+        _print_json(
+            {"status": "backend_error", "error_type": type(error).__name__, "message": str(error)},
+            error=True,
+        )
+        return 1
+    except OSError as error:
+        report = {
+            "status": "save_error",
+            "path": str(destination),
+            "error_type": type(error).__name__,
+            "message": str(error),
+        }
+        if getattr(error, "staging_path", None) is not None:
+            report["staging_path"] = str(error.staging_path)
+        _print_json(report, error=True)
+        return 1
+    except (ValueError, TypeError, MemoryError, RecursionError) as error:
+        _print_json(
+            {
+                "status": "input_error",
+                "path": str(destination),
+                "error_type": type(error).__name__,
+                "message": str(error),
+            },
+            error=True,
+        )
+        return 2
+    report = result.to_dict()
+    report["source_warnings"] = warnings
+    _print_json(report)
+    # APIが失敗を索引へ保存した場合も、原保存／最終保存・backend不成立は1。
+    # 取得層が返したinvalidや解析失敗は3。中断は保存中でも3を維持する。
+    failure = report.get("failure")
+    backend_failed = failure is not None and failure["error_type"] == "AudioBackendError"
+    save_failed = any(reason.startswith(("save_raw:", "save_result:")) for reason in result.reasons)
+    if result.status != "cancelled" and (save_failed or backend_failed):
+        return 1
+    return 0 if result.status == "completed" else 3

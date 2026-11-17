@@ -1,0 +1,590 @@
+"""単発測定の進行索引と、既存の数値正本との照合。
+
+索引は正本配列を置換しない。失敗途中の未保存・未計算を許容する一方、
+completedには対応する原録音・結果の保存と条件の整合を要求する。
+"""
+
+from __future__ import annotations
+
+import json
+import math
+import os
+from copy import deepcopy
+from dataclasses import asdict, fields
+from pathlib import Path
+
+import numpy as np
+
+from pyrir._storage_io import _directory_chain, _open_member
+from pyrir.acquisition import AcquisitionConfig
+from pyrir.audio_devices import AudioSelection
+from pyrir.config import InverseConfig, MeasurementConfig
+from pyrir.inverse import ImpulseResponse, InverseDesign
+from pyrir.levels import signal_levels
+from pyrir.loopback import (
+    _bundle_warnings,
+    _capture_fingerprint,
+    _finite_json,
+    _keys,
+    _unique_pairs,
+)
+from pyrir.storage import (
+    OperationFailure,
+    Recording,
+    StorageError,
+    StorageResourceError,
+    StoredExcitation,
+    _provenance,
+    _timestamp,
+    _uuid,
+    load_bundle,
+)
+
+FORMAT = "pyrir-measurement-session"
+SCHEMA_VERSION = "1.0.0"
+SETUP_FLAG = "pyrir_measurement_setup_v1"
+_INDEX_LIMIT = 16 * 2**20
+_SETUP_LIMIT = 64 * 2**10
+_LEVEL_KEYS = set(signal_levels(None))
+
+
+def setup_snapshot(setup: dict[str, str] | None) -> tuple[dict | None, str]:
+    """申告なしNoneと空辞書を区別する。値の正規化・機材の推測は行わない。"""
+    if setup is not None:
+        if type(setup) is not dict:
+            raise TypeError("setup must be a string dictionary or None")
+        for key, value in setup.items():
+            if type(key) is not str or type(value) is not str:
+                raise TypeError("setup keys and values must be strings")
+            if not key.strip() or not value.strip():
+                raise ValueError("setup keys and values must not be empty")
+    result = deepcopy(setup)
+    text = json.dumps(
+        result, ensure_ascii=False, allow_nan=False, sort_keys=True, separators=(",", ":")
+    )
+    if len(text.encode("utf-8")) > _SETUP_LIMIT:
+        raise ValueError("setup JSON exceeds 64 KiB")
+    return result, text
+
+
+def _json(payload: bytes | str) -> object:
+    try:
+        value = json.loads(
+            payload,
+            object_pairs_hook=_unique_pairs,
+            parse_constant=lambda item: (_ for _ in ()).throw(
+                StorageError(f"nonfinite JSON value: {item}")
+            ),
+        )
+    except (ValueError, UnicodeError, RecursionError) as error:
+        raise StorageError(f"invalid measurement JSON: {error}") from error
+    _finite_json(value)
+    return value
+
+
+def _level_structure(value: dict) -> None:
+    _keys(value, _LEVEL_KEYS, "signal levels")
+    state = value["state"]
+    if state not in ("missing", "empty", "nonfinite", "zero", "finite"):
+        raise StorageError("invalid signal level state")
+    for key in ("sample_count", "finite_count", "nonfinite_count"):
+        if type(value[key]) is not int or value[key] < 0:
+            raise StorageError("invalid signal level sample count")
+    if value["finite_count"] + value["nonfinite_count"] != value["sample_count"]:
+        raise StorageError("inconsistent signal level sample counts")
+    if type(value["rms_underflow"]) is not bool:
+        raise StorageError("invalid rms_underflow flag")
+    for key in ("peak_fs", "rms_fs", "peak_dbfs", "rms_dbfs"):
+        if value[key] is not None and (
+            type(value[key]) not in (int, float) or not math.isfinite(value[key])
+        ):
+            raise StorageError("invalid finite signal level")
+    if state in ("missing", "empty", "nonfinite"):
+        if (
+            any(value[k] is not None for k in ("peak_fs", "rms_fs", "peak_dbfs", "rms_dbfs"))
+            or value["rms_underflow"]
+        ):
+            raise StorageError("unavailable signal levels must remain null")
+        if state in ("missing", "empty") and value["sample_count"] != 0:
+            raise StorageError("missing/empty levels cannot contain samples")
+        if state == "nonfinite" and value["nonfinite_count"] == 0:
+            raise StorageError("nonfinite state requires nonfinite samples")
+    elif value["sample_count"] == 0 or value["nonfinite_count"] != 0:
+        raise StorageError("finite signal levels require nonempty finite samples")
+    elif state == "zero":
+        if (
+            value["peak_fs"] != 0
+            or value["rms_fs"] != 0
+            or value["peak_dbfs"] is not None
+            or value["rms_dbfs"] is not None
+            or value["rms_underflow"]
+        ):
+            raise StorageError("zero levels must have zero linear values and null dB")
+    elif (
+        value["peak_fs"] is None
+        or value["peak_fs"] <= 0
+        or value["rms_fs"] is None
+        or value["rms_fs"] < 0
+        or value["peak_dbfs"] is None
+        or value["rms_dbfs"] is None
+    ):
+        raise StorageError("invalid finite signal level values")
+
+
+def _check_levels(stored: dict | None, samples, label: str, *, allow_uncomputed=False) -> None:
+    if stored is None:
+        if allow_uncomputed:
+            return
+        raise StorageError(f"missing {label} level summary")
+    expected = signal_levels(samples)
+    _level_structure(stored)
+    for key in _LEVEL_KEYS:
+        actual, wanted = stored[key], expected[key]
+        if actual is None or wanted is None:
+            equal = actual is wanted
+        elif key == "rms_fs":
+            # 配列bit保持とは別の、OS/NumPy reduction丸めの読込許容。
+            equal = math.isclose(actual, wanted, rel_tol=1e-12, abs_tol=0)
+        elif key in ("peak_dbfs", "rms_dbfs"):
+            equal = math.isclose(actual, wanted, rel_tol=0, abs_tol=1e-10)
+        else:
+            equal = type(actual) is type(wanted) and actual == wanted
+        if not equal:
+            raise StorageError(f"{label} levels mismatch: {key}")
+
+
+def _structure(document: dict) -> None:
+    _keys(
+        document,
+        {
+            "format",
+            "schema_version",
+            "session_id",
+            "created_at",
+            "updated_at",
+            "status",
+            "mode",
+            "phase",
+            "setup",
+            "settings",
+            "excitation_provenance",
+            "attempted",
+            "acquisition_status",
+            "outcome",
+            "stream_id",
+            "captured_samples",
+            "response_computed",
+            "levels",
+            "quality",
+            "reasons",
+            "warnings",
+            "raw_bundle",
+            "result_bundle",
+            "response_record_id",
+            "failure",
+            "planned_retained_array_bytes",
+        },
+        "measurement session",
+    )
+    if document["format"] != FORMAT or document["schema_version"] != SCHEMA_VERSION:
+        raise StorageError("unsupported measurement session format/version")
+    _uuid(document["session_id"], "session_id")
+    for key in ("created_at", "updated_at"):
+        _timestamp(document[key], key)
+    if document["status"] not in ("running", "completed", "failed", "cancelled") or document[
+        "mode"
+    ] not in ("measure", "level_check"):
+        raise StorageError("invalid measurement session mode/status")
+    if document["phase"] not in (
+        "preflight",
+        "design_inverse",
+        "acquire",
+        "save_raw",
+        "level_summary",
+        "validate_acquisition",
+        "analyze",
+        "save_result",
+        "finished",
+    ):
+        raise StorageError("invalid measurement session phase")
+    for key in ("attempted", "response_computed"):
+        if type(document[key]) is not bool:
+            raise StorageError(f"invalid {key}")
+    for key in ("captured_samples", "planned_retained_array_bytes"):
+        if type(document[key]) is not int or document[key] < 0:
+            raise StorageError(f"invalid {key}")
+    if document["outcome"] not in (
+        None,
+        "completed",
+        "failed",
+        "cancelled",
+        "stopped",
+        "timed_out",
+    ) or document["acquisition_status"] not in (None, "valid", "invalid"):
+        raise StorageError("invalid acquisition outcome/status")
+    stream = document["stream_id"]
+    if stream is not None and (type(stream) is not str or not stream):
+        raise StorageError("invalid stream_id")
+    if not document["attempted"] and (
+        stream is not None
+        or document["outcome"] is not None
+        or document["captured_samples"] != 0
+        or document["acquisition_status"] is not None
+    ):
+        raise StorageError("acquisition values without an attempted acquisition")
+    if (document["acquisition_status"] == "valid") != (document["outcome"] == "completed"):
+        raise StorageError("inconsistent acquisition outcome/status")
+    for key in ("quality", "warnings"):
+        if type(document[key]) is not list or any(type(v) is not dict for v in document[key]):
+            raise StorageError(f"invalid {key}")
+    if type(document["reasons"]) is not list or any(
+        type(v) is not str or not v for v in document["reasons"]
+    ):
+        raise StorageError("invalid failure reasons")
+    failure = document["failure"]
+    if failure is not None:
+        _keys(failure, {"operation", "error_type", "message"}, "failure")
+        if (
+            any(type(v) is not str for v in failure.values())
+            or not failure["operation"]
+            or not failure["error_type"]
+        ):
+            raise StorageError("invalid failure summary")
+    try:
+        setup_snapshot(document["setup"])
+        if document["excitation_provenance"] is not None:
+            _provenance(document["excitation_provenance"])
+        settings = _keys(
+            document["settings"],
+            {"measurement", "acquisition", "inverse", "selection", "wav", "ir_wav_format"},
+            "settings",
+        )
+        for key, cls in (
+            ("measurement", MeasurementConfig),
+            ("acquisition", AcquisitionConfig),
+            ("selection", AudioSelection),
+        ):
+            _keys(settings[key], {field.name for field in fields(cls)}, f"settings.{key}")
+            cls(**settings[key])
+        if document["mode"] == "measure":
+            _keys(
+                settings["inverse"],
+                {field.name for field in fields(InverseConfig)},
+                "settings.inverse",
+            )
+            InverseConfig(**settings["inverse"])
+        elif settings["inverse"] is not None or settings["ir_wav_format"] != "full":
+            raise StorageError("level_check must not contain inverse/IR export settings")
+    except (ValueError, TypeError) as error:
+        raise StorageError(f"invalid measurement settings: {error}") from error
+    if type(settings["wav"]) is not bool or settings["ir_wav_format"] not in ("full", "lag_zero"):
+        raise StorageError("invalid WAV settings")
+    if settings["measurement"]["sample_rate_hz"] != settings["selection"]["sample_rate_hz"]:
+        raise StorageError("measurement/selection sample rates differ")
+    _keys(document["levels"], {"input", "output"}, "levels")
+    _level_structure(document["levels"]["output"])
+    if document["levels"]["input"] is not None:
+        _level_structure(document["levels"]["input"])
+    elif document["status"] == "completed":
+        raise StorageError("completed session requires input levels")
+    for key, record_key, folder in (
+        ("raw_bundle", "record_id", "raw"),
+        ("result_bundle", "response_record_id", "result"),
+    ):
+        reference = document[key]
+        if reference is None:
+            continue
+        _keys(reference, {"path", "bundle_id", record_key}, key)
+        if reference["path"] != folder:
+            raise StorageError("invalid measurement bundle relative path")
+        _uuid(reference["bundle_id"], f"{key}.bundle_id")
+        identifier = reference[record_key]
+        if identifier is not None and (type(identifier) is not str or not identifier):
+            raise StorageError("invalid referenced record ID")
+        if key == "raw_bundle" and identifier is None:
+            raise StorageError("raw recording reference is missing")
+    identifier = document["response_record_id"]
+    if identifier is not None and (type(identifier) is not str or not identifier):
+        raise StorageError("invalid response_record_id")
+    result = document["result_bundle"]
+    if (
+        result is None
+        and identifier is not None
+        or result is not None
+        and result["response_record_id"] != identifier
+    ):
+        raise StorageError("inconsistent response/result reference")
+    if identifier is not None and not document["response_computed"]:
+        raise StorageError("response reference without a computed response")
+    if document["mode"] == "level_check" and (
+        identifier is not None or document["response_computed"]
+    ):
+        raise StorageError("level_check must not contain an impulse response")
+    if document["status"] == "completed" and (
+        document["phase"] != "finished"
+        or not document["attempted"]
+        or document["acquisition_status"] != "valid"
+        or document["raw_bundle"] is None
+        or result is None
+        or failure is not None
+        or document["reasons"]
+        or document["mode"] == "measure"
+        and (identifier is None or not document["response_computed"])
+    ):
+        raise StorageError("completed measurement requires valid acquisition and saved results")
+
+
+def _object_record(bundle, value):
+    identifier = next(key for key, obj in bundle.records.items() if obj is value)
+    return next(record for record in bundle.manifest["records"] if record["id"] == identifier)
+
+
+def _check_excitation(bundle, excitation: StoredExcitation, document: dict) -> None:
+    if (
+        asdict(excitation.measurement_config) != document["settings"]["measurement"]
+        or excitation.sample_counts != excitation.measurement_config.sample_counts()
+    ):
+        raise StorageError("saved excitation settings mismatch")
+    _check_levels(document["levels"]["output"], excitation.samples, "output")
+    expected = document["excitation_provenance"]
+    if expected is None:
+        expected = {
+            "origin": "unknown",
+            "processed_at": None,
+            "software": None,
+            "source_bundle_id": None,
+            "source_record_id": None,
+        }
+    if _object_record(bundle, excitation)["provenance"] != expected:
+        raise StorageError("saved excitation provenance mismatch")
+
+
+def _check_raw(bundle, raw: Recording, document: dict) -> None:
+    if raw.excitation is None:
+        raise StorageError("raw recording has no excitation")
+    _check_excitation(bundle, raw.excitation, document)
+    if (
+        raw.acquired_samples is not None
+        or raw.samples is not None
+        and (raw.samples.dtype.kind != "f" or raw.samples.dtype.itemsize != 4)
+    ):
+        raise StorageError("raw acquisition must retain float32 source samples")
+    acquisition = raw.acquisition
+    if acquisition["context"] is not None:
+        raise StorageError("P5.1 measurement must not imply a calibration context")
+    try:
+        declared = _json(acquisition["flags"][SETUP_FLAG])
+        diagnostic = _json(acquisition["flags"]["pyrir_acquisition_v1"])
+        if declared != document["setup"]:
+            raise StorageError("saved setup snapshot mismatch")
+        if diagnostic["format"] != "pyrir-acquisition" or diagnostic["schema_version"] != "1.0.0":
+            raise StorageError("unsupported acquisition diagnostic")
+        if (
+            diagnostic["selection"] != document["settings"]["selection"]
+            or diagnostic["config"] != document["settings"]["acquisition"]
+        ):
+            raise StorageError("saved acquisition settings mismatch")
+        count = 0 if raw.samples is None else raw.samples.size
+        if (
+            diagnostic["expected_samples"] != raw.excitation.samples.size
+            or acquisition["expected_samples"] != raw.excitation.samples.size
+        ):
+            raise StorageError("acquisition planned sample count mismatch")
+        if (
+            diagnostic["stream_id"] != document["stream_id"]
+            or diagnostic["outcome"] != document["outcome"]
+            or diagnostic["status"] != document["acquisition_status"]
+            or acquisition["status"] != document["acquisition_status"]
+            or diagnostic["captured_samples"] != count
+            or document["captured_samples"] != count
+        ):
+            raise StorageError("saved raw recording summary mismatch")
+    except (KeyError, TypeError) as error:
+        raise StorageError(f"invalid raw acquisition snapshot: {error}") from error
+    if list(raw.quality) != document["quality"]:
+        raise StorageError("saved acquisition quality mismatch")
+    for warning in raw.quality:
+        if warning not in document["warnings"]:
+            raise StorageError("acquisition quality warning missing from session")
+    # clip通知を正本にないものへ追加しない。WAVや全ゼロの通知は別のcodeを持つ。
+    expected_clip = [v for v in raw.quality if v.get("code") == "input_clipping_candidate"]
+    actual_clip = [v for v in document["warnings"] if v.get("code") == "input_clipping_candidate"]
+    if actual_clip != expected_clip:
+        raise StorageError("clipping warning mismatch")
+    _check_levels(
+        document["levels"]["input"],
+        raw.samples,
+        "input",
+        allow_uncomputed=document["status"] != "completed",
+    )
+
+
+def _read_bundle(path: Path, reference: dict):
+    bundle = load_bundle(path / reference["path"])
+    if bundle.bundle_id != reference["bundle_id"]:
+        raise StorageError("measurement bundle ID mismatch")
+    return bundle
+
+
+def _check_wav(bundle, document: dict, response_id: str | None = None) -> None:
+    enabled = document["settings"]["wav"]
+    # どの正本も実励振を含むため、onでは少なくともその要求の成否が記録される。
+    if enabled != bool(bundle.artifacts):
+        raise StorageError("saved WAV request differs from session settings")
+    if enabled and response_id is not None:
+        artifacts = [item for item in bundle.artifacts if item["source_id"] == response_id]
+        if (
+            len(artifacts) != 1
+            or artifacts[0]["parameters"]["requested_ir_wav_format"]
+            != document["settings"]["ir_wav_format"]
+        ):
+            raise StorageError("saved IR WAV format differs from session settings")
+
+
+def _promoted_bits_equal(analysis: np.ndarray, original: np.ndarray) -> bool:
+    """float32→64の厳密な埋込みを照合する。符号付きゼロも保持する。"""
+    return (
+        analysis.shape == original.shape
+        and np.asarray(analysis, dtype="<f8").tobytes()
+        == np.asarray(original, dtype="<f8").tobytes()
+    )
+
+
+def load_measurement_session(path) -> dict:
+    """全参照を照合して索引を返す。録再・IR再推定・校正認定は行わない。"""
+    path = Path(os.path.abspath(os.fspath(path)))
+    _directory_chain(path)
+    with _open_member(path, "session.json") as stream:
+        payload = stream.read(_INDEX_LIMIT + 1)
+    if len(payload) > _INDEX_LIMIT:
+        raise StorageResourceError("measurement session index exceeds 16 MiB")
+    document = _json(payload)
+    _structure(document)
+    raw = None
+    fingerprint = None
+    warnings = []
+    reference = document["raw_bundle"]
+    if reference is not None:
+        bundle = _read_bundle(path, reference)
+        raw = bundle.records.get(reference["record_id"])
+        if type(raw) is not Recording or reference["record_id"] not in bundle.manifest["roots"]:
+            raise StorageError("referenced raw recording is missing")
+        _check_raw(bundle, raw, document)
+        _check_wav(bundle, document)
+        fingerprint = _capture_fingerprint(raw)
+        warnings.extend(_bundle_warnings(bundle))
+    reference = document["result_bundle"]
+    if reference is not None:
+        bundle = _read_bundle(path, reference)
+        originals = [obj for obj in bundle.roots if type(obj) is Recording]
+        if len(originals) > 1 or raw is not None and len(originals) != 1:
+            raise StorageError("result must retain exactly one original recording")
+        if originals:
+            _check_raw(bundle, originals[0], document)
+            if fingerprint is not None and _capture_fingerprint(originals[0]) != fingerprint:
+                raise StorageError("result does not retain original raw checkpoint")
+            raw = originals[0]
+        elif (
+            document["acquisition_status"] is not None
+            or document["captured_samples"]
+            or document["stream_id"] is not None
+        ):
+            raise StorageError("recording summary without a saved recording")
+        excitations = [obj for obj in bundle.roots if type(obj) is StoredExcitation]
+        if len(excitations) != 1:
+            raise StorageError("result must retain the original excitation")
+        _check_excitation(bundle, excitations[0], document)
+        if raw is not None and (
+            raw.excitation.samples.dtype != excitations[0].samples.dtype
+            or raw.excitation.samples.tobytes() != excitations[0].samples.tobytes()
+        ):
+            raise StorageError("raw excitation differs from planned excitation")
+        responses = [obj for obj in bundle.records.values() if type(obj) is ImpulseResponse]
+        designs = [obj for obj in bundle.records.values() if type(obj) is InverseDesign]
+        if document["mode"] == "level_check" and (responses or designs):
+            raise StorageError("level_check result contains inverse/IR analysis")
+        for design in designs:
+            if (
+                asdict(design.inverse_config) != document["settings"]["inverse"]
+                or asdict(design.measurement_config) != document["settings"]["measurement"]
+            ):
+                raise StorageError("saved inverse settings mismatch")
+            # 同じMeasurementConfigでも実励振の値は同じとは限らない。
+            # 保存qの設計元を、そのsessionで使用した実float32 xと照合する。
+            if not _promoted_bits_equal(design.excitation, excitations[0].samples):
+                raise StorageError("inverse design excitation differs from planned excitation")
+        if len(designs) > 1:
+            raise StorageError("single measurement must not contain multiple inverse designs")
+        n = excitations[0].samples.size
+        retained = 16 * n
+        if designs:
+            design = designs[0]
+            retained = (
+                32 * n
+                + 8 * (n + design.coefficients.size - 1)
+                + sum(
+                    array.nbytes
+                    for array in (
+                        excitations[0].samples,
+                        design.excitation,
+                        design.coefficients,
+                        design.effective_kernel,
+                    )
+                )
+            )
+        if retained != document["planned_retained_array_bytes"]:
+            raise StorageError("planned retained array estimate mismatch")
+        identifier = reference["response_record_id"]
+        response = None if identifier is None else bundle.records.get(identifier)
+        if identifier is not None and (
+            type(response) is not ImpulseResponse or identifier not in bundle.manifest["roots"]
+        ):
+            raise StorageError("referenced impulse response is missing")
+        if (len(responses) == 1) != document["response_computed"] or len(responses) > 1:
+            raise StorageError("computed response count mismatch")
+        if document["response_computed"] and response is None:
+            raise StorageError("computed response was not referenced")
+        if response is not None:
+            if (
+                raw is None
+                or raw.acquisition["status"] != "valid"
+                or raw.samples is None
+                or not np.isfinite(raw.samples).all()
+            ):
+                raise StorageError("normal IR requires a valid finite raw recording")
+            record = _object_record(bundle, response)
+            analyzed = bundle.records[record["recording_id"]]
+            if analyzed.excitation is None:
+                raise StorageError("IR recording has no excitation provenance")
+            _check_excitation(bundle, analyzed.excitation, document)
+            if (
+                analyzed.excitation.samples.dtype != raw.excitation.samples.dtype
+                or analyzed.excitation.samples.tobytes() != raw.excitation.samples.tobytes()
+            ):
+                raise StorageError("IR recording excitation differs from raw excitation")
+            if (
+                analyzed.acquired_samples is None
+                or analyzed.acquired_samples.dtype != raw.samples.dtype
+                or analyzed.acquired_samples.tobytes() != raw.samples.tobytes()
+                or analyzed.acquisition != raw.acquisition
+                or analyzed.quality != raw.quality
+            ):
+                raise StorageError("IR acquisition provenance differs from raw recording")
+            # 32→64は厳密な埋込み。ここに丸めの許容は設けない。
+            if not _promoted_bits_equal(response.recording, raw.samples):
+                raise StorageError("IR input differs from raw recording")
+        _check_wav(bundle, document, identifier)
+        failures = [obj for obj in bundle.records.values() if type(obj) is OperationFailure]
+        summary = document["failure"]
+        if summary is not None and not any(
+            {"operation": obj.operation, "error_type": obj.error_type, "message": obj.message}
+            == summary
+            for obj in failures
+        ):
+            raise StorageError("saved failure summary mismatch")
+        if document["status"] == "completed" and failures:
+            raise StorageError("completed session contains an operation failure")
+        warnings.extend(_bundle_warnings(bundle))
+    document["result_verified"] = reference is not None
+    document["bundle_warnings"] = warnings
+    return document

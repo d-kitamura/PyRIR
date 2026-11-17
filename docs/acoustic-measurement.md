@@ -1,0 +1,148 @@
+# 音響測定のレベル確認と1回測定（P5.1）
+
+更新: 2026-11-17（Asia/Tokyo）。[D038](decisions.md)に基づき、励振・録音・全長IRの推定・保存をつなぐ。測定条件の決め方は[設定パラメータガイド](parameter-guide.md)、数値処理は[逆設計・IR推定](inverse-estimation.md)、取得状態は[録再ガイド](acquisition.md)を参照する。
+
+`audio level-check`で1回の録再後にレベルを確認し、同じ設定の`audio measure`で全長IRを保存できる。どちらも選択した出力から実際に音を出す。**レベル確認は連続メーターではなく、既定では15秒の録再を終えてから結果を示す。** `audio measurement-info`は保存物を読むだけで音を出さない。
+
+特定機種に依存しない1入力・1出力の実装で、同一インターフェース・同一ドライバ・共通クロックを対象とする。URX44Vは実機確認に使っている機種の一つであり、必須機種ではない。この音響測定フローのWindows 11実機成功はまだ確認していない。
+
+## 1. 配線とレベルの準備
+
+1. 使用する機器の出力をアンプ／スピーカーへ、マイクを同じ機器の入力へ接続する。各機器の許容入力・入力モード・必要な電源設定を確認し、アンプと出力側の音量を下げた状態から始める。
+2. マイク入力を測定出力へ戻すモニター送りを無効にする。音響的な循環ができると、スイープ以外の音やハウリングを測ることになる。
+3. [機器照会ガイド](audio-devices.md)の`audio devices`と`audio check`で、現在のhost API・device ID・ch・レートを確認する。別PCや以前の一覧の番号を流用しない。
+4. 励振の帯域・時間・出力レベル、前後無音を決め、レベル確認を行う。機器のゲインを調整したら、その状態で改めて確認する。必要なSNR、アンプやスピーカーの非線形性の許容判断は利用者が行う。
+
+今回ユーザーが予定する経路は、**URX44VのLINE L → 小型ギターアンプ → マイク → URX44V入力**である。以前のPHONES／ヘッドホン案から変更したもので、アンプ入力の許容レベル、マイク入力モード・ゲイン、DSPや音量の実設定は未確認。LINE Lが電気ループバック時と同じでも、アンプ・スピーカー・空間・マイクが測定対象へ加わり、入力ゲイン等も異なり得る。以前のループバック値を自動で差し引かず、未補正の全長IRを保存する。
+
+## 2. CLIでレベルを確認して測定する
+
+以下はPowerShell用の構成例。`HOST_API_ID`、`INPUT_DEVICE_ID`、`OUTPUT_DEVICE_ID`は現在の一覧の整数へ置き換える。chは1始まりで、物理端子との対応を確認して選ぶ。`--enable-asio`はWindowsでASIOを使う場合だけ付け、WASAPI等では選択モードに応じた引数を使う。
+
+出力レベルの既定は−20 dBFSのままである。低い値から確認する例として、次の内容を`measurement-config.json`に保存できる。**−30 dBFSは利用者が明示変更する例で、音圧や機材の適切なレベルを保証する値ではない。** 省略した項目は既定値を使う。
+
+```json
+{
+  "output_level_dbfs": -30
+}
+```
+
+レベル確認を1回行い、新しいフォルダーへ保存する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio level-check --inventory devices.json --host-api HOST_API_ID --input-device INPUT_DEVICE_ID --output-device OUTPUT_DEVICE_ID --input-channel 1 --output-channel 1 --sample-rate 48000 --clock-evidence "<同じ機器の共通クロックで入出力する根拠>" --enable-asio --measurement-config measurement-config.json --output level-check-001
+```
+
+取得状態・警告と後述のレベル要約を確認する。出力設定を変えたいときは、同じ保存先を上書きせず、新しい名前で再確認する。自動増幅・自動再測定は行わない。
+
+条件が決まったら、同じ励振条件・機器設定で1回測定する。レベル確認の保存物から自動で設定を引き継ぐ機能ではないため、引数と設定ファイルを揃える。レベル確認の先行実行をソフトが必須にするものでもない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio measure --inventory devices.json --host-api HOST_API_ID --input-device INPUT_DEVICE_ID --output-device OUTPUT_DEVICE_ID --input-channel 1 --output-channel 1 --sample-rate 48000 --clock-evidence "<同じ機器の共通クロックで入出力する根拠>" --enable-asio --measurement-config measurement-config.json --output measurement-001
+.\.venv\Scripts\python.exe -m pyrir audio measurement-info measurement-001
+```
+
+各コマンドは1行として実行する。`measure`は音出し前に逆フィルタを設計し、録再後に原録音を保存してからIRを計算するため、15秒の録再時間に設計・解析・保存時間が加わる。処理に失敗したときに数値基準・レベル・帯域を自動で変更しない。
+
+### 励振と設定の指定
+
+| 指定 | 動作 |
+| --- | --- |
+| 励振の追加指定なし | 選択したレートと`MeasurementConfig`の他の既定値から実float32励振を生成 |
+| `--measurement-config FILE` | `MeasurementConfig`の既知キーを持つJSONから生成。省略キーは既定値 |
+| `--excitation-bundle DIR --excitation-record ID` | 保存した実励振をそのまま使用。再生成・正規化しない |
+| `--setup-json FILE` | 任意の機器・経路・配置等の申告を保存。機器を操作する設定ではない |
+
+測定設定と保存実励振の指定は排他で、bundleとrecord IDは両方が必要。選択レートと励振レートを一致させ、自動再サンプリングは行わない。低いレートで既定帯域が成立しなければ、目的に合わせて周波数条件を明示する。
+
+設定JSONは各64 KiB以内のオブジェクトとし、重複キーや非有限値を拒否する。任意のsetupは非空文字列のキーと値を持つ自由な対応表で、未指定`None`と空の`{}`も使える。`LoopbackSetup`の8項目を必須にしない。例えば実際に確認したゲイン、アンプ／マイクの名称、位置や距離を単位とともに記録できる。未確認値をソフトが補完せず、省略は「情報を記録していない」という意味になる。
+
+### 主な変更項目
+
+| 設定 | 既定値 | 対応・影響 |
+| --- | --- | --- |
+| 信号条件 | 48 kHz、20–20000 Hz、スイープ10秒＋前1秒＋後4秒、−20 dBFS、各10 msフェード | P01–P11。機器・目的に合う範囲を明示変更 |
+| `--blocksize` / `--latency` | `0` / `high` | P43/P44。driver側のbuffer設定とは別の要求値 |
+| `--timeout` | 録再予定時間＋10秒 | P45。全設計・保存の所要時間やnative呼出しを強制終了する期限ではない |
+| `--max-callback-records` | 10000 | P46。診断容量の超過は取得無効 |
+| `--memory-budget-bytes` | 268435456 | P47。取得作業予算 |
+| `--regularization-alpha` | 1e−8 | P15。`measure`の逆設計で使用 |
+| `--analysis-memory-budget-bytes` | 4294967296 | P16。`measure`の逆設計・IR作業予算 |
+| `--no-wav` | 未指定でWAV on | P30。交換用float32 WAVだけをoffにする |
+| `--ir-wav-format` | `full` | P33。`measure`で`full`／`lag_zero`を選ぶ。全長NPYは保持 |
+
+P33の`lag_zero`は全長IRの既知オフセットDだけを除く`z[D:]`であり、入出力システムや音響伝搬の遅延は残る。IRごとのWAVは選んだ1種類だけで、`full`を自動併存させない。事前ループバック遅延も除く②は未実装。`level-check`にはIRがないため、この選択は設けない。
+
+## 3. レベル要約と結果の読み方
+
+- 出力peak／RMSは、前後無音を含む**計画した全励振**の値である。DAC端子の電圧・出力音圧・途中中断時の全再生完了を示さない。
+- 入力peak／RMSは、前後無音を含む**実際に取得した全録音**の値である。部分取得ならその部分が対象となり、未取得分をゼロで埋めない。無音を除いたスイープ区間のRMS、SPL、背景雑音やSNRの推定ではない。
+- 線形値はFS基準で、dBFSは基準1に対する`20 log10(値)`。peakは絶対値の最大、RMSは二乗平均平方根。未取得・空録音・非有限値・全ゼロを区別し、全ゼロの録音は警告する。
+- 録音のクリッピング候補は警告する。取得が有効なら警告付きのIRを保存できるが、録音が非クリップでもアナログ段やアンプ・スピーカーの非線形性がないとは言えない。
+
+保存するレベル情報は`levels.output`／`levels.input`に分かれる。原保存や要約計算の途中で失敗した場合は、`levels.input`全体のnullを「未計算」として残す。計算済みの要約の`state`は`missing`（未取得）、`empty`（空）、`nonfinite`（非有限値を含む）、`zero`（全ゼロ）、`finite`を区別する。ゼロの線形値は0、dBFSはJSONの`null`であり、数学上の−∞を不正なJSON数値として書かない。非有限値が混じる場合は有限部分だけで値を作らず、要約値をnullにする。計算はfloat64でスケーリングして二乗のoverflowを避ける。極小値のRMSが線形表現で0へunderflowした場合は`rms_underflow=true`と有限なdBFSを残すが、通常の実float32音声で想定する状態ではない。
+
+通常測定のクリッピング候補を、校正の試行採用条件と混同しない。`audio calibrate`ではその後の反復を停止するが、P5.1の1回測定では取得状態を勝手に無効へ変えず、原録音と警告を残す。中断・欠損・非有限値・終了処理失敗による無効取得からは、正常なIRを生成しない。
+
+IRは相対尺度で、全長のまま保存する。自動DC除去、ピーク正規化、主ピークの原点への整列、ループバック遅延の控除は行わない。保存した正本からの切出し・窓・周波数解析等は[再解析ガイド](reanalysis.md)へ進める。
+
+## 4. Python APIと保存
+
+```python
+from pyrir.measurement import run_measurement, load_measurement_session
+
+# excitation: 準備したStoredExcitation
+# inventory / selection: 現在の一覧と明示した機器・ch・共通クロック根拠
+# 同じexcitationを2操作へ渡す。機器側の設定も利用者が揃える。
+levels = run_measurement(
+    "level-check-001", excitation, inventory, selection,
+    mode="level_check", enable_asio=True,
+)
+print(levels.to_dict())
+```
+
+レベル要約・取得状態・警告を確認してから、同じ励振と機器設定で次を実行する。
+
+```python
+measurement = run_measurement(
+    "measurement-001", excitation, inventory, selection,
+    mode="measure", enable_asio=True, wav=True, ir_wav_format="full",
+)
+saved = load_measurement_session("measurement-001")
+```
+
+APIの既定modeは`measure`。`setup`は任意の`dict[str, str]`、`acquisition_config`は既存の`AcquisitionConfig`、`inverse_config`は`measure`で既存の`InverseConfig`を指定できる。`level_check`では`inverse_config=None`と`ir_wav_format="full"`の既定のままとし、逆設計やIR書出し形式の指定をしない。setupはsessionと録音の取得flagsにsnapshotとして保持し、校正用contextを作るものではない。`Recording.acquisition["context"]`はNoneのままにする。
+
+戻り値は状態`status`・`mode`・`session_id`、取得結果`outcome`、原録音`recording`、IR`response`、失敗`failure`、`levels`、保存先とrecord ID、理由・警告を保持し、`to_dict()`で確認できる。level-checkや取得失敗ではIRがないため`response`はNoneとなる。取得・IRの成立・正本保存を別々に判断する。
+
+`control`で停止・キャンセルを要求でき、`progress`は録音callback外の進行通知として使う。CLIの中断はCtrl+Cを一度押して保存を待つ。保存や終了中の二度目の割込み、電源断、native driverのハングからの完全な回復は保証しない。`excitation_provenance`は既知の出自を引き継ぐ記録で、未知の取得時刻や機器を推定する指定ではない。
+
+保存先は新しいsessionフォルダーとし、原録音のcheckpointと解析後の結果bundleを分ける。JSON＋NPYを正本とし、値・dtype・実励振・取得診断を保持する。交換用float32 WAVは既定onで、WAVだけの失敗は正本の保存成否と分けて警告する。途中の解析や最終保存で失敗しても、保存済みの原録音を削除しない。
+
+```text
+measurement-001/
+  session.json   mode・設定・状態・保存先・レベル要約の索引
+  raw/           取得後に先に保存する原録音・診断の通常bundle
+  result/        最終結果・失敗を保存する通常bundle
+```
+
+「IRのWAVが1種類」は、session内のWAV総数が1本という意味ではない。励振・原録音・解析用録音は別レコードとしてWAVを持ち、原保存と最終結果の間にも重複がある。[保存済みデータでの確認例](research/p5-1-measurement-replay.md)では、`level_check`は計5本（raw 2本＋result 3本）、`measure`は計8本（raw 2本＋result 6本）で、後者のIR WAVは選んだ形式の1本だけだった。全長IRのNPYを保持し、同じIRの全長WAVと`lag_zero` WAVを一緒には書き出さない。
+
+`level-check`も原保存と最終結果を分ける。取得前の逆設計失敗や保存自体の失敗では、一部の子bundleが作られない場合がある。ファイルの存在だけで成功扱いにせず、索引の状態と理由を確認する。各正本manifestとsession索引は16 MiBの構造上限を持つ。取得領域は既存の16N＋4096C byte（Nは予定標本数、Cはcallback診断容量）の見積もりを確認し、`measure`は主要保持配列も音出し前に解析予算と照合する。これらはプロセス全体のRSSや空きディスク容量の保証ではない。
+
+session全体は`load_measurement_session`／`audio measurement-info`で確認し、通常の`load_bundle`へsessionルートを直接渡さない。子bundleは既存の保存APIで読み込める。読込みは保存整合性の検査で、録再・IR再計算や中断測定の自動再開を行わない。戻り値の`result_verified`は最終正本と索引の照合結果、`bundle_warnings`は子bundleの読込警告である。これらから物理測定精度を認定しない。
+
+| 実行コマンドの終了値 | 意味 |
+| --- | --- |
+| `0` | 要求した録再・解析・正本保存が完了。警告を含む場合があり、物理測定精度の認定ではない |
+| `1` | backendや原録音／最終結果／索引の正本保存等の実行エラー。残った保存物は保管する |
+| `2` | 入力・設定・読込等のエラー |
+| `3` | 保存できた取得・解析失敗や中断。理由と部分結果を確認する |
+
+`audio measurement-info`は保存物の読込検査に成功すれば`0`、読込・形式・整合性等のエラーなら`2`。元の測定が中断・失敗していても読める場合があるので、終了値だけで測定成功と判断しない。
+
+## 5. 今回の範囲
+
+P5.1は1回のレベル確認と未補正の音響IR測定をつなぐ工程である。P5.2の録音尾部・SNR等の追加診断、P5.3の校正選択と音響測定への補正、GUI、WAV形式②は含めない。電気ループバックでの実機実績を音響測定へ流用せず、ソフトウェア試験とWindows 11の音響測定結果を[現在地](status.md)へ分けて記録する。
+
+[保存済み録音のオフライン確認](research/p5-1-measurement-replay.md)では、レベル確認、全長IR WAV、`lag_zero` WAVの3操作で保存・復元まで確認した。取得関数へ過去の電気ループバック録音を渡す試験であり、新しい機器操作や音響測定ではない。

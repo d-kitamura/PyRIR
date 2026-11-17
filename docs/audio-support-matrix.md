@@ -192,3 +192,8 @@ P4.1当時の記録: 追加回答を受けて、自宅の初代Volt 4で一覧�
 Windows 11＋URX44V／ASIO／48 kHz／Yamaha Steinberg USB Driver v2.1.11・Standard・512標本で、[school-calibration-02](research/p4-4-school-calibration-02.md)の取得→IR解析→校正→保存→読込みという機能フローを確認した。受領した`school-calibration-02-info.json`は先のsessionの全フィールドと一致し、`completed`／全5回採用／`stable_provisional`、`calibration_verified=true`、`bundle_warnings=[]`を報告した。読込みはユーザーPCのloaderによる検査結果であり、クラウドでの再取得や02の配列再解析ではない。
 
 [校正01](research/p4-4-school-calibration-01.md)の2回目に見られた約1標本差は原録音でも確認済みで、原因は未解決。02の安定結果で01を置き換えず、`restart_verified=False`を維持する。今回の機能フロー確認をP4／V3の絶対精度・再利用条件全体の合格へ広げない。追加のローカル操作は求めず、次の開発工程P5.1はユーザー依頼待ちで未実装とする。
+
+
+### P5.1着手時の音響測定予定と汎用性（2026-11-17）
+
+ユーザーは予定経路をPHONESのヘッドホンから、URX44VのLINE L→小型ギターアンプ→マイクへ変更した。前回の電気ループバックと出力端子は共通だが、受音経路・ゲイン・音響系まで同じとはせず、校正値を自動適用しない。アンプ・スピーカー・マイク・室を含む相対応答を測る予定で、音響測定の実機成功はまだない。アプリは従来どおり同一機器・共通クロックの範囲の汎用実装とし、URX固有の機種判定や固定ID・固定遅延補正を入れない。機種ごとの確認済み範囲はこの表へ分けて記録する。

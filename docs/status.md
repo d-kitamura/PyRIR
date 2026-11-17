@@ -1,8 +1,19 @@
 # 現在地
 
-更新: 2026-11-17（Asia/Tokyo）。計画版 0.25。
+更新: 2026-11-17（Asia/Tokyo）。計画版 0.26。
 
 ## 今回の到達点
+
+**P5.1のレベル確認・単発音響測定API／CLIを実装した。配布wheelの全1,588試験が通過（OS固有1件対象外）。GitHub CIは反映後に確認する。音響経路のWindows 11実機確認は未実施である。**
+
+- [音響測定ガイド](acoustic-measurement.md): `run_measurement`／`audio level-check`は1回の録再と全区間のデジタルpeak/RMS、`audio measure`は音出し前の逆設計・録再・原保存・全長IR推定をつなぐ。`audio measurement-info`は保存物の整合性を検査する。
+- 原録音を`raw`へ先に保存し、最終結果を`result`へ保存する。中断・欠損・非有限値・後始末失敗は正常なIRにせず、原データと理由を残す。取得が有効ならクリップ候補は警告としてIRを保存し、全ゼロも警告する。自動再試行・自動増幅・ピーク整列・DC除去は行わない。
+- 実励振・取得float32・解析float64の原録音との結合・逆FIR・全長IRを既存のJSON＋NPY正本へ保持する。交換用float32 WAVは既定on。IRのWAVは`full`または`lag_zero`の1種類を選び、全長NPYは変えない。ループバック校正の適用、WAV②は後続工程。
+- [D038](decisions.md)とP51/P52を追加し、全設定の説明を[設定ガイド](parameter-guide.md)へ対応付けた。setupは任意の文字列対応表で、未確認値や校正contextを補完しない。測定既定値・数値基準・依存版は不変。追加のユーザー判断待ちはない。
+- ユーザーの予定を**LINE L→小型ギターアンプ→マイク→同一インターフェース入力**へ更新した。汎用の機器選択・録再APIを使い、URX44V名・固定device ID・512標本buffer・冒頭1024標本ゼロ・既知の1標本差に依存する処理は追加していない。アンプ／マイクや入力ゲインの実設定は未確認で、以前の電気校正を自動適用しない。
+- [P5.1オフライン確認](research/p5-1-measurement-replay.md)では、P4.3の原録音を再使用したlevel_check／measureのfull・lag_zeroを確認した。各取得1回、原保存がIRより先、実x/yと診断保持、全長IRとqの既存派生値へのビット一致を確認。これは新しい録再・音響測定の成功ではない。
+
+## P4.4完了時の到達点（P5.1実装前の記録）
 
 **今回のWindows 11＋URX44V／ASIO／48 kHz／driver v2.1.11・Standard512標本／申告したLINE→INPUT 1経路で、P4.4の取得→解析→校正→保存→読込みの機能フローを実機確認した。02のユーザーPCでの読込み結果はcompleted／stable_provisional、calibration_verified=true、bundle_warnings=[]で、先の索引と全フィールドが一致した。01の2回目の約1標本差とその原因未解決は保持し、独立streamの開始原点・校正再利用・絶対精度を保証したとはしない。今回の追加ローカル操作は不要。次の開発工程は依頼に応じてP5.1。**
 
@@ -126,6 +137,8 @@
 
 ## 実施した確認と未実施
 
+- **P5.1:** 新規149件（レベル13、測定コア／保存索引71、CLI65）を含む全1,588件が配布wheelで通過、Windows junction固有1件はLinuxで対象外（70.93秒）。Ruff check・format（78ファイル）、sdist経由のwheelビルド・強制導入・`pip check`・isolated importを確認し、完了後はeditableへ戻した。通常／中断／無効取得／clip／全ゼロ／保存失敗、汎用ASIOとWASAPI exclusiveの合成backend、保存実励振と逆FIR／IRの照合、CLIの入力・終了値を検証した。独立レビューの2件（原保存失敗時のclip警告保持、別実x由来design混入拒否）は修正・回帰確認済み。保存済みP4.3録音の3経路再使用は[確認記録](research/p5-1-measurement-replay.md)へ分ける。新しいWindows 11録再・音響経路は未検証。
+
 - **P4.4（ローカル）:** 新規208件（context 99、統合core 44、CLI 65）を追加した。Ruff検査・全71ファイルの整形検査、sdist経由のwheelビルド・強制導入、`pip check`、isolated importによるsite-packagesの確認に成功。そのwheelで全1,439ケース中1,438成功・Windows junction専用1件はLinux対象外（57.53秒）。確認後は開発用editable導入へ戻し、`pyrir.loopback`がリポジトリの`src/pyrir/loopback.py`を読むことを確認した。新校正コマンドのWindows 11実機確認は未実施で、このローカル確認時点ではGitHub CIは未実行だった。後続CIの結果は次項に記録する。
 - **P4.4（CI）:** [再検証CI](https://github.com/d-kitamura/PyRIR/actions/runs/44028633818)はcommit `74fd92e934fae3c0adf69f26060afcc276070365`で全ステップ成功。Ubuntu 24.04 / Python 3.12.14は1,439成功・1件対象外（68.80秒）、Windows Server 2025 / Python 3.12.10も1,439成功・1件対象外（77.66秒）。対象外はそれぞれWindows junction／POSIX named pipe。P4.4の208件に加え、初回Windows CIで判明した既存保存テストのOS依存を修正し、metadata不変でも内容hashが書換えを拒否する1ケースを追加した。製品の保存・数値基準は変更していない。初回失敗と原因は[履歴](history/2026-11-17.md)へ保持する。
 - **P4.4（保存済みデータの統合確認）:** [確認記録](research/p4-4-loopback-checks.md)の5回を、取得関数だけ保存済み結果へ差し替えて処理した。遅延5値・中央値・範囲・MAD・標本標準偏差は既存解析と完全一致し、全入力ファイルの処理前後ハッシュは不変。配布wheelの`pyrir audio calibration-info`でも`offline-replay-04`を読込み、`completed`、予定／解析／採用各5回、`stable_provisional`、`calibration_verified=true`を確認した。最後の値は保存正本と索引の整合検査の結果で、物理的な校正有効性の認定ではない。8項目のsetupはオフライン確認専用の合成ラベルであり、この出力を音響測定の補正へ使わない。
@@ -176,11 +189,13 @@
 
 ## 次の一歩
 
-次の開発工程は、ユーザーの依頼に応じて進めるP5.1の最小音響測定API／CLI。今回構成のP4.4の取得から保存物読込みまでの機能フロー確認は完了し、追加の実機操作は不要。01と02の保存フォルダーを保持する。01の2回目の約1標本差は原録音と再解析でも確認したが、発生箇所は未特定であり、02の安定結果で置換・除外したり基準を緩和したりしない。独立streamの原点対応、校正再利用・絶対精度・別機器／別設定などのP4／V3の物理評価は残る。02の完全保存物の検査はユーザーPCのCLI出力を根拠とし、全NPYをクラウドへ受領した意味ではない。P5、校正の自動適用、GUI、WAVのI/O遅延除去②は今回先行実装しない。
+P5.1の実装・ソフトウェア検証を完了させた後、次の開発工程はユーザーの依頼に応じてP5.2の追加品質情報へ進む。音響実機確認を始める場合は、現在の機器一覧・共通クロック・マイク入力設定を確認し、LINE L→小型ギターアンプ→マイクで低出力の1回レベル確認から段階的に案内する。P5.1で実装したコマンドの成功を実機成功と扱わない。
+
+P4.4の01・02の保存フォルダーを保持する。01の2回目の約1標本差は原録音と再解析でも確認したが、発生箇所は未特定であり、02の安定結果で置換・除外したり基準を緩和したりしない。独立streamの原点対応、校正再利用・絶対精度・別機器／別設定などのP4／V3の物理評価は残る。02の完全保存物の検査はユーザーPCのCLI出力を根拠とし、全NPYをクラウドへ受領した意味ではない。P5.2/P5.3、GUI、WAVのI/O遅延除去②は今回先行実装しない。
 
 P4.1の一覧不一致は新しい一覧で再選択してopen／closeに成功した。変化の原因や削除された初回openの成否は未確定として[記録](research/p4-1-volt4-checks.md)を保持する。録再前にも現在の一覧を照合し、古いIDを自動再使用しない。
 
-D031/P33の②は採用済み機能として、分数標本・端点・負時刻・誤差を別小工程で具体化してから実装する。事前5回・暫定補正・主ピーク指標を維持する。音響測定の録再・IR解析統合とGUIは後続工程。
+D031/P33の②は採用済み機能として、分数標本・端点・負時刻・誤差を別小工程で具体化してから実装する。事前5回・暫定補正・主ピーク指標を維持する。音響測定への校正適用とGUIは後続工程。
 
 実機試験とMATLAB比較についての2026-11-11のユーザー希望を[ロードマップP4–P6](roadmap.md)と[履歴](history/2026-11-11.md)に記録した。P4でWindows 11の機器・電気ループバック、P5で音響測定、P6.2で同一環境のMATLAB比較を実施する。2026-11-11時点の案内は説明と文書のみだった。現在は今回構成でP4.3を完了し、P4.4のAPI／CLIを実装した。新校正コマンドは今回構成で取得から保存物読込みまでの機能フローを確認した。01の約1標本差の原因は未解決。音響測定・MATLAB比較は未実施。
 
@@ -188,6 +203,6 @@ D031/P33の②は採用済み機能として、分数標本・端点・負時刻
 
 ## 次の担当者へ
 
-`AGENTS.md` → 本書 → `decisions.md` → `roadmap.md` → `loopback-calibration.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
+`AGENTS.md` → 本書 → `decisions.md` → `roadmap.md` → `acoustic-measurement.md` → `loopback-calibration.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
 P1.2/P1.3/P1.4 のスクリプトは数式・設計候補の確認用で、アプリ API の原型や依存確定ではない。本文確認・式の採用・数値確認・製品試験・実機試験を区別する。D015-A/B、D016-A/B は回答反映済み。旧来の前後校正案を初期の必須手順として復活させない。
 Git の保存済み履歴は `git log` とリモートで確認する。文書の記載だけで push や Publish の成功を推測しない。

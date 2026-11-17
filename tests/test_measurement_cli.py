@@ -1,0 +1,584 @@
+"""音響測定CLIの境界。取得APIを差し替え、実機を開かず正本の入出力を使う。"""
+
+import json
+import os
+import subprocess
+import sys
+from dataclasses import asdict
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+
+import numpy as np
+import pytest
+
+from pyrir._audio_models import AudioDeviceInfo, AudioInventory, HostApiInfo
+from pyrir.audio_devices import AudioBackendError
+from pyrir.cli import main
+from pyrir.config import MeasurementConfig
+from pyrir.excitation import generate_excitation
+from pyrir.storage import (
+    Recording,
+    RecordMetadata,
+    StorageWriteError,
+    StoredExcitation,
+    load_bundle,
+    save_bundle,
+)
+
+
+@pytest.fixture
+def source(tmp_path):
+    config = MeasurementConfig(
+        sweep_duration_s=0.01,
+        pre_silence_s=0.001,
+        post_silence_s=0.002,
+        fade_in_s=0,
+        fade_out_s=0,
+    )
+    samples = generate_excitation(config)
+    # 再生成で置換すると1 ULPを失う実励振。configだけの比較にしない。
+    samples[100] = np.nextafter(samples[100], np.float32(1))
+    excitation = StoredExcitation(samples, config)
+    provenance = {
+        "origin": "synthetic",
+        "processed_at": "2026-01-02T03:04:05Z",
+        "software": None,
+        "source_bundle_id": None,
+        "source_record_id": None,
+    }
+    path = tmp_path / "保存励振"
+    save_bundle(
+        path,
+        (excitation, Recording(np.zeros(4, dtype=np.float32), 48000)),
+        wav=False,
+        metadata=(RecordMetadata(excitation, provenance),),
+    )
+    bundle = load_bundle(path)
+    excitation_id = next(
+        key for key, value in bundle.records.items() if isinstance(value, StoredExcitation)
+    )
+    wrong_id = next(key for key, value in bundle.records.items() if isinstance(value, Recording))
+    inventory = AudioInventory(
+        collected_at="2026-11-17T00:00:00Z",
+        sounddevice_version="0.5.6",
+        portaudio_version=1246976,
+        portaudio_version_text="synthetic fixture; no hardware test",
+        platform="synthetic platform",
+        asio_requested=True,
+        asio_available=True,
+        hostapis=(
+            HostApiInfo(
+                index=0,
+                name="ASIO",
+                device_indices=(0,),
+                default_input_device=0,
+                default_output_device=0,
+            ),
+        ),
+        devices=(
+            AudioDeviceInfo(
+                index=0,
+                name="合成機器①",
+                host_api=0,
+                host_api_name="ASIO",
+                max_input_channels=4,
+                max_output_channels=4,
+                default_sample_rate_hz=48000,
+                default_low_input_latency_s=0.01,
+                default_high_input_latency_s=0.1,
+                default_low_output_latency_s=0.01,
+                default_high_output_latency_s=0.1,
+            ),
+        ),
+    )
+    inventory_path = tmp_path / "機器一覧.json"
+    inventory_path.write_text(json.dumps(inventory.to_dict()), encoding="utf-8")
+    return SimpleNamespace(
+        path=path,
+        bundle=bundle,
+        excitation_id=excitation_id,
+        wrong_id=wrong_id,
+        inventory_path=inventory_path,
+        output=tmp_path / "測定結果",
+    )
+
+
+def _arguments(source, action="measure", *extra, saved=True):
+    args = [
+        "audio",
+        action,
+        "--inventory",
+        str(source.inventory_path),
+        "--host-api",
+        "0",
+        "--input-device",
+        "0",
+        "--output-device",
+        "0",
+        "--input-channel",
+        "1",
+        "--output-channel",
+        "1",
+        "--clock-evidence",
+        "合成機器の同一入出力・実機ではない",
+        "--output",
+        str(source.output),
+    ]
+    if saved:
+        args += [
+            "--excitation-bundle",
+            str(source.path),
+            "--excitation-record",
+            source.excitation_id,
+        ]
+    return args + list(extra)
+
+
+@pytest.fixture
+def runner(monkeypatch):
+    # CLIだけの責務を調べる境界stub。coreの取得・保存試験とは独立させる。
+    module = ModuleType("pyrir.measurement")
+    state = SimpleNamespace(
+        calls=[],
+        status="completed",
+        reasons=(),
+        warnings=[],
+        error=None,
+        load_calls=[],
+        loaded={"status": "cancelled"},
+        load_error=None,
+        failure=None,
+    )
+
+    def run(*args, **kwargs):
+        state.calls.append((args, kwargs))
+        if state.error is not None:
+            raise state.error
+        kwargs["progress"]({"stage": "synthetic", "message": "取得終了"})
+        return SimpleNamespace(
+            status=state.status,
+            reasons=state.reasons,
+            to_dict=lambda: {
+                "status": state.status,
+                "reasons": list(state.reasons),
+                "warnings": state.warnings.copy(),
+                "failure": state.failure,
+            },
+        )
+
+    def load(path):
+        state.load_calls.append(path)
+        if state.load_error is not None:
+            raise state.load_error
+        return state.loaded.copy()
+
+    module.run_measurement = run
+    module.load_measurement_session = load
+    monkeypatch.setitem(sys.modules, "pyrir.measurement", module)
+    return state
+
+
+def _input_error(capsys):
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    report = json.loads(captured.err)
+    assert report["status"] == "input_error"
+    return report
+
+
+@pytest.mark.parametrize("action", ["level-check", "measure"])
+def test_one_default_capture_preserves_defaults_and_reports_progress(
+    source, runner, capsys, action
+):
+    assert main(_arguments(source, action, saved=False)) == 0
+    assert len(runner.calls) == 1
+    args, options = runner.calls[0]
+    assert args[0] == source.output
+    assert args[1].measurement_config == MeasurementConfig()
+    np.testing.assert_array_equal(args[1].samples, generate_excitation(MeasurementConfig()))
+    assert args[2].devices[0].name == "合成機器①"
+    assert args[3].sample_rate_hz == 48000
+    assert options["mode"] == action.replace("-", "_")
+    assert options["setup"] is None
+    assert options["wav"] is True
+    assert options["ir_wav_format"] == "full"
+    assert options["enable_asio"] is False
+    assert options["excitation_provenance"]["origin"] == "computed"
+    if action == "level-check":
+        assert options["inverse_config"] is None
+    else:
+        assert options["inverse_config"].regularization_alpha == 1e-8
+    assert options["acquisition_config"].blocksize == 0
+    assert options["acquisition_config"].latency == "high"
+    captured = capsys.readouterr()
+    assert json.loads(captured.out)["source_warnings"] == []
+    assert json.loads(captured.err) == {"progress": {"stage": "synthetic", "message": "取得終了"}}
+
+
+@pytest.mark.parametrize("action", ["level-check", "measure"])
+def test_saved_actual_excitation_and_provenance_are_not_regenerated(
+    source, runner, monkeypatch, capsys, action
+):
+    def no_generation(*args, **kwargs):
+        pytest.fail("saved actual excitation must not be regenerated")
+
+    monkeypatch.setattr("pyrir.excitation.generate_excitation", no_generation)
+    assert main(_arguments(source, action)) == 0
+    args, options = runner.calls[0]
+    assert (
+        args[1].samples.tobytes() == source.bundle.records[source.excitation_id].samples.tobytes()
+    )
+    assert options["excitation_provenance"] == {
+        "origin": "synthetic",
+        "processed_at": "2026-01-02T03:04:05Z",
+        "software": None,
+        "source_bundle_id": source.bundle.bundle_id,
+        "source_record_id": source.excitation_id,
+    }
+    assert json.loads(capsys.readouterr().out)["source_warnings"] == []
+
+
+def test_missing_source_wav_preserves_master_and_reports_warning(source, runner, capsys):
+    excitation = source.bundle.records[source.excitation_id]
+    saved = save_bundle(source.path.parent / "with-wav", (excitation,))
+    (saved.path / saved.artifacts[0]["path"]).unlink()
+    loaded = load_bundle(saved.path)
+    source.path = saved.path
+    source.excitation_id = loaded.manifest["roots"][0]
+    assert main(_arguments(source)) == 0
+    assert runner.calls[0][0][1].samples.tobytes() == excitation.samples.tobytes()
+    assert json.loads(capsys.readouterr().out)["source_warnings"] == [
+        asdict(warning) for warning in loaded.warnings
+    ]
+    assert loaded.warnings
+
+
+def test_explicit_low_level_config_setup_bom_and_options_forwarded(source, runner, capsys):
+    config_path = source.path.parent / "小音量設定.json"
+    config_path.write_text(json.dumps({"output_level_dbfs": -40}), encoding="utf-8-sig")
+    setup_path = source.path.parent / "設置.json"
+    setup = {"マイク": "位置①", "HA": "表示値 −8（単位未確認）"}
+    setup_path.write_text(json.dumps(setup, ensure_ascii=False), encoding="utf-8-sig")
+    assert (
+        main(
+            _arguments(
+                source,
+                "measure",
+                "--measurement-config",
+                str(config_path),
+                "--setup-json",
+                str(setup_path),
+                "--sample-rate",
+                "44100",
+                "--enable-asio",
+                "--blocksize",
+                "512",
+                "--latency",
+                "0.03",
+                "--timeout",
+                "20",
+                "--max-callback-records",
+                "50",
+                "--memory-budget-bytes",
+                "40000000",
+                "--analysis-memory-budget-bytes",
+                "8000000",
+                "--regularization-alpha",
+                "1e-7",
+                "--no-wav",
+                "--ir-wav-format",
+                "lag_zero",
+                saved=False,
+            )
+        )
+        == 0
+    )
+    args, options = runner.calls[0]
+    assert args[1].measurement_config.sample_rate_hz == 44100
+    assert args[1].measurement_config.output_level_dbfs == -40
+    assert np.max(np.abs(args[1].samples)) == pytest.approx(0.01, abs=1e-9)
+    assert options["setup"] == setup
+    assert options["wav"] is False
+    assert options["ir_wav_format"] == "lag_zero"
+    assert options["enable_asio"] is True
+    acquisition = options["acquisition_config"]
+    assert (acquisition.blocksize, acquisition.latency, acquisition.timeout_s) == (512, 0.03, 20)
+    assert acquisition.max_callback_records == 50
+    assert acquisition.memory_budget_bytes == 40000000
+    assert options["inverse_config"].regularization_alpha == 1e-7
+    assert options["inverse_config"].memory_budget_bytes == 8000000
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"speaker":"one","speaker":"two"}',
+        '{"HA":NaN}',
+        "[]",
+        '{"HA":null}',
+        '{"HA":1}',
+        '{"HA":" "}',
+        '{" ":"one"}',
+        "{}" + " " * 65536,
+    ],
+)
+def test_invalid_optional_setup_is_rejected_before_audio(source, runner, capsys, payload):
+    path = source.path.parent / "setup.json"
+    path.write_text(payload, encoding="utf-8")
+    assert main(_arguments(source, "measure", "--setup-json", str(path))) == 2
+    _input_error(capsys)
+    assert runner.calls == []
+    assert not source.output.exists()
+
+
+def test_empty_optional_setup_does_not_invent_values(source, runner, capsys):
+    path = source.path.parent / "setup.json"
+    path.write_text("{}", encoding="utf-8")
+    assert main(_arguments(source, "level-check", "--setup-json", str(path))) == 0
+    assert runner.calls[0][1]["setup"] == {}
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    "payload",
+    [
+        '{"output_level_dbfs":-40,"output_level_dbfs":-20}',
+        '{"sweep_duration_s":Infinity}',
+        '{"unknown":1}',
+        '{"sample_rate_hz":44100}',
+        "null",
+        "{}" + " " * 65536,
+    ],
+)
+def test_invalid_measurement_config_rejected_before_audio(source, runner, capsys, payload):
+    path = source.path.parent / "measurement.json"
+    path.write_text(payload, encoding="utf-8")
+    assert main(_arguments(source, "measure", "--measurement-config", str(path), saved=False)) == 2
+    _input_error(capsys)
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("action", ["level-check", "measure"])
+def test_huge_generation_rejected_before_allocation(source, runner, monkeypatch, capsys, action):
+    def no_generation(*args, **kwargs):
+        pytest.fail("oversized signal must not be allocated")
+
+    monkeypatch.setattr("pyrir.excitation.generate_excitation", no_generation)
+    path = source.path.parent / "measurement.json"
+    path.write_text('{"sweep_duration_s":1000000}', encoding="utf-8")
+    assert main(_arguments(source, action, "--measurement-config", str(path), saved=False)) == 2
+    assert _input_error(capsys)["error_type"] == "MemoryError"
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    "case", ["bundle_only", "record_only", "config_conflict", "wrong_kind", "missing", "rate"]
+)
+def test_saved_source_contract_is_explicit(source, runner, capsys, case):
+    options = {
+        "bundle_only": ["--excitation-bundle", str(source.path)],
+        "record_only": ["--excitation-record", source.excitation_id],
+        "config_conflict": ["--measurement-config", str(source.inventory_path)],
+        "wrong_kind": ["--excitation-record", source.wrong_id],
+        "missing": ["--excitation-record", "not-a-record"],
+        "rate": ["--sample-rate", "44100"],
+    }[case]
+    assert (
+        main(
+            _arguments(
+                source, "measure", *options, saved=case not in {"bundle_only", "record_only"}
+            )
+        )
+        == 2
+    )
+    _input_error(capsys)
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    "options",
+    [
+        ["--blocksize", "-1"],
+        ["--timeout", "nan"],
+        ["--memory-budget-bytes", "0"],
+        ["--analysis-memory-budget-bytes", "0"],
+        ["--regularization-alpha", "nan"],
+        ["--clock-evidence", " "],
+        ["--sample-rate", "0"],
+    ],
+)
+def test_invalid_options_rejected_before_audio(source, runner, capsys, options):
+    assert main(_arguments(source, "measure", *options)) == 2
+    _input_error(capsys)
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    "option",
+    [
+        ["--regularization-alpha", "1e-7"],
+        ["--analysis-memory-budget-bytes", "8000000"],
+        ["--ir-wav-format", "full"],
+        ["--repetitions", "5"],
+    ],
+)
+def test_level_check_rejects_analysis_and_repetition_options(source, runner, capsys, option):
+    with pytest.raises(SystemExit) as raised:
+        main(_arguments(source, "level-check", *option))
+    assert raised.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("kind", ["file", "folder", "missing_parent"])
+def test_output_rejected_before_audio_without_overwrite(source, runner, capsys, kind):
+    if kind == "file":
+        source.output.write_text("keep", encoding="utf-8")
+    elif kind == "folder":
+        source.output.mkdir()
+    else:
+        source.output = source.output / "missing" / "session"
+    assert main(_arguments(source)) == 2
+    _input_error(capsys)
+    assert runner.calls == []
+    if kind == "file":
+        assert source.output.read_text(encoding="utf-8") == "keep"
+
+
+@pytest.mark.parametrize(
+    ("status", "reasons", "expected"),
+    [
+        ("completed", (), 0),
+        ("failed", ("acquire: invalid",), 3),
+        ("failed", ("estimate: synthetic failure",), 3),
+        ("cancelled", (), 3),
+        ("failed", ("save_raw: synthetic disk full",), 1),
+        ("failed", ("save_result: synthetic disk full",), 1),
+        ("cancelled", ("save_result: KeyboardInterrupt",), 3),
+    ],
+)
+def test_result_exit_codes_preserve_report(source, runner, capsys, status, reasons, expected):
+    runner.status, runner.reasons = status, reasons
+    assert main(_arguments(source)) == expected
+    report = json.loads(capsys.readouterr().out)
+    assert report["status"] == status
+    assert report["reasons"] == list(reasons)
+    assert len(runner.calls) == 1
+
+
+def test_clip_warning_does_not_convert_completed_result_to_failure(source, runner, capsys):
+    runner.warnings = [{"code": "clipping_candidate", "message": "原録音の警告"}]
+    assert main(_arguments(source)) == 0
+    assert json.loads(capsys.readouterr().out)["warnings"] == runner.warnings
+
+
+@pytest.mark.parametrize(
+    ("status", "error_type", "expected"),
+    [
+        ("failed", "AudioBackendError", 1),
+        ("failed", "ValueError", 3),
+        ("cancelled", "KeyboardInterrupt", 3),
+    ],
+)
+def test_saved_backend_failure_and_invalid_capture_have_distinct_exit_codes(
+    source, runner, capsys, status, error_type, expected
+):
+    runner.status = status
+    runner.failure = {
+        "operation": "acquire",
+        "error_type": error_type,
+        "message": "synthetic failure retained in session",
+    }
+    assert main(_arguments(source)) == expected
+    assert json.loads(capsys.readouterr().out)["failure"] == runner.failure
+
+
+@pytest.mark.parametrize(
+    ("error", "expected", "status"),
+    [
+        (AudioBackendError("synthetic unavailable backend"), 1, "backend_error"),
+        (
+            StorageWriteError("synthetic disk full", staging_path=Path("retained-partial")),
+            1,
+            "save_error",
+        ),
+        (ValueError("synthetic invalid input"), 2, "input_error"),
+        (MemoryError("synthetic budget"), 2, "input_error"),
+    ],
+)
+def test_api_exceptions_have_structured_errors(source, runner, capsys, error, expected, status):
+    runner.error = error
+    assert main(_arguments(source)) == expected
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    report = json.loads(captured.err)
+    assert report["status"] == status
+    assert report["error_type"] == type(error).__name__
+    if isinstance(error, StorageWriteError):
+        assert report["staging_path"] == "retained-partial"
+
+
+def test_info_read_success_has_no_capture_even_for_cancelled_session(runner, capsys):
+    assert main(["audio", "measurement-info", "保存済み測定"]) == 0
+    assert json.loads(capsys.readouterr().out) == runner.loaded
+    assert runner.load_calls == ["保存済み測定"]
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("error", [ValueError("invalid session"), OSError("unreadable")])
+def test_info_failure_does_not_capture(runner, capsys, error):
+    runner.load_error = error
+    assert main(["audio", "measurement-info", "missing"]) == 2
+    assert _input_error(capsys)["error_type"] == type(error).__name__
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("action", ["level-check", "measure", "measurement-info"])
+def test_help_is_lazy_and_lists_only_relevant_options(action):
+    code = """
+import sys
+from pyrir.cli import main
+assert 'sounddevice' not in sys.modules
+try:
+    main(['audio', sys.argv[1], '--help'])
+except SystemExit as error:
+    assert error.code == 0
+assert 'sounddevice' not in sys.modules
+assert 'pyrir.measurement' not in sys.modules
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", code, action],
+        env=dict(os.environ, PYTHONUTF8="1"),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert action in completed.stdout
+    if action in {"level-check", "measure"}:
+        assert "--setup-json" in completed.stdout
+        assert "--no-wav" in completed.stdout
+        assert ("--ir-wav-format" in completed.stdout) == (action == "measure")
+
+
+def test_real_info_error_path_does_not_import_sounddevice(tmp_path):
+    # 境界stubだけでなく、実loaderのエラー経路も別processで確認する。
+    code = """
+import sys
+from pyrir.cli import main
+assert main(['audio', 'measurement-info', sys.argv[1]]) == 2
+assert 'sounddevice' not in sys.modules
+"""
+    completed = subprocess.run(
+        [sys.executable, "-c", code, str(tmp_path / "未存在の測定")],
+        env=dict(os.environ, PYTHONUTF8="1"),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout == ""
+    assert json.loads(completed.stderr)["status"] == "input_error"

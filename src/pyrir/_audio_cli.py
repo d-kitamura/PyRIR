@@ -9,8 +9,8 @@ _MAX_INVENTORY_BYTES = 4 * 2**20
 
 
 def install_parser(commands: argparse._SubParsersAction) -> None:
-    """照会と、明示したacquire/calibrateが録再を開始するコマンドを加える。"""
-    audio = commands.add_parser("audio", help="音声機器の照会・有限長録再・ループバック校正")
+    """照会と、明示した単発録再・校正・音響測定のコマンドを加える。"""
+    audio = commands.add_parser("audio", help="音声機器の照会・有限長録再・校正・音響測定")
     actions = audio.add_subparsers(dest="audio_command", required=True)
     devices = actions.add_parser(
         "devices", help="host API・デバイス・チャンネル数を列挙してJSONへ記録"
@@ -51,6 +51,9 @@ def install_parser(commands: argparse._SubParsersAction) -> None:
     from pyrir._loopback_cli import install_parser as install_loopback_parser
 
     install_loopback_parser(actions)
+    from pyrir._measurement_cli import install_parser as install_measurement_parser
+
+    install_measurement_parser(actions)
 
 
 def add_selection_arguments(
@@ -143,6 +146,10 @@ def dispatch(arguments: argparse.Namespace) -> int:
         from pyrir._loopback_cli import dispatch as dispatch_loopback
 
         return dispatch_loopback(arguments)
+    if arguments.audio_command in ("level-check", "measure", "measurement-info"):
+        from pyrir._measurement_cli import dispatch as dispatch_measurement
+
+        return dispatch_measurement(arguments)
 
     from pyrir.audio_devices import (
         AudioBackendError,

@@ -18,7 +18,7 @@ def _parser() -> argparse.ArgumentParser:
         prog="pyrir",
         description="PyRIR: 正本の確認・再解析、音声機器の照会と有限長録再。",
         epilog=(
-            "audio acquireとaudio calibrateは実際に励振を再生して録音します。"
+            "audio acquire/calibrate/level-check/measureは実際に励振を再生して録音します。"
             "設定の根拠はdocs/parameter-guide.mdを参照。"
         ),
     )
