@@ -321,6 +321,8 @@ Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school
 
 ## 14. 反復確認後、60秒の連続録再を1回行う
 
+実施後の追記: [60秒の取得結果](research/p4-3-school-loopback-long-01.md)を受領し、予定の2,880,000標本・5,625 callbackの取得、正常終了、原データの保存を確認した。この節は実施手順として残す。次は§15の中断・部分保存・新規取得を確認する。
+
 [5回の結果](research/p4-3-school-loopback-repeats.md)は全回正常取得・クリップ候補なし、主ピーク遅延約33.823 ms、反復範囲約0.000012標本で既定の0.1標本目標を満たした。開始部分のゼロとAPI時刻の特徴は引き続き保持する。次は1回のstreamを60秒継続し、長時間側の取得・終了・原波形を確認する。
 
 Audacity等は終了したまま、Windows再生先・URX本体48 kHz・driver512 Samples・HA−8・配線・送り・音声処理を維持する。この60秒は前無音1秒＋スイープ55秒＋後無音4秒。信号レベルと帯域は以前と同じ。長時間のIR設計対応を確認する試験ではない。
@@ -349,4 +351,62 @@ Compress-Archive -LiteralPath .\school-loopback-long-01 -DestinationPath .\schoo
 
 通常の見積りでは正本2本が計約23 MB、診断を含め約25 MBとなり、ZIPで共有する。実ファイルのサイズと保存結果を確認する。長時間結果を確認後、別の試行で中断・部分保存・再開のテストへ進む。今は中断テストを同時には行わない。
 
-準備用Python本文の生成・保存往復、実励振の型・長さ、一覧03に対する取得要求の資源検査・CLI引数をオフラインで確認した。60秒のWindows実録再とPowerShellでの実行は未確認。原15秒データの解析結果やCI成功をこの長時間取得の成功として引き継がない。
+当初の案内時点では、準備用Python本文の生成・保存往復、実励振の型・長さ、一覧03に対する取得要求の資源検査・CLI引数だけをオフラインで確認し、60秒のWindows実録再とPowerShellでの実行は未確認だった。その後の実機結果は本節冒頭のリンクに記録した。原15秒データの解析結果やCI成功をこの長時間取得の成功として引き継がない。
+
+## 15. 中断時の部分保存と、その後の新しい取得を確認する
+
+60秒取得を確認したので、次は長い励振を途中で止め、取得済み部分を保存した後、元の15秒を新しく録再する。途中から再生を継続する機能の試験ではなく、中断したstreamを終了・解放して次の取得を開始できるかを確認する。各コマンドは1行ずつ貼り付け、表示を確認してから次へ進む。既存の励振を読み直すので、信号の作り直しやソフトウェアの更新は不要。
+
+Audacity等は終了したまま、Windows再生先、48 kHz、driverの512 Samples、HA−8、LINE→INPUT 1の配線、USB再生・送り・音声処理を維持する。これらを変えると、機器一覧の照合や遅延・振幅の比較条件も変わるため、中断から次の取得まで触らない。今回の2試行だけ共有サイズを抑えるため`--no-wav`を指定する。NPY正本・JSON・取得診断は残り、製品のWAV保存の既定onは変えない。
+
+① 保存済みの60秒励振のIDを読み直す。この操作では音は出ない。エラーが出た場合は②へ進まず表示を共有する。
+
+```powershell
+$PyrirLongExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import load_bundle; print(load_bundle('school-excitation-long-01').manifest['roots'][0])"
+```
+
+② 長い録再を始める。**メーターが動いて信号が出始めてから約10秒後に、PowerShell上でCtrl+Cを1回だけ押す。** 正確に10秒である必要はない。コマンド読込中や開始前には押さず、60秒の途中で止める。PowerShellにフォーカスを置き、文字の選択を解除してから押す。端末によっては選択中のCtrl+Cがコピー操作になる。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-long-01 --excitation-record $PyrirLongExcitationId --inventory school-audio-devices-03.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --no-wav --output school-loopback-cancel-01
+```
+
+音が止まっても、部分録音の保存が続く。**JSONが表示され、`PS ...>`の入力待ちへ戻るまで待つ。** Ctrl+Cをもう一度押したりウィンドウを閉じたりすると、保存を途中で止めるおそれがある。停止操作でも信号が止まらない場合は配線を外して状況を共有する。nativeドライバ内の停止不能な待ちを、Pythonの待機期限で強制終了できる保証はない。
+
+③ 表示を確認する。次の組合せが、今回意図した中断の結果である。
+
+- `status`: `"invalid"`、`outcome`: `"cancelled"`
+- `reasons`に`"keyboard_interrupt"`があり、他のエラー理由がない。
+- `playback_completed`: `false`
+- `captured_samples`: 0より大きく、2,880,000より小さい。
+- `path`: `school-loopback-cancel-01`を指す保存先。
+
+この試験では`invalid`は予定どおりの表示であり、完全な測定として利用できない部分データを区別している。コマンド直後に`$LASTEXITCODE`と入力すると、終了値は`3`になる想定。ただし、3はタイムアウト等の無効取得でも返るため、上のJSONと併せて確認する。`quality`や`warnings`に通知がある場合も残す。
+
+`completed`になった場合は通常取得が終わっており、今回の中断試験は成立していない。入力・保存エラー、別の`outcome`、他のエラー理由、保存先なし、入力待ちへ戻らない等の場合も、④へ進まず表示と残存データを共有する。同名フォルダーを削除してやり直さない。一覧不一致は照合を回避せず、新一覧と選択を確認する。
+
+④ ③が予定どおりなら、元の15秒励振のIDを読み直す。読込エラーが出た場合は⑤へ進まない。
+
+```powershell
+$PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import load_bundle; print(load_bundle('school-excitation-01').manifest['roots'][0])"
+```
+
+⑤ 新しいPythonプロセスで15秒の録再を行い、今度は途中で止めず終了を待つ。PowerShellやPC、URX本体を再起動する必要はない。出力先を分けるため、中断した原データは置き換わらない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-01 --excitation-record $PyrirExcitationId --inventory school-audio-devices-03.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --no-wav --output school-loopback-reopen-01
+```
+
+期待する結果は`status: "valid"`、`outcome: "completed"`、`captured_samples: 720000`、`submitted_samples: 720000`、`playback_completed: true`、終了値0。JSONとPowerShellの入力待ちが戻るまで待つ。異なる結果や通知が出た場合も、結果を削除せず表示とともに共有する。
+
+⑥ 両方の保存フォルダーができたら、まとめてZIPにする。中断結果もフォルダー全体を含める。フォルダーがない場合はZIPへ進まず表示を共有する。
+
+```powershell
+Compress-Archive -LiteralPath .\school-loopback-cancel-01,.\school-loopback-reopen-01 -DestinationPath .\school-loopback-cancel-reopen-01.zip
+```
+
+`school-loopback-cancel-reopen-01.zip`を添付する。既存のZIPがある場合は削除・上書きせず確認する。約10秒で中断できた場合、両試行のNPY正本合計は約19〜20 MBで、診断を加えても32 MiB未満に収まる見込み。ZIPの実サイズを確認し、超えた場合は結果を切り詰めず相談する。
+
+こちらでは、中断bundleの`completion: "partial"`、原録音・全長励振の保持、終了・解放時のエラーの有無を確認し、再開bundleの新しいstream ID、全callback、全長録音と遅延を確認する。中断した試行を校正値へ加えない。再開後の遅延は先の5回との比較として記録し、既存の5回試験の集計を黙って変更しない。利用者向けの校正作成・適用はP4.4の別工程。
+
+案内時点では、励振IDの読出し式・取得CLI引数をオフラインで確認し、既存のKeyboardInterrupt、無効取得のCLI保存、部分録音の保存復元のソフトウェア試験11件が成功した。WindowsのCtrl+C、実callbackが動作している間の停止・解放、その後の新規取得は今回の結果待ちであり、未検証。製品コードや設定既定値の変更は行っていない。
