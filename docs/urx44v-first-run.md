@@ -272,3 +272,19 @@ Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school
 ```
 
 初回で見つかった開始時のゼロ区間・API時刻の特徴も比較する。前無音やAPI時刻で原録音を補正せず、全長IRの主ピーク指標で反復範囲を評価する。5回の独立取得は長時間連続試験の代わりにはしない。この追加4回の実行結果とPowerShellでのループ実行は、案内時点では未受領・未確認。
+
+## 12. 反復時のaudio catalog changedへの対応
+
+追加4回を実行したユーザーから、`AudioConfigurationError`／`audio catalog changed; enumerate again and explicitly reselect devices`の画像を受領した。この例外は当該取得のStream生成・start前の一覧比較で発生する。赤いPowerShell表示は終了値2を受けて反復を止めたもの。画像だけで何回目か、先行成功回や02〜05の既存保存物の有無を断定しない。
+
+機器照合は全host API・全device記述を比較するため、URX以外の機器やWindowsの既定入出力、報告される既定rate/latency等の変化でも停止する。原因は新旧一覧を比較するまで未確定。URXの番号28だけを固定したまま照合を迂回しない。
+
+本体・ゲイン・配線を維持し、次の1行で新しい一覧を取得する。この操作は録再しない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-audio-devices-03.json
+```
+
+`school-audio-devices-03.json`を添付する。一覧02・初回01内の一覧と比較し、使用機器・チャンネル・rateの選択を改めて確定してから再開する。旧一覧・原録音・励振は削除しない。03が既にある場合は別の未使用名を使い、その名前を共有する。02〜05の保存物がある場合も残し、実施済み回と再開先を確認してから録再する。
+
+クラウドでは既存コードの例外発生位置と一覧取得CLIの引数を確認した。今回のWindowsでの新一覧取得・再開成功は未確認で、製品コードや照合規則は変更しない。
