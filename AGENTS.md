@@ -146,3 +146,11 @@ P5.1の追加149件を含む配布wheelの全1,588件成功、LinuxでWindows ju
 P5.2の配布wheelは全1,666成功・LinuxでWindows junction固有1件対象外。新規78件、Ruff/format、build/導入/import/pip checkを確認しeditableへ戻した。独立レビューでsubnormal RMSの等振幅誤判定を修正・回帰確認し、追加の実質的指摘なし。CI結果はdocs/status.mdへ記録する。
 
 実装5163886のGitHub CI（run 44083640289）はLinux/Windowsの両ジョブで全1,666成功・各OS固有1件対象外。ログ確認値と保存済み録音・合成例の結果をdocs/status.mdへ記録した。P5.2は実装・ソフトウェア検証完了、次のP5.3は依頼待ち。新しい音響実機測定は未実施。
+
+### P5.3実装：2026-11-17、計画版0.28
+
+ユーザーの依頼でP5.3を実装した。D040とdocs/calibration-application.mdを参照。`load_measurement_calibration`でbundle・record・同じblockの継続を明示選択し、`run_measurement`／`audio measure`へ渡す。現在の8項目setup、要求構成、実x・測定設定・αを取得前に照合し、保存qを再使用する。原録音のcontextは今回の取得診断から作り、restart_verified=Falseを維持する。動的reported timing・独立stream・主ピークも照合し、不適合／未確定を適用成功へ隠さない。
+
+原rawと未補正resultを先に保存し、総主ピーク・校正中央値・正負差分・補正時間軸を数値専用のdelay-analysis子bundleへ保持する。選択校正の全graph・来歴と現在のIR／録音bindingを保持し、元校正フォルダーがなくても保存結果を検査できる。原IRは動かさず、波形のWAV②・周波数応答の自動計算は追加しない。path差／回数不足は既存D027の注意付き暫定参照を維持する。取得・通常IR成功と後段補正失敗／取消を区別し、後段失敗はdelay_analysisとreasonsも確認する。
+
+新session1.2.0は選択・遅延情報を持ち、旧1.0／1.1を後付け補完せず読む。原取得context・保存署名・全長view・参照ID・要約型を検査する。P21/P22/P49/P50/P52と新P53のヘルプを維持する。元データ保持、既知整数FIRと有理数座標の確認、独立レビュー、導入wheel全1,793成功・OS固有1件対象外を確認した。CIはdocs/status.mdの最終記録を参照する。新しい音響実機測定は未実施。次は依頼に応じP5.4へ進め、過去校正02の安定性から現在の適合を推測しない。

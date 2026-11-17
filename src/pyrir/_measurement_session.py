@@ -15,10 +15,11 @@ from pathlib import Path
 
 import numpy as np
 
+from pyrir._measurement_calibration import validate_measurement_delay
 from pyrir._storage_io import _directory_chain, _open_member
 from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioSelection
-from pyrir.config import InverseConfig, MeasurementConfig
+from pyrir.config import DelayConfig, InverseConfig, MeasurementConfig
 from pyrir.inverse import ImpulseResponse, InverseDesign
 from pyrir.levels import signal_levels
 from pyrir.loopback import (
@@ -42,8 +43,9 @@ from pyrir.storage import (
 )
 
 FORMAT = "pyrir-measurement-session"
-SCHEMA_VERSION = "1.1.0"
-_PREVIOUS_SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.2.0"
+_QUALITY_SCHEMA_VERSIONS = ("1.1.0", SCHEMA_VERSION)
+_SUPPORTED_SCHEMA_VERSIONS = ("1.0.0", *_QUALITY_SCHEMA_VERSIONS)
 SETUP_FLAG = "pyrir_measurement_setup_v1"
 _INDEX_LIMIT = 16 * 2**20
 _SETUP_LIMIT = 64 * 2**10
@@ -156,12 +158,13 @@ def _check_levels(stored: dict | None, samples, label: str, *, allow_uncomputed=
 
 
 def _structure(document: dict) -> None:
-    if type(document) is not dict or document.get("schema_version") not in (
-        _PREVIOUS_SCHEMA_VERSION,
-        SCHEMA_VERSION,
+    if (
+        type(document) is not dict
+        or document.get("schema_version") not in _SUPPORTED_SCHEMA_VERSIONS
     ):
         raise StorageError("unsupported measurement session format/version")
-    new_schema = document["schema_version"] == SCHEMA_VERSION
+    has_quality = document["schema_version"] in _QUALITY_SCHEMA_VERSIONS
+    has_calibration = document["schema_version"] == SCHEMA_VERSION
     _keys(
         document,
         {
@@ -192,7 +195,8 @@ def _structure(document: dict) -> None:
             "failure",
             "planned_retained_array_bytes",
         }
-        | ({"quality_diagnostics"} if new_schema else set()),
+        | ({"quality_diagnostics"} if has_quality else set())
+        | ({"calibration_selection", "delay_analysis"} if has_calibration else set()),
         "measurement session",
     )
     if document["format"] != FORMAT:
@@ -211,11 +215,19 @@ def _structure(document: dict) -> None:
         "save_raw",
         "level_summary",
         "quality_diagnostics",
+        "calibration_context",
+        "delay_analysis",
+        "save_delay_analysis",
         "validate_acquisition",
         "analyze",
         "save_result",
         "finished",
-    ) or (not new_schema and document["phase"] == "quality_diagnostics"):
+    ) or (
+        not has_quality
+        and document["phase"] == "quality_diagnostics"
+        or not has_calibration
+        and document["phase"] in ("calibration_context", "delay_analysis", "save_delay_analysis")
+    ):
         raise StorageError("invalid measurement session phase")
     for key in ("attempted", "response_computed"):
         if type(document[key]) is not bool:
@@ -247,12 +259,28 @@ def _structure(document: dict) -> None:
     for key in ("quality", "warnings"):
         if type(document[key]) is not list or any(type(v) is not dict for v in document[key]):
             raise StorageError(f"invalid {key}")
-    if new_schema:
+    if has_quality:
         report = document["quality_diagnostics"]
         if report is not None and type(report) is not dict:
             raise StorageError("quality_diagnostics must be an object or null")
         if report is None and document["status"] == "completed":
             raise StorageError("completed session requires quality diagnostics")
+    if has_calibration:
+        selected, analysis = document["calibration_selection"], document["delay_analysis"]
+        if selected is not None and type(selected) is not dict:
+            raise StorageError("calibration_selection must be an object or null")
+        if analysis is not None and type(analysis) is not dict:
+            raise StorageError("delay_analysis must be an object or null")
+        if selected is None and analysis is not None:
+            raise StorageError("delay analysis requires an explicitly selected calibration")
+        if document["mode"] == "level_check" and selected is not None:
+            raise StorageError("level_check must not select a calibration")
+        if (
+            selected is not None
+            and document["status"] == "completed"
+            and (analysis is None or analysis.get("status") != "applied")
+        ):
+            raise StorageError("completed selected measurement requires applied delay analysis")
     if type(document["reasons"]) is not list or any(
         type(v) is not str or not v for v in document["reasons"]
     ):
@@ -272,7 +300,8 @@ def _structure(document: dict) -> None:
             _provenance(document["excitation_provenance"])
         settings = _keys(
             document["settings"],
-            {"measurement", "acquisition", "inverse", "selection", "wav", "ir_wav_format"},
+            {"measurement", "acquisition", "inverse", "selection", "wav", "ir_wav_format"}
+            | ({"delay"} if has_calibration else set()),
             "settings",
         )
         for key, cls in (
@@ -291,6 +320,17 @@ def _structure(document: dict) -> None:
             InverseConfig(**settings["inverse"])
         elif settings["inverse"] is not None or settings["ir_wav_format"] != "full":
             raise StorageError("level_check must not contain inverse/IR export settings")
+        if has_calibration:
+            if document["calibration_selection"] is None:
+                if settings["delay"] is not None:
+                    raise StorageError("delay settings require a selected calibration")
+            else:
+                _keys(
+                    settings["delay"],
+                    {field.name for field in fields(DelayConfig)},
+                    "settings.delay",
+                )
+                DelayConfig(**settings["delay"])
     except (ValueError, TypeError) as error:
         raise StorageError(f"invalid measurement settings: {error}") from error
     if type(settings["wav"]) is not bool or settings["ir_wav_format"] not in ("full", "lag_zero"):
@@ -386,8 +426,23 @@ def _check_raw(bundle, raw: Recording, document: dict) -> None:
     ):
         raise StorageError("raw acquisition must retain float32 source samples")
     acquisition = raw.acquisition
-    if acquisition["context"] is not None:
-        raise StorageError("P5.1 measurement must not imply a calibration context")
+    if acquisition["context"] is not None and document.get("calibration_selection") is None:
+        raise StorageError("unselected measurement must not imply a calibration context")
+    if document.get("calibration_selection") is not None and acquisition["context"] is None:
+        failure = document["failure"]
+        if not (
+            failure is not None
+            and (
+                document["status"] == "failed"
+                or document["status"] == "cancelled"
+                and failure["error_type"] == "KeyboardInterrupt"
+            )
+            and failure["operation"] == "calibration_context"
+            and document["raw_bundle"] is None
+            and document["delay_analysis"] is None
+            and not document["response_computed"]
+        ):
+            raise StorageError("selected measurement requires its actual acquisition context")
     try:
         declared = _json(acquisition["flags"][SETUP_FLAG])
         diagnostic = _json(acquisition["flags"]["pyrir_acquisition_v1"])
@@ -433,7 +488,7 @@ def _check_raw(bundle, raw: Recording, document: dict) -> None:
         "input",
         allow_uncomputed=document["status"] != "completed",
     )
-    if document["schema_version"] == SCHEMA_VERSION:
+    if document["schema_version"] in _QUALITY_SCHEMA_VERSIONS:
         report = document["quality_diagnostics"]
         if report is not None:
             try:
@@ -489,7 +544,7 @@ def _check_quality_warnings(document):
 def load_measurement_session(path) -> dict:
     """全参照と新形式の品質診断を照合する。録再・IR再推定・校正認定は行わない。
 
-    1.0.0形式へ新しい診断を後付けしない。1.1.0の診断は保存原録音から照合する。
+    旧形式へ新しい診断・補正を後付けしない。品質診断は保存原録音から照合する。
     """
     path = Path(os.path.abspath(os.fspath(path)))
     _directory_chain(path)
@@ -500,6 +555,7 @@ def load_measurement_session(path) -> dict:
     document = _json(payload)
     _structure(document)
     raw = None
+    response = None
     fingerprint = None
     warnings = []
     reference = document["raw_bundle"]
@@ -571,6 +627,13 @@ def load_measurement_session(path) -> dict:
                     )
                 )
             )
+        if document.get("calibration_selection") is not None:
+            if designs:
+                payload_bytes = document["calibration_selection"].get("source_array_bytes")
+                if type(payload_bytes) is not int or payload_bytes < 0:
+                    raise StorageError("invalid selected calibration array byte estimate")
+                # source_array_bytesは子bundleがある場合、その輸入元配列からも照合する。
+                retained += payload_bytes + 32 * (n + design.coefficients.size - 1)
         if retained != document["planned_retained_array_bytes"]:
             raise StorageError("planned retained array estimate mismatch")
         identifier = reference["response_record_id"]
@@ -624,10 +687,28 @@ def load_measurement_session(path) -> dict:
         if document["status"] == "completed" and failures:
             raise StorageError("completed session contains an operation failure")
         warnings.extend(_bundle_warnings(bundle))
-    if document["schema_version"] == SCHEMA_VERSION:
+    if document["schema_version"] in _QUALITY_SCHEMA_VERSIONS:
         if document["quality_diagnostics"] is not None and raw is None:
             raise StorageError("quality diagnostics require a saved original recording")
         _check_quality_warnings(document)
+    if document["schema_version"] == SCHEMA_VERSION:
+        selected = document["calibration_selection"]
+        if selected is not None:
+            try:
+                warnings.extend(
+                    validate_measurement_delay(
+                        path,
+                        selected,
+                        document["delay_analysis"],
+                        raw,
+                        response,
+                        document["settings"],
+                        allow_missing_context=raw is not None
+                        and raw.acquisition["context"] is None,
+                    )
+                )
+            except (TypeError, ValueError) as error:
+                raise StorageError(f"measurement delay analysis mismatch: {error}") from error
     document["result_verified"] = reference is not None
     document["bundle_warnings"] = warnings
     return document

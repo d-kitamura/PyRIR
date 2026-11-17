@@ -1,9 +1,10 @@
 """取得の識別・申告を校正へ渡し、条件差を見落とさないことを検査する。"""
 
+import hashlib
 import json
 import subprocess
 import sys
-from dataclasses import FrozenInstanceError, replace
+from dataclasses import FrozenInstanceError, asdict, replace
 
 import numpy as np
 import pytest
@@ -16,7 +17,12 @@ from pyrir._audio_models import (
     AudioTransport,
     HostApiInfo,
 )
-from pyrir._loopback_context import LoopbackSetup, build_loopback_context
+from pyrir._loopback_context import (
+    LoopbackSetup,
+    build_loopback_context,
+    configuration_for_request,
+    validate_recording_context,
+)
 from pyrir.calibration import REQUIRED_CONFIGURATION_KEYS, REQUIRED_PATH_KEYS
 from pyrir.config import MeasurementConfig
 from pyrir.storage import StoredExcitation, load_bundle, save_bundle
@@ -187,6 +193,51 @@ def test_context_preserves_declared_and_observed_sources(result, setup):
     assert json.loads(configuration["clock"])["physical_clock_verified"] is False
 
 
+def test_request_snapshot_excludes_only_actual_reported_timing(result, setup):
+    snapshot = configuration_for_request(
+        result.inventory, result.selection, result.config, setup, result.transport
+    )
+    context = build_loopback_context(result, setup, block_id="block-01")
+    expected = dict(context.configuration)
+    del expected["reported_timing"]
+    assert snapshot == expected
+    assert "reported_timing" not in snapshot
+    snapshot["driver"] = "mutated returned dictionary"
+    assert dict(context.configuration)["driver"] == setup.driver
+
+
+def test_extraction_preserves_legacy_canonical_context_bytes(result, setup):
+    # 抽出前のP4.4実装と、この明示したfixtureから採取した固定snapshot。
+    # フィールドの意味は隣接テストで検査し、ここでは文字列化の変更も検出する。
+    context = build_loopback_context(result, setup, block_id="block-01")
+    encoded = json.dumps(
+        asdict(context), ensure_ascii=False, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8")
+    assert hashlib.sha256(encoded).hexdigest() == (
+        "beb07a6ed5ee754128c270426d619f108c792a158ae363b492314922a2a5692a"
+    )
+
+
+def test_request_snapshot_uses_explicit_transport_without_filling_reported_values(result, setup):
+    transport = replace(result.transport, blocksize=64, requested_latency="low")
+    snapshot = configuration_for_request(
+        result.inventory, result.selection, result.config, setup, transport
+    )
+    conversion = json.loads(snapshot["conversion"])
+    assert conversion["blocksize"] == 64
+    assert conversion["requested_latency"] == "low"
+    assert json.loads(snapshot["buffer"])["requested_blocksize"] == result.config.blocksize
+    assert not any("reported" in name for name in snapshot)
+
+
+@pytest.mark.parametrize("position", range(5))
+def test_request_snapshot_rejects_nonmodel_arguments(result, setup, position):
+    arguments = [result.inventory, result.selection, result.config, setup, result.transport]
+    arguments[position] = object()
+    with pytest.raises(TypeError):
+        configuration_for_request(*arguments)
+
+
 def test_only_stream_and_time_change_keeps_comparison_configuration(result, setup):
     old = build_loopback_context(result, setup, block_id="block-01")
     changed = replace(
@@ -346,6 +397,7 @@ def test_cancelled_partial_recording_preserves_state_and_context_roundtrip(resul
     assert restored.acquisition["reasons"] == ["keyboard_interrupt"]
     assert restored.acquisition["context"] == context
     assert restored.samples.tobytes() == cancelled.samples.tobytes()
+    validate_recording_context(restored, setup, block_id="block-01")
 
 
 def test_not_started_failure_can_be_identified_without_inventing_reported_values(result, setup):
@@ -374,6 +426,118 @@ def test_not_started_failure_can_be_identified_without_inventing_reported_values
     }
     assert failed.status == "invalid"
     assert failed.samples is None
+    raw = failed.to_recording()
+    raw = replace(raw, acquisition={**raw.acquisition, "context": context})
+    validate_recording_context(raw, setup, block_id="block-01")
+
+
+def test_saved_context_validation_keeps_original_observation_and_arrays(result, setup, tmp_path):
+    context = build_loopback_context(result, setup, block_id="block-01")
+    raw = result.to_recording()
+    raw = replace(raw, acquisition={**raw.acquisition, "context": context})
+    save_bundle(tmp_path / "raw", [raw], wav=False)
+    restored = load_bundle(tmp_path / "raw").roots[0]
+    diagnostic = restored.acquisition["flags"]["pyrir_acquisition_v1"]
+    before = restored.samples.tobytes()
+    assert validate_recording_context(restored, setup, block_id="block-01") is None
+    assert restored.acquisition["flags"]["pyrir_acquisition_v1"] == diagnostic
+    assert restored.samples.tobytes() == before
+    assert restored.acquisition["context"] == context
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "context_only",
+        "reported",
+        "stream",
+        "selection",
+        "transport",
+        "config",
+        "inventory",
+        "setup",
+        "block",
+        "restart_verified",
+    ],
+)
+def test_saved_context_cannot_override_actual_diagnostic_or_current_declaration(
+    result, setup, change
+):
+    context = build_loopback_context(result, setup, block_id="block-01")
+    raw = result.to_recording()
+    diagnostic = json.loads(raw.acquisition["flags"]["pyrir_acquisition_v1"])
+    block = "block-01"
+    if change == "context_only":
+        configuration = dict(context.configuration)
+        configuration["driver_version"] = "different"
+        context = replace(context, configuration=tuple(configuration.items()))
+    elif change == "reported":
+        diagnostic["reported_input_latency_s"] = 0.025
+    elif change == "stream":
+        diagnostic["stream_id"] = "another-actual-stream"
+    elif change == "selection":
+        diagnostic["selection"]["input_channel"] = 2
+    elif change == "transport":
+        diagnostic["transport"]["input_asio_selector"] = 1
+    elif change == "config":
+        diagnostic["config"]["blocksize"] = 64
+    elif change == "inventory":
+        diagnostic["inventory"] = replace(result.inventory, platform="different OS").to_dict()
+    elif change == "setup":
+        setup = replace(setup, input_gain="changed current gain")
+    elif change == "block":
+        block = "different-current-block"
+    else:
+        context = replace(context, restart_verified=True)
+    flags = {**raw.acquisition["flags"], "pyrir_acquisition_v1": json.dumps(diagnostic)}
+    raw = replace(raw, acquisition={**raw.acquisition, "context": context, "flags": flags})
+    with pytest.raises(ValueError, match="context"):
+        validate_recording_context(raw, setup, block_id=block)
+
+
+@pytest.mark.parametrize(
+    "damage",
+    [
+        "absent",
+        "duplicate",
+        "nan",
+        "missing_config",
+        "extra_transport",
+        "version",
+        "nonobject",
+        "bad_timing",
+        "oversized_timing",
+    ],
+)
+def test_saved_context_requires_strict_complete_diagnostic_fields(result, setup, damage):
+    context = build_loopback_context(result, setup, block_id="block-01")
+    raw = result.to_recording()
+    diagnostic = json.loads(raw.acquisition["flags"]["pyrir_acquisition_v1"])
+    if damage == "missing_config":
+        del diagnostic["config"]["latency"]
+    elif damage == "extra_transport":
+        diagnostic["transport"]["guessed"] = True
+    elif damage == "version":
+        diagnostic["schema_version"] = "99.0.0"
+    elif damage == "bad_timing":
+        diagnostic["reported_input_latency_s"] = "unknown"
+    elif damage == "oversized_timing":
+        diagnostic["reported_input_latency_s"] = 10**400
+    payload = json.dumps(diagnostic)
+    if damage == "duplicate":
+        payload = '{"stream_id":"shadowed",' + payload[1:]
+    elif damage == "nan":
+        payload = payload.replace(
+            '"reported_input_latency_s": 0.01', '"reported_input_latency_s": NaN'
+        )
+    elif damage == "nonobject":
+        payload = "[]"
+    flags = {**raw.acquisition["flags"], "pyrir_acquisition_v1": payload}
+    if damage == "absent":
+        del flags["pyrir_acquisition_v1"]
+    raw = replace(raw, acquisition={**raw.acquisition, "context": context, "flags": flags})
+    with pytest.raises(ValueError):
+        validate_recording_context(raw, setup, block_id="block-01")
 
 
 @pytest.mark.parametrize("changes", [{"host_api": 8}, {"input_device": 8}, {"output_device": 2}])

@@ -12,5 +12,6 @@
 保存結果の明示的な再計算は ``pyrir.reanalysis``、CLIは ``python -m pyrir``。
 音声デバイスの列挙・未開始openの照会は ``pyrir.audio_devices`` を使う。
 事前のループバック反復取得と校正sessionの保存は ``pyrir.loopback`` を使う。
+単発の音響取得・品質診断・明示選択した校正の適用は ``pyrir.measurement`` を使う。
 パッケージの読み込みだけではデバイス選択や録再を開始しない。
 """

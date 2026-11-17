@@ -6,12 +6,27 @@
 """
 
 import json
+import math
 from dataclasses import asdict, dataclass, fields
 
-from pyrir._acquisition_models import AcquisitionResult
+from pyrir._acquisition_models import AcquisitionConfig, AcquisitionResult
+from pyrir._audio_models import AudioInventory, AudioSelection, AudioTransport
+from pyrir._storage_io import (
+    MAX_MANIFEST_BYTES,
+    _depth_before_parse,
+    _json_constant,
+    _json_float,
+    _pairs,
+)
 from pyrir.calibration import AcquisitionContext
+from pyrir.storage import Recording
 
-__all__ = ["LoopbackSetup", "build_loopback_context"]
+__all__ = [
+    "LoopbackSetup",
+    "build_loopback_context",
+    "configuration_for_request",
+    "validate_recording_context",
+]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -63,24 +78,28 @@ def _json_snapshot(value: object) -> str:
     )
 
 
-def build_loopback_context(
-    result: AcquisitionResult, setup: LoopbackSetup, *, block_id: str
-) -> AcquisitionContext:
-    """独立した取得の識別・設定を既存の校正contextへ写す。
+def configuration_for_request(
+    inventory: AudioInventory,
+    selection: AudioSelection,
+    config: AcquisitionConfig,
+    setup: LoopbackSetup,
+    transport: AudioTransport,
+) -> dict[str, str]:
+    """音出し前にも取得できる比較条件を、従来と同じ文字列へ写す。
 
-    取得失敗・中断でもcontextを構成できるが、取得状態をvalidへ変えない。
-    時刻・stream ID・callback回数・部分取得長は構成の一致条件に含めない。
-    実callback長は原診断に保持し、driver bufferを推定する材料にはしない。
-    restart_verifiedは常にFalseで、特定機器の過去の実績を自動適用しない。
-
-    戻り値はRecording.acquisition["context"]へオブジェクトのまま渡せる。
-    保存codecが既存schemaのinline値へ変換するため、辞書化は不要である。
+    reported_timingは実streamからの報告なので、この事前snapshotへ含めない。
+    取得結果やstream識別子を仮造せず、呼出し側が明示したtransportを保持する。
+    transportの再推定、機器の照会、設定の変更は行わない。
     """
-    if type(result) is not AcquisitionResult:
-        raise TypeError("result must be an AcquisitionResult")
-    if type(setup) is not LoopbackSetup:
-        raise TypeError("setup must be a LoopbackSetup")
-    inventory, selection = result.inventory, result.selection
+    for name, value, cls in (
+        ("inventory", inventory, AudioInventory),
+        ("selection", selection, AudioSelection),
+        ("config", config, AcquisitionConfig),
+        ("setup", setup, LoopbackSetup),
+        ("transport", transport, AudioTransport),
+    ):
+        if type(value) is not cls:
+            raise TypeError(f"{name} must be {cls.__name__}")
     try:
         host = inventory.hostapis[selection.host_api]
         input_device = inventory.devices[selection.input_device]
@@ -94,7 +113,7 @@ def build_loopback_context(
 
     # 選択機器の記述だけを照合する。Windows既定出力など非選択機器の変更を
     # 物理的な同一性判定に転用しない。一覧の有効性確認は取得層の責務である。
-    configuration = {
+    return {
         "os": inventory.platform,
         "driver": setup.driver,
         "driver_version": setup.driver_version,
@@ -114,8 +133,8 @@ def build_loopback_context(
         "buffer": _json_snapshot(
             {
                 "driver_setting_declared": setup.driver_buffer,
-                "requested_blocksize": result.config.blocksize,
-                "requested_latency": result.config.latency,
+                "requested_blocksize": config.blocksize,
+                "requested_latency": config.latency,
             }
         ),
         "lifecycle": "independent-open-start-stop-close-v1",
@@ -125,18 +144,54 @@ def build_loopback_context(
                 "physical_clock_verified": False,
             }
         ),
-        "conversion": _json_snapshot(asdict(result.transport)),
+        "conversion": _json_snapshot(asdict(transport)),
         "connection_id": setup.connection_id,
         "sample_rate_hz": _json_snapshot(selection.sample_rate_hz),
-        "reported_timing": _json_snapshot(
-            {
-                "sample_rate_hz": result.reported_sample_rate_hz,
-                "input_latency_s": result.reported_input_latency_s,
-                "output_latency_s": result.reported_output_latency_s,
-            }
-        ),
         "context_method": "loopback-acquisition-context-v1",
     }
+
+
+def build_loopback_context(
+    result: AcquisitionResult, setup: LoopbackSetup, *, block_id: str
+) -> AcquisitionContext:
+    """独立した取得の識別・設定を既存の校正contextへ写す。
+
+    取得失敗・中断でもcontextを構成できるが、取得状態をvalidへ変えない。
+    時刻・stream ID・callback回数・部分取得長は構成の一致条件に含めない。
+    実callback長は原診断に保持し、driver bufferを推定する材料にはしない。
+    restart_verifiedは常にFalseで、特定機器の過去の実績を自動適用しない。
+
+    戻り値はRecording.acquisition["context"]へオブジェクトのまま渡せる。
+    保存codecが既存schemaのinline値へ変換するため、辞書化は不要である。
+    """
+    if type(result) is not AcquisitionResult:
+        raise TypeError("result must be an AcquisitionResult")
+    configuration = configuration_for_request(
+        result.inventory, result.selection, result.config, setup, result.transport
+    )
+    return _context_for_observation(
+        configuration,
+        setup,
+        block_id=block_id,
+        stream_id=result.stream_id,
+        sample_rate=result.reported_sample_rate_hz,
+        input_latency=result.reported_input_latency_s,
+        output_latency=result.reported_output_latency_s,
+    )
+
+
+def _context_for_observation(
+    configuration, setup, *, block_id, stream_id, sample_rate, input_latency, output_latency
+):
+    """事前条件へ、その取得が実際に報告した値だけを加える。"""
+    configuration = dict(configuration)
+    configuration["reported_timing"] = _json_snapshot(
+        {
+            "sample_rate_hz": sample_rate,
+            "input_latency_s": input_latency,
+            "output_latency_s": output_latency,
+        }
+    )
     path = {
         "input_mode": setup.input_mode,
         "input_gain": setup.input_gain,
@@ -145,8 +200,80 @@ def build_loopback_context(
     }
     return AcquisitionContext(
         block_id=block_id,
-        stream_id=result.stream_id,
+        stream_id=stream_id,
         configuration=tuple(configuration.items()),
         path=tuple(path.items()),
         restart_verified=False,
     )
+
+
+def _diagnostic_model(document: dict, key: str, cls):
+    """保存した全フィールドを要求し、欠落値を現在の既定値で補わない。"""
+    values = document[key]
+    if type(values) is not dict or set(values) != {item.name for item in fields(cls)}:
+        raise ValueError(f"acquisition diagnostic {key} has incomplete or unknown fields")
+    return cls(**values)
+
+
+def validate_recording_context(
+    recording: Recording, setup: LoopbackSetup, *, block_id: str
+) -> None:
+    """保存済みcontextを、その原録音の取得診断と利用者申告へ照合する。
+
+    実際のinventory/selection/config/transportと報告時刻から再構成し、選択校正の
+    値で未観測の条件を埋めない。取得結果・録音配列・streamは新しく作らない。
+    現在の要求設定との一致やcallbackの成立性は、それぞれの呼出し側が検査する。
+    """
+    if type(recording) is not Recording:
+        raise TypeError("recording must be Recording")
+    if type(setup) is not LoopbackSetup:
+        raise TypeError("setup must be LoopbackSetup")
+    try:
+        payload = recording.acquisition["flags"]["pyrir_acquisition_v1"]
+        if type(payload) is not str:
+            raise ValueError("acquisition diagnostic must be a JSON string")
+        if len(payload.encode("utf-8")) > MAX_MANIFEST_BYTES:
+            raise ValueError("acquisition diagnostic exceeds the manifest size limit")
+        _depth_before_parse(payload)
+        document = json.loads(
+            payload,
+            object_pairs_hook=_pairs,
+            parse_float=_json_float,
+            parse_constant=_json_constant,
+        )
+        if (
+            type(document) is not dict
+            or document.get("format") != "pyrir-acquisition"
+            or document.get("schema_version") != "1.0.0"
+        ):
+            raise ValueError("unsupported acquisition diagnostic format/version")
+        inventory = AudioInventory.from_dict(document["inventory"])
+        selection = _diagnostic_model(document, "selection", AudioSelection)
+        config = _diagnostic_model(document, "config", AcquisitionConfig)
+        transport = _diagnostic_model(document, "transport", AudioTransport)
+        reported = tuple(
+            document[key]
+            for key in (
+                "reported_sample_rate_hz",
+                "reported_input_latency_s",
+                "reported_output_latency_s",
+            )
+        )
+        if any(
+            value is not None and (type(value) not in (int, float) or not math.isfinite(value))
+            for value in reported
+        ):
+            raise ValueError("invalid reported acquisition timing")
+        expected = _context_for_observation(
+            configuration_for_request(inventory, selection, config, setup, transport),
+            setup,
+            block_id=block_id,
+            stream_id=document["stream_id"],
+            sample_rate=reported[0],
+            input_latency=reported[1],
+            output_latency=reported[2],
+        )
+    except (KeyError, TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as error:
+        raise ValueError(f"cannot verify recording context: {error}") from error
+    if recording.acquisition["context"] != expected:
+        raise ValueError("recording context differs from its acquisition diagnostic or setup")

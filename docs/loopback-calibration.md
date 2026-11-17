@@ -122,7 +122,7 @@ session = run_loopback(
 ```
 
 `acquisition_config`へ既存の`AcquisitionConfig`を渡せる。省略時の取得設定と数値設定は上表の既定値である。
-このAPIは既存の数値・取得・保存APIを統合し、遅延算法を別に実装しない。校正を作っただけで音響測定へ自動適用する操作はない。
+このAPIは既存の数値・取得・保存APIを統合し、遅延算法を別に実装しない。校正を作っただけで音響測定へ自動適用する操作はない。P5.3の[校正適用ガイド](calibration-application.md)では、通常bundleである`result`の校正recordと継続blockを明示選択し、現在の申告・実取得構成を別途照合する。
 
 返す`LoopbackRunResult`は`status`、`attempts`、`calibration`、保存先・理由・警告を保持し、`to_dict()`で確認できる。全体の完了状態と、`calibration.status`の適合・安定状態は別である。`calibration`は作られていなければNoneとなる。
 `calibration_bundle_path`は最終`result`の保存先を示し、校正を作れなかった場合も失敗診断の保存先として返る。校正の有無は`calibration`と`calibration_record_id`で区別する。
@@ -186,4 +186,4 @@ sessionの`status`は進行中`running`、予定した取得・解析・保存�
 既存の座標・位相補正は原IRの標本値を移動しない。P33②のWAV波形変換、P5の音響測定統合、GUI、非同期デバイス対応は今回の実装に含めない。
 ソフトウェア試験では各停止経路・全attemptの保持・保存読込み・設定照合・CLI/APIの一致を確認する。[school-calibration-02](research/p4-4-school-calibration-02.md)では、ユーザーPCのloader出力が先のsessionの全フィールドと一致し、`completed`／全5回採用／`stable_provisional`、`calibration_verified=true`、`bundle_warnings=[]`を確認した。これは当該構成での機能フローの確認であり、クラウドでの再取得・02の配列再解析ではない。
 
-[校正01](research/p4-4-school-calibration-01.md)の2回目の約1標本差は原録音でも確認済みで原因未解決。02の安定結果で旧01を置き換えず、`restart_verified=False`を保持する。P4／V3の精度・再利用条件全体の合格にはせず、追加のローカル操作は求めない。次のP5.1はユーザー依頼待ちで未実装。
+[校正01](research/p4-4-school-calibration-01.md)の2回目の約1標本差は原録音でも確認済みで原因未解決。02の安定結果で旧01を置き換えず、`restart_verified=False`を保持する。P4／V3の精度・再利用条件全体の合格にはせず、追加のローカル操作は求めない。この実機確認時点では次のP5.1は依頼待ちだった。その後P5.1/P5.2を実装し、今回の依頼でP5.3の明示適用を接続する。過去の校正02が現在の測定blockへ適合するとの判断ではない。

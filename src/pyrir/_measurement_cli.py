@@ -11,7 +11,11 @@ def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
     add_selection_arguments(parser, clock_required=True)
     parser.add_argument(
         "--setup-json",
-        help="任意の機材・ゲイン・設置条件の申告JSON。キーと値は非空文字列。64 KiB以下",
+        help=(
+            "現在の機材・ゲイン・設置条件の申告JSON（64 KiB以下、キーと値は非空文字列）。"
+            "校正選択時はdriver/driver_version/driver_buffer/input_mode/input_gain/"
+            "output_gain/dsp/connection_idの8項目が必須"
+        ),
     )
     parser.add_argument(
         "--measurement-config",
@@ -88,7 +92,10 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         description=(
             "実際にスピーカーへ信号を再生して録音します。取得が有効な有限録音から"
             "全長の相対IRを推定します。録音のクリップ候補は警告として保持します。"
-            "ループバック補正やピーク整列は自動適用しません。"
+            "校正を明示選択した場合だけ、指定範囲の総主ピーク遅延・校正の往復基準値・"
+            "差分を表示し、派生データの時間座標へ補正を適用します。"
+            "補正は暫定で、stream再開始の原点一致は未検証です。経路差を記録し、"
+            "差分を純粋な空気中の伝搬遅延と断定しません。原IRの波形は保持します。"
         )
         + diagnostic_help,
         epilog=epilog,
@@ -113,12 +120,37 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "入出力システムのループバック遅延は残ります。全長NPYは保持"
         ),
     )
+    measure.add_argument(
+        "--calibration-bundle",
+        help="使用する校正の正本bundle（例: loopback-001/result）。record・continue-blockと組で指定",
+    )
+    measure.add_argument(
+        "--calibration-record", help="明示選択する校正のrecord ID。最新の校正を自動選択しない"
+    )
+    measure.add_argument(
+        "--continue-block",
+        help=(
+            "選択した校正のblock ID。接続・構成を継続している利用者申告。"
+            "指定自体が構成の物理的な一致を証明するものではない。現在のsetup-jsonも必須"
+        ),
+    )
+    measure.add_argument(
+        "--delay-search-start",
+        type=float,
+        help="校正選択時の音響IR主ピーク探索開始[s]（既定−0.1）。未選択時は指定不可",
+    )
+    measure.add_argument(
+        "--delay-search-stop",
+        type=float,
+        help="校正選択時の音響IR主ピーク探索終了[s]（既定1）。直接音の自動判定ではない",
+    )
     info = actions.add_parser(
         "measurement-info",
         help="保存した測定sessionと参照正本・診断を検査して表示。録再は行わない",
         description=(
             "保存した測定sessionと参照正本を検査し、保存済みの品質診断を表示します。"
             "診断のない旧保存形式1.0には診断値を補いません。"
+            "明示選択した校正がある場合は総主ピーク遅延・往復基準値・差分と暫定状態も表示します。"
         )
         + diagnostic_help,
     )
@@ -126,7 +158,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
 
 
 def _setup(path: str | None) -> dict[str, str] | None:
-    """申告は任意。未申告の機材設定を推測せず、校正contextにも変換しない。"""
+    """申告値をそのまま読む。未申告の機材設定や過去の校正時の値を補わない。"""
     from pyrir._loopback_cli import _read_settings
 
     if path is None:
@@ -138,6 +170,54 @@ def _setup(path: str | None) -> dict[str, str] | None:
         if not key.strip() or not value.strip():
             raise ValueError("measurement setup keys and values must not be empty")
     return values
+
+
+def _selected_calibration(arguments: argparse.Namespace, setup: dict | None) -> dict:
+    """明示選択だけをAPIへ渡す。探索範囲を単独指定しても校正を自動選択しない。"""
+    references = (
+        arguments.calibration_bundle,
+        arguments.calibration_record,
+        arguments.continue_block,
+    )
+    present = [value is not None for value in references]
+    delay_requested = (
+        arguments.delay_search_start is not None or arguments.delay_search_stop is not None
+    )
+    if not any(present):
+        if delay_requested:
+            raise ValueError("delay-search-start/stop require explicit calibration selection")
+        return {}
+    if not all(present):
+        raise ValueError(
+            "calibration-bundle, calibration-record and continue-block must be supplied together"
+        )
+    if any(not value.strip() for value in references):
+        raise ValueError("calibration references must not be empty")
+    if setup is None:
+        raise ValueError("calibration selection requires current settings in setup-json")
+
+    from pyrir._loopback_context import LoopbackSetup
+    from pyrir.config import DelayConfig
+
+    # 過去の校正setupをコピーせず、今回の申告8項目を全て検査する。
+    LoopbackSetup.from_dict(setup)
+    defaults = DelayConfig()
+    delay_config = DelayConfig(
+        search_start_s=defaults.search_start_s
+        if arguments.delay_search_start is None
+        else arguments.delay_search_start,
+        search_stop_s=defaults.search_stop_s
+        if arguments.delay_search_stop is None
+        else arguments.delay_search_stop,
+    )
+    from pyrir._measurement_calibration import load_measurement_calibration
+
+    selection = load_measurement_calibration(
+        arguments.calibration_bundle,
+        arguments.calibration_record,
+        continue_block_id=arguments.continue_block,
+    )
+    return {"calibration_selection": selection, "delay_config": delay_config}
 
 
 def dispatch(arguments: argparse.Namespace) -> int:
@@ -198,6 +278,7 @@ def dispatch(arguments: argparse.Namespace) -> int:
         inventory = _load_inventory(arguments.inventory)
         destination = _destination(arguments.output, not arguments.no_wav, ir_wav_format)
         _directory_chain(destination.parent)
+        calibration_arguments = _selected_calibration(arguments, setup) if mode == "measure" else {}
         excitation, provenance, warnings = _excitation(arguments, selection.sample_rate_hz)
     except (ValueError, TypeError, OSError, MemoryError, RecursionError) as error:
         _print_json(
@@ -220,6 +301,7 @@ def dispatch(arguments: argparse.Namespace) -> int:
             ir_wav_format=ir_wav_format,
             excitation_provenance=provenance,
             progress=lambda event: _print_json({"progress": event}, error=True),
+            **calibration_arguments,
         )
     except AudioBackendError as error:
         _print_json(
@@ -252,11 +334,14 @@ def dispatch(arguments: argparse.Namespace) -> int:
     report = result.to_dict()
     report["source_warnings"] = warnings
     _print_json(report)
-    # APIが失敗を索引へ保存した場合も、原保存／最終保存・backend不成立は1。
+    # APIが失敗を索引へ保存した場合も、原保存／最終保存／派生保存・backend不成立は1。
     # 取得層が返したinvalidや解析失敗は3。中断は保存中でも3を維持する。
     failure = report.get("failure")
     backend_failed = failure is not None and failure["error_type"] == "AudioBackendError"
-    save_failed = any(reason.startswith(("save_raw:", "save_result:")) for reason in result.reasons)
+    save_failed = any(
+        reason.startswith(("save_raw:", "save_result:", "save_delay_analysis:"))
+        for reason in result.reasons
+    )
     if result.status != "cancelled" and (save_failed or backend_failed):
         return 1
     return 0 if result.status == "completed" else 3

@@ -351,3 +351,10 @@ S01–S08はP3.2、S09はP3.3の受入れ要件であり、この表は試験結
 | [_storage_wav.py](../src/pyrir/_storage_wav.py) | §8の選択した1種類のWAVと成否記録、artifact構造・参照・原点の検査 |
 
 保存物からの新しいIR／周波数応答／遅延解析はP3.3の[pyrir.reanalysis](../src/pyrir/reanalysis.py)が明示的に行い、この保存境界へ結果と履歴を渡す。`load_bundle`自体では再解析しない。利用方法は[再解析API／CLI](reanalysis.md)を参照する。GUIと音声機器の録再は後続工程で扱う。
+
+
+## 音響測定sessionからの参照（P5.3）
+
+P5.3のmeasurement session 1.2.0は、既存の数値bundleを`raw`・`result`・選択時の`delay-analysis`として参照する。これは上記`pyrir-bundle`のschemaとは別の索引形式であり、数値bundleの対応版を増やした意味ではない。旧measurement session 1.0.0／1.1.0も専用readerで読む。
+
+派生遅延bundleは選択した校正の元graph・取得来歴を保持し、現在の原録音と未補正IRへの関係を検査する。元フォルダーへの外部参照だけに頼らず数値正本を保存し、WAVは追加生成しない。通常result保存後の適合・推定・派生保存失敗でもraw/resultを保持する。詳細な選択・版・失敗状態は[校正適用ガイド](calibration-application.md)を参照する。session rootは通常の`load_bundle`ではなく`load_measurement_session`／`audio measurement-info`で検査する。

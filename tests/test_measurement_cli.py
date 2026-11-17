@@ -15,7 +15,7 @@ import pytest
 from pyrir._audio_models import AudioDeviceInfo, AudioInventory, HostApiInfo
 from pyrir.audio_devices import AudioBackendError
 from pyrir.cli import main
-from pyrir.config import MeasurementConfig
+from pyrir.config import DelayConfig, MeasurementConfig
 from pyrir.excitation import generate_excitation
 from pyrir.storage import (
     Recording,
@@ -150,6 +150,7 @@ def runner(monkeypatch):
         load_error=None,
         failure=None,
         quality_diagnostics=None,
+        report_fields={},
     )
 
     def run(*args, **kwargs):
@@ -166,6 +167,7 @@ def runner(monkeypatch):
                 "warnings": state.warnings.copy(),
                 "failure": state.failure,
                 "quality_diagnostics": deepcopy(state.quality_diagnostics),
+                **deepcopy(state.report_fields),
             },
         )
 
@@ -179,6 +181,57 @@ def runner(monkeypatch):
     module.load_measurement_session = load
     monkeypatch.setitem(sys.modules, "pyrir.measurement", module)
     return state
+
+
+@pytest.fixture
+def calibration_source(source, monkeypatch):
+    """校正loader境界を差し替え、現在の申告JSONを独立して用意する。"""
+    setup = {
+        "driver": "current synthetic driver",
+        "driver_version": "1.2.3",
+        "driver_buffer": "512 Samples",
+        "input_mode": "今回のマイク入力",
+        "input_gain": "今回のゲイン表示 12",
+        "output_gain": "今回の出力ゲイン表示 0",
+        "dsp": "現在のDSP申告",
+        "connection_id": "explicit-current-connection",
+    }
+    setup_path = source.path.parent / "今回の設定.json"
+    setup_path.write_text(json.dumps(setup, ensure_ascii=False), encoding="utf-8-sig")
+    state = SimpleNamespace(
+        setup=setup,
+        setup_path=setup_path,
+        path=source.path.parent / "選択した校正" / "result",
+        record_id="r_explicit_calibration",
+        block_id="declared-continuing-block",
+        selection=object(),
+        calls=[],
+        error=None,
+    )
+    module = ModuleType("pyrir._measurement_calibration")
+
+    def load(path, record_id, *, continue_block_id):
+        state.calls.append((path, record_id, continue_block_id))
+        if state.error is not None:
+            raise state.error
+        return state.selection
+
+    module.load_measurement_calibration = load
+    monkeypatch.setitem(sys.modules, "pyrir._measurement_calibration", module)
+    return state
+
+
+def _calibration_arguments(calibration):
+    return [
+        "--calibration-bundle",
+        str(calibration.path),
+        "--calibration-record",
+        calibration.record_id,
+        "--continue-block",
+        calibration.block_id,
+        "--setup-json",
+        str(calibration.setup_path),
+    ]
 
 
 def _input_error(capsys):
@@ -206,6 +259,8 @@ def test_one_default_capture_preserves_defaults_and_reports_progress(
     assert options["wav"] is True
     assert options["ir_wav_format"] == "full"
     assert options["enable_asio"] is False
+    assert "calibration_selection" not in options
+    assert "delay_config" not in options
     assert options["excitation_provenance"]["origin"] == "computed"
     if action == "level-check":
         assert options["inverse_config"] is None
@@ -311,6 +366,122 @@ def test_explicit_low_level_config_setup_bom_and_options_forwarded(source, runne
     assert options["inverse_config"].regularization_alpha == 1e-7
     assert options["inverse_config"].memory_budget_bytes == 8000000
     assert json.loads(capsys.readouterr().out)["status"] == "completed"
+
+
+@pytest.mark.parametrize(
+    ("extra", "expected"),
+    [
+        ([], DelayConfig()),
+        (["--delay-search-start", "0.02"], DelayConfig(search_start_s=0.02)),
+        (["--delay-search-stop", "0.8"], DelayConfig(search_stop_s=0.8)),
+        (
+            ["--delay-search-start", "0.02", "--delay-search-stop", "0.8"],
+            DelayConfig(search_start_s=0.02, search_stop_s=0.8),
+        ),
+    ],
+)
+def test_explicit_calibration_and_current_setup_reach_api(
+    source, runner, calibration_source, capsys, extra, expected
+):
+    assert (
+        main(_arguments(source, "measure", *_calibration_arguments(calibration_source), *extra))
+        == 0
+    )
+    assert calibration_source.calls == [
+        (str(calibration_source.path), calibration_source.record_id, calibration_source.block_id)
+    ]
+    _, options = runner.calls[0]
+    assert options["calibration_selection"] is calibration_source.selection
+    assert options["delay_config"] == expected
+    assert options["setup"] == calibration_source.setup
+    assert options["ir_wav_format"] == "full"
+    assert len(runner.calls) == 1
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+
+
+@pytest.mark.parametrize("present", [(0,), (1,), (2,), (0, 1), (0, 2), (1, 2)])
+def test_calibration_references_require_all_three_before_loader_or_audio(
+    source, runner, calibration_source, capsys, present
+):
+    pairs = [
+        ("--calibration-bundle", str(calibration_source.path)),
+        ("--calibration-record", calibration_source.record_id),
+        ("--continue-block", calibration_source.block_id),
+    ]
+    options = [part for index in present for part in pairs[index]]
+    assert main(_arguments(source, "measure", *options)) == 2
+    assert "supplied together" in _input_error(capsys)["message"]
+    assert calibration_source.calls == []
+    assert runner.calls == []
+    assert not source.output.exists()
+
+
+@pytest.mark.parametrize("option", ["--delay-search-start", "--delay-search-stop"])
+def test_delay_bounds_without_calibration_do_not_select_a_calibration(
+    source, runner, calibration_source, capsys, option
+):
+    assert main(_arguments(source, "measure", option, "0.1")) == 2
+    assert "require explicit calibration" in _input_error(capsys)["message"]
+    assert calibration_source.calls == []
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize("case", ["absent", "missing", "extra", "empty"])
+def test_selected_calibration_requires_current_eight_field_setup(
+    source, runner, calibration_source, capsys, case
+):
+    options = _calibration_arguments(calibration_source)
+    setup = calibration_source.setup.copy()
+    if case == "absent":
+        options = options[:-2]
+    elif case == "missing":
+        del setup["input_gain"]
+    elif case == "extra":
+        setup["unrecognized"] = "not copied or ignored"
+    else:
+        setup["connection_id"] = " "
+    calibration_source.setup_path.write_text(json.dumps(setup), encoding="utf-8")
+    assert main(_arguments(source, "measure", *options)) == 2
+    _input_error(capsys)
+    assert calibration_source.calls == []
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        ["--delay-search-start", "nan"],
+        ["--delay-search-stop", "inf"],
+        ["--delay-search-start", "1", "--delay-search-stop", "1"],
+        ["--delay-search-start", "2", "--delay-search-stop", "1"],
+        ["--calibration-record", " "],
+        ["--continue-block", ""],
+    ],
+)
+def test_invalid_calibration_options_do_not_load_or_acquire(
+    source, runner, calibration_source, capsys, extra
+):
+    assert (
+        main(_arguments(source, "measure", *_calibration_arguments(calibration_source), *extra))
+        == 2
+    )
+    _input_error(capsys)
+    assert calibration_source.calls == []
+    assert runner.calls == []
+
+
+@pytest.mark.parametrize(
+    "error", [ValueError("unstable calibration"), OSError("unreadable calibration")]
+)
+def test_calibration_load_error_is_input_error_before_acquisition(
+    source, runner, calibration_source, capsys, error
+):
+    calibration_source.error = error
+    assert main(_arguments(source, "measure", *_calibration_arguments(calibration_source))) == 2
+    assert _input_error(capsys)["error_type"] == type(error).__name__
+    assert len(calibration_source.calls) == 1
+    assert runner.calls == []
+    assert not source.output.exists()
 
 
 @pytest.mark.parametrize(
@@ -424,6 +595,11 @@ def test_invalid_options_rejected_before_audio(source, runner, capsys, options):
         ["--analysis-memory-budget-bytes", "8000000"],
         ["--ir-wav-format", "full"],
         ["--repetitions", "5"],
+        ["--calibration-bundle", "校正/result"],
+        ["--calibration-record", "r_calibration"],
+        ["--continue-block", "block"],
+        ["--delay-search-start", "0"],
+        ["--delay-search-stop", "1"],
     ],
 )
 def test_level_check_rejects_analysis_and_repetition_options(source, runner, capsys, option):
@@ -459,6 +635,9 @@ def test_output_rejected_before_audio_without_overwrite(source, runner, capsys, 
         ("failed", ("save_raw: synthetic disk full",), 1),
         ("failed", ("save_result: synthetic disk full",), 1),
         ("cancelled", ("save_result: KeyboardInterrupt",), 3),
+        ("failed", ("save_delay_analysis: synthetic disk full",), 1),
+        ("cancelled", ("save_delay_analysis: KeyboardInterrupt",), 3),
+        ("failed", ("delay_analysis: unresolved acoustic peak",), 3),
     ],
 )
 def test_result_exit_codes_preserve_report(source, runner, capsys, status, reasons, expected):
@@ -468,6 +647,71 @@ def test_result_exit_codes_preserve_report(source, runner, capsys, status, reaso
     assert report["status"] == status
     assert report["reasons"] == list(reasons)
     assert len(runner.calls) == 1
+
+
+@pytest.mark.parametrize("applied", [True, False])
+def test_selected_delay_summary_and_notices_are_preserved_in_measure_and_info(
+    source, runner, calibration_source, capsys, applied
+):
+    # CLIは主ピーク・基準・差分を再計算せず、負の差分や未適用の理由も保持する。
+    delay = {
+        "status": "applied" if applied else "unavailable",
+        "estimate": {"status": "success", "lag_samples": 960.0, "delay_s": 0.02},
+        "reference": {"status": "stable_provisional", "provisional": True, "delay_s": 0.033},
+        "compatibility": {
+            "can_apply": applied,
+            "path_difference": True,
+            "notices": ["synthetic restart remains unverified", "synthetic path differs"],
+            "reasons": [] if applied else ["synthetic incompatible context"],
+        },
+        "residual_delay_samples": -624.0 if applied else None,
+        "residual_delay_s": -0.013 if applied else None,
+        "failure": None
+        if applied
+        else {
+            "operation": "measurement_delay",
+            "error_type": "CorrectionError",
+            "message": "incompatible",
+        },
+    }
+    selection = {
+        "record_id": calibration_source.record_id,
+        "continue_block_id": calibration_source.block_id,
+    }
+    runner.report_fields = {"calibration_selection": selection, "delay_analysis": delay}
+    runner.status = "completed" if applied else "failed"
+    runner.reasons = () if applied else ("delay_analysis: synthetic incompatible context",)
+    assert main(_arguments(source, "measure", *_calibration_arguments(calibration_source))) == (
+        0 if applied else 3
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert report["calibration_selection"] == selection
+    assert report["delay_analysis"] == delay
+    assert report["failure"] is None
+    assert runner.calls[0][1]["ir_wav_format"] == "full"
+    runner.loaded = {"schema_version": "1.2.0", **report}
+    assert main(["audio", "measurement-info", str(source.output)]) == 0
+    assert json.loads(capsys.readouterr().out) == runner.loaded
+    assert len(runner.calls) == 1
+
+
+def test_calibration_selection_does_not_enable_loopback_corrected_wav(
+    source, runner, calibration_source, capsys
+):
+    with pytest.raises(SystemExit) as raised:
+        main(
+            _arguments(
+                source,
+                "measure",
+                *_calibration_arguments(calibration_source),
+                "--ir-wav-format",
+                "loopback_corrected",
+            )
+        )
+    assert raised.value.code == 2
+    assert "invalid choice" in capsys.readouterr().err
+    assert runner.calls == []
+    assert calibration_source.calls == []
 
 
 def test_clip_warning_does_not_convert_completed_result_to_failure(source, runner, capsys):
@@ -671,7 +915,7 @@ def test_real_level_check_quality_survives_cli_save_and_info(source, monkeypatch
     for warning in expected["warnings"]:
         assert report["warnings"].count(warning) == 1
     session = json.loads((source.output / "session.json").read_text(encoding="utf-8"))
-    assert session["schema_version"] == "1.1.0"
+    assert session["schema_version"] == "1.2.0"
     assert session["quality_diagnostics"] == expected
     assert main(["audio", "measurement-info", str(source.output)]) == 0
     restored = json.loads(capsys.readouterr().out)
@@ -722,6 +966,16 @@ assert 'pyrir.measurement' not in sys.modules
         assert "--setup-json" in completed.stdout
         assert "--no-wav" in completed.stdout
         assert ("--ir-wav-format" in completed.stdout) == (action == "measure")
+        assert ("--calibration-bundle" in completed.stdout) == (action == "measure")
+    if action == "measure":
+        assert "--calibration-record" in completed.stdout
+        assert "--continue-block" in completed.stdout
+        assert "--delay-search-start" in completed.stdout
+        assert "--delay-search-stop" in completed.stdout
+        assert "総主ピーク遅延" in help_text
+        assert "補正は暫定" in help_text
+        assert "stream再開始の原点一致は未検証" in help_text
+        assert "純粋な空気中の伝搬遅延と断定しません" in help_text
 
 
 def test_real_info_error_path_does_not_import_sounddevice(tmp_path):

@@ -5,6 +5,7 @@
 """
 
 import json
+import shutil
 import subprocess
 import sys
 from dataclasses import replace
@@ -13,18 +14,31 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
+import pyrir._measurement_calibration as calibration_module
 import pyrir._measurement_session as session_module
 import pyrir._storage_wav as storage_wav
+import pyrir.loopback as loopback_module
 import pyrir.measurement as module
-from pyrir._acquisition_models import AcquisitionControl, AcquisitionResult, CallbackRecord
+from pyrir._acquisition_models import (
+    AcquisitionConfig,
+    AcquisitionControl,
+    AcquisitionResult,
+    CallbackRecord,
+)
 from pyrir._audio_models import AudioDeviceInfo, HostApiInfo
+from pyrir._loopback_context import LoopbackSetup
 from pyrir.audio_devices import AudioInventory, AudioSelection, _transport
 from pyrir.calibration import LoopbackCalibration
-from pyrir.config import InverseConfig, MeasurementConfig
+from pyrir.config import DelayConfig, InverseConfig, MeasurementConfig
+from pyrir.correction import DelayCorrection
 from pyrir.delay import PeakDelayEstimate
 from pyrir.excitation import generate_excitation
 from pyrir.inverse import ImpulseResponse, InverseDesign
-from pyrir.measurement import load_measurement_session, run_measurement
+from pyrir.measurement import (
+    load_measurement_calibration,
+    load_measurement_session,
+    run_measurement,
+)
 from pyrir.storage import OperationFailure, Recording, StorageError, StoredExcitation, load_bundle
 
 
@@ -184,7 +198,7 @@ def test_measurement_keeps_full_raw_ir_and_explicit_acquisition_binding(
     )
     index = load_measurement_session(result.path)
     assert index["format"] == "pyrir-measurement-session"
-    assert index["schema_version"] == "1.1.0"
+    assert index["schema_version"] == "1.2.0"
     assert index["status"] == "completed"
     assert index["setup"] == setup
     assert index["levels"]["input"]["sample_count"] == raw.samples.size
@@ -357,6 +371,7 @@ def test_invalid_acquisition_is_saved_without_normal_ir(monkeypatch, tmp_path, a
         "provenance",
         "level_wav",
         "level_inverse",
+        "delay_without_calibration",
         "unsupported_wav",
     ],
 )
@@ -388,6 +403,8 @@ def test_invalid_request_fails_before_audio_and_session_creation(
         kwargs.update(mode="level_check", ir_wav_format="lag_zero")
     elif problem == "level_inverse":
         kwargs.update(mode="level_check", inverse_config=InverseConfig())
+    elif problem == "delay_without_calibration":
+        kwargs["delay_config"] = DelayConfig()
     else:
         kwargs["ir_wav_format"] = "loopback_corrected"
     with pytest.raises((ValueError, TypeError, StorageError, MemoryError, FileExistsError)):
@@ -953,6 +970,9 @@ def test_legacy_session_remains_readable_without_retroactive_quality_diagnostics
     result = _run(tmp_path / "session", apparatus, wav=False)
     document = _document(result.path)
     report = document.pop("quality_diagnostics")
+    document.pop("calibration_selection")
+    document.pop("delay_analysis")
+    document["settings"].pop("delay")
     document["schema_version"] = "1.0.0"
     for warning in report["warnings"]:
         document["warnings"].remove(warning)
@@ -1053,3 +1073,465 @@ def test_missing_portable_wav_reports_warning_without_invalidating_quality_or_nu
         restored.records[result.response_record_id].samples.tobytes()
         == result.response.samples.tobytes()
     )
+
+
+@pytest.fixture
+def saved_calibration(monkeypatch, tmp_path, apparatus, request):
+    """同じ実励振で3標本遅延を5回取得した、実保存形式の合成校正。"""
+    setup = LoopbackSetup(
+        driver="generic synthetic driver",
+        driver_version="1",
+        driver_buffer="declared 64 samples",
+        input_mode="line",
+        input_gain="0 dB",
+        output_gain="0 dB",
+        dsp="bypassed",
+        connection_id="synthetic-connection-1",
+    )
+    counter = 0
+
+    def delayed(capture):
+        nonlocal counter
+        counter += 1
+        values = np.pad(capture.excitation.samples[:-3] * np.float32(0.5), (3, 0))
+        return replace(capture, samples=values, stream_id=f"calibration-stream-{counter}")
+
+    _install_capture(monkeypatch, delayed)
+    monkeypatch.setattr(loopback_module, "acquire", module.acquire)
+    run = loopback_module.run_loopback(
+        tmp_path / "loopback",
+        *apparatus,
+        setup=setup,
+        enable_asio=True,
+        wav=getattr(request, "param", False),
+    )
+    assert run.status == "completed", run.reasons
+    assert run.calibration.stable
+    selected = load_measurement_calibration(
+        run.calibration_bundle_path,
+        run.calibration_record_id,
+        continue_block_id=run.block_id,
+    )
+    return run, selected, setup
+
+
+def _capture_delayed(monkeypatch, delay):
+    def delayed(capture):
+        values = np.pad(capture.excitation.samples[:-delay] * np.float32(0.5), (delay, 0))
+        return replace(capture, samples=values)
+
+    return _install_capture(monkeypatch, delayed)
+
+
+@pytest.mark.parametrize("acoustic_delay", [1, 8])
+def test_selected_calibration_preserves_raw_ir_and_all_reference_history(
+    monkeypatch, tmp_path, apparatus, saved_calibration, acoustic_delay
+):
+    run, selected, setup = saved_calibration
+    before = {
+        item.relative_to(run.path).as_posix(): item.read_bytes()
+        for item in run.path.rglob("*")
+        if item.is_file()
+    }
+    captures = _capture_delayed(monkeypatch, acoustic_delay)
+
+    def no_redesign(*args, **kwargs):
+        pytest.fail("explicit saved calibration must reuse its actual inverse coefficients")
+
+    monkeypatch.setattr(module, "design_inverse", no_redesign)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+    )
+    assert result.status == "completed", result.reasons
+    assert len(captures) == 1
+    assert result.failure is None
+    summary = result.delay_analysis
+    assert summary["status"] == "applied"
+    assert summary["estimate"]["lag_samples"] == pytest.approx(acoustic_delay, abs=1e-8)
+    assert summary["reference"]["median_samples"] == pytest.approx(3, abs=1e-8)
+    assert summary["residual_delay_samples"] == pytest.approx(acoustic_delay - 3, abs=1e-8)
+    assert summary["residual_delay_s"] == pytest.approx((acoustic_delay - 3) / 1024, abs=1e-11)
+    raw = _raw(result.path)
+    assert raw.samples.tobytes() == captures[0].samples.tobytes()
+    assert raw.acquisition["context"].block_id == run.block_id
+    assert raw.acquisition["context"].stream_id == captures[0].stream_id
+    assert raw.acquisition["context"].restart_verified is False
+    child = load_bundle(result.path / "delay-analysis")
+    ids = summary["record_ids"]
+    correction = child.records[ids["correction"]]
+    assert isinstance(correction, DelayCorrection)
+    assert correction.calibration is child.records[ids["calibration"]]
+    assert correction.estimate is child.records[ids["estimate"]]
+    assert correction.view.source is child.records[ids["response"]]
+    assert correction.samples.tobytes() == result.response.samples.tobytes()
+    np.testing.assert_allclose(
+        correction.times_s,
+        correction.view.times_s - correction.calibration.delay_s,
+        rtol=0,
+        atol=2e-17,
+    )
+    assert correction.calibration.provisional is True
+    assert correction.calibration.valid_count == 5
+    assert len(correction.calibration.trials) == 5
+    assert "restart_unverified" in correction.compatibility.notices
+    assert child.artifacts == ()
+    for identifier, values in selected.source.arrays.items():
+        assert child.arrays[identifier].dtype == values.dtype
+        assert child.arrays[identifier].tobytes() == values.tobytes()
+    assert {
+        item.relative_to(run.path).as_posix(): item.read_bytes()
+        for item in run.path.rglob("*")
+        if item.is_file()
+    } == before
+    original = load_bundle(result.path / "result")
+    artifact = next(
+        item for item in original.artifacts if item["source_id"] == result.response_record_id
+    )
+    _, wav = wavfile.read(original.path / artifact["path"])
+    assert wav.tobytes() == result.response.samples.astype(np.float32).tobytes()
+    # 派生bundleは選択元の全数値graphを持ち、後日の外部source参照を必要としない。
+    shutil.rmtree(run.path)
+    loaded = load_measurement_session(result.path)
+    assert loaded["delay_analysis"] == summary
+    assert loaded["calibration_selection"] == selected.to_dict()
+
+
+def test_unselected_measurement_does_not_infer_a_peak_or_calibration(
+    monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("unselected measurement must not infer or apply a calibration")
+
+    monkeypatch.setattr(calibration_module, "estimate_peak_delay", forbidden)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    assert result.status == "completed"
+    assert result.calibration_selection is None
+    assert result.delay_analysis is None
+    assert not (result.path / "delay-analysis").exists()
+    assert _raw(result.path).acquisition["context"] is None
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        "missing_setup",
+        "partial_setup",
+        "connection",
+        "driver",
+        "buffer",
+        "excitation",
+        "alpha",
+        "level_check",
+    ],
+)
+def test_selected_calibration_request_mismatch_is_rejected_before_audio(
+    monkeypatch, tmp_path, apparatus, saved_calibration, change
+):
+    _, selected, setup = saved_calibration
+    calls = _install_capture(monkeypatch)
+    options = {"setup": setup.to_dict(), "calibration_selection": selected, "wav": False}
+    if change == "missing_setup":
+        options["setup"] = None
+    elif change == "partial_setup":
+        del options["setup"]["driver_buffer"]
+    elif change == "connection":
+        options["setup"]["connection_id"] = "new physical attachment declaration"
+    elif change == "driver":
+        options["setup"]["driver_version"] = "changed"
+    elif change == "buffer":
+        options["acquisition_config"] = AcquisitionConfig(blocksize=64)
+    elif change == "excitation":
+        original = apparatus[0]
+        altered = StoredExcitation(original.samples * np.float32(0.5), original.measurement_config)
+        apparatus = (altered, *apparatus[1:])
+    elif change == "alpha":
+        options["inverse_config"] = InverseConfig(regularization_alpha=1e-5)
+    else:
+        options["mode"] = "level_check"
+    with pytest.raises((TypeError, ValueError)):
+        _run(tmp_path / "measurement", apparatus, **options)
+    assert calls == []
+    assert not (tmp_path / "measurement").exists()
+
+
+@pytest.mark.parametrize(
+    "change,reason",
+    [("reported", "configuration_mismatch"), ("stream", "acoustic_stream_reuses_loopback")],
+)
+def test_postcapture_incompatibility_keeps_raw_and_ir_without_correction(
+    monkeypatch, tmp_path, apparatus, saved_calibration, change, reason
+):
+    _, selected, setup = saved_calibration
+
+    def changed(capture):
+        if change == "reported":
+            return replace(capture, reported_input_latency_s=0.03)
+        return replace(capture, stream_id=selected.calibration.trials[0].context.stream_id)
+
+    calls = _install_capture(monkeypatch, changed)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        wav=False,
+    )
+    assert len(calls) == 1
+    assert result.status == "failed"
+    assert result.response is not None
+    assert _raw(result.path).acquisition["status"] == "valid"
+    assert result.delay_analysis["status"] == "unavailable"
+    assert reason in result.delay_analysis["compatibility"]["reasons"]
+    assert result.delay_analysis["record_ids"]["correction"] is None
+    assert result.delay_analysis["failure"] is not None
+    assert load_measurement_session(result.path)["status"] == "failed"
+
+
+def test_path_and_acoustic_search_differences_are_notices_not_silent_rejection(
+    monkeypatch, tmp_path, apparatus, saved_calibration
+):
+    _, selected, setup = saved_calibration
+    _capture_delayed(monkeypatch, 8)
+    setup = replace(setup, input_mode="microphone", input_gain="declared microphone gain")
+    search = DelayConfig(search_start_s=4 / 1024, search_stop_s=12 / 1024)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        delay_config=search,
+        wav=False,
+    )
+    assert result.status == "completed", result.reasons
+    compatibility = result.delay_analysis["compatibility"]
+    assert compatibility["path_difference"] is True
+    assert "path_difference_reference_only" in compatibility["notices"]
+    assert "acoustic_search_differs" in compatibility["notices"]
+    assert result.delay_analysis["residual_delay_samples"] == pytest.approx(5, abs=1e-8)
+    assert load_measurement_session(result.path)["delay_analysis"] == result.delay_analysis
+
+
+def test_unresolved_peak_retains_zero_ir_and_explicit_unavailable_difference(
+    monkeypatch, tmp_path, apparatus, saved_calibration
+):
+    _, selected, setup = saved_calibration
+    _install_capture(
+        monkeypatch, lambda capture: replace(capture, samples=np.zeros_like(capture.samples))
+    )
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        wav=False,
+    )
+    assert result.status == "failed"
+    assert np.all(result.response.samples == 0)
+    assert _raw(result.path).acquisition["status"] == "valid"
+    summary = result.delay_analysis
+    assert summary["status"] == "unavailable"
+    assert summary["estimate"]["status"] == "zero_search_signal"
+    assert summary["estimate"]["lag_samples"] is None
+    assert summary["residual_delay_samples"] is None
+    assert summary["failure"] is not None
+    assert load_measurement_session(result.path)["delay_analysis"] == summary
+
+
+@pytest.mark.parametrize(
+    "interruption", ["save_failure", "progress_cancel", "progress_failure", "peak_interrupt"]
+)
+def test_late_delay_failure_or_cancellation_preserves_normal_result(
+    monkeypatch, tmp_path, apparatus, saved_calibration, interruption
+):
+    _, selected, setup = saved_calibration
+    calls = _capture_delayed(monkeypatch, 8)
+    control = AcquisitionControl()
+
+    def fail(*args, **kwargs):
+        assert (tmp_path / "measurement" / "result" / "manifest.json").is_file()
+        if interruption == "peak_interrupt":
+            raise KeyboardInterrupt("synthetic interrupt during delay estimation")
+        raise OSError("synthetic failure while saving delay analysis")
+
+    def progress(event):
+        if event["phase"] == "save_delay_analysis":
+            if interruption == "progress_cancel":
+                control.cancel()
+            elif interruption == "progress_failure":
+                raise ValueError("synthetic delay progress callback failure")
+
+    if interruption == "save_failure":
+        monkeypatch.setattr(module, "save_measurement_delay", fail)
+    elif interruption == "peak_interrupt":
+        monkeypatch.setattr(calibration_module, "estimate_peak_delay", fail)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        control=control,
+        progress=progress,
+        wav=False,
+    )
+    assert len(calls) == 1
+    assert result.status == (
+        "failed" if interruption in ("save_failure", "progress_failure") else "cancelled"
+    )
+    assert result.response is not None
+    assert result.failure is None
+    raw = _raw(result.path)
+    assert raw.samples.tobytes() == calls[0].samples.tobytes()
+    assert raw.acquisition["status"] == "valid"
+    final = load_bundle(result.path / "result")
+    assert not any(isinstance(item, OperationFailure) for item in final.records.values())
+    if interruption == "peak_interrupt":
+        assert result.delay_analysis["failure"]["error_type"] == "KeyboardInterrupt"
+        assert result.delay_analysis["status"] == "unavailable"
+    else:
+        assert result.delay_analysis is None
+        assert not (result.path / "delay-analysis").exists()
+        prefix = "save_delay_analysis:" if interruption == "save_failure" else "delay_analysis:"
+        assert any(item.startswith(prefix) for item in result.reasons)
+        if interruption in ("progress_cancel", "progress_failure"):
+            assert not any(item.startswith("save_delay_analysis:") for item in result.reasons)
+    assert load_measurement_session(result.path)["status"] == result.status
+
+
+def test_quality_schema_1_1_remains_readable_without_calibration_fields(
+    monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    document = _document(result.path)
+    document["schema_version"] = "1.1.0"
+    document.pop("calibration_selection")
+    document.pop("delay_analysis")
+    document["settings"].pop("delay")
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("schema 1.1 must not infer a calibration")
+
+    monkeypatch.setattr(session_module, "validate_measurement_delay", forbidden)
+    loaded = load_measurement_session(result.path)
+    assert loaded["quality_diagnostics"] == result.quality_diagnostics
+    assert "calibration_selection" not in loaded
+    assert "delay_analysis" not in loaded
+    assert "delay" not in loaded["settings"]
+
+
+def test_selected_source_budget_is_checked_before_audio(
+    monkeypatch, tmp_path, apparatus, saved_calibration
+):
+    _, selected, setup = saved_calibration
+    calls = _install_capture(monkeypatch)
+    budget = 2 * selected.to_dict()["source_array_bytes"] - 1
+    with pytest.raises(MemoryError):
+        _run(
+            tmp_path / "measurement",
+            apparatus,
+            setup=setup.to_dict(),
+            calibration_selection=selected,
+            inverse_config=InverseConfig(memory_budget_bytes=budget),
+            wav=False,
+        )
+    assert calls == []
+    assert not (tmp_path / "measurement").exists()
+
+
+@pytest.mark.parametrize("interrupt", [False, True])
+def test_context_construction_failure_saves_unmodified_acquisition_in_result(
+    monkeypatch, tmp_path, apparatus, saved_calibration, interrupt
+):
+    _, selected, setup = saved_calibration
+    calls = _capture_delayed(monkeypatch, 8)
+
+    def fail(*args, **kwargs):
+        if interrupt:
+            raise KeyboardInterrupt("synthetic context interruption")
+        raise ValueError("synthetic context construction failure")
+
+    monkeypatch.setattr(module, "build_loopback_context", fail)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        wav=False,
+    )
+    assert len(calls) == 1
+    assert result.status == ("cancelled" if interrupt else "failed")
+    assert result.response is None
+    assert result.delay_analysis is None
+    assert result.failure.operation == "calibration_context"
+    assert result.raw_bundle_path is None
+    final = load_bundle(result.path / "result")
+    raw = next(item for item in final.roots if isinstance(item, Recording))
+    assert raw.acquisition["context"] is None
+    assert raw.acquisition["status"] == "valid"
+    assert raw.samples.tobytes() == calls[0].samples.tobytes()
+    assert load_measurement_session(result.path)["status"] == result.status
+
+
+@pytest.mark.parametrize("saved_calibration", [True], indirect=True)
+def test_selected_source_missing_wav_is_not_confused_with_failed_numeric_reference(
+    monkeypatch, tmp_path, apparatus, saved_calibration
+):
+    run, selected, setup = saved_calibration
+    original = selected.source
+    artifact = next(item for item in original.artifacts if item["status"] == "written")
+    (original.path / artifact["path"]).unlink()
+    selected = load_measurement_calibration(
+        original.path, run.calibration_record_id, continue_block_id=run.block_id
+    )
+    _capture_delayed(monkeypatch, 8)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        wav=False,
+    )
+    assert result.status == "completed", result.reasons
+    assert any(item.get("source_role") == "selected_calibration" for item in result.warnings)
+    assert load_bundle(result.path / "delay-analysis").artifacts == ()
+    assert load_measurement_session(result.path)["delay_analysis"] == result.delay_analysis
+
+
+@pytest.mark.parametrize(
+    "damage", ["selected_version", "residual", "setup", "child_path", "search", "numeric_file"]
+)
+def test_measurement_loader_rejects_calibration_index_or_child_mismatch(
+    monkeypatch, tmp_path, apparatus, saved_calibration, damage
+):
+    _, selected, setup = saved_calibration
+    _capture_delayed(monkeypatch, 8)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        wav=False,
+    )
+    assert result.status == "completed", result.reasons
+    document = _document(result.path)
+    if damage == "selected_version":
+        document["calibration_selection"]["calibration"]["version"] += 1
+    elif damage == "residual":
+        document["delay_analysis"]["residual_delay_samples"] += 1
+    elif damage == "setup":
+        document["setup"]["input_gain"] = "changed after acquisition"
+    elif damage == "child_path":
+        document["delay_analysis"]["bundle"]["path"] = "../external"
+    elif damage == "search":
+        document["settings"]["delay"]["search_start_s"] = -0.05
+    else:
+        next((result.path / "delay-analysis" / "arrays").glob("*.npy")).unlink()
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(StorageError):
+        load_measurement_session(result.path)

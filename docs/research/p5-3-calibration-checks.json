@@ -1,0 +1,597 @@
+{
+  "format": "pyrir-p5-3-synthetic-calibration-study",
+  "scope": "Synthetic independent acquisition identifiers and integer FIR; no real audio, physical start synchronization or acoustic propagation guarantee; no waveform interpolation or WAV format 2.",
+  "script_sha256": "43412dc07ec2fe044eea05cd07fd57d2223fcb19faecd04280312ee8ce78082d",
+  "command": [
+    ".venv/bin/python",
+    "docs/research/p5_3_calibration_checks.py",
+    "/workspace/analysis/p53-calibration-checks-final"
+  ],
+  "executed_at_utc": "2026-11-17T13:02:49.175641Z",
+  "implementation_base_revision": "9ec7f6c1a65344f05ed2256cf2f5594be71535e2",
+  "implementation_file_sha256": {
+    "src/pyrir/_measurement_calibration.py": "dc6299a7f8b21db93d422b92c34643c368e55e13faeca3dc54a8929a053a97b1",
+    "src/pyrir/measurement.py": "bbd6c24b424cf6aeab3d4a96142c4abcc7fe5f5f9ca2b7e2b67da9291110e3e7",
+    "src/pyrir/_measurement_session.py": "e4a1a9ff95b363fa8a9b5327baa4c78a47a2ea89636632ac2064a6a758d8a6a2",
+    "src/pyrir/_loopback_context.py": "d3228e82db205dd0de101520bd8bb41b69b01d3e847363cc63a0a2ac6e9161ab",
+    "src/pyrir/calibration.py": "639ddbd08d7015301bf69fc42fece67b12eaab4a9540cb81fc3e21f1b4925991",
+    "src/pyrir/correction.py": "b7ce7e5cc8e87806a0efe3e83508c0c4861782e414013872bd47ed025baa4895",
+    "src/pyrir/delay.py": "d39ceeeccd32417cff131cb7881091c92bd68ec380e391f8996a1c4d7f96c917",
+    "src/pyrir/inverse.py": "f7e1085172b82a5626b3695cec85cc961fccd898a41456b7238181627acb0b5a"
+  },
+  "implementation_files_unchanged_during_study": true,
+  "environment": {
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "measurement_config": {
+    "sample_rate_hz": 1024.0,
+    "start_frequency_hz": 32.0,
+    "stop_frequency_hz": 450.0,
+    "passband_start_hz": 64.0,
+    "passband_stop_hz": 400.0,
+    "sweep_duration_s": 0.25,
+    "pre_silence_s": 0.5,
+    "post_silence_s": 1.0,
+    "output_level_dbfs": -20.0,
+    "fade_in_s": 0.001953125,
+    "fade_out_s": 0.001953125
+  },
+  "delay_tolerance_samples": 0.001,
+  "calibration": {
+    "status": "stable_provisional",
+    "independent_stream_ids": [
+      "loopback-1",
+      "loopback-2",
+      "loopback-3",
+      "loopback-4",
+      "loopback-5"
+    ],
+    "median_samples": 12.000000000006109,
+    "range_samples": 0.0,
+    "all_five_retained": true,
+    "source_files_unchanged": true,
+    "source_file_sha256": {
+      "result/arrays/a_000001.npy": "b5bbca482870063bbc506dc9ef2e9b3bb1370a33b854b585c5cedc4b750dcb3a",
+      "result/arrays/a_000002.npy": "51e1491ec2b88922305a86d40b112338c41c74f8a359b9c6d00d9f8038e20221",
+      "result/arrays/a_000003.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000004.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000005.npy": "5341c07b1d96ad4af9f018f1b91166e420a5b15267791d67f255d4234e8a848a",
+      "result/arrays/a_000006.npy": "28a39e2a8ba3e4d2a9d8f6d67bc8bd8770cb6536ddcc6da3989222da0bf3052a",
+      "result/arrays/a_000007.npy": "f7fe4e7f421eafa0c9e4b6619be2b99ad3fa1c1c288b8fd90dafb2a2f9239091",
+      "result/arrays/a_000008.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000009.npy": "b5bbca482870063bbc506dc9ef2e9b3bb1370a33b854b585c5cedc4b750dcb3a",
+      "result/arrays/a_000010.npy": "51e1491ec2b88922305a86d40b112338c41c74f8a359b9c6d00d9f8038e20221",
+      "result/arrays/a_000011.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000012.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000013.npy": "b5bbca482870063bbc506dc9ef2e9b3bb1370a33b854b585c5cedc4b750dcb3a",
+      "result/arrays/a_000014.npy": "51e1491ec2b88922305a86d40b112338c41c74f8a359b9c6d00d9f8038e20221",
+      "result/arrays/a_000015.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000016.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000017.npy": "b5bbca482870063bbc506dc9ef2e9b3bb1370a33b854b585c5cedc4b750dcb3a",
+      "result/arrays/a_000018.npy": "51e1491ec2b88922305a86d40b112338c41c74f8a359b9c6d00d9f8038e20221",
+      "result/arrays/a_000019.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000020.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000021.npy": "b5bbca482870063bbc506dc9ef2e9b3bb1370a33b854b585c5cedc4b750dcb3a",
+      "result/arrays/a_000022.npy": "51e1491ec2b88922305a86d40b112338c41c74f8a359b9c6d00d9f8038e20221",
+      "result/arrays/a_000023.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000024.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000025.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "result/arrays/a_000026.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000027.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000028.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000029.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/arrays/a_000030.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "result/manifest.json": "a45418721c04e37f37c664791f1ce05abe6ea43d11a908b946b5501928a6baf2",
+      "session.json": "79d90690fdbe7fbd81632f77bf9883cb634232a8a3db3d99fd9897f8e1d723f3",
+      "trial-001/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "trial-001/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "trial-001/manifest.json": "6ae1334b46b0a6bdc5e43759a9f4c59075bb673bb883554093e3a524402078cf",
+      "trial-002/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "trial-002/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "trial-002/manifest.json": "92a29d8aebe275183eeda3e5888cf1b0c534b3de0bfeed37032c582459326db8",
+      "trial-003/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "trial-003/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "trial-003/manifest.json": "8900e2c4e57c34240da085a0dc38cae041ed29eb302583ec896ef732ac7ba2d3",
+      "trial-004/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "trial-004/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "trial-004/manifest.json": "742325dbc0ad360be2abf792403fcc7d7c21071655b9e592bbc074a85b269115",
+      "trial-005/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
+      "trial-005/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
+      "trial-005/manifest.json": "70feb9328b3d01d06a7cdf9f1179080412363749d4c09ba5ff4b0db6b90094e9"
+    }
+  },
+  "cases": {
+    "positive_path_difference": {
+      "status": "completed",
+      "acquisition_status": "valid",
+      "analysis": {
+        "bundle": {
+          "bundle_id": "aa9a188a-72af-4924-a049-904380c4017f",
+          "path": "delay-analysis"
+        },
+        "compatibility": {
+          "can_apply": true,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified",
+            "path_difference_reference_only"
+          ],
+          "path_difference": true,
+          "reasons": []
+        },
+        "estimate": {
+          "config": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "delay_s": 0.026367187500005964,
+          "lag_samples": 27.000000000006107,
+          "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+          "search_start_lag_samples": -102.4,
+          "search_stop_lag_samples": 1024.0,
+          "status": "success"
+        },
+        "failure": null,
+        "record_ids": {
+          "calibration": "r_000001",
+          "correction": "r_000041",
+          "estimate": "r_000035",
+          "failure": null,
+          "response": "r_000036"
+        },
+        "reference": {
+          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "delay_s": 0.011718750000005966,
+          "exclusions": [],
+          "included_trial_ids": [
+            "trial-001",
+            "trial-002",
+            "trial-003",
+            "trial-004",
+            "trial-005"
+          ],
+          "mad_samples": 0.0,
+          "median_samples": 12.000000000006109,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "provisional": true,
+          "range_samples": 0.0,
+          "reasons": [],
+          "sample_std_samples": 0.0,
+          "status": "stable_provisional",
+          "version": 1
+        },
+        "residual_delay_s": 0.014648437499999998,
+        "residual_delay_samples": 14.999999999999998,
+        "status": "applied"
+      },
+      "capture_count": 1,
+      "saved_q_bit_match": true,
+      "raw_and_full_ir_preserved": true,
+      "all_selected_source_arrays_preserved": true,
+      "ir_samples": 5887,
+      "ir_offset_samples": 2048,
+      "oracle_total_samples": 27,
+      "oracle_reference_samples": 12,
+      "oracle_residual_samples": 15,
+      "total_error_samples": 6.107114813858061e-12,
+      "reference_error_samples": 6.108891170697461e-12,
+      "residual_error_samples": -1.7763568394002505e-15,
+      "fraction_time_coordinates_bit_match": true,
+      "correction_samples_unmodified": true,
+      "single_uncorrected_full_ir_wav_bit_match": true
+    },
+    "negative_difference": {
+      "status": "completed",
+      "acquisition_status": "valid",
+      "analysis": {
+        "bundle": {
+          "bundle_id": "be21a50e-6b7a-48e2-8207-424800e4b02d",
+          "path": "delay-analysis"
+        },
+        "compatibility": {
+          "can_apply": true,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "path_difference": false,
+          "reasons": []
+        },
+        "estimate": {
+          "config": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "delay_s": 0.006835937500005965,
+          "lag_samples": 7.000000000006108,
+          "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+          "search_start_lag_samples": -102.4,
+          "search_stop_lag_samples": 1024.0,
+          "status": "success"
+        },
+        "failure": null,
+        "record_ids": {
+          "calibration": "r_000001",
+          "correction": "r_000041",
+          "estimate": "r_000035",
+          "failure": null,
+          "response": "r_000036"
+        },
+        "reference": {
+          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "delay_s": 0.011718750000005966,
+          "exclusions": [],
+          "included_trial_ids": [
+            "trial-001",
+            "trial-002",
+            "trial-003",
+            "trial-004",
+            "trial-005"
+          ],
+          "mad_samples": 0.0,
+          "median_samples": 12.000000000006109,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "provisional": true,
+          "range_samples": 0.0,
+          "reasons": [],
+          "sample_std_samples": 0.0,
+          "status": "stable_provisional",
+          "version": 1
+        },
+        "residual_delay_s": -0.004882812500000001,
+        "residual_delay_samples": -5.000000000000001,
+        "status": "applied"
+      },
+      "capture_count": 1,
+      "saved_q_bit_match": true,
+      "raw_and_full_ir_preserved": true,
+      "all_selected_source_arrays_preserved": true,
+      "ir_samples": 5887,
+      "ir_offset_samples": 2048,
+      "oracle_total_samples": 7,
+      "oracle_reference_samples": 12,
+      "oracle_residual_samples": -5,
+      "total_error_samples": 6.108002992277761e-12,
+      "reference_error_samples": 6.108891170697461e-12,
+      "residual_error_samples": -8.881784197001252e-16,
+      "fraction_time_coordinates_bit_match": true,
+      "correction_samples_unmodified": true
+    },
+    "dynamic_latency_mismatch": {
+      "status": "failed",
+      "acquisition_status": "valid",
+      "analysis": {
+        "bundle": {
+          "bundle_id": "0381cbf0-5351-4635-882f-4c026e45ae38",
+          "path": "delay-analysis"
+        },
+        "compatibility": {
+          "can_apply": false,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "path_difference": false,
+          "reasons": [
+            "configuration_mismatch"
+          ]
+        },
+        "estimate": {
+          "config": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "delay_s": 0.026367187500005964,
+          "lag_samples": 27.000000000006107,
+          "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+          "search_start_lag_samples": -102.4,
+          "search_stop_lag_samples": 1024.0,
+          "status": "success"
+        },
+        "failure": {
+          "error_type": "CorrectionError",
+          "message": "calibration is incompatible: configuration_mismatch",
+          "operation": "measurement_delay"
+        },
+        "record_ids": {
+          "calibration": "r_000001",
+          "correction": null,
+          "estimate": "r_000035",
+          "failure": "r_000041",
+          "response": "r_000036"
+        },
+        "reference": {
+          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "delay_s": 0.011718750000005966,
+          "exclusions": [],
+          "included_trial_ids": [
+            "trial-001",
+            "trial-002",
+            "trial-003",
+            "trial-004",
+            "trial-005"
+          ],
+          "mad_samples": 0.0,
+          "median_samples": 12.000000000006109,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "provisional": true,
+          "range_samples": 0.0,
+          "reasons": [],
+          "sample_std_samples": 0.0,
+          "status": "stable_provisional",
+          "version": 1
+        },
+        "residual_delay_s": null,
+        "residual_delay_samples": null,
+        "status": "unavailable"
+      },
+      "capture_count": 1,
+      "saved_q_bit_match": true,
+      "raw_and_full_ir_preserved": true,
+      "all_selected_source_arrays_preserved": true,
+      "ir_samples": 5887,
+      "ir_offset_samples": 2048,
+      "failure_retains_normal_ir": true
+    },
+    "reused_stream_id": {
+      "status": "failed",
+      "acquisition_status": "valid",
+      "analysis": {
+        "bundle": {
+          "bundle_id": "17fabe89-6e24-418f-a5d4-24fafa036b53",
+          "path": "delay-analysis"
+        },
+        "compatibility": {
+          "can_apply": false,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "path_difference": false,
+          "reasons": [
+            "acoustic_stream_reuses_loopback"
+          ]
+        },
+        "estimate": {
+          "config": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "delay_s": 0.026367187500005964,
+          "lag_samples": 27.000000000006107,
+          "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+          "search_start_lag_samples": -102.4,
+          "search_stop_lag_samples": 1024.0,
+          "status": "success"
+        },
+        "failure": {
+          "error_type": "CorrectionError",
+          "message": "calibration is incompatible: acoustic_stream_reuses_loopback",
+          "operation": "measurement_delay"
+        },
+        "record_ids": {
+          "calibration": "r_000001",
+          "correction": null,
+          "estimate": "r_000035",
+          "failure": "r_000041",
+          "response": "r_000036"
+        },
+        "reference": {
+          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "delay_s": 0.011718750000005966,
+          "exclusions": [],
+          "included_trial_ids": [
+            "trial-001",
+            "trial-002",
+            "trial-003",
+            "trial-004",
+            "trial-005"
+          ],
+          "mad_samples": 0.0,
+          "median_samples": 12.000000000006109,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "provisional": true,
+          "range_samples": 0.0,
+          "reasons": [],
+          "sample_std_samples": 0.0,
+          "status": "stable_provisional",
+          "version": 1
+        },
+        "residual_delay_s": null,
+        "residual_delay_samples": null,
+        "status": "unavailable"
+      },
+      "capture_count": 1,
+      "saved_q_bit_match": true,
+      "raw_and_full_ir_preserved": true,
+      "all_selected_source_arrays_preserved": true,
+      "ir_samples": 5887,
+      "ir_offset_samples": 2048,
+      "failure_retains_normal_ir": true
+    },
+    "unresolved_peak": {
+      "status": "failed",
+      "acquisition_status": "valid",
+      "analysis": {
+        "bundle": {
+          "bundle_id": "418c3f31-f3dd-42fe-8bc6-9566eb0972e4",
+          "path": "delay-analysis"
+        },
+        "compatibility": {
+          "can_apply": false,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "path_difference": false,
+          "reasons": [
+            "delay_estimation_failed:zero_search_signal"
+          ]
+        },
+        "estimate": {
+          "config": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "delay_s": null,
+          "lag_samples": null,
+          "reason": "all selected samples are zero",
+          "search_start_lag_samples": -102.4,
+          "search_stop_lag_samples": 1024.0,
+          "status": "zero_search_signal"
+        },
+        "failure": {
+          "error_type": "CorrectionError",
+          "message": "calibration is incompatible: delay_estimation_failed:zero_search_signal",
+          "operation": "measurement_delay"
+        },
+        "record_ids": {
+          "calibration": "r_000001",
+          "correction": null,
+          "estimate": "r_000035",
+          "failure": "r_000041",
+          "response": "r_000036"
+        },
+        "reference": {
+          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "delay_s": 0.011718750000005966,
+          "exclusions": [],
+          "included_trial_ids": [
+            "trial-001",
+            "trial-002",
+            "trial-003",
+            "trial-004",
+            "trial-005"
+          ],
+          "mad_samples": 0.0,
+          "median_samples": 12.000000000006109,
+          "notices": [
+            "provisional_pre_only",
+            "acoustic_start_unverified",
+            "caller_declared_context",
+            "restart_unverified"
+          ],
+          "provisional": true,
+          "range_samples": 0.0,
+          "reasons": [],
+          "sample_std_samples": 0.0,
+          "status": "stable_provisional",
+          "version": 1
+        },
+        "residual_delay_s": null,
+        "residual_delay_samples": null,
+        "status": "unavailable"
+      },
+      "capture_count": 1,
+      "saved_q_bit_match": true,
+      "raw_and_full_ir_preserved": true,
+      "all_selected_source_arrays_preserved": true,
+      "ir_samples": 5887,
+      "ir_offset_samples": 2048,
+      "failure_retains_normal_ir": true
+    }
+  },
+  "pre_acquisition_rejections": {
+    "missing_block": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "continue_block_id must be explicitly supplied"
+    },
+    "wrong_block": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "continue_block_id differs from the selected calibration block"
+    },
+    "wrong_record": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "selected record is not a loopback calibration"
+    },
+    "wrong_record_kind": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "selected record is not a loopback calibration"
+    },
+    "missing_current_setup": {
+      "rejected": true,
+      "error_type": "TypeError",
+      "message": "loopback setup must be a dictionary"
+    },
+    "static_driver_version": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "calibration acquisition configuration mismatch: driver_version"
+    },
+    "different_connection": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "calibration acquisition configuration mismatch: connection_id"
+    },
+    "different_actual_excitation": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "actual excitation or measurement configuration differs from calibration"
+    },
+    "delay_without_selection": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "delay settings require an explicitly selected calibration"
+    },
+    "unstable_all_five_retained": {
+      "rejected": true,
+      "error_type": "ValueError",
+      "message": "selected calibration cannot be referenced: unstable"
+    }
+  },
+  "rejected_request_capture_count": 0,
+  "historical_calibrations_not_applied": {
+    "01": {
+      "session_sha256": "3cc69e7dcda7186f0ba5c0054df4779d55c7fc568cc1c025bba1eb04ed127e93",
+      "calibration_status": "unstable",
+      "range_samples": 0.9999963076766107,
+      "used_for_correction": false,
+      "scope": "Summary inspection only; full saved result arrays not supplied locally."
+    },
+    "02": {
+      "session_sha256": "5435f7f3b7c3670e5b4fe7755a257d3b5a6d621af15832684771398eedec2bf1",
+      "calibration_status": "stable_provisional",
+      "range_samples": 9.648302693676669e-06,
+      "used_for_correction": false,
+      "scope": "Summary inspection only; full saved result arrays not supplied locally."
+    }
+  },
+  "sounddevice_not_imported": true
+}

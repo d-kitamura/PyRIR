@@ -1,4 +1,4 @@
-"""1回の音響録再を原保存・全長IRへ接続する。校正を自動適用しない。
+"""1回の音響録再を原保存・全長IRへ接続する。校正は明示選択したものだけを使う。
 
 レベル確認も同じ実励振を一度再生する。違いは逆フィルタ設計とIR解析を
 行わない点であり、短縮スイープ・連続メーター・自動ゲイン操作ではない。
@@ -14,6 +14,13 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
+from pyrir._loopback_context import LoopbackSetup, build_loopback_context
+from pyrir._measurement_calibration import (
+    MeasurementCalibration,
+    load_measurement_calibration,
+    prepare_measurement_calibration,
+    save_measurement_delay,
+)
 from pyrir._measurement_session import (
     FORMAT,
     SCHEMA_VERSION,
@@ -24,7 +31,7 @@ from pyrir._measurement_session import (
 from pyrir._storage_io import _directory_chain
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl, _validate_request, acquire
 from pyrir.audio_devices import AudioInventory, AudioSelection
-from pyrir.config import InverseConfig
+from pyrir.config import DelayConfig, InverseConfig
 from pyrir.inverse import ImpulseResponse, design_inverse, estimate_impulse_response
 from pyrir.levels import signal_levels
 from pyrir.loopback import _atomic_index, _bundle_warnings, _failure, _manifest_roots, _now
@@ -40,7 +47,13 @@ from pyrir.storage import (
     save_bundle,
 )
 
-__all__ = ["MeasurementRunResult", "run_measurement", "load_measurement_session"]
+__all__ = [
+    "MeasurementRunResult",
+    "MeasurementCalibration",
+    "run_measurement",
+    "load_measurement_session",
+    "load_measurement_calibration",
+]
 
 
 def _failure_summary(failure: OperationFailure | None) -> dict | None:
@@ -76,6 +89,8 @@ class MeasurementRunResult:
     reasons: tuple[str, ...]
     warnings: tuple[dict, ...]
     quality_diagnostics: dict | None = None
+    calibration_selection: dict | None = None
+    delay_analysis: dict | None = None
 
     def to_dict(self) -> dict:
         raw = self.recording
@@ -107,6 +122,8 @@ class MeasurementRunResult:
             "levels": deepcopy(self.levels),
             "quality": [] if raw is None else list(raw.quality),
             "quality_diagnostics": deepcopy(self.quality_diagnostics),
+            "calibration_selection": deepcopy(self.calibration_selection),
+            "delay_analysis": deepcopy(self.delay_analysis),
             "failure": _failure_summary(self.failure),
             "reasons": list(self.reasons),
             "warnings": list(self.warnings),
@@ -157,14 +174,18 @@ def run_measurement(
     control: AcquisitionControl | None = None,
     progress: Callable[[dict], None] | None = None,
     excitation_provenance: dict | None = None,
+    calibration_selection: MeasurementCalibration | None = None,
+    delay_config: DelayConfig | None = None,
 ) -> MeasurementRunResult:
-    """実励振を1回だけ録再する。失敗後の再試行や校正適用は行わない。
+    """実励振を1回だけ録再する。再試行せず、明示選択した校正だけを適用する。
 
     measureは音出し前にqを設計し、原録音を保存してから全長IRを計算する。
     level_checkは逆設計・IRを作らず、全取得区間の振幅と固定の品質診断を要約する。
     有限で有効な取得のclip候補・全ゼロは警告として残し、IRも保持する。
     中断・欠損・非有限の取得から通常のIRは作らない。
     品質診断は原録音を変更せず、末尾応答の収束・SNR・取得の有効性を認定しない。
+    校正を明示選択した場合だけ、保存qを再使用して主ピークと派生時間軸を
+    別bundleへ保存する。波形を移動せず、未選択時は従来の処理を維持する。
 
     新規sessionを予約した後の運用失敗は失敗正本と索引に残す。索引自体の
     I/O失敗や2度目の割込みは例外となり得る。予算はRSS全体の保証ではない。
@@ -175,6 +196,17 @@ def run_measurement(
         raise ValueError("ir_wav_format must be full or lag_zero")
     if mode == "level_check" and (inverse_config is not None or ir_wav_format != "full"):
         raise ValueError("level_check does not accept inverse settings or an IR WAV format")
+    if mode == "level_check" and (calibration_selection is not None or delay_config is not None):
+        raise ValueError("level_check does not accept calibration or delay settings")
+    if calibration_selection is None:
+        if delay_config is not None:
+            raise ValueError("delay settings require an explicitly selected calibration")
+    else:
+        if type(calibration_selection) is not MeasurementCalibration:
+            raise TypeError("calibration_selection must be MeasurementCalibration")
+        delay_config = DelayConfig() if delay_config is None else delay_config
+        if type(delay_config) is not DelayConfig:
+            raise TypeError("delay_config must be DelayConfig")
     if mode == "measure":
         inverse_config = InverseConfig() if inverse_config is None else inverse_config
         if type(inverse_config) is not InverseConfig:
@@ -189,6 +221,17 @@ def run_measurement(
         _provenance(provenance)
     _validate_request(excitation, inventory, selection, acquisition_config, control, enable_asio)
     _metadata_budget(excitation, inventory, selection, acquisition_config, setup_json, provenance)
+    prepared = None
+    if calibration_selection is not None:
+        prepared = prepare_measurement_calibration(
+            calibration_selection,
+            excitation,
+            inventory,
+            selection,
+            acquisition_config,
+            inverse_config,
+            LoopbackSetup.from_dict(setup),
+        )
     path = _destination(destination, wav, ir_wav_format)
     _directory_chain(path.parent)
     excitation = StoredExcitation(
@@ -204,9 +247,16 @@ def run_measurement(
     status, phase = "running", "preflight"
     attempted, outcome = False, None
     raw = response = failure = quality_diagnostics = None
+    analyzed = context = delay_analysis = None
+    calibration_summary = None if prepared is None else deepcopy(prepared.selection_summary)
     raw_path = raw_id = raw_record_id = result_path = result_id = response_id = None
     retained_bytes = 16 * excitation.samples.size
     reasons, warnings = [], []
+    if prepared is not None:
+        warnings.extend(
+            dict(item, source_role="selected_calibration")
+            for item in _bundle_warnings(prepared.selection.source)
+        )
     if levels["output"]["state"] == "zero":
         warnings.append(
             {
@@ -238,6 +288,8 @@ def run_measurement(
             tuple(reasons),
             tuple(warnings),
             quality_diagnostics,
+            calibration_summary,
+            delay_analysis,
         )
         document = result.to_dict()
         document.pop("path")
@@ -254,6 +306,7 @@ def run_measurement(
                 "measurement": asdict(excitation.measurement_config),
                 "acquisition": asdict(acquisition_config),
                 "inverse": None if inverse_config is None else asdict(inverse_config),
+                "delay": None if delay_config is None else asdict(delay_config),
                 "selection": selection.to_dict(),
                 "wav": wav,
                 "ir_wav_format": ir_wav_format,
@@ -282,11 +335,15 @@ def run_measurement(
             phase = "design_inverse"
             checkpoint()
             notify()
-            design = design_inverse(
-                excitation.samples,
-                excitation.measurement_config,
-                inverse_config,
-                recording_samples=excitation.samples.size,
+            design = (
+                design_inverse(
+                    excitation.samples,
+                    excitation.measurement_config,
+                    inverse_config,
+                    recording_samples=excitation.samples.size,
+                )
+                if prepared is None
+                else prepared.design
             )
             roots.append(design)
             # raw/解析用コピーと全長zを保持する量。各演算の一時領域は別に検査する。
@@ -303,6 +360,11 @@ def run_measurement(
                     )
                 )
             )
+            if prepared is not None:
+                # 選択校正の全親配列と、全長viewの値/窓/元秒軸・補正秒軸も保持する。
+                retained_bytes += prepared.retained_bytes + 32 * (
+                    excitation.samples.size + design.coefficients.size - 1
+                )
             if retained_bytes > inverse_config.memory_budget_bytes:
                 raise StorageResourceError(
                     "planned measurement retained arrays exceed inverse memory budget"
@@ -332,6 +394,13 @@ def run_measurement(
         flags = dict(raw.acquisition["flags"], **{SETUP_FLAG: setup_json})
         raw = replace(raw, acquisition=dict(raw.acquisition, flags=flags, context=None))
         roots[0] = raw
+        if prepared is not None:
+            phase = "calibration_context"
+            context = build_loopback_context(
+                captured, prepared.setup, block_id=prepared.selection.continue_block_id
+            )
+            raw = replace(raw, acquisition=dict(raw.acquisition, context=context))
+            roots[0] = raw
         phase = "save_raw"
         saved = save_bundle(
             path / "raw",
@@ -412,7 +481,7 @@ def run_measurement(
         if response is not None:
             response_id = _manifest_roots(saved.path)[0]
         warnings.extend(_bundle_warnings(saved))
-        if status == "running":
+        if status == "running" and prepared is None:
             status = "completed"
     except (Exception, KeyboardInterrupt) as error:
         if status != "cancelled":
@@ -422,5 +491,45 @@ def run_measurement(
         reasons.append(f"save_result: {type(error).__name__}: {str(error) or 'cancelled'}")
         if getattr(error, "staging_path", None) is not None:
             reasons.append(f"staging_path: {error.staging_path}")
+    if status == "running" and prepared is not None:
+        # 原録音と通常IRの正本を確保してから、選択校正を含む派生解析へ進む。
+        # ここでの失敗は既に保存したresultの成功IRや取得状態を書き換えない。
+        phase = "save_delay_analysis"
+        checkpoint()
+        try:
+            try:
+                notify()
+            except (Exception, KeyboardInterrupt):
+                # progress/停止要求は子bundleの保存I/O失敗と区別する。
+                phase = "delay_analysis"
+                raise
+            delayed = save_measurement_delay(
+                path / "delay-analysis", prepared, response, analyzed, context, delay_config
+            )
+            delay_analysis = delayed.summary
+            check_control()
+            if delay_analysis["status"] == "applied":
+                status = "completed"
+            else:
+                interrupted = (
+                    delayed.failure is not None
+                    and delayed.failure.error_type == "KeyboardInterrupt"
+                )
+                status = "cancelled" if interrupted else "failed"
+                if interrupted:
+                    control.cancel()
+                reasons.append(
+                    "delay_analysis: "
+                    + (
+                        delayed.failure.message
+                        if delayed.failure is not None
+                        else "requested delay correction is unavailable"
+                    )
+                )
+        except (Exception, KeyboardInterrupt) as error:
+            status = "cancelled" if isinstance(error, KeyboardInterrupt) else "failed"
+            reasons.append(f"{phase}: {type(error).__name__}: {str(error) or 'cancelled'}")
+            if getattr(error, "staging_path", None) is not None:
+                reasons.append(f"staging_path: {error.staging_path}")
     phase = "finished"
     return checkpoint()
