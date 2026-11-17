@@ -1,6 +1,6 @@
 # 測定理論と検証計画
 
-状態: 段階的な検証計画。P2.1の基盤、P2.2の励振生成、P2.3のオフライン逆設計・IR推定、P2.4の切出し・窓・時間/周波数解析と静的な図、P2.5の主ピーク推定・暫定校正・座標補正の製品試験を実装した。2026-11-17、計画版0.25では学校Windows 11＋URX44V／ASIO／48 kHz／driver 512標本の構成でP4.3を完了した。[15秒×5回の反復](research/p4-3-school-loopback-repeats.md)、[60秒単一stream取得](research/p4-3-school-loopback-long-01.md)、[中断・部分保存と新規15秒取得](research/p4-3-school-loopback-cancel-reopen-01.md)を区別して確認。55秒スイープのIR・遅延、別構成は未評価。P4.4の利用者向け校正API／CLIを実装した。新コマンドのWindows 11実機確認とV3全体の評価は未完了で、ソフトウェア統合試験と区別する。
+状態: 段階的な検証計画。P2.1の基盤、P2.2の励振生成、P2.3のオフライン逆設計・IR推定、P2.4の切出し・窓・時間/周波数解析と静的な図、P2.5の主ピーク推定・暫定校正・座標補正の製品試験を実装した。2026-11-17、計画版0.25では学校Windows 11＋URX44V／ASIO／48 kHz／driver 512標本の構成でP4.3を完了した。[15秒×5回の反復](research/p4-3-school-loopback-repeats.md)、[60秒単一stream取得](research/p4-3-school-loopback-long-01.md)、[中断・部分保存と新規15秒取得](research/p4-3-school-loopback-cancel-reopen-01.md)を区別して確認。55秒スイープのIR・遅延、別構成は未評価。P4.4の利用者向け校正API／CLIを実装した。後続のURX44V実機で取得→解析→校正→保存→読込みの機能フローを確認した。絶対精度・再利用条件を含むV3全体の評価は未完了で、機能フローやソフトウェア統合試験の成功と区別する。
 汎用 Python 環境の動作確認と、この計画の達成は区別する。
 文献の書誌情報・確認状況は [references.md](references.md) を参照する。
 P1.1 で確認した[主要論文](research/p1-1-literature-review.md)と[金田豊の日本語講習資料](research/p1-1-kaneda-notes.md)を根拠へ追加した。
@@ -86,7 +86,7 @@ Windows 11＋URX44V、Yamaha Steinberg USB Driver v2.1.11／Standard／512標本
 
 [実機検証計画](research/p4-3-loopback-protocol.md)と[学校PCの手順](urx44v-first-run.md)§15に沿った[中断・新規取得](research/p4-3-school-loopback-cancel-reopen-01.md)も確認した。中断は538,112標本（11.2106667秒）、invalid/partial、outcome cancelled、理由keyboard_interruptのみ、取得・後始末エラーなしで、部分原録音と全長励振を保存した。続く別streamの取得は所定720,000標本のvalid/completeで正常終了・保存した。中断した測定を有効扱いせず、中断処理・部分保存・回復の試験として完了とする。再取得のIR・遅延比較は結果レポートに残し、既存5回の集計へ混ぜない。
 
-これにより今回のURX44V構成についてP4.3の予定項目を完了した。API時刻の原因未確定、55秒励振のIR・遅延未評価、同じopen内のstop/start、物理切断・再接続・再起動・別機器／別設定の実機未検証を保持する。欠損通知なしを物理的欠損の不存在の証明にしない。P4.4の校正API／CLIはその後の別依頼で実装した。新コマンドの実機確認と再利用条件の実測は別に残り、P4／V3全体の実機評価は未完了。
+これにより今回のURX44V構成についてP4.3の予定項目を完了した。API時刻の原因未確定、55秒励振のIR・遅延未評価、同じopen内のstop/start、物理切断・再接続・再起動・別機器／別設定の実機未検証を保持する。欠損通知なしを物理的欠損の不存在の証明にしない。P4.4の校正API／CLIはその後の別依頼で実装した。この実装時点では新コマンドの実機確認は未実施だった。後続の機能フロー確認は下記へ分け、P4／V3全体の精度・再利用評価とは区別する。
 
 ### P4.4の統合検証と実機確認の境界（2026-11-17）
 
@@ -98,7 +98,9 @@ Windows 11＋URX44V、Yamaha Steinberg USB Driver v2.1.11／Standard／512標本
 - 自動取得情報と8項目の利用者申告を照合用contextへ記録し、設定差・異なる接続状態を同じ校正として扱わない。申告値の一致から物理的な同一性や再開始保証を導かず、`restart_verified=False`を維持する。
 - CLIの引数・設定JSON・終了値、保存後の読込検査と、音声backendを起動しないヘルプ／読込経路を確認する。
 
-新コマンドをWindows 11上で実際に実行した結果はまだない。適切な電気的接続と固定した機器設定で実行し、5回の取得診断・保存物・主ピーク値・ばらつき・中断時の状態を確認する作業を残す。既存P4.3録音のオフライン再使用が成功しても、この実機試験の代わりにはしない。事前5回を初期手順とし、事後5回の必須化や未試験の再接続保証を追加しない。
+その後、Windows 11＋URX44V／ASIO／48 kHz／driver v2.1.11・Standard・512標本で、[school-calibration-02](research/p4-4-school-calibration-02.md)の取得→IR解析→校正→保存→読込みを確認した。受領したinfoは先のsessionの全フィールドと一致し、`completed`／5回採用／`stable_provisional`、`calibration_verified=true`、`bundle_warnings=[]`を報告した。ユーザーPCのloaderが保存正本を検査した報告であり、クラウドで02を再取得・配列再解析した結果ではない。
+
+[校正01の2回目の約1標本差](research/p4-4-school-calibration-01.md)は原録音でも確認済みで原因未解決。02の安定結果で01を置き換えず、`restart_verified=False`を維持する。機能フローの確認はP4／V3全体の絶対精度・校正再利用の合格とはしない。事前5回を初期手順とし、事後5回の必須化や未試験の再接続保証を追加しない。追加のローカル操作は不要で、次の開発工程P5.1はユーザー依頼待ちのまま未実装。
 
 ### P1.2 で確認した範囲と次の検証
 

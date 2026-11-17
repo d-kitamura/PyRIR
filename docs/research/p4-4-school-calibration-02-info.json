@@ -1,0 +1,194 @@
+{
+  "status": "completed",
+  "block_id": "68261f7e-b628-420d-bc3b-33d2963f5cc2",
+  "planned_trials": 5,
+  "attempted_trials": 5,
+  "analyzed_trials": 5,
+  "not_run_trials": 0,
+  "included_trials": 5,
+  "attempts": [
+    {
+      "index": 1,
+      "trial_id": "trial-001",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "9f08582b-7ce8-4040-9fc3-4107cb252823",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-001",
+        "bundle_id": "87c70402-3171-4d08-ba9d-df3bdd9ddf4a",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883187657756,
+      "failure": null
+    },
+    {
+      "index": 2,
+      "trial_id": "trial-002",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "2c23c8a9-be62-4f81-9009-13193f6f0857",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-002",
+        "bundle_id": "f786cf63-cea7-4408-b944-f4672f5f1073",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883213057133,
+      "failure": null
+    },
+    {
+      "index": 3,
+      "trial_id": "trial-003",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "7922a86b-4236-473b-a2e6-3b4ad893534f",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-003",
+        "bundle_id": "fc2c5022-2f63-4402-99ea-ca83689c7658",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883284140783,
+      "failure": null
+    },
+    {
+      "index": 4,
+      "trial_id": "trial-004",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "79aa5988-2fee-4774-b3a4-4d2de0687354",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-004",
+        "bundle_id": "6ac6bdd9-8524-4cc6-b342-0453ceffb665",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.488326564761,
+      "failure": null
+    },
+    {
+      "index": 5,
+      "trial_id": "trial-005",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "f60bb808-9464-4bb1-b48c-f896a727c14f",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-005",
+        "bundle_id": "ddc5b90c-3e5b-4781-835f-a252775fcb3d",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883235790403,
+      "failure": null
+    }
+  ],
+  "calibration": {
+    "calibration_id": "dd252492-67ec-4131-aad8-b83666e89db0",
+    "version": 1,
+    "status": "stable_provisional",
+    "provisional": true,
+    "median_samples": 1623.4883235790403,
+    "delay_s": 0.03382267340789667,
+    "range_samples": 9.648302693676669e-06,
+    "mad_samples": 2.9857208119210554e-06,
+    "sample_std_samples": 3.889725367840482e-06,
+    "included_trial_ids": [
+      "trial-001",
+      "trial-002",
+      "trial-003",
+      "trial-004",
+      "trial-005"
+    ],
+    "exclusions": [],
+    "reasons": [],
+    "notices": [
+      "provisional_pre_only",
+      "acoustic_start_unverified",
+      "caller_declared_context",
+      "restart_unverified"
+    ]
+  },
+  "calibration_record_id": "r_000001",
+  "reasons": [],
+  "warnings": [],
+  "format": "pyrir-loopback-session",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-17T09:46:28.763262Z",
+  "updated_at": "2026-11-17T09:48:20.817609Z",
+  "setup": {
+    "driver": "Yamaha Steinberg USB Driver",
+    "driver_version": "2.1.11",
+    "driver_buffer": "ASIO Standard / 512 Samples",
+    "input_mode": "INPUT 1 XLR; OUTPUT LINE L\u304b\u3089TRS-XLR\u30b1\u30fc\u30d6\u30eb\u3067\u63a5\u7d9a",
+    "input_gain": "CH1 HA\u8868\u793a -8",
+    "output_gain": "USB DAW 1\u306b\u5bfe\u5fdc\u3059\u308bCH3 D.Gain\u8868\u793a 0; STEREO\u30d5\u30a7\u30fc\u30c0\u30fc\u8868\u793a 0.00",
+    "dsp": "CH1\u306e\u5168SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; EQ\u30fb\u30b3\u30f3\u30d7\u30ec\u30c3\u30b5\u30fc\u7b49\u306e\u72b6\u614b\u306f\u672a\u78ba\u8a8d",
+    "connection_id": "school-urx44v-p44-20261117-01"
+  },
+  "settings": {
+    "measurement": {
+      "sample_rate_hz": 48000.0,
+      "start_frequency_hz": 20.0,
+      "stop_frequency_hz": 20000.0,
+      "passband_start_hz": 25.0,
+      "passband_stop_hz": 18000.0,
+      "sweep_duration_s": 10.0,
+      "pre_silence_s": 1.0,
+      "post_silence_s": 4.0,
+      "output_level_dbfs": -20.0,
+      "fade_in_s": 0.01,
+      "fade_out_s": 0.01
+    },
+    "calibration": {
+      "repetitions": 5
+    },
+    "acquisition": {
+      "blocksize": 0,
+      "latency": "high",
+      "timeout_s": null,
+      "max_callback_records": 10000,
+      "memory_budget_bytes": 268435456
+    },
+    "inverse": {
+      "regularization_alpha": 1e-08,
+      "memory_budget_bytes": 4294967296
+    },
+    "delay": {
+      "search_start_s": -0.1,
+      "search_stop_s": 1.0
+    },
+    "selection": {
+      "host_api": 2,
+      "input_device": 28,
+      "output_device": 28,
+      "input_channel": 1,
+      "output_channel": 1,
+      "sample_rate_hz": 48000.0,
+      "wasapi_mode": null,
+      "input_stream_channels": null,
+      "output_stream_channels": null,
+      "clock_evidence": "1\u53f0\u306eURX44V\u306eASIO\u5165\u529b\u3068\u51fa\u529b\u3092\u4f7f\u7528"
+    },
+    "wav": true
+  },
+  "phase": "finished",
+  "planned_retained_array_bytes": 275840464,
+  "result_bundle": {
+    "path": "result",
+    "bundle_id": "d8e3a5d5-46f3-41dd-86ca-67c6a868b4df",
+    "calibration_record_id": "r_000001"
+  },
+  "bundle_warnings": [],
+  "calibration_verified": true
+}

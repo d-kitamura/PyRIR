@@ -3,7 +3,7 @@
 更新: 2026-11-17（Asia/Tokyo）。D016-A/B・D019・D027に基づき、取得、全長IRの推定、主ピーク遅延の集計、途中結果の保存をつなぐ。
 **初期手順は事前5回、結果は常に暫定参照。** 15秒の既定プロファイルでは録再だけで最低75秒を要し、配線・逆設計・解析・保存の時間は別にかかる。
 設計判断は[D037](decisions.md)、数値指標は[遅延仕様](latency-spec.md)と[推定API](delay-estimation.md)、取得契約は[取得ガイド](acquisition.md)、各設定の目安は[パラメータガイド](parameter-guide.md)を参照する。
-P4.3のURX44V実機結果は個別の取得・解析の確認であり、この統合API／CLIの実機検証とは別である。P4.4のWindows 11実機操作は未検証で、ソフトウェア試験の実施範囲は[現在地](status.md)に記録する。
+P4.3の個別取得・解析とは別に、Windows 11＋URX44V／ASIO／48 kHz／driver v2.1.11・Standard・512標本で、P4.4の取得→IR解析→校正→保存→読込みを確認した。[実機結果](research/p4-4-school-calibration-02.md)と[現在地](status.md)に確認範囲を記録する。絶対精度や校正の再利用条件全体を保証するものではない。
 
 ## 1. 実行前の準備
 
@@ -184,4 +184,6 @@ sessionの`status`は進行中`running`、予定した取得・解析・保存�
 
 校正の主ピーク差には経路フィルタ等の影響が残り、純粋な伝搬時間とは限らない。API報告時刻・報告latency・前無音・冒頭のゼロ区間を追加で差し引かない。
 既存の座標・位相補正は原IRの標本値を移動しない。P33②のWAV波形変換、P5の音響測定統合、GUI、非同期デバイス対応は今回の実装に含めない。
-ソフトウェア試験では各停止経路・全attemptの保持・保存読込み・設定照合・CLI/APIの一致を確認する。P4.3の限定構成の結果を将来の校正値の有効性へ転用せず、統合API／CLIのWindows 11実機確認は別に記録する。
+ソフトウェア試験では各停止経路・全attemptの保持・保存読込み・設定照合・CLI/APIの一致を確認する。[school-calibration-02](research/p4-4-school-calibration-02.md)では、ユーザーPCのloader出力が先のsessionの全フィールドと一致し、`completed`／全5回採用／`stable_provisional`、`calibration_verified=true`、`bundle_warnings=[]`を確認した。これは当該構成での機能フローの確認であり、クラウドでの再取得・02の配列再解析ではない。
+
+[校正01](research/p4-4-school-calibration-01.md)の2回目の約1標本差は原録音でも確認済みで原因未解決。02の安定結果で旧01を置き換えず、`restart_verified=False`を保持する。P4／V3の精度・再利用条件全体の合格にはせず、追加のローカル操作は求めない。次のP5.1はユーザー依頼待ちで未実装。
