@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P5.3の校正選択・派生時間軸を実装し、配布wheelで全1,793件成功・OS固有1件対象外。GitHub CIはpush後に確認する。新しい音響実機測定は未実施。**
+**P5.3の校正選択・派生時間軸を実装し、配布wheelで全1,794件成功・OS固有1件対象外。GitHub CIはpush後に確認する。新しい音響実機測定は未実施。**
 
 - [校正適用ガイド](calibration-application.md)と[D040](decisions.md)に、明示した校正bundle／record／継続block、現在の8項目申告、保存qの再利用、取得前後の構成照合を定義した。追加のユーザー判断待ちはない。
 - 総主ピーク・ループバック中央値・差分と、原波形を動かさない派生時間軸を別保存する。回数不足・経路差・再開始未検証を保持し、差分を純粋な伝搬時間と認定しない。
@@ -156,7 +156,7 @@
 
 ## 実施した確認と未実施
 
-- **P5.3:** 新規127件を含む全1,793件が導入wheelで成功、LinuxではWindows junction固有1件対象外（93.99秒）。Ruff check・format（82ファイル）、sdist経由wheelビルド・導入・`pip check`・isolated importと全42製品モジュールのソース一致を確認し、editableへ戻した。校正未選択、保存q再使用、設定不一致、未確定ピーク、経路差、正負残差、中断・保存失敗、選択／参照／要約の不整合、旧形式とWAV単独警告を検証した。独立レビューでcontext構築中の中断の読込拒否等を修正し、回帰確認した。[合成信号による独立確認](research/p5-3-calibration-checks.md)では既知の27−12=15標本、7−12=−5標本と、原IRを変えない座標計算を照合した。新しい実機測定や過去の校正02の適用成功とはしない。
+- **P5.3:** 新規128件を含む全1,794件が導入wheelで成功、LinuxではWindows junction固有1件対象外（86.42秒）。Ruff check・format（82ファイル）、sdist経由wheelビルド・導入・`pip check`・isolated importと全42製品モジュールのソース一致を確認し、editableへ戻した。校正未選択、保存q再使用、設定不一致、未確定ピーク、経路差、正負残差、中断・保存失敗、選択／参照／要約の不整合、旧形式とWAV単独警告を検証した。独立レビューでcontext構築中の中断の読込拒否等を修正し、回帰確認した。[合成信号による独立確認](research/p5-3-calibration-checks.md)では既知の27−12=15標本、7−12=−5標本と、原IRを変えない座標計算を照合した。新しい実機測定や過去の校正02の適用成功とはしない。
 
 - **P5.2の[GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/44083640289):** 実装コミット`5163886d8027f8166bdf7b9a0c1e30c8ca790c6f`の両ジョブで全ステップ成功。Ubuntu 24.04／Python 3.12.14は1,666成功・Windows junction固有1件対象外（82.30秒）、Windows Server 2025／Python 3.12.10は1,666成功・POSIX named pipe固有1件対象外（116.28秒）を実行ログで確認した。固定依存・lint・format・sdist/wheel・依存整合・音声backend照会とWindows ASIO照会・導入wheelの試験を含む。Windows 11実機の音響測定・物理精度とは別の検証である。
 

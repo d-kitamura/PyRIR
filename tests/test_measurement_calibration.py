@@ -11,7 +11,13 @@ import pyrir._measurement_calibration as module
 from pyrir.acquisition import AcquisitionConfig
 from pyrir.calibration import summarize_loopback
 from pyrir.config import DelayConfig, InverseConfig
-from pyrir.storage import StorageError, StorageResourceError, StoredExcitation, save_bundle
+from pyrir.storage import (
+    StorageError,
+    StorageResourceError,
+    StoredExcitation,
+    load_bundle,
+    save_bundle,
+)
 from tests.test_measurement import (
     _capture_delayed,
     _raw,
@@ -83,24 +89,83 @@ def test_selection_detects_mutation_before_reusing_q(saved_calibration, apparatu
         _prepare(selected, setup, apparatus)
 
 
-def test_preflight_preserves_saved_q_and_honors_exact_source_memory_boundary(
-    saved_calibration, apparatus
+def test_preflight_preserves_saved_q_with_a_valid_changed_budget_and_roundtrip(
+    saved_calibration, apparatus, tmp_path
 ):
     _, selected, setup = saved_calibration
     retained = selected.to_dict()["source_array_bytes"]
-    budget = InverseConfig(memory_budget_bytes=2 * retained)
-    prepared = _prepare(selected, setup, apparatus, budget)
     reference = next(
         t
         for t in selected.calibration.trials
         if t.trial_id == selected.calibration.reference_trial_id
     )
+    design = reference.estimate.source.design
+    history_minimum = max(attempt.estimated_workspace_bytes for attempt in design.attempts)
+    kernel_minimum = 64 * design.kernel_fft_length + 32 * (
+        design.excitation.size + design.coefficients.size + design.effective_kernel.size
+    )
+    budget = InverseConfig(memory_budget_bytes=max(2 * retained, history_minimum, kernel_minimum))
+    assert budget != design.inverse_config
+    prepared = _prepare(selected, setup, apparatus, budget)
     assert prepared.design.coefficients is reference.estimate.source.design.coefficients
     assert prepared.design.effective_kernel is reference.estimate.source.design.effective_kernel
-    assert prepared.design.inverse_config.memory_budget_bytes == 2 * retained
+    assert prepared.design.inverse_config == budget
     assert prepared.retained_bytes == retained
+    saved = save_bundle(tmp_path / "reused-design", [prepared.design], wav=False)
+    loaded = load_bundle(saved.path, memory_budget_bytes=budget.memory_budget_bytes)
+    restored = loaded.records[loaded.manifest["roots"][0]]
+    assert restored.coefficients.tobytes() == design.coefficients.tobytes()
+    assert restored.effective_kernel.tobytes() == design.effective_kernel.tobytes()
+    assert restored.attempts == design.attempts
+    assert restored.inverse_config == budget
     with pytest.raises(StorageResourceError, match="memory budget"):
         _prepare(selected, setup, apparatus, replace(budget, memory_budget_bytes=2 * retained - 1))
+
+
+def test_preflight_rejects_budget_that_fits_new_ir_but_invalidates_design_history(
+    monkeypatch, saved_calibration, apparatus, tmp_path
+):
+    _, selected, setup = saved_calibration
+    prepared = _prepare(selected, setup, apparatus)
+    design = prepared.design
+    n = apparatus[0].samples.size
+    nz = n + design.coefficients.size - 1
+    # 元graph・今回IR/view保持・今回畳み込みは収まるが、元設計の受入評価に
+    # 記録された作業予算には足りない。録音を始めてから保存失敗してはいけない。
+    retained = (
+        32 * n
+        + 40 * nz
+        + prepared.retained_bytes
+        + sum(
+            array.nbytes
+            for array in (
+                apparatus[0].samples,
+                design.excitation,
+                design.coefficients,
+                design.effective_kernel,
+            )
+        )
+    )
+    kernel_workspace = 64 * design.kernel_fft_length + 32 * (n + design.coefficients.size + nz)
+    enough_for_current = max(2 * prepared.retained_bytes, retained, kernel_workspace)
+    history_minimum = max(attempt.estimated_workspace_bytes for attempt in design.attempts)
+    assert enough_for_current < history_minimum
+    budget = InverseConfig(memory_budget_bytes=history_minimum - 1)
+
+    def no_audio(*args, **kwargs):
+        pytest.fail("a known invalid saved design budget must be rejected before acquisition")
+
+    monkeypatch.setattr("pyrir.measurement.acquire", no_audio)
+    with pytest.raises(StorageResourceError, match="inverse design history"):
+        _run(
+            tmp_path / "rejected",
+            apparatus,
+            setup=setup.to_dict(),
+            calibration_selection=selected,
+            inverse_config=budget,
+            wav=False,
+        )
+    assert not (tmp_path / "rejected").exists()
 
 
 def test_known_manifest_budget_is_checked_without_audio(monkeypatch, saved_calibration, apparatus):

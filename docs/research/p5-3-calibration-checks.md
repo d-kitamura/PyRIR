@@ -40,7 +40,7 @@
 リポジトリのルートで、まだ存在しない出力先を指定する。
 
 ```sh
-.venv/bin/python docs/research/p5_3_calibration_checks.py /workspace/analysis/p53-calibration-checks-final
+.venv/bin/python docs/research/p5_3_calibration_checks.py /workspace/analysis/p53-calibration-checks-final-02
 .venv/bin/ruff check docs/research/p5_3_calibration_checks.py
 .venv/bin/ruff format --check docs/research/p5_3_calibration_checks.py
 ```

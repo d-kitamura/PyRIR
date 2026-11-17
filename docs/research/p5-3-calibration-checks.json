@@ -5,12 +5,12 @@
   "command": [
     ".venv/bin/python",
     "docs/research/p5_3_calibration_checks.py",
-    "/workspace/analysis/p53-calibration-checks-final"
+    "/workspace/analysis/p53-calibration-checks-final-02"
   ],
-  "executed_at_utc": "2026-11-17T13:02:49.175641Z",
-  "implementation_base_revision": "9ec7f6c1a65344f05ed2256cf2f5594be71535e2",
+  "executed_at_utc": "2026-11-17T13:12:12.289631Z",
+  "implementation_base_revision": "0f024bb611f04d9848a6d80564c12f47675e6205",
   "implementation_file_sha256": {
-    "src/pyrir/_measurement_calibration.py": "dc6299a7f8b21db93d422b92c34643c368e55e13faeca3dc54a8929a053a97b1",
+    "src/pyrir/_measurement_calibration.py": "5bd16ebae8763de7dc8c5cdd6f72d6808404790fd8c1d599142059384f070983",
     "src/pyrir/measurement.py": "bbd6c24b424cf6aeab3d4a96142c4abcc7fe5f5f9ca2b7e2b67da9291110e3e7",
     "src/pyrir/_measurement_session.py": "e4a1a9ff95b363fa8a9b5327baa4c78a47a2ea89636632ac2064a6a758d8a6a2",
     "src/pyrir/_loopback_context.py": "d3228e82db205dd0de101520bd8bb41b69b01d3e847363cc63a0a2ac6e9161ab",
@@ -84,23 +84,23 @@
       "result/arrays/a_000028.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "result/arrays/a_000029.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "result/arrays/a_000030.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
-      "result/manifest.json": "a45418721c04e37f37c664791f1ce05abe6ea43d11a908b946b5501928a6baf2",
-      "session.json": "79d90690fdbe7fbd81632f77bf9883cb634232a8a3db3d99fd9897f8e1d723f3",
+      "result/manifest.json": "f19b33ca0d9839535001810cc3f8ccd1b4b9eebd1812963ddc3e945e42378f0f",
+      "session.json": "0950086e2a17ba5f730f2d6be45fba0cf05b90b11dcc18a03b7b364eafcff898",
       "trial-001/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "trial-001/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
-      "trial-001/manifest.json": "6ae1334b46b0a6bdc5e43759a9f4c59075bb673bb883554093e3a524402078cf",
+      "trial-001/manifest.json": "8d8bccf3cf1f1e9130d41fc59d70b15d5b35110eaaad2b5b059035af2cd61c2c",
       "trial-002/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "trial-002/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
-      "trial-002/manifest.json": "92a29d8aebe275183eeda3e5888cf1b0c534b3de0bfeed37032c582459326db8",
+      "trial-002/manifest.json": "01487a7267b9eb784fb62a896c3d171993fd5a77d22d2d4677d4ff27e2c68a5c",
       "trial-003/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "trial-003/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
-      "trial-003/manifest.json": "8900e2c4e57c34240da085a0dc38cae041ed29eb302583ec896ef732ac7ba2d3",
+      "trial-003/manifest.json": "ab544451da98a01a375ae0adb4c1f8672cef0b9f0e356282f6b8bfdbeca18eb4",
       "trial-004/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "trial-004/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
-      "trial-004/manifest.json": "742325dbc0ad360be2abf792403fcc7d7c21071655b9e592bbc074a85b269115",
+      "trial-004/manifest.json": "26374b0a065f7c8e0f0e4f75ffd00f84f440b3dc0c3a21c15d5c0d3c995f6c44",
       "trial-005/arrays/a_000001.npy": "5ce2241f485143f19136fee486bca4fe92ef6658bec5dc844acfa0c2284880fc",
       "trial-005/arrays/a_000002.npy": "7243aa95b08db3bf4805f68551c92421972bc532a3360fb1fede646905e22aa5",
-      "trial-005/manifest.json": "70feb9328b3d01d06a7cdf9f1179080412363749d4c09ba5ff4b0db6b90094e9"
+      "trial-005/manifest.json": "26c4f5cfeb8733efb55193d1e99e3ed7bacacb9419d98968978b3dc61c6f1fd7"
     }
   },
   "cases": {
@@ -109,7 +109,7 @@
       "acquisition_status": "valid",
       "analysis": {
         "bundle": {
-          "bundle_id": "aa9a188a-72af-4924-a049-904380c4017f",
+          "bundle_id": "a4214e4e-b25b-46ba-a447-698ae08a8692",
           "path": "delay-analysis"
         },
         "compatibility": {
@@ -145,7 +145,7 @@
           "response": "r_000036"
         },
         "reference": {
-          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "calibration_id": "b742ab3e-1736-44f6-8d0e-7f5f9e070c04",
           "delay_s": 0.011718750000005966,
           "exclusions": [],
           "included_trial_ids": [
@@ -195,7 +195,7 @@
       "acquisition_status": "valid",
       "analysis": {
         "bundle": {
-          "bundle_id": "be21a50e-6b7a-48e2-8207-424800e4b02d",
+          "bundle_id": "1e6cf326-c671-43a0-915f-2b50dde194f3",
           "path": "delay-analysis"
         },
         "compatibility": {
@@ -230,7 +230,7 @@
           "response": "r_000036"
         },
         "reference": {
-          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "calibration_id": "b742ab3e-1736-44f6-8d0e-7f5f9e070c04",
           "delay_s": 0.011718750000005966,
           "exclusions": [],
           "included_trial_ids": [
@@ -279,7 +279,7 @@
       "acquisition_status": "valid",
       "analysis": {
         "bundle": {
-          "bundle_id": "0381cbf0-5351-4635-882f-4c026e45ae38",
+          "bundle_id": "db1c74ed-4a77-4ece-b01c-6d4d3cf293eb",
           "path": "delay-analysis"
         },
         "compatibility": {
@@ -320,7 +320,7 @@
           "response": "r_000036"
         },
         "reference": {
-          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "calibration_id": "b742ab3e-1736-44f6-8d0e-7f5f9e070c04",
           "delay_s": 0.011718750000005966,
           "exclusions": [],
           "included_trial_ids": [
@@ -362,7 +362,7 @@
       "acquisition_status": "valid",
       "analysis": {
         "bundle": {
-          "bundle_id": "17fabe89-6e24-418f-a5d4-24fafa036b53",
+          "bundle_id": "4aedc11a-1185-410e-b1e7-f8c770d1a84c",
           "path": "delay-analysis"
         },
         "compatibility": {
@@ -403,7 +403,7 @@
           "response": "r_000036"
         },
         "reference": {
-          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "calibration_id": "b742ab3e-1736-44f6-8d0e-7f5f9e070c04",
           "delay_s": 0.011718750000005966,
           "exclusions": [],
           "included_trial_ids": [
@@ -445,7 +445,7 @@
       "acquisition_status": "valid",
       "analysis": {
         "bundle": {
-          "bundle_id": "418c3f31-f3dd-42fe-8bc6-9566eb0972e4",
+          "bundle_id": "78acf74b-847f-4a30-bd5b-296a6980a236",
           "path": "delay-analysis"
         },
         "compatibility": {
@@ -486,7 +486,7 @@
           "response": "r_000036"
         },
         "reference": {
-          "calibration_id": "ac8b2a05-d73c-42c2-8684-f38e9618278e",
+          "calibration_id": "b742ab3e-1736-44f6-8d0e-7f5f9e070c04",
           "delay_s": 0.011718750000005966,
           "exclusions": [],
           "included_trial_ids": [

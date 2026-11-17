@@ -108,7 +108,10 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         "--analysis-memory-budget-bytes",
         type=int,
         default=4 * 2**30,
-        help="数値処理の作業領域見積り予算byte（既定4 GiB）。プロセス全体のRSS上限ではない",
+        help=(
+            "数値処理の作業領域見積り予算byte（既定4 GiB）。保存校正を使う場合も"
+            "保存逆設計の作業見積り以上が必要。プロセス全体のRSS上限ではない"
+        ),
     )
     measure.add_argument(
         "--ir-wav-format",

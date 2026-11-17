@@ -254,6 +254,20 @@ def prepare_measurement_calibration(
     retained = selection.to_dict()["source_array_bytes"]
     if 2 * retained > inverse_config.memory_budget_bytes:
         raise StorageResourceError("selected calibration source exceeds the analysis memory budget")
+    # qを再設計しなくても、保存するInverseDesignには過去の設計試行と
+    # 実効カーネル計算の見積りが残る。予算だけを下げてその履歴を不正な
+    # 状態にしないよう、既存storage validatorと同じ下限を音出し前に検査する。
+    kernel_workspace = 64 * design.kernel_fft_length + 32 * (
+        design.excitation.size + design.coefficients.size + design.effective_kernel.size
+    )
+    history_workspace = max(
+        kernel_workspace, *(attempt.estimated_workspace_bytes for attempt in design.attempts)
+    )
+    if history_workspace > inverse_config.memory_budget_bytes:
+        raise StorageResourceError(
+            f"selected inverse design history requires a memory budget of at least "
+            f"{history_workspace} bytes; supplied {inverse_config.memory_budget_bytes} bytes"
+        )
     # 既知の元manifestと要求設定に固定余裕を加える。callback診断等の最終量は
     # 保存時の既存16 MiB検査で確認し、余裕を超えたときに原録音を捨てない。
     manifest_estimate = (
