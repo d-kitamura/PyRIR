@@ -4,6 +4,12 @@
 
 **この工程の検証はソフトウェア試験と保存済みデータのオフライン再生である。新CLIによるWindows 11の実録再は未実施。** [P4.3の限定構成での実機実績](p4-3-loopback-protocol.md)を、新しい統合コマンドや他機器の実機成功へ読み替えない。
 
+## 自動試験と配布物
+
+P4.4の追加試験はcontext 99件・統合core 44件・CLI 65件。sdistからビルドしたwheelをクラウドへ導入し、`pip check`・isolated import・全1,438件成功（OS固有1件対象外）を確認した。wheelの`audio calibration-info`でも以下の保存済みsessionを読込み、予定／解析／採用5回と保存正本の照合成功を確認した。
+
+初回Windows CIでは既存保存試験の例外型の期待がOSの検出経路に依存していた。破損内容は二重SHA検査で拒否されており、期待を修正してmetadata不変時の拒否試験を1件追加した。製品ロジック・数値基準は変更していない。[再検証CI](https://github.com/d-kitamura/PyRIR/actions/runs/44028633818)ではLinux／Windowsとも1,439成功・OS固有1件対象外で、全ステップが成功した。詳細と初回失敗の履歴は[現在地](../status.md)・[履歴](../history/2026-11-17.md)へ記録する。
+
 ## 既存5回を使った統合確認
 
 [再現スクリプト](p4_4_replay_loopback.py)は、P4.3の`school-loopback-01`〜`05`を読込み、保存済みの実float32励振・録音・全callback診断から`AcquisitionResult`を復元する。復元後の診断と元のJSONの一致を検査し、**`acquire`だけを保存済み結果へ差し替える**。製品の逆設計・全長IR・主ピーク推定・5回集計・JSON＋NPY／WAV保存・読込みは実行する。リアルタイムの録再、現在の機器一覧照合、ドライバの再開始は試験していない。
