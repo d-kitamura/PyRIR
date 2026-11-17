@@ -129,8 +129,10 @@ P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.ru
 
 ### P5.1実装：2026-11-17、計画版0.26
 
-ユーザーの依頼でP5.1を実装する。D038とdocs/acoustic-measurement.mdを参照。run_measurement(mode=measure/level_check)を単発取得のAPIとし、CLI audio level-check/measure/measurement-infoへ対応。rawを先に保存し、measureだけ音出し前の逆設計・録再後の全長IRを計算する。clipは警告で有限valid録音のIRを保持、全ゼロは警告、無効取得・中断から正常IRを作らない。全区間のデジタルpeak/RMSはlevels.pyで要約し、無音/DCを含む。未取得・空・非有限・全ゼロを区別。setupは任意の文字列mappingでsnapshot保存しcontext=None、校正適用はP5.3へ分ける。P51/P52・D023のヘルプ更新を維持する。
+ユーザーの依頼でP5.1を実装した。D038とdocs/acoustic-measurement.mdを参照。run_measurement(mode=measure/level_check)を単発取得のAPIとし、CLI audio level-check/measure/measurement-infoへ対応。rawを先に保存し、measureだけ音出し前の逆設計・録再後の全長IRを計算する。clipは警告で有限valid録音のIRを保持、全ゼロは警告、無効取得・中断から正常IRを作らない。全区間のデジタルpeak/RMSはlevels.pyで要約し、無音/DCを含む。未取得・空・非有限・全ゼロを区別。setupは任意の文字列mappingでsnapshot保存しcontext=None、校正適用はP5.3へ分ける。P51/P52・D023のヘルプ更新を維持する。
 
 ユーザーは実機予定をPHONES/ヘッドホンからLINE L→小型ギターアンプ→マイクへ変更し、汎用アプリであることを再確認した。URXの機種名・固定ID・チャンネル数・512buffer・先頭1024ゼロや1標本差への機種固有補正を埋め込まない。LINE Lが同じでも入力/ゲイン/音響系が変わるため前回校正を自動流用しない。実機音響測定の成功はまだ未確認。P5.2/P5.3/GUI/WAV②をこの依頼で先行実装しない。
 
 P5.1の追加149件を含む配布wheelの全1,588件成功、LinuxでWindows junctionの1件対象外。独立レビューでclip＋原保存失敗の警告保持と、別実x由来のq/IR混入拒否を修正・回帰確認した。Ruff・ビルド・wheel import・pip check成功。ソフトウェア検証とCI結果はdocs/status.md、保存済み録音の再使用はdocs/research/p5-1-measurement-replay.md。次の開発は依頼に応じP5.2、音響実機確認はLINE L→ギターアンプ→マイクで別途段階的に進める。
+
+実装062790aのGitHub CI（run 44065425728）はLinux/Windowsとも全1,588成功・各OS固有1件対象外。docs/status.mdへログ確認値を記録した。P5.1は実装・ソフトウェア検証完了、音響実機未確認、P5.2は次の依頼待ちである。
