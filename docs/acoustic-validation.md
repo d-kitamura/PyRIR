@@ -100,9 +100,25 @@ py -3.12 -m venv .venv
 
 ### 形式照会後に確認する条件
 
-driver版・48 kHz・driver bufferは上記の回答を採用する。形式照会の結果は確認済み。まずマイクのメーカー・型番（分かる範囲）と、入力1のMIC／LINE・HA表示値・48Vの現在値を確認する。特定機種を要求する意味ではなく、機材と入力設定を実験記録へ残すための確認である。旧電気ループバックのHA−8や48V offを、今回のマイク設定に流用しない。
+driver版・48 kHz・driver bufferは上記の回答を採用する。形式照会の結果は確認済み。続くユーザー回答で、**Shure SM58をCH1へ接続、48V OFF、CH1 HA表示＋35、LINE OUTフェーダー表示0**を確認した。最初の「Line auto」は追加回答でLINE OUTと確認し、原文は[履歴](history/2026-11-18.md)に保持する。HAとフェーダーは今回の表示値として記録し、旧電気ループバックのHA−8を流用しない。LINE OUTの0をCH3 D.Gain／STEREOの値へ転記しない。
+
+CH1の全SEND TOは今回の回答ではまだ未確認。入力画面のMIC／LINE・PC側モニター・自動gain／DSP・その他の出力設定も、過去値で補完しない。マイクの特定機種を要求する意味ではなく、今回の機材と実設定を実験記録へ残すための確認である。
 
 音を出す前に、LINE L→小型ギターアンプの入力、マイク→URX44V入力1の接続を確認する。アンプ音量を低くし、CH1の全SEND TOをOFF、PC側の入力モニターも無効として、マイク入力をアンプへ返さない。必要なマイク電源は使用機器の仕様に従う。USB DAW1からLINE Lへの送り、CH3／STEREOの表示値、アンプの設定、DSP・自動ゲイン等の実状態は順に記録し、不明な値をoff・以前と同じと推測しない。必要な未開始open確認と実録再は別の確認として扱う。driver bufferとアプリの`blocksize 0`／`latency high`は別の設定である。
+
+### 次の操作：初回確認用の設定ファイルを準備する — 音は出さない
+
+今回の初回確認では出力−30 dBFS、48 kHz、20–20000 Hz、スイープ10秒＋前1秒＋後4秒、前後10 msフェードを使う。製品既定−20 dBFSを変更せず、[既存ガイド](acoustic-measurement.md)の低出力例を今回のファイルへ明示保存する。設定内容の控えは[JSON](research/school-acoustic-level-config-01.json)を参照する。
+
+PyRIRフォルダーのPowerShellで次の1行を実行する。音は出ず、音声機器の設定も変更しない。
+
+```powershell
+.\.venv\Scripts\python.exe -c "import json; from dataclasses import asdict; from pyrir.config import MeasurementConfig; c=MeasurementConfig(output_level_dbfs=-30); f=open('school-acoustic-level-config-01.json','x',encoding='utf-8'); json.dump(asdict(c),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); print('設定ファイルOK')"
+```
+
+`設定ファイルOK`と表示されたら、その旨とCH1の全SEND TOがOFFかを共有する。同名ファイルが既にある場合は上書きしない。エラー時は表示を共有し、削除や録再で先へ進まない。この作成成功だけでは録再の準備完了とはせず、実機条件を確認してから次の1回取得を案内する。
+
+### 条件確認後に行う単発レベル確認
 
 マイクを測定出力へ戻すモニター送りを無効にし、アンプ・出力側の音量を下げた状態から、既存の`audio level-check`で1回取得する。[音響測定ガイド](acoustic-measurement.md)の**−30 dBFSは低めの確認用の明示設定例**であり、製品既定の−20 dBFSを変更せず、音圧・機器への適切なレベルを保証する値でもない。必要な電源・許容入力・配線は使用機器の条件に従う。
 

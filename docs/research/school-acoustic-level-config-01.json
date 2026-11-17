@@ -1,0 +1,13 @@
+{
+  "sample_rate_hz": 48000.0,
+  "start_frequency_hz": 20.0,
+  "stop_frequency_hz": 20000.0,
+  "passband_start_hz": 25.0,
+  "passband_stop_hz": 18000.0,
+  "sweep_duration_s": 10.0,
+  "pre_silence_s": 1.0,
+  "post_silence_s": 4.0,
+  "output_level_dbfs": -30.0,
+  "fade_in_s": 0.01,
+  "fade_out_s": 0.01
+}

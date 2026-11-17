@@ -166,3 +166,5 @@ P5.3の予算変更は保存された逆設計履歴も維持する。qを再設
 同日、一覧05を受領・製品loaderで検査し、今回もASIO host 2／device 28／12入力・12出力を確認した。原本はdocs/research/p5-4-school-audio-devices-05.json。ユーザーはdriver v2.1.11／48 kHz／Standard／512 Samplesのままと回答済みで、再質問しない。列挙上の既定44.1 kHzと現在の設定値を混同しない。次はdocs/acoustic-validation.md§2の形式照会のみ（probeなし）でschool-audio-check-03.jsonを共有する段階。今回のopen・録再はまだ未確認。入力設定・物理経路・ソース版の確認は録再前に残る。
 
 続いて形式照会03を受領。原本はdocs/research/p5-4-school-audio-check-03.json。一覧05とfingerprint・機器記述が一致し、ASIO host 2／device 28／48 kHz／入力1・出力1／float32の個別形式照会は両方passed。probeはnot_requestedで今回のopen・録再は未確認。次はマイク機種（分かる範囲）、入力1のMIC／LINE・HA表示値・48Vを確認する。旧電気ループバックのHA−8をマイクに指定せず、マイクをアンプへ返す送りとPC側モニターを無効にして、低いアンプ音量から準備する。現在の入力・出力gainやDSP等は未確認として残す。
+
+ユーザーはShure SM58→CH1、48V OFF、HA表示＋35と回答。追加回答で「Line auto」はLINE OUTフェーダー表示0と確認した。単位やCH3／STEREOの値を推測しない。CH1全SEND TOについては今回未回答のまま。docs/acoustic-validation.md§2に、音なしでschool-acoustic-level-config-01.jsonを新規作成する1行を追加した。−30 dBFS・48 kHz・15秒で、製品既定−20 dBFSを変更しない。控えはdocs/research/school-acoustic-level-config-01.json。設定作成成功と送りOFFを確認し、残る配線・モニター等の条件を確認後に単発録再を案内する段階。新しい録再結果はまだない。
