@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**初回レベル確認01の索引を受領し、原波形の共有待ち。校正・音響本測定はまだ未実施。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
+更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**NUXの初回レベル確認01の原波形まで検査済み。次はORANGEで別条件02の単発確認。校正・音響本測定はまだ未実施。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
 
 今回確認する接続は、利用者が申告した **Windows 11＋URX44V、LINE L → 小型ギターアンプ → マイク → URX44V入力1**。これは実機試験の条件であり、製品が要求する機種ではない。host API・device ID・driver版・buffer・マイク入力の実設定は今回の情報で確認する。以前のdevice 28や512標本という値をコマンドへ固定しない。
 
@@ -144,19 +144,33 @@ CH1全SEND TOがOFFという今回の明示回答はまだない。以下は確�
 
 **最終的な励振のレベル・帯域・時間・余白・フェードは、次の校正前に固定する。** 実xには出力振幅も含まれる。−30 dBFSで校正してから音響測定だけ−20 dBFSに変更する操作は、同じ校正を使う条件を満たさない。
 
-### 初回結果と現在の次の操作
+### 初回NUXの結果と共有記録
 
-[01の索引確認](research/p5-4-school-acoustic-level-01.md)では、15秒valid/complete、入力peak−34.06 dBFS、クリップ候補0、末尾RMS上昇＋4.987 dBを確認した。アンプはNUX Mighty Lite BT MKIIと判明し、ユーザーは終盤にエイリアシング様の歪みを聴取したと報告した。索引だけでは原因を特定できず、原NPYとの再照合も未実施。
+[01の確認記録](research/p5-4-school-acoustic-level-01.md)では、15秒valid/complete、入力peak−34.06 dBFS、クリップ候補0、末尾RMS上昇＋4.987 dBを確認した。アンプはNUX Mighty Lite BT MKIIと判明し、ユーザーは終盤にエイリアシング様の歪みを聴取したと報告した。後に原x/y・取得診断まで検査し、レベル・品質診断の厳密一致と折返し状成分の存在を確認した。原因の機器・内部レートは特定していない。
 
-まず既存の01を次の1行で共有用ZIPにする。元データは変更しない。
+以下は共有済みZIPを作成したコマンドの記録。受領済みで、再実行は不要。
 
 ```powershell
 Compress-Archive -Path .\school-acoustic-level-01\session.json,.\school-acoustic-level-01\raw -DestinationPath .\school-acoustic-level-01-raw.zip
 ```
 
-ZIPを共有し、実励振・原録音と取得診断を確認する。resultを省いた抜粋なので、完全sessionの検査とは区別する。元のresultを含む全フォルダーは手元で保持する。
+ZIPのrawは完全bundleとして検査済み。resultを省いた抜粋なので、完全sessionの検査とは区別する。元のresultを含む全フォルダーは手元で保持する。
 
 ユーザーはORANGE CRUSH MINIへの変更も提案した。接続する場合はURX44V LINE L→TS–TS→通常のINPUTとする。8Ω端子は外部スピーカー用出力であり、URXの入出力へつながない。NUXの01を残し、変更した条件は別名02の低出力レベル確認から始める。交換済み／良好と推測せず、アンプを替えただけで線形性や無歪みを認定しない。設定を固める前に以下の新規校正へ進まない。
+
+### 次の操作：ORANGEで同じ保存実xを1回取得する
+
+1. アンプの音量を下げてから、LINE LのTS–TSケーブルをCRUSH MINIの通常INPUTへつなぐ。8ΩのSPEAKER端子は使わない。マイクの距離・向きはなるべく同じにし、機種交換に伴う配置差は後で記録する。
+2. CRUSH MINIのGAIN・VOLUMEを低めにし、CH1全SEND TOとPC側入力モニターをOFFにする。URXは申告した48V OFF／HA表示＋35／LINE OUTフェーダー0から始める。変更が必要なら値を記録する。取得中の自動ゲイン・設定変更はしない。
+3. 前回の実xを保存した元フォルダーを残したまま、以下の1行を実行する。初回と同じ48 kHz／−30 dBFS／15秒で実際に音が出る。大きすぎる音やハウリング時はアンプ音量を下げ、Ctrl+Cを1回押して部分保存を待つ。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --output school-acoustic-level-02
+```
+
+この励振IDは受領した01のraw manifestで確認済み。`--measurement-config`で生成し直さず、保存された実float32列を使う。製品parserと保存実xの読込みはクラウドで確認したが、ユーザーPCの02の録再成功はまだ未確認。
+
+終了後は`school-acoustic-level-02/session.json`を共有し、終盤の音が前回とどう違ったか、アンプのGAIN／VOLUME／SHAPE位置や変更した設定も分かる範囲で記録する。数値が低いだけでゲインを自動的に上げず、取得・レベル・警告を確認する。エラー時は表示と保存された結果を共有し、01／02を削除したり同名で取り直したりしない。今回も初回簡易確認としてsetup-jsonは省略し、この履歴とsession名を対応させる。正式な校正・本測定の8項目申告は別途準備する。
 
 ## 3. 固定した実励振で、新しい事前ループバック5回を取得する
 

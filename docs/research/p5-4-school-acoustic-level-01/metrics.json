@@ -1,0 +1,192 @@
+{
+  "scope": "raw bundle and session index; result bundle not supplied",
+  "hashes": {
+    "session.json": "01bf8d2b99dd2153eb02fd9592e5f3afa1078e99143c6d8e62960c930157c7df",
+    "raw/manifest.json": "f83c93d731e2c4e89227779967a31164a18e0606166c3839be6e2dfc6d14e44f",
+    "raw/arrays/a_000001.npy": "eaf26a261dd0e74a80cb6bbeed4fabf064145c345f0d658242c2cb98dacf9e98",
+    "raw/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "raw/exports/e_excitation_000001.wav": "2dc2521f1d5d08d92b10ec3d063139b2e1c2d2ef754b719fb764b7770a5df9aa",
+    "raw/exports/e_recording_000002.wav": "2fa75533a789ae2f40aa90ad54bdcbac8a64ba5a379c7d03095355ab57195ae4"
+  },
+  "levels": {
+    "output": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.03162277489900589,
+      "rms_fs": 0.01824927791985583,
+      "peak_dbfs": -30.00000046767787,
+      "rms_dbfs": -34.775086297165075,
+      "rms_underflow": false
+    },
+    "input": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.019818361848592758,
+      "rms_fs": 0.004115831635427699,
+      "peak_dbfs": -34.05864492791202,
+      "rms_dbfs": -47.71084798091424,
+      "rms_underflow": false
+    }
+  },
+  "warnings": [
+    {
+      "code": "recording_tail_level_elevated",
+      "severity": "warning",
+      "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+    }
+  ],
+  "callback_count": 1407,
+  "callback_frame_counts": [
+    512
+  ],
+  "captured_counter_total": 720000,
+  "submitted_counter_total": 720000,
+  "callback_capacity_total": 720384,
+  "last_callback_captured": 128,
+  "api_timing_issue_counts": {
+    "inputBufferAdcTime:discontinuous": 1406,
+    "outputBufferDacTime:discontinuous": 1406
+  },
+  "leading_zero_samples": 1024,
+  "selected_ridges": [
+    {
+      "time_s": 10.3,
+      "search_hz": [
+        7700,
+        8500
+      ],
+      "peak_hz": 8116.69921875,
+      "windowed_amplitude_dbfs": -69.99130510163741
+    },
+    {
+      "time_s": 10.38,
+      "search_hz": [
+        5700,
+        6500
+      ],
+      "peak_hz": 6090.8203125,
+      "windowed_amplitude_dbfs": -61.167826812176635
+    },
+    {
+      "time_s": 10.46,
+      "search_hz": [
+        3600,
+        4300
+      ],
+      "peak_hz": 3963.8671875,
+      "windowed_amplitude_dbfs": -53.79841710963956
+    },
+    {
+      "time_s": 10.58,
+      "search_hz": [
+        250,
+        650
+      ],
+      "peak_hz": 407.2265625,
+      "windowed_amplitude_dbfs": -53.981302243922116
+    },
+    {
+      "time_s": 10.64,
+      "search_hz": [
+        1000,
+        1800
+      ],
+      "peak_hz": 1391.6015625,
+      "windowed_amplitude_dbfs": -61.83747168262174
+    },
+    {
+      "time_s": 10.72,
+      "search_hz": [
+        3600,
+        4400
+      ],
+      "peak_hz": 3993.1640625,
+      "windowed_amplitude_dbfs": -53.345108949204665
+    }
+  ],
+  "illustrative_fold_model": {
+    "formula": "abs(44100 - 3 * 20 * 1000 ** ((t - 1 - 0.041) / 10))",
+    "status": "descriptive hypothesis only; not internal rate or delay measurement",
+    "comparison": [
+      {
+        "time_s": 10.3,
+        "candidate_hz": 8137.38610040168,
+        "observed_minus_candidate_hz": -20.68688165167987
+      },
+      {
+        "time_s": 10.38,
+        "candidate_hz": 6094.079953813998,
+        "observed_minus_candidate_hz": -3.259641313998145
+      },
+      {
+        "time_s": 10.46,
+        "candidate_hz": 3934.678241416259,
+        "observed_minus_candidate_hz": 29.18894608374103
+      },
+      {
+        "time_s": 10.58,
+        "candidate_hz": 463.36526065060025,
+        "observed_minus_candidate_hz": -56.13869815060025
+      },
+      {
+        "time_s": 10.64,
+        "candidate_hz": 1383.2249488932284,
+        "observed_minus_candidate_hz": 8.37661360677157
+      },
+      {
+        "time_s": 10.72,
+        "candidate_hz": 3967.468501493866,
+        "observed_minus_candidate_hz": 25.695561006134085
+      }
+    ]
+  },
+  "fixed_windows": {
+    "Pre 0-0.5 s": {
+      "start_s": 0,
+      "stop_s": 0.5,
+      "rms_dbfs": -79.8168650770433,
+      "welch_peak_hz": 120.0,
+      "welch_band_power_dbfs": {
+        "0-80_Hz": -93.89589246308492,
+        "80-160_Hz": -79.95927438811717,
+        "160-500_Hz": -95.28481919734944,
+        "500-2000_Hz": -100.0930426025003,
+        "2000-24000_Hz": -97.61066660821868
+      }
+    },
+    "Tail 14.5-15 s": {
+      "start_s": 14.5,
+      "stop_s": 15,
+      "rms_dbfs": -74.82969745373607,
+      "welch_peak_hz": 120.0,
+      "welch_band_power_dbfs": {
+        "0-80_Hz": -97.29953007971741,
+        "80-160_Hz": -75.06165444244951,
+        "160-500_Hz": -95.31957015061508,
+        "500-2000_Hz": -100.73761089546353,
+        "2000-24000_Hz": -97.60339328524113
+      }
+    }
+  },
+  "stft": {
+    "window": "periodic Hann",
+    "samples": 2048,
+    "hop": 256,
+    "detrend": false,
+    "boundary": null,
+    "padded": false
+  },
+  "ridge_window_samples": 1024,
+  "ridge_fft_samples": 32768,
+  "welch": {
+    "window": "periodic Hann",
+    "samples": 16000,
+    "overlap": 8000,
+    "detrend": false,
+    "scaling": "density"
+  }
+}

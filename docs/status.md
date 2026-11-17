@@ -4,11 +4,12 @@
 
 ## 今回の到達点
 
-**P5.4の初回レベル確認01（NUX）の索引を受領。記録上15秒の録再はvalid/complete、入力peak−34.06 dBFS、クリップ候補0。末尾RMS上昇の警告と聴感上の歪み報告があり、次は原波形を確認する。P5.4の校正・音響本測定・再解析は未完了。**
+**P5.4のNUX初回01について原x/y・取得診断まで確認し、保存レベル・品質診断は厳密一致。折返し状成分と約120 Hzの末尾レベル増加を観察した。次はORANGEで同じ保存実xを使った別条件02の単発レベル確認。校正・音響本測定は未完了。**
 
-- [初回結果](research/p5-4-school-acoustic-level-01.md)と[索引原本](research/p5-4-school-acoustic-level-01-session.json)を保存した。アンプはNUX Mighty Lite BT MKIIと判明。全720,000標本、録音RMS−47.71 dBFS、末尾14.5–15秒のRMSは冒頭0–0.5秒より4.987 dB高い。索引の構造・算術は整合するが、原NPY・取得診断との照合はまだ未実施。
-- ユーザーは音量を適切と感じ、スイープ終盤に「エイリアシング歪み」を聴取したと申告。メーカー資料ではモデリング・IR・7種の処理ブロックを確認したが、今回の原因をaliasingと確定しない。録音側の非クリップとアンプ内の無歪み、末尾警告の原因を混同しない。
-- ORANGE CRUSH MINIへの変更をユーザーが提案。別条件で試す候補として扱い、NUXの01は保持する。8Ω端子は外部スピーカー用出力で、URXを接続する入力ではないと説明済み。交換実施やORANGEでの取得成功は未確認。次は既存01の`session.json`＋`raw`をZIP共有し、原x/y・診断を確認する。
+- [初回結果・図・再現コード](research/p5-4-school-acoustic-level-01.md)と[索引原本](research/p5-4-school-acoustic-level-01-session.json)を保存。raw loader・索引との関係、原波形からの診断再計算、2本のWAVとNPYのbit一致を確認した。720,000標本、録音peak−34.06 dBFS・RMS−47.71 dBFS・クリップ候補0。resultは未受領なので完全session検査とは区別する。
+- [終盤図](research/p5-4-school-acoustic-level-01/late-sweep-and-tail.png)で高調波・多数の下降／折返し状成分を確認し、aliasingと整合するパターンを観察した。生成実xには同様の成分は表示尺度内で見られない。原因の機器・内部レートを特定せず、約41 ms／44.1 kHzの記述モデルは物理校正へ使わない。
+- 末尾RMS差＋4.987 dBは主に約120 Hz成分の増加と整合する。固定窓の80–160 Hz帯パワー差は約4.90 dBで、発生源や後無音不足は断定しない。callback連番・counterに矛盾／異常flagsはなく、API時刻の不連続と冒頭1024ゼロは保持して補正しない。
+- 次は[実機手順§2](acoustic-validation.md)のORANGE CRUSH MINI通常INPUTへの接続と単発02。8Ωspeaker出力へURXを接続しない。前回保存した実x（01/rawのr_000002）を再利用し、NUXの01を上書きしない。交換実施や02での取得成功は未確認。
 
 - 今回も学校Windows 11＋URX44V、LINE L→小型ギターアンプ→マイク→入力1を使うとユーザーが確認した。[一覧05原本](research/p5-4-school-audio-devices-05.json)を製品loaderで検査し、ASIO host 2／device 28／12入力・12出力を確認。driver v2.1.11／48 kHz／Standard／512 Samplesは今回のユーザー確認による。列挙上の既定44.1 kHzと実設定を混同しない。マイク入力・gain・モニター送り等は録再前に別途確認する。
 - [実機手順](acoustic-validation.md)とD041に、単発レベル確認→今回の事前5回校正→音響1回の確認後に2回追加→保存データの再解析・診断図という初期手順を記録した。実励振条件を固めてから校正し、保存実x/qを使う。過去の校正02を自動適用しない。
@@ -234,7 +235,7 @@
 
 ## 次の一歩
 
-次は[初回NUXの確認記録](research/p5-4-school-acoustic-level-01.md)の1行で、既存`school-acoustic-level-01`の`session.json`と`raw`をZIP化して共有する。原x/yと取得診断から終盤の成分・末尾警告を確認し、耳の印象だけでaliasingと確定しない。元フォルダー全体は保持し、result省略の抜粋を完全session検査と扱わない。ユーザー提案のORANGE CRUSH MINIは通常INPUTへ接続する別条件の候補で、8Ωのspeaker出力にURXを接続しない。機器を替える場合は別名02の低出力レベル確認から進め、最終条件を固めてから新しい校正5回へ進む。NUXの01を置換・削除しない。
+次は[実機手順§2](acoustic-validation.md)の条件を確認し、ORANGE CRUSH MINIの通常INPUTへ接続して`school-acoustic-level-02`を1回取得する。8Ωspeaker出力にはURXを接続しない。低いGAIN／VOLUME、送りOFF・設定固定を確認し、同じ保存実xを`--excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002`で再利用する。終了後は02のsession.jsonと聴感・実設定を確認する。01の原波形・診断検査は完了したがresult未受領で完全sessionの検査とは別。NUXの01を置換・削除せず、最終条件を固めてから新しい校正5回へ進む。
 
 driver v2.1.11／48 kHz／Standard／512 Samples、SM58→CH1・48V OFF・HA表示＋35・LINE OUTフェーダー表示0、TS–TS接続は申告済み。送り／DSP等の未申告設定を成功した索引から推測しない。本測定前にはP5.3の校正関連help・実行版と8項目setupも確認する。一覧の`0.1.0.dev0`だけでソースコミットを特定せず、旧ループバックのHA−8等を現在のマイク設定へ流用しない。
 
