@@ -63,7 +63,7 @@ P2.5はD027と`docs/delay-estimation.md`を参照する。遅延は全長IRの�
 P3.1はD028と`docs/storage-spec.md`、`docs/storage-field-map.md`を参照する。JSON＋NPYを正本とし、型・符号付き零・正当な非有限表示値・全失敗試行・共有参照を保持する。WAVは任意書出しであり、非整数fs・複素数・maskを黙って変換しない。取得時dtype・日時・処理時版が不明なら推測で埋めない。新しい保存先だけを許し、同名競合でも既存物を変えない。保存往復のビット保持と再解析の数値許容差を分ける。P29–P33はP3.2の`pyrir.storage`へ対応し、P33の②だけ未実装。旧P34はP33の②へ統合済みでIDを再利用しない。②の数値方式・保存拡張は別小工程で具体化する。形式例と標準ライブラリの限定確認を、製品の保存・復元成功と混同しない。
 2026-11-11（Asia/Tokyo）のユーザー提案を採用し、交換用WAVは既定onのfloat32（offも可）へ変更した。元dtype保持・既定offの旧案を復活させない。WAVだけを最近接・偶数丸めし、元配列参照・型・最大絶対差・変更／零丸め／subnormal件数を記録する。正本NPYは不変。float32の振幅表現範囲と有効精度／SNRを混同せず、変換後非有限は拒否する。D029承認済み。WAVだけが失敗しても、正本・診断manifest・完成公開を安全に完了できれば正本保存成功＋警告とする。artifactの成功／失敗／未実施を記録し、正本自体の失敗は成功扱いしない。ユーザー原文は`docs/history/2026-11-11.md`。
 D030/D031はユーザー訂正済み。全長NPY正本を保持し、IRごとのWAVはP33の選んだ1種類のみ（全長既定／①既知Dだけ除去z[D:]／②D＋事前ループバック校正遅延を除去）。全長WAVと処理WAVの自動併存を復活させない。P30は全体WAV on/off、旧P34はP33の②へ統合済み。励振・録音・他IRのWAVは別record。②は未計測なら選択不可で「このオプション選択はI/O遅延の事前測定が必要です」と表示し、未選択・不適合・未実装も理由を示す。APIでも条件を検査し無断fallbackをしない。主ピーク整列・伝搬遅延の意図的除去・前無音の二重控除はしない。P3.2は全長と①、②は採用済み機能として分数時刻移動・端点・負時刻・誤差を別小工程で定義・検証する。現行の座標／位相補正を波形移動と混同しない。ヘルプはユーザー指定文を使用し「利用用」を用いず、原文の「遅延遅延」だけ重複修正として履歴に記録した。
-基盤はD013/D014、励振はD024、D015-A/B・D016-A/Bは回答反映済み。結果は`docs/status.md`と関連する確認記録を参照する。P3.2の保存・復元は実装済み。P3.3・P4.1・P4.2はその後の別依頼で実装した。P4.3は末尾に記載する限定構成の実機検証を完了した。P4.4の校正統合やP4全体は未完了で、後続工程を先行実装しない。
+基盤はD013/D014、励振はD024、D015-A/B・D016-A/Bは回答反映済み。結果は`docs/status.md`と関連する確認記録を参照する。P3.2の保存・復元は実装済み。P3.3・P4.1・P4.2はその後の別依頼で実装した。P4.3は末尾に記載する限定構成の実機検証を完了した。P4.4の校正API／CLIはその後の別依頼で実装した。新コマンドのWindows 11実機確認とP4全体の実機評価は残り、後続工程を先行実装しない。
 
 P3.2はD032・`docs/storage.md`を参照する。`save_bundle/load_bundle`は明示rootの全親・失敗・共有参照と正本配列を復元する。取得情報は`Recording`と`recording_sources`の明示関係で渡し、値だけで異なる録音を統合しない。取得時dtype・日時・処理時版を推測しない。loaderは軽量整合式だけ検査し、逆設計・FFT・主ピーク推定を再実行しない。保存ビット一致と検査式の丸め許容差を区別する。16 MiB manifest・深さ32、NPYヘッダー4096 byte、2×固有配列payloadの読込予算を使う。完成公開はLinuxのRENAME_NOREPLACEとWindowsのos.renameで競合を拒否し、存在確認後の置換へfallbackしない。専用一時保存の残骸を完成品として読まない。実機・ネットワーク共有・電源断耐久性はソフトウェア試験と別。WAVの全長／①を実装し、②は理由付き選択不可、APIで要求されてもWAV失敗診断として記録して別形式へ代替しない。
 
@@ -72,11 +72,11 @@ P3.3はD033・`docs/reanalysis.md`を参照する。`reanalyze`はrecord IDとq�
 P4.1はD034・`docs/audio-devices.md`を参照する。sounddevice0.5.6を任意audio依存に分離し、通常importでPortAudioを初期化しない。devices/checkで保存一覧と明示ID/chを照合する。IDは0始まり、選択chは1始まり。ASIOは同じentry・各1アプリchとselector、非ASIOは選択chまでのstream ch数を区別する。WASAPIの共有／排他は明示、auto_convertはFalse。共通クロックは利用者申告とし、APIから認定しない。probeは明示時だけconstructor→finally closeで行い、with Streamやstart/read/writeを使わない。個別対応・open・実録再は別。ASIOの現在環境変数・既知import時要求・列挙可用性を分け、既存backendをreloadしない。診断JSONを正本測定bundleや実機成功へ読み替えない。追加設定P37–P42、依存lock・実機候補の状態を維持し、ユーザーの初代Volt 4／Windows 11／ASIO／入力1出力1／48 kHz／float32で一覧・個別形式・未開始open／closeまで確認済み。記録は`docs/research/p4-1-volt4-checks.md`。実録再・物理同期・実測遅延は未検証で、取得層はその後P4.2で実装した。
 
 
-P4.2はD035・`docs/acquisition.md`を参照。`acquire`は準備済みStoredExcitationを1回だけ録再し、`audio acquire`は既存bundleの励振IDを明示して原録音を保存する。所定長・CallbackStop後のfinished／非active・stop／close成功でvalid、キャンセル・欠損・未完了・cleanup失敗は部分列と理由を返す。callbackでFFT・保存・ログを行わず、計画出力と提出数・DAC再生完了を区別。prime/never_drop_inputはFalse固定、ignore_errors=False。時刻不明だけでは音声を無効にしない。詳細診断はRecording.acquisition.flagsの`pyrir_acquisition_v1` JSON文字列へ保持し、loaderは文字列snapshotとして復元する。P43–P48の設定、16N+4096Cの管理領域見積りとmanifest16MiB予算を維持。native呼出しの強制タイムアウトを保証しない。P4.2完了時は実録再未検証だった。後続の実機結果は以下のP4.3へ区別して記録し、IR統合・利用者向け校正を先行しない。
+P4.2はD035・`docs/acquisition.md`を参照。`acquire`は準備済みStoredExcitationを1回だけ録再し、`audio acquire`は既存bundleの励振IDを明示して原録音を保存する。所定長・CallbackStop後のfinished／非active・stop／close成功でvalid、キャンセル・欠損・未完了・cleanup失敗は部分列と理由を返す。callbackでFFT・保存・ログを行わず、計画出力と提出数・DAC再生完了を区別。prime/never_drop_inputはFalse固定、ignore_errors=False。時刻不明だけでは音声を無効にしない。詳細診断はRecording.acquisition.flagsの`pyrir_acquisition_v1` JSON文字列へ保持し、loaderは文字列snapshotとして復元する。P43–P48の設定、16N+4096Cの管理領域見積りとmanifest16MiB予算を維持。native呼出しの強制タイムアウトを保証しない。P4.2完了時は実録再未検証だった。後続の実機結果は以下のP4.3へ区別して記録する。取得・IR・校正の接続は、その後のP4.4で別に実装した。
 
 ### P4.3の経過（最新状態は末尾）
 
-P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/research/p4-3-loopback-protocol.md`を参照。学校のWindows 11＋YAMAHA URX44Vで新しい一覧取得から進めた。Volt 4の番号・実績を流用しない。単発15秒を確認後に同条件5回、長時間連続取得はcallback容量・manifest・メモリの条件を事前定義し、独立反復で代替しない。着手時は実機結果待ちだった。利用者向け校正P4.4は未実装。着手時の要求と回答は`docs/history/2026-11-12.md`、学校での実施経過は`docs/history/2026-11-17.md`へ記録する。
+P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/research/p4-3-loopback-protocol.md`を参照。学校のWindows 11＋YAMAHA URX44Vで新しい一覧取得から進めた。Volt 4の番号・実績を流用しない。単発15秒を確認後に同条件5回、長時間連続取得はcallback容量・manifest・メモリの条件を事前定義し、独立反復で代替しない。着手時は実機結果待ちだった。この着手時点では利用者向け校正P4.4は未実装。着手時の要求と回答は`docs/history/2026-11-12.md`、学校での実施経過は`docs/history/2026-11-17.md`へ記録する。
 
 2026-11-17に学校のURX44Vの一覧01とASIO画面を受領。driver v2.1.11／Standard／512 Samples、一覧時点のhost API 2／device 28／12入出力／44.1 kHzを確認。ユーザーが48 kHzへ手動変更し、一覧02でもASIO 2／28を再確認した。ASIO報告既定値は44.1 kHzのままだが、48 kHz形式照会・未開始open／closeに成功した。ユーザーは当初PHONES 1を希望したが、分岐なし・TRS→XLRありと回答してLINEを提案。今回の電気的検証はOUTPUT LINE L→入力1 XLRに整理した。スピーカー・ヘッドホンは不要。この段階では配線前にCH1 INPUT・CH SETTING・Output Patch ANALOGの現状確認を案内した。将来PHONESを使う場合は別経路として検証する。詳細は`docs/research/p4-3-urx44v-checks.md`、原文は`docs/history/2026-11-17.md`。この準備段階では実録再は未検証だった。
 
@@ -98,7 +98,7 @@ P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/resear
 
 60秒取得時点では、次の試験を`docs/urx44v-first-run.md`§15の中断・部分保存と新規Pythonプロセスでの15秒取得とした。その時点では中断・再開は未実施でP4.3全体は未完了だった。その後の実機結果は以下へ分けて保持し、60秒の成功だけで中断・再開を確認したとは扱わない。
 
-### 最新: 2026-11-17、計画版0.24
+### P4.3完了時: 2026-11-17、計画版0.24
 
 `school-loopback-cancel-reopen-01.zip`を受領し、Ctrl+Cによる中断・部分保存と、その後の新規15秒取得を確認した。中断は538112標本（11.2106667秒）、invalid/partial、outcome cancelled、理由keyboard_interruptのみ、取得・後始末エラーなし。別streamの再取得は720000標本、valid/complete、正常終了・保存。原録音・全長励振・診断を保持し、中断回を有効測定や校正値にしない。両試行のWAV offは共有用の指定で、製品既定onは変更していない。
 
@@ -106,4 +106,14 @@ P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/resear
 
 冒頭1024標本ゼロとAPI時刻の原因は未確定。時刻補正や波形移動をせず、欠損通知なしを物理的欠損不存在の証明にしない。55秒励振の逆設計・IR・遅延、同じopen内のstop/start、物理切断・USB再接続・再起動、別設定・別機器の実機成功は未評価。物理配線・ゲイン・DSP経路のユーザー申告と、保存診断で確認した範囲を区別する。
 
-次はユーザーの依頼に応じてP4.4の利用者向けループバック校正API／CLIを具体化・実装する。今回追加の実機操作を求める必要はない。事前5回・暫定校正・主ピーク指標を維持し、再利用条件を別途検証する。P4.4、P4全体、P5音響測定は未完了で、今回先行実装していない。
+このP4.3完了時点では、次の依頼対象をP4.4の利用者向けループバック校正API／CLIとした。追加の実機操作を求めず、事前5回・暫定校正・主ピーク指標を維持して再利用条件を別途検証する方針だった。その後のP4.4実装は以下へ分けて記録する。
+
+### 最新: 2026-11-17、計画版0.25
+
+P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.run_loopback`と`audio calibrate`で、既定の事前5回を独立openで取得し、各回の原録音を保存した後に全長IR・主ピーク遅延・暫定校正を計算する。数値基準・既定の測定信号・依存版は変更しない。新コマンドのWindows 11実機確認は未実施で、P4.3の実績や保存済み録音のオフライン再使用を、新しい録再成功へ転用しない。
+
+`LoopbackSetup`はdriver／driver_version／driver_buffer／input_mode／input_gain／output_gain／dsp／connection_idの8項目を必須の非空文字列として受け取る。自動照会できない値を推測しない。利用者が明示した「不明」は記録できるが、設定一致・校正の再利用性の証明にはならない。比較用contextは選択した構成・実設定と申告を分けて構成し、stream ID・時刻・callback回数を設定同一性へ混ぜない。`restart_verified=False`を維持し、別接続・再起動・再接続・設定変更後は新しい校正を作る。P49/P50と関連設定の説明を維持する。
+
+新規セッションの`session.json`は索引で、`trial-NNN`と最終`result`が既存JSON＋NPYの正本bundle。セッションrootを通常の`load_bundle`へ渡さず、`load_loopback_session`／`audio calibration-info`で子bundle参照を検査する。各回の原録音・取得診断を先に保存し、後段で失敗しても保存済みデータを消さない。中断・無効取得・クリップ候補・解析／保存失敗後は次の取得を始めず、未実施回数と失敗段階を残す。推定なしの回へ架空の`PeakDelayEstimate`を作らず、全予定回の推定が揃わなければ校正を生成しない。成立した全有効値は外れ値として削除しない。全予定回の集計完了と安定条件の達成、原保存とWAV単独警告を区別する。
+
+次の開発工程は依頼に応じてP5.1の最小音響測定API／CLI。新校正コマンドの実機確認は別に残す。校正の音響測定への適用、P5、GUI、D031/P33のWAV②は今回先行実装していない。実施したソフトウェア試験・配布物・CIの結果は`docs/status.md`へ記録する。

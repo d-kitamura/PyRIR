@@ -1,0 +1,135 @@
+{
+  "format": "pyrir-p4-4-offline-replay-study",
+  "scope": "Offline replay of five saved P4.3 captures; acquire is mocked; all manual setup fields are synthetic; never use this result as a physical calibration.",
+  "script_sha256": "36c79ac7aba75af2136cc31e66791e9987ec9fdfd970861168a65d7ec57668a1",
+  "implementation_base_revision": "b10e57cdc55fa263f86ff42b6bc580acdf7811c8",
+  "implementation_file_sha256": {
+    "src/pyrir/loopback.py": "4f932d38883ed27755a488b8e254b7b97aba8871e9938ddc9789bdf670306f69",
+    "src/pyrir/_loopback_context.py": "07b6d9a6ec1dc5ccd74f0c5e1fed1b10ffe8b14d6e4a45ea65aee5b37ed76449",
+    "src/pyrir/inverse.py": "f7e1085172b82a5626b3695cec85cc961fccd898a41456b7238181627acb0b5a",
+    "src/pyrir/delay.py": "d39ceeeccd32417cff131cb7881091c92bd68ec380e391f8996a1c4d7f96c917",
+    "src/pyrir/calibration.py": "639ddbd08d7015301bf69fc42fece67b12eaab4a9540cb81fc3e21f1b4925991",
+    "src/pyrir/storage.py": "efa0f0aa8bd8cfbfe07333ecda3425642fd1d59eaab7e63fa23f2adac1beed5f"
+  },
+  "implementation_files_unchanged_during_study": true,
+  "environment": {
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "source_bundle_ids": [
+    "9dd51527-2696-4c3c-9ea6-4324bf0b6f5c",
+    "e962ac27-83cc-4731-a090-22ed92fd6ebb",
+    "456e115d-f624-47fe-ad72-6079854b5184",
+    "3a945da3-045b-4f5b-8bce-302fcdeb5dc9",
+    "2902607f-9a1a-4336-a66c-2aa8eaa91f76"
+  ],
+  "source_file_sha256": [
+    {
+      "arrays/a_000001.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "manifest.json": "becb8c86bdada705af1b3f42bb539b548780663a54b711c4b8736099a0df978e"
+    },
+    {
+      "arrays/a_000001.npy": "d7954225cf4c255bc44850f10a36c0edb97409ae97bd32f34ab2d09f8a8f5224",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "864351027e8ecd72ac458a81e0514aa32e137aa661c1a3adb813392b044d2977",
+      "manifest.json": "cd427ec754fe8e57e8e94451ca9b42bcc4c6223bfca6b8502cb071b1765e88d3"
+    },
+    {
+      "arrays/a_000001.npy": "9ff06c3e1ef78b97a8ae02a1f81fb87a1575dd7455eef8c44714300a35ca1dcf",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "c8edcced415ed28e9f1c7261e7397db2b79330b2f2fc0a6f649ff261c4b4cb5d",
+      "manifest.json": "41db346116a4f81a5e9a7b9cbe9c2c17f22b6b6204e1c8e3e79236ac34aa633d"
+    },
+    {
+      "arrays/a_000001.npy": "32269da321d3a9f2ed28835119709fa1e82b96ba8a5aa5f986d718c1d2d227fe",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "dafe698b7a9180afba84f1eb22b7668fb2181fb192903ceb38593a5897592852",
+      "manifest.json": "ab9db17e9089f057453994f4cbc3c30d52122ebd08af2f51e8e08b9042d68605"
+    },
+    {
+      "arrays/a_000001.npy": "13cfd1cc682e2e9f71e18e933ed711eb0b29f2ae3fdeddaeb5364cf452981b41",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "0db68d59025a703e11173f79f7e904d0ce7a0e53f9b9180cb9d3828b470061bb",
+      "manifest.json": "53aa704a184b3255301e08300d366c439f95defb548e8edea746711311e9c68e"
+    }
+  ],
+  "source_files_unchanged": true,
+  "reference_summary_sha256": "c1807c7e9c7c89a4b41678d1b6caab660aea36d50002714f9923a262c70b8898",
+  "all_original_diagnostics_and_float32_samples_preserved": true,
+  "excitation_provenance_preserved": true,
+  "all_original_delay_values_reproduced_exactly": true,
+  "run_status": "completed",
+  "calibration_status": "stable_provisional",
+  "planned_trials": 5,
+  "included_trials": 5,
+  "delay_samples": [
+    1623.4883261282496,
+    1623.4883379148855,
+    1623.4883267696594,
+    1623.4883319685125,
+    1623.4883294290205
+  ],
+  "median_samples": 1623.4883294290205,
+  "delay_ms": 33.82267352977126,
+  "range_samples": 1.1786635923272115e-05,
+  "mad_samples": 2.6593611437419895e-06,
+  "sample_std_samples": 4.777418606913628e-06,
+  "callback_counts": [
+    1407,
+    1407,
+    1407,
+    1407,
+    1407
+  ],
+  "manifest_bytes": {
+    "trial-001": 586080,
+    "trial-002": 586520,
+    "trial-003": 586497,
+    "trial-004": 586510,
+    "trial-005": 586507,
+    "result": 5909222
+  },
+  "wav_count": 32,
+  "wav_count_by_bundle_and_quantity": {
+    "result": {
+      "excitation": 7,
+      "recording": 10,
+      "full_ir": 5
+    },
+    "trial-001": {
+      "excitation": 1,
+      "recording": 1
+    },
+    "trial-002": {
+      "excitation": 1,
+      "recording": 1
+    },
+    "trial-003": {
+      "excitation": 1,
+      "recording": 1
+    },
+    "trial-004": {
+      "excitation": 1,
+      "recording": 1
+    },
+    "trial-005": {
+      "excitation": 1,
+      "recording": 1
+    }
+  },
+  "all_wav_equal_float32_rounding_of_full_source": true,
+  "total_session_bytes": 407277397,
+  "run_seconds": 16.065583437000896,
+  "maximum_process_rss_bytes_linux": 1919918080,
+  "loader_warnings": [],
+  "restart_verified": false
+}

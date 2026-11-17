@@ -3,7 +3,9 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本の構成でP4.3を完了した段階**です。[15秒×5回の反復](docs/research/p4-3-school-loopback-repeats.md)は全長IR・主ピーク遅延の観測安定性を確認し、[60秒連続取得](docs/research/p4-3-school-loopback-long-01.md)と[中断・部分保存・新規15秒取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)も確認しました。中断した測定は無効のまま保持しています。API時刻・冒頭ゼロの原因は未確定、55秒スイープのIR・遅延や別構成は未評価です。次は依頼に応じてP4.4の利用者向けループバック校正API／CLIを実装します。P4.4とP4全体は未完了で、今回の結果が絶対精度や将来の校正値の有効性を保証するものではありません。[取得ガイド](docs/acquisition.md)にAPI／CLIの操作と失敗時の保存を記載しています。
+現在は**P4.4の利用者向けループバック校正API／CLIを実装した段階**です。[校正ガイド](docs/loopback-calibration.md)の`run_loopback`／`audio calibrate`で、既定5回の電気的ループバック取得、全長IR・主ピーク推定、ばらつきの集計と保存をつなぎます。各回の原録音を先に保存し、中断・取得異常・解析失敗を残します。ドライバやゲインなど自動取得できない設定は利用者の申告として保存します。校正は暫定で、新しいコマンドのWindows 11実機確認は未実施です。
+
+P4.3では学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本の構成で、[15秒×5回の反復](docs/research/p4-3-school-loopback-repeats.md)、[60秒連続取得](docs/research/p4-3-school-loopback-long-01.md)、[中断・部分保存・新規15秒取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)を確認しました。API時刻・冒頭ゼロの原因、55秒スイープのIR・遅延、別構成は未評価です。この実績を新しい校正コマンドの実機成功や絶対精度の保証へ読み替えません。次の開発工程はP5.1の最小音響測定です。
 [再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
 [保存API](docs/storage.md)はJSON＋NPY正本の値と共有参照を復元し、交換用float32 WAVも既定で保存します。IRごとに全長または計算上のオフセットを除いた1種類を選べ、WAVだけの失敗は正本保存と分けて警告します。
 数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。録再とIR解析をつなぐ音響測定・GUIは後続工程です。
@@ -15,6 +17,7 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 
 | 文書 | 内容 |
 | --- | --- |
+| [P4.4 ループバック校正](docs/loopback-calibration.md) | 事前5回の取得・解析・保存、手動申告する設定、中断時の原録音保持、暫定校正と再利用条件 |
 | [P4.3 学校PCの準備](docs/urx44v-first-run.md) | Windows 11＋URX44Vの導入、最初の一覧取得、共有する情報 |
 | [P4.3 実機検証計画](docs/research/p4-3-loopback-protocol.md) | 単発・反復・長時間・中断、判断基準、今回構成での完了範囲と未検証項目 |
 | [P4.3 URX44Vの5回反復結果](docs/research/p4-3-school-loopback-repeats.md) | 原録音・WAVの整合、全長IR、主ピーク遅延の観測安定性、図と未確認範囲 |
@@ -89,11 +92,13 @@ python3.12 -m venv .venv
 
 開発lockは描画用のMatplotlibと音声照会用のsounddeviceも含みます。Linuxで音声照会する場合はPortAudio共有ライブラリ（Debian/Ubuntuでは`libportaudio2`）も必要です。数値コアだけを使う場合は`requirements.lock`、描画も使う場合は`requirements-plot.lock`、音声照会を使う場合は`requirements-audio.lock`で依存を固定できます。描画関数はFigureを返し、保存・表示は呼出し側で指定します。詳しい[解析例](docs/response-analysis.md)を用意しています。
 
-Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析・機器照会境界のソフトウェア確認です。校正用の取得状態・構成は呼出し側の宣言で、実機による録再・音響精度の検証とは区別します。
+Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析・機器照会・録再・校正統合境界のソフトウェア確認です。新しい校正APIは取得診断と利用者申告を分けて保存します。申告する機器設定の一致だけで物理構成や再利用の有効性を保証せず、Windows 11実機・音響精度の検証とは区別します。
 
 導入後は`python -m pyrir inspect 保存フォルダー`で結果IDを確認し、`python -m pyrir reanalyze 保存フォルダー 新しい保存先 --record 結果ID`で再解析できます。設定変更・出力状態・終了コードは[再解析ガイド](docs/reanalysis.md)を参照してください。
 
 音声機器の一覧は`python -m pyrir audio devices --output audio-devices-01.json`で保存できます。WindowsのASIOを要求する場合は`--enable-asio`を付け、[照会ガイド](docs/audio-devices.md)に従って機器とチャンネルを明示します。
+
+電気的ループバック校正は`python -m pyrir audio calibrate --help`から設定を確認できます。実際に音を出すコマンドなので、[校正ガイド](docs/loopback-calibration.md)の配線・設定確認から進めてください。保存したセッションの確認は`python -m pyrir audio calibration-info 校正フォルダー`で行います。
 
 MathWorks 製品の公開機能を要件検討の参考にしますが、内部実装や独自素材を流用せず、公開理論に基づいて独立実装します。
 当面は個人・研究室内利用です。リポジトリは非公開とのユーザー申告に基づき運用し、公開配布用ライセンスの選定は将来の方針変更時に検討します。
