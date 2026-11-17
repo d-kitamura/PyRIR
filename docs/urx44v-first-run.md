@@ -165,6 +165,68 @@ PHONES 1はTRSステレオ出力で、LINE Lのバランス接続とは異なる
 4. このSEND FROM画面でCH1とCH3が見える部分の写真を共有する。必要な送りが切れたことと、再生CHのInput Source=USB DAW 1/2を確認してから、CH3だけをSTEREOへ送る構成にする。
 5. その後にOUTPUT LINE L→入力1 XLRを再接続し、低い固定ゲインから確認する。PHONESへつながったままならLINEのOutput Patch変更はPHONES経路を変えないため、再接続先を確かめる。
 
-HAを下げて発振が止まっても、送りが残れば測定対象は一方向の経路と異なる。ゲインだけを調整して測定へ進めず、経路を切ってから適切なレベルを設定する。現在は解消結果待ちであり、ソフトウェア取得の成功・失敗や機器故障をこの症状だけで判定しない。
+HAを下げて発振が止まっても、送りが残れば測定対象は一方向の経路と異なる。ゲインだけを調整して測定へ進めず、経路を切ってから適切なレベルを設定する。この案内時点では解消結果待ちであり、ソフトウェア取得の成功・失敗や機器故障をこの症状だけで判定しない。その後の送りoffの回答と単発録再手順は§10に記録する。
 
 根拠：[公式URXガイド](https://jp.yamaha.com/download/files/2926941)の印刷132ページ（SEND TO／SEND FROMと送出先のON）、158ページ（HOMEからSENDへの操作）。現物の画面はまだ受領していない。
+
+## 10. 送りを切った後、既定15秒を1回録再する
+
+2026-11-17、ユーザーから「CH1とSTEREOはONのまま、CH1の全SEND TOをOFFにし、STEREO側のCH1 SEND FROMも自動でOFFになった」と回答があった。同じ送りを両側から表示しているため、この連動は正常。写真の再提出を実行の必須条件にせず、次の設定を明示して単発録再へ進む。実機の全経路・発振解消・録音成功を画像や波形で確認したという意味ではない。
+
+### 本体の設定
+
+STEREOへの送りを一旦すべてoffにしてから、下表の入力ソース等を設定し、最後に再生用CH3の送りだけをonにする。CH1のSEND TOはoffのまま維持する。LINE OUT=STEREOを使い、接続は背面OUTPUT LINE L→TRS–XLRオス→入力1 XLR。
+
+| 対象 | 初回に揃える値 |
+| --- | --- |
+| CH1/2 INPUT | Input Source=MIC/LINE 1/2。CH1を録音に使う。HEADSETマイクは接続しない |
+| CH1 CH SETTING | Signal Type=MONO×2、Rec Point=PRE FADER |
+| CH1 INPUT・処理 | +48V、Clip Safe、Auto Gain、HPF、位相反転、GATE、COMP/EQ、INS FXをoff。CH1自体はon、HA/A.Gainは最小の固定値から始め、表示値を控える |
+| CH3/4 INPUT | Input Source=USB DAW 1/2。一括All USB DAWではなく、このペアだけを変更 |
+| CH3 CH SETTING・レベル | Signal Type=MONO×2、PAN=L端、D.Gain=0 dB、LEVEL=0 dB、CH3自体はon。該当するHPF・GATE・COMP/EQ・INS FXをoff |
+| CH3の送り | STEREOだけon、ほかのバス・FXへの送りはoff |
+| STEREO | 自体はon、LEVEL=0 dB、EQ/GEQ等の処理はoff。SEND FROMはCH3だけon、他の入力・FX等はoff |
+| Output Patch → ANALOG | LINE OUT=STEREO |
+| driver | 48 kHz、Standard、512 Samplesを維持。PyRIRのblocksizeは既定0で、実callback長は取得後に確認 |
+
+HA約−3.2でメーターが落ち着いたという以前の値を固定の正解にしない。再生していないのに振り切れる状態が残る場合は取得を始めず、ケーブルを外して送りを再確認する。スピーカーは電源off、ヘッドホンも外す。電気的テストなので音を聴いて確認する必要はない。
+
+### 励振を準備する（この操作は再生しない）
+
+現在インストール済みのPyRIRで実行でき、ソフトの更新・新しいスクリプトの取得は不要。同じPowerShell・プロジェクトフォルダーで次を実行する。各ブロックでエラーが出たらその段階で止める。
+
+```powershell
+$PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.config import MeasurementConfig; from pyrir.excitation import generate_excitation; from pyrir.storage import StoredExcitation,save_bundle,load_bundle; c=MeasurementConfig(); r=save_bundle('school-excitation-01',[StoredExcitation(generate_excitation(c),c)]); print(load_bundle(r.path).manifest['roots'][0])"
+if ($LASTEXITCODE -ne 0) { throw "励振の準備に失敗しました。表示されたエラーを確認してください。" }
+$PyrirExcitationId
+```
+
+既定48 kHz・20 Hz～20 kHz・前1秒＋スイープ10秒＋後4秒・ピーク上限−20 dBFSのfloat32励振を`school-excitation-01`へ保存する。作成した唯一のrootのIDを、同じPowerShellの`$PyrirExcitationId`へ受け取る。record IDを固定文字列や別bundleからコピーしない。
+
+保存先が既に存在する場合は上書きせず停止する。失敗記録や以前のデータを削除せず、新しい名前を使うか作成済み励振を検査して再使用する。別PowerShellへ移った場合は変数が引き継がれないため、そのまま取得へ進まない。
+
+### 15秒の録再を実行する
+
+**次のコマンドは実際にLINEへ信号を出して録音する。** 上の経路を設定し、+48V offと低いHA、接続先を確認してから実行する。途中で設定・ゲインを動かさない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-01 --excitation-record $PyrirExcitationId --inventory school-audio-devices-02.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output school-loopback-01
+```
+
+既定のblocksize=0、latency=high、callback容量10,000、取得管理予算256 MiBを使う。予定長は720,000標本、既定待機期限は25秒。driverの512 Samplesと実callback長は別であり、512 frameなら約1,407 callbackで容量内という見積りを実測結果とはしない。
+
+通常完了後は原励振・原録音・取得診断のJSON＋NPY正本とfloat32 WAVを`school-loopback-01`へ保存する。今回の取得コマンドはIRや校正を自動作成しない。メーターが振り切れる等の異常があればCtrl+Cで中断し、状況と部分結果を残す。停止操作でも信号が止まらない場合はケーブルを外す。
+
+終了値0は有効な取得と保存、3は中断等で無効な取得を保存したことを示す。どちらも保存フォルダーがあれば次で共有する。JSON表示のstatus/outcome/quality/warningsも確認する。エラーで保存物がない場合は表示を共有し、同じ試行を削除して再実行しない。`audio catalog changed`の場合は録再前に止まるので、新一覧を取得してIDを再確認する。
+
+### フォルダー全体を共有する
+
+```powershell
+Compress-Archive -LiteralPath .\school-loopback-01 -DestinationPath .\school-loopback-01.zip
+```
+
+`school-loopback-01.zip`を添付し、実行時のCH1 HA/A.Gainの値も伝える。波形確認にNPYが必要なので、manifest.jsonだけを送る形にしない。ZIPは別ファイルとして作り、元の保存フォルダーを保持する。取得成功でもクリップ候補・レベル・尾部・欠損・時刻・正本の整合を受領後に確認し、それから同条件の反復へ進む。
+
+### 手順のオフライン確認
+
+クラウドで上記Python準備処理を一時フォルダーに対して実行し、唯一のroot ID、float32・720,000標本、保存・再読込み、warningsなしを確認した。取得コマンドはCLI引数と一覧02に対する選択・transportを検査した。学校の実機録再とPowerShellでの実行は未確認で、クラウドでPortAudioを開いて代行したものではない。製品コード・依存・既定値は変更していない。

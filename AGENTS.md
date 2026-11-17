@@ -79,3 +79,5 @@ P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/resear
 2026-11-17に学校のURX44Vの一覧01とASIO画面を受領。driver v2.1.11／Standard／512 Samples、一覧時点のhost API 2／device 28／12入出力／44.1 kHzを確認。ユーザーが48 kHzへ手動変更し、一覧02でもASIO 2／28を再確認した。ASIO報告既定値は44.1 kHzのままだが、48 kHz形式照会・未開始open／closeに成功した。ユーザーは当初PHONES 1を希望したが、分岐なし・TRS→XLRありと回答してLINEを提案。今回の電気的検証はOUTPUT LINE L→入力1 XLRに整理した。スピーカー・ヘッドホンは不要。次は配線前にCH1 INPUT・CH SETTING・Output Patch ANALOGの現状を確認する。将来PHONESを使う場合は別経路として検証する。詳細は`docs/research/p4-3-urx44v-checks.md`、原文は`docs/history/2026-11-17.md`。実録再は未検証。
 
 ユーザーがCH1のHAを約−3.2まで下げないとメーターが振り切れると報告。実経路・波形は未確認。`docs/urx44v-first-run.md`§9でケーブルを外し、CH1 SEND TOとSTEREO SEND FROMを切って確認する手順を案内した。現在はSEND FROM画面・解消結果待ち。ゲインを下げただけで測定可とせず、未確認のUSB再生CHや戻り経路を有効にして再接続しない。
+
+その後ユーザーはCH1／STEREOをONのままCH1の全SEND TOをOFFにし、STEREO側のCH1 SEND FROMも連動してOFFと回答。直接の送りoffの申告として保持し、実波形・全経路の検証とはしない。写真の再提出を必須にせず`docs/urx44v-first-run.md`§10のCH3/4=USB DAW1/2・CH3だけSTEREO送り、低い固定HA、15秒1回の準備／取得／ZIP共有を案内した。次はschool-loopback-01.zipとHA値の確認。製品・依存変更なし。
