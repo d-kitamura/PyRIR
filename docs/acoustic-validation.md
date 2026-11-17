@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**一覧05と現在のdriver設定を確認した段階で、P5.4の新しい録再結果はまだない。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
+更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**一覧05・現在のdriver設定・形式照会03を確認した段階で、P5.4の新しい録再結果はまだない。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
 
 今回確認する接続は、利用者が申告した **Windows 11＋URX44V、LINE L → 小型ギターアンプ → マイク → URX44V入力1**。これは実機試験の条件であり、製品が要求する機種ではない。host API・device ID・driver版・buffer・マイク入力の実設定は今回の情報で確認する。以前のdevice 28や512標本という値をコマンドへ固定しない。
 
@@ -86,21 +86,23 @@ py -3.12 -m venv .venv
 
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
-### 今回の次の操作：形式照会だけを行う（2026-11-18）
+### 実施済み：形式照会（2026-11-18）
 
 [一覧05原本](research/p5-4-school-audio-devices-05.json)でASIO host 2、device 28（Yamaha Steinberg USB ASIO、12入力・12出力）を確認した。ユーザーはdriver v2.1.11、48 kHz、Standard、512 Samplesを継続していると回答済み。一覧の`default_sample_rate_hz=44100`は列挙上の既定値で、現在のdriver設定値ではない。
 
-今回の一覧を保存したPyRIRフォルダーのPowerShellで、次の1行を実行する。この番号は今回の一覧に対応し、他の環境へ固定使用しない。
+今回の一覧を保存したPyRIRフォルダーのPowerShellで実行したコマンドを以下に残す。照会03は受領・確認済みで、再実行は不要。この番号は今回の一覧に対応し、他の環境へ固定使用しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output school-audio-check-03.json
 ```
 
-`--probe-duplex`は指定しないため、個別の形式照会のみでstreamを開かず、録再しない。作成された`school-audio-check-03.json`を共有して結果を確認する。エラーなら表示内容を保持し、後続の録再へ進まない。保存先が既にある場合は削除せず新しい名前を使う。実際の端子対応や共通クロック、物理的遅延をこの照会だけで検証したとは扱わない。
+受領した[形式照会03](research/p5-4-school-audio-check-03.json)は、入出力とも48 kHz／float32／各1アプリchでpassed。一覧05とのfingerprint・機器記述も一致する。`--probe-duplex`を指定していないため、`duplex_probe=not_requested`、stream未開始、reported latency等はnull。個別の形式照会のみでstreamを開かず録再していない。実際の端子対応や共通クロック、物理的遅延をこの照会だけで検証したとは扱わない。
 
 ### 形式照会後に確認する条件
 
-driver版・48 kHz・driver bufferは上記の回答を採用する。形式照会の結果を確認後、入力1のline／mic設定・gain・マイクに必要な電源、アンプの音量・DSP／routingを順に確認する。同じ物理インターフェースのASIO入出力とLINE Lへのチャンネル対応を確定し、以前の設定と同じとは推測しない。必要な未開始open確認と実録再は別の確認として扱う。driver bufferとアプリの`blocksize 0`／`latency high`は別の設定である。
+driver版・48 kHz・driver bufferは上記の回答を採用する。形式照会の結果は確認済み。まずマイクのメーカー・型番（分かる範囲）と、入力1のMIC／LINE・HA表示値・48Vの現在値を確認する。特定機種を要求する意味ではなく、機材と入力設定を実験記録へ残すための確認である。旧電気ループバックのHA−8や48V offを、今回のマイク設定に流用しない。
+
+音を出す前に、LINE L→小型ギターアンプの入力、マイク→URX44V入力1の接続を確認する。アンプ音量を低くし、CH1の全SEND TOをOFF、PC側の入力モニターも無効として、マイク入力をアンプへ返さない。必要なマイク電源は使用機器の仕様に従う。USB DAW1からLINE Lへの送り、CH3／STEREOの表示値、アンプの設定、DSP・自動ゲイン等の実状態は順に記録し、不明な値をoff・以前と同じと推測しない。必要な未開始open確認と実録再は別の確認として扱う。driver bufferとアプリの`blocksize 0`／`latency high`は別の設定である。
 
 マイクを測定出力へ戻すモニター送りを無効にし、アンプ・出力側の音量を下げた状態から、既存の`audio level-check`で1回取得する。[音響測定ガイド](acoustic-measurement.md)の**−30 dBFSは低めの確認用の明示設定例**であり、製品既定の−20 dBFSを変更せず、音圧・機器への適切なレベルを保証する値でもない。必要な電源・許容入力・配線は使用機器の条件に従う。
 
