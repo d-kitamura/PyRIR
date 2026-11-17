@@ -1,0 +1,659 @@
+{
+  "created_at": "2026-11-17T05:25:43.339193Z",
+  "script_sha256": "96b20dc98220083b8a6b9a0ce1716058274b796b60d13397da20cfc4d139e293",
+  "implementation_revision": "8d5318c97ea3e8fd517040e2b300a84297ba0344",
+  "source_and_reference_sha256": {
+    "/workspace/analysis/p43-school-loopback-cancel-reopen-01-original": {
+      "school-loopback-cancel-01/arrays/a_000001.npy": "339529942919c0c7b83a7d779b9e81738c57999809587529dfdbcec200919e89",
+      "school-loopback-cancel-01/arrays/a_000002.npy": "80808c044126686a31216e82773a3a680124388e88aa81eeb8daef43218d64ce",
+      "school-loopback-cancel-01/manifest.json": "745394531cad822a0f5060430145438ce3d80c024825bb05603a8c693ea4645f",
+      "school-loopback-reopen-01/arrays/a_000001.npy": "98635a369368e9f59358786907035e9a8e6d6b45698de486fa77515d3522e700",
+      "school-loopback-reopen-01/arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "school-loopback-reopen-01/manifest.json": "eea1ccf6c1d40b0495e10c6f6d956e0623f71f5b1518ac7244966a5972cfd34b"
+    },
+    "/workspace/analysis/p43-school-loopback-long-01-original/school-loopback-long-01": {
+      "arrays/a_000001.npy": "b487c936cac1397e735e6ed1f0b5a266744359dc8a6e7d7d764df18f73a67d03",
+      "arrays/a_000002.npy": "80808c044126686a31216e82773a3a680124388e88aa81eeb8daef43218d64ce",
+      "manifest.json": "9896f34c3bc9400260b29f8510a057c9d7ae280c6a893a343371e354a60257c6"
+    },
+    "/workspace/analysis/p43-school-loopback-02-05-original/school-loopback-02": {
+      "arrays/a_000001.npy": "d7954225cf4c255bc44850f10a36c0edb97409ae97bd32f34ab2d09f8a8f5224",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "864351027e8ecd72ac458a81e0514aa32e137aa661c1a3adb813392b044d2977",
+      "manifest.json": "cd427ec754fe8e57e8e94451ca9b42bcc4c6223bfca6b8502cb071b1765e88d3"
+    }
+  },
+  "trials": [
+    {
+      "trial": "school-loopback-cancel-01",
+      "source_bundle_id": "468b8b26-2b99-411b-adfc-3060c3121ae9",
+      "source_record_id": "r_000001",
+      "loader_warnings": [],
+      "reference_bundle_id": "7f0cbbed-d1a2-4e15-a62b-c179e67e9c78",
+      "checks": {
+        "loader_warnings_empty": true,
+        "reference_loader_warnings_empty": true,
+        "planned_configuration": true,
+        "original_float32": true,
+        "expected_recording_state": true,
+        "expected_diagnostic_state": true,
+        "expected_reasons": true,
+        "expected_recording_length": true,
+        "planned_sample_counts_match": true,
+        "all_callback_counters_continuous": true,
+        "captured_and_submitted_counts_match": true,
+        "callback_frame_sum_matches": true,
+        "expected_start_and_finish": true,
+        "errors_and_callback_flags_empty": true,
+        "sample_rates_match": true,
+        "no_nonfinite_or_clip_candidates": true,
+        "wav_absent_as_requested": true
+      },
+      "reference_checks": {
+        "measurement_config_equal": true,
+        "saved_planned_excitation_bits_equal": true,
+        "inventory_catalog_fingerprint_equal": true,
+        "selection_equal": true,
+        "config_equal": true,
+        "transport_equal": true,
+        "reported_sample_rate_hz_equal": true,
+        "reported_input_latency_s_equal": true,
+        "reported_output_latency_s_equal": true,
+        "selected_host_api_descriptor_equal": true,
+        "selected_input_device_descriptor_equal": true,
+        "selected_output_device_descriptor_equal": true
+      },
+      "recording_acquisition": {
+        "status": "invalid",
+        "completion": "partial",
+        "expected_samples": 2880000,
+        "captured_at": "2026-11-17T05:18:38.178894Z",
+        "source_dtype": "<f4",
+        "encoding": "float32_fs",
+        "context": null,
+        "reasons": [
+          "keyboard_interrupt"
+        ]
+      },
+      "acquisition": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "cancelled",
+        "status": "invalid",
+        "stream_id": "1fdbea6a-1c5f-48f9-bc1a-520e48cdf5c1",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 2880000,
+        "captured_samples": 538112,
+        "submitted_samples": 538112,
+        "callback_frames": 538112,
+        "errors": [],
+        "reasons": [
+          "keyboard_interrupt"
+        ],
+        "start_requested_at": "2026-11-17T05:18:38.178894Z",
+        "finished_at": "2026-11-17T05:18:49.445116Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": false,
+        "finished_callback_received": true,
+        "effective_timeout_s": 70.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "measurement_config": {
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "sweep_duration_s": 55.0,
+        "pre_silence_s": 1.0,
+        "post_silence_s": 4.0,
+        "output_level_dbfs": -20.0,
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01
+      },
+      "callback_count": 1051,
+      "callback_frame_counts": {
+        "512": 1051
+      },
+      "callback_counters": {
+        "mismatch_sequences": [],
+        "callback_frames_sum": 538112,
+        "captured_frames_sum": 538112,
+        "submitted_frames_sum": 538112
+      },
+      "callback_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1050,
+        "outputBufferDacTime:discontinuous": 1050
+      },
+      "first_callback": {
+        "sequence": 0,
+        "sample_offset": 0,
+        "frames": 512,
+        "captured_offset": 0,
+        "captured_frames": 512,
+        "submitted_offset": 0,
+        "submitted_frames": 512,
+        "input_buffer_adc_time": 23850.039333333334,
+        "output_buffer_dac_time": 23850.071666666667,
+        "current_time": 23850.054,
+        "flags": [],
+        "timing_issues": []
+      },
+      "last_callback": {
+        "sequence": 1050,
+        "sample_offset": 537600,
+        "frames": 512,
+        "captured_offset": 537600,
+        "captured_frames": 512,
+        "submitted_offset": 537600,
+        "submitted_frames": 512,
+        "input_buffer_adc_time": 23861.271333333334,
+        "output_buffer_dac_time": 23861.303666666667,
+        "current_time": 23861.286,
+        "flags": [],
+        "timing_issues": [
+          "inputBufferAdcTime:discontinuous",
+          "outputBufferDacTime:discontinuous"
+        ]
+      },
+      "timestamp_diagnostics": {
+        "input_buffer_adc_time": {
+          "missing_or_nonfinite_count": 0,
+          "nonpositive_steps": 0,
+          "step_ms_counts_rounded_6dp": {
+            "10.0": 413,
+            "43.0": 1,
+            "11.0": 535,
+            "12.0": 87,
+            "9.0": 13,
+            "13.0": 1
+          },
+          "counter_residual_min_ms": -0.6666666646293982,
+          "counter_residual_max_ms": 33.6666666674823,
+          "counter_residual_final_ms": 31.999999999971607,
+          "intervals_over_1_5_times_nominal": [
+            {
+              "from_sequence": 1,
+              "to_sequence": 2,
+              "interval_ms": 42.99999999784632
+            }
+          ]
+        },
+        "output_buffer_dac_time": {
+          "missing_or_nonfinite_count": 0,
+          "nonpositive_steps": 0,
+          "step_ms_counts_rounded_6dp": {
+            "10.0": 413,
+            "43.0": 1,
+            "11.0": 535,
+            "12.0": 87,
+            "9.0": 13,
+            "13.0": 1
+          },
+          "counter_residual_min_ms": -0.6666666646293982,
+          "counter_residual_max_ms": 33.6666666674823,
+          "counter_residual_final_ms": 31.999999999971607,
+          "intervals_over_1_5_times_nominal": [
+            {
+              "from_sequence": 1,
+              "to_sequence": 2,
+              "interval_ms": 42.99999999784632
+            }
+          ]
+        },
+        "current_time": {
+          "missing_or_nonfinite_count": 0,
+          "nonpositive_steps": 0,
+          "step_ms_counts_rounded_6dp": {
+            "10.0": 413,
+            "43.0": 1,
+            "11.0": 535,
+            "12.0": 87,
+            "9.0": 13,
+            "13.0": 1
+          },
+          "counter_residual_min_ms": -0.6666666646293982,
+          "counter_residual_max_ms": 33.6666666674823,
+          "counter_residual_final_ms": 31.999999999971607,
+          "intervals_over_1_5_times_nominal": [
+            {
+              "from_sequence": 1,
+              "to_sequence": 2,
+              "interval_ms": 42.99999999784632
+            }
+          ]
+        }
+      },
+      "nominal_recorded_duration_s": 11.210666666666667,
+      "output_levels": {
+        "samples": 2880000,
+        "peak_fs": 0.10000000149011612,
+        "peak_dbfs": -19.99999987057016,
+        "rms_dbfs": -23.38888841912793,
+        "mean_fs": 1.0344916676614201e-05,
+        "nonfinite_samples": 0,
+        "clip_candidate_samples": 0
+      },
+      "input_levels": {
+        "samples": 538112,
+        "peak_fs": 0.07277486473321915,
+        "peak_dbfs": -22.76037186224778,
+        "rms_dbfs": -26.235987382480275,
+        "mean_fs": 1.4074754390431804e-05,
+        "nonfinite_samples": 0,
+        "clip_candidate_samples": 0
+      },
+      "input_window_levels": {
+        "pre_0_to_0_8_s": {
+          "samples": 38400,
+          "peak_fs": 1.0114163160324097e-05,
+          "peak_dbfs": -99.90140089333215,
+          "rms_dbfs": -113.14900358687524,
+          "mean_fs": -3.980821929872036e-08,
+          "nonfinite_samples": 0,
+          "clip_candidate_samples": 0
+        },
+        "last_0_1_s": {
+          "samples": 4800,
+          "peak_fs": 0.07277122139930725,
+          "peak_dbfs": -22.76080671552513,
+          "rms_dbfs": -25.796756283082345,
+          "mean_fs": 0.0007582831017983457,
+          "nonfinite_samples": 0,
+          "clip_candidate_samples": 0
+        }
+      },
+      "input_zero_runs": {
+        "zero_sample_count": 1064,
+        "prefix_zero_samples": 1024,
+        "suffix_zero_samples": 0,
+        "max_zero_run_samples": 1024,
+        "run_length_counts": {
+          "1024": 1,
+          "1": 38,
+          "2": 1
+        },
+        "runs_longer_than_one_sample": [
+          {
+            "start_sample": 0,
+            "stop_sample": 1024,
+            "length_samples": 1024
+          },
+          {
+            "start_sample": 1897,
+            "stop_sample": 1899,
+            "length_samples": 2
+          }
+        ]
+      },
+      "recording_quality": [],
+      "scope": "raw acquisition only; full saved planned excitation is not proof of full playback"
+    },
+    {
+      "trial": "school-loopback-reopen-01",
+      "source_bundle_id": "93b20714-80a2-4a8e-aa09-54fd46863e0e",
+      "source_record_id": "r_000001",
+      "loader_warnings": [],
+      "reference_bundle_id": "e962ac27-83cc-4731-a090-22ed92fd6ebb",
+      "checks": {
+        "loader_warnings_empty": true,
+        "reference_loader_warnings_empty": true,
+        "planned_configuration": true,
+        "original_float32": true,
+        "expected_recording_state": true,
+        "expected_diagnostic_state": true,
+        "expected_reasons": true,
+        "expected_recording_length": true,
+        "planned_sample_counts_match": true,
+        "all_callback_counters_continuous": true,
+        "captured_and_submitted_counts_match": true,
+        "callback_frame_sum_matches": true,
+        "expected_start_and_finish": true,
+        "errors_and_callback_flags_empty": true,
+        "sample_rates_match": true,
+        "no_nonfinite_or_clip_candidates": true,
+        "wav_absent_as_requested": true
+      },
+      "reference_checks": {
+        "measurement_config_equal": true,
+        "saved_planned_excitation_bits_equal": true,
+        "inventory_catalog_fingerprint_equal": true,
+        "selection_equal": true,
+        "config_equal": true,
+        "transport_equal": true,
+        "reported_sample_rate_hz_equal": true,
+        "reported_input_latency_s_equal": true,
+        "reported_output_latency_s_equal": true,
+        "selected_host_api_descriptor_equal": true,
+        "selected_input_device_descriptor_equal": true,
+        "selected_output_device_descriptor_equal": true
+      },
+      "recording_acquisition": {
+        "status": "valid",
+        "completion": "complete",
+        "expected_samples": 720000,
+        "captured_at": "2026-11-17T05:19:29.583945Z",
+        "source_dtype": "<f4",
+        "encoding": "float32_fs",
+        "context": null,
+        "reasons": []
+      },
+      "acquisition": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "completed",
+        "status": "valid",
+        "stream_id": "3230443a-a81e-483f-aee6-1f85df85de31",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 720000,
+        "captured_samples": 720000,
+        "submitted_samples": 720000,
+        "callback_frames": 720384,
+        "errors": [],
+        "reasons": [],
+        "start_requested_at": "2026-11-17T05:19:29.583945Z",
+        "finished_at": "2026-11-17T05:19:44.665067Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": true,
+        "finished_callback_received": true,
+        "effective_timeout_s": 25.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "measurement_config": {
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "sweep_duration_s": 10.0,
+        "pre_silence_s": 1.0,
+        "post_silence_s": 4.0,
+        "output_level_dbfs": -20.0,
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01
+      },
+      "callback_count": 1407,
+      "callback_frame_counts": {
+        "512": 1407
+      },
+      "callback_counters": {
+        "mismatch_sequences": [],
+        "callback_frames_sum": 720384,
+        "captured_frames_sum": 720000,
+        "submitted_frames_sum": 720000
+      },
+      "callback_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1406,
+        "outputBufferDacTime:discontinuous": 1406
+      },
+      "first_callback": {
+        "sequence": 0,
+        "sample_offset": 0,
+        "frames": 512,
+        "captured_offset": 0,
+        "captured_frames": 512,
+        "submitted_offset": 0,
+        "submitted_frames": 512,
+        "input_buffer_adc_time": 23901.446333333337,
+        "output_buffer_dac_time": 23901.47866666667,
+        "current_time": 23901.461000000003,
+        "flags": [],
+        "timing_issues": []
+      },
+      "last_callback": {
+        "sequence": 1406,
+        "sample_offset": 719872,
+        "frames": 512,
+        "captured_offset": 719872,
+        "captured_frames": 128,
+        "submitted_offset": 719872,
+        "submitted_frames": 128,
+        "input_buffer_adc_time": 23916.476333333336,
+        "output_buffer_dac_time": 23916.50866666667,
+        "current_time": 23916.491,
+        "flags": [],
+        "timing_issues": [
+          "inputBufferAdcTime:discontinuous",
+          "outputBufferDacTime:discontinuous"
+        ]
+      },
+      "timestamp_diagnostics": {
+        "input_buffer_adc_time": {
+          "missing_or_nonfinite_count": 0,
+          "nonpositive_steps": 0,
+          "step_ms_counts_rounded_6dp": {
+            "10.0": 620,
+            "43.0": 1,
+            "11.0": 489,
+            "12.0": 192,
+            "9.0": 62,
+            "13.0": 42
+          },
+          "counter_residual_min_ms": -0.666666668267377,
+          "counter_residual_max_ms": 33.66666666687124,
+          "counter_residual_final_ms": 32.66666666550222,
+          "intervals_over_1_5_times_nominal": [
+            {
+              "from_sequence": 1,
+              "to_sequence": 2,
+              "interval_ms": 43.000000001484295
+            }
+          ]
+        },
+        "output_buffer_dac_time": {
+          "missing_or_nonfinite_count": 0,
+          "nonpositive_steps": 0,
+          "step_ms_counts_rounded_6dp": {
+            "10.0": 620,
+            "43.0": 1,
+            "11.0": 489,
+            "12.0": 192,
+            "9.0": 62,
+            "13.0": 42
+          },
+          "counter_residual_min_ms": -0.666666668267377,
+          "counter_residual_max_ms": 33.66666666687124,
+          "counter_residual_final_ms": 32.66666666550222,
+          "intervals_over_1_5_times_nominal": [
+            {
+              "from_sequence": 1,
+              "to_sequence": 2,
+              "interval_ms": 43.000000001484295
+            }
+          ]
+        },
+        "current_time": {
+          "missing_or_nonfinite_count": 0,
+          "nonpositive_steps": 0,
+          "step_ms_counts_rounded_6dp": {
+            "10.0": 620,
+            "43.0": 1,
+            "11.0": 489,
+            "12.0": 192,
+            "9.0": 62,
+            "13.0": 42
+          },
+          "counter_residual_min_ms": -0.666666668267377,
+          "counter_residual_max_ms": 33.66666666687124,
+          "counter_residual_final_ms": 32.66666666550222,
+          "intervals_over_1_5_times_nominal": [
+            {
+              "from_sequence": 1,
+              "to_sequence": 2,
+              "interval_ms": 43.000000001484295
+            }
+          ]
+        }
+      },
+      "nominal_recorded_duration_s": 15.0,
+      "output_levels": {
+        "samples": 720000,
+        "peak_fs": 0.10000000149011612,
+        "peak_dbfs": -19.99999987057016,
+        "rms_dbfs": -24.775086297132617,
+        "mean_fs": 4.136478285930158e-05,
+        "nonfinite_samples": 0,
+        "clip_candidate_samples": 0
+      },
+      "input_levels": {
+        "samples": 720000,
+        "peak_fs": 0.07314708083868027,
+        "peak_dbfs": -22.716060021245003,
+        "rms_dbfs": -27.523773911773418,
+        "mean_fs": -3.843149170279503e-08,
+        "nonfinite_samples": 0,
+        "clip_candidate_samples": 0
+      },
+      "input_window_levels": {
+        "pre_0_to_0_8_s": {
+          "samples": 38400,
+          "peak_fs": 8.907169103622437e-06,
+          "peak_dbfs": -101.00520604951397,
+          "rms_dbfs": -113.09919350825186,
+          "mean_fs": -5.044314699868361e-08,
+          "nonfinite_samples": 0,
+          "clip_candidate_samples": 0
+        },
+        "last_0_1_s": {
+          "samples": 4800,
+          "peak_fs": 7.443130016326904e-06,
+          "peak_dbfs": -102.5648878940302,
+          "rms_dbfs": -113.27284736849555,
+          "mean_fs": -5.931671087940534e-08,
+          "nonfinite_samples": 0,
+          "clip_candidate_samples": 0
+        },
+        "tail_12_to_15_s": {
+          "samples": 144000,
+          "peak_fs": 1.1164695024490356e-05,
+          "peak_dbfs": -99.04306271291658,
+          "rms_dbfs": -113.06004627852353,
+          "mean_fs": -6.634126313858561e-08,
+          "nonfinite_samples": 0,
+          "clip_candidate_samples": 0
+        }
+      },
+      "input_zero_runs": {
+        "zero_sample_count": 1214,
+        "prefix_zero_samples": 1024,
+        "suffix_zero_samples": 0,
+        "max_zero_run_samples": 1024,
+        "run_length_counts": {
+          "1024": 1,
+          "1": 188,
+          "2": 1
+        },
+        "runs_longer_than_one_sample": [
+          {
+            "start_sample": 0,
+            "stop_sample": 1024,
+            "length_samples": 1024
+          },
+          {
+            "start_sample": 619569,
+            "stop_sample": 619571,
+            "length_samples": 2
+          }
+        ]
+      },
+      "recording_quality": [],
+      "scope": "raw acquisition only; full saved planned excitation is not proof of full playback"
+    }
+  ],
+  "pair_checks": {
+    "different_bundle_ids": true,
+    "different_stream_ids": true,
+    "cancel_finished_before_reopen_started": true,
+    "selection_equal": true,
+    "config_equal": true,
+    "transport_equal": true
+  },
+  "gap_cancel_finish_to_reopen_start_s": 40.138829,
+  "original_and_reference_files_unchanged": true,
+  "process_identity_note": "Separate Python invocation follows the procedure; no process ID is stored.",
+  "scope": "No inverse, IR or delay estimation. Timestamp diagnostics do not certify physical sample continuity.",
+  "all_checks_passed": true
+}

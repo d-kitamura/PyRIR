@@ -3,7 +3,7 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
-現在は**P4.3のWindows 11＋URX44Vで15秒×5回の反復と60秒単一stream取得を確認した段階**です。[反復結果・図](docs/research/p4-3-school-loopback-repeats.md)では全長IRを解析し、主ピーク遅延の中央値33.822673530 ms、全範囲0.0000117866標本で今回条件の観測安定性目標を満たしました。[60秒取得結果](docs/research/p4-3-school-loopback-long-01.md)は2,880,000標本、valid/complete、欠損通知・クリップ候補なしです。55秒スイープのIR・遅延は未評価で、反復の結果とは区別します。開始部分とAPI時刻の留意点を保持し、次は[学校PCの手順](docs/urx44v-first-run.md)§15の中断・部分保存・新規Pythonプロセスでの15秒再開へ進みます。P4.3全体とP4.4の利用者向け校正統合は未完了です。絶対精度や将来の校正値の有効性は保証しません。[取得ガイド](docs/acquisition.md)にAPI／CLIの操作と失敗時の保存を記載しています。
+現在は**学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本の構成でP4.3を完了した段階**です。[15秒×5回の反復](docs/research/p4-3-school-loopback-repeats.md)は全長IR・主ピーク遅延の観測安定性を確認し、[60秒連続取得](docs/research/p4-3-school-loopback-long-01.md)と[中断・部分保存・新規15秒取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)も確認しました。中断した測定は無効のまま保持しています。API時刻・冒頭ゼロの原因は未確定、55秒スイープのIR・遅延や別構成は未評価です。次は依頼に応じてP4.4の利用者向けループバック校正API／CLIを実装します。P4.4とP4全体は未完了で、今回の結果が絶対精度や将来の校正値の有効性を保証するものではありません。[取得ガイド](docs/acquisition.md)にAPI／CLIの操作と失敗時の保存を記載しています。
 [再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
 [保存API](docs/storage.md)はJSON＋NPY正本の値と共有参照を復元し、交換用float32 WAVも既定で保存します。IRごとに全長または計算上のオフセットを除いた1種類を選べ、WAVだけの失敗は正本保存と分けて警告します。
 数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。録再とIR解析をつなぐ音響測定・GUIは後続工程です。
@@ -16,9 +16,10 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 | 文書 | 内容 |
 | --- | --- |
 | [P4.3 学校PCの準備](docs/urx44v-first-run.md) | Windows 11＋URX44Vの導入、最初の一覧取得、共有する情報 |
-| [P4.3 実機検証計画](docs/research/p4-3-loopback-protocol.md) | 単発・反復・長時間・中断、判断基準、実機結果待ちの項目 |
+| [P4.3 実機検証計画](docs/research/p4-3-loopback-protocol.md) | 単発・反復・長時間・中断、判断基準、今回構成での完了範囲と未検証項目 |
 | [P4.3 URX44Vの5回反復結果](docs/research/p4-3-school-loopback-repeats.md) | 原録音・WAVの整合、全長IR、主ピーク遅延の観測安定性、図と未確認範囲 |
 | [P4.3 URX44Vの60秒取得結果](docs/research/p4-3-school-loopback-long-01.md) | 単一streamの連続取得、標本カウンタ・開始終了・原データの保存、IR／遅延は未評価 |
+| [P4.3 URX44Vの中断・新規取得結果](docs/research/p4-3-school-loopback-cancel-reopen-01.md) | Ctrl+C、部分原録音の保存、別streamでの15秒取得、既存5回と分けた遅延比較 |
 | [P4.2 有限長録再](docs/acquisition.md) | 取得API／CLI、停止・中断・欠損、部分保存、実機確認との境界 |
 | [P4.2 ソフトウェア確認](docs/research/p4-2-acquisition-checks.md) | callback故障注入、保存往復、wheel・CI、未確認範囲 |
 | [P4.1 音声デバイス・設定照会](docs/audio-devices.md) | Windows 11の導入・CLI、IDとchの選択、形式照会・未開始open、診断の限界 |
