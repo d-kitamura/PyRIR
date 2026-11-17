@@ -1,0 +1,1567 @@
+{
+  "source_session_sha256": "3cc69e7dcda7186f0ba5c0054df4779d55c7fc568cc1c025bba1eb04ed127e93",
+  "scope": "read-only raw bundle integrity, acquisition diagnostics and current Python callback copy replay; no hardware acquisition",
+  "trials": [
+    {
+      "trial": "trial-001",
+      "bundle_id": "80926e7d-37bd-4a7a-8f95-ae43c7a04d67",
+      "original_producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "source_manifest_sha256": "d74c969712c341816c603d9c51e2559753bb0a96fba628b6ce9db6b397cee94c",
+      "array_sha256": {
+        "a_000001": "f1e61fdbc26baa924b76a07064ff5ee7c3e760a519776d32a5fc17b7c5ae86ae",
+        "a_000002": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b"
+      },
+      "raw_bytes_sha256": "6b86c80fb9ed0b379a1f47111cad01919f4b6dffe67a6511cdffd06a7ce5b6d6",
+      "excitation_bytes_sha256": "be1f0b7708b1019cfd41985efcf816d9ba3af7005bbaac0422861118264227b9",
+      "raw_dtype": "float32",
+      "raw_samples": 720000,
+      "finite": true,
+      "exact_zero_count": 1214,
+      "leading_zeros": 1024,
+      "leading_zero_bit_patterns": [
+        0
+      ],
+      "zero_runs_length_ge_2": [
+        {
+          "start": 0,
+          "length": 1024
+        },
+        {
+          "start": 24403,
+          "length": 2
+        },
+        {
+          "start": 31486,
+          "length": 2
+        },
+        {
+          "start": 653440,
+          "length": 2
+        },
+        {
+          "start": 709045,
+          "length": 2
+        }
+      ],
+      "first_nonzero_values": [
+        1.5497207641601562e-06,
+        -1.1362135410308838e-06,
+        -2.1569430828094482e-06,
+        -6.258487701416016e-07,
+        1.6763806343078613e-06,
+        1.6726553440093994e-06,
+        3.21120023727417e-06,
+        -2.4102628231048584e-06
+      ],
+      "raw_peak_dbfs": -22.71698195176464,
+      "quality": [],
+      "diagnostic_summary": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "completed",
+        "status": "valid",
+        "stream_id": "4b9f1ae0-4d93-4b78-bde3-76209f90e227",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 720000,
+        "captured_samples": 720000,
+        "submitted_samples": 720000,
+        "callback_frames": 720384,
+        "errors": [],
+        "reasons": [],
+        "start_requested_at": "2026-11-17T09:16:16.813702Z",
+        "finished_at": "2026-11-17T09:16:31.893224Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": true,
+        "finished_callback_received": true,
+        "effective_timeout_s": 25.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "inventory_fingerprint": "5caec51276903e1f5b8020802d5183f2486d41d95680088be721781461b4f8c5",
+      "callback_count": 1407,
+      "frame_count_histogram": {
+        "512": 1407
+      },
+      "captured_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "submitted_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "counter_errors": [],
+      "counter_sums": {
+        "frames": 720384,
+        "captured": 720000,
+        "submitted": 720000
+      },
+      "status_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1406,
+        "outputBufferDacTime:discontinuous": 1406
+      },
+      "timing": {
+        "input_buffer_adc_time": {
+          "first_values": [
+            38108.668333333335,
+            38108.67833333333,
+            38108.72033333333,
+            38108.73133333333,
+            38108.74133333333,
+            38108.753333333334
+          ],
+          "first_steps_s": [
+            0.00999999999476131,
+            0.04200000000128057,
+            0.010999999998603016,
+            0.010000000002037268,
+            0.012000000002444722,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            11.0,
+            10.0,
+            12.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04200000000128057,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 633,
+            "42": 1,
+            "11": 492,
+            "12": 206,
+            "9": 47,
+            "13": 27
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.029999999998836
+        },
+        "output_buffer_dac_time": {
+          "first_values": [
+            38108.70066666667,
+            38108.710666666666,
+            38108.75266666667,
+            38108.763666666666,
+            38108.77366666667,
+            38108.78566666667
+          ],
+          "first_steps_s": [
+            0.00999999999476131,
+            0.04200000000128057,
+            0.010999999998603016,
+            0.010000000002037268,
+            0.012000000002444722,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            11.0,
+            10.0,
+            12.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04200000000128057,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 633,
+            "42": 1,
+            "11": 492,
+            "12": 206,
+            "9": 47,
+            "13": 27
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.029999999998836
+        },
+        "current_time": {
+          "first_values": [
+            38108.683000000005,
+            38108.693,
+            38108.735,
+            38108.746,
+            38108.756,
+            38108.768000000004
+          ],
+          "first_steps_s": [
+            0.00999999999476131,
+            0.04200000000128057,
+            0.010999999998603016,
+            0.010000000002037268,
+            0.012000000002444722,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            11.0,
+            10.0,
+            12.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04200000000128057,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 633,
+            "42": 1,
+            "11": 492,
+            "12": 206,
+            "9": 47,
+            "13": 27
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.029999999998836
+        }
+      },
+      "dac_minus_adc_samples": {
+        "min": 1552.000000141561,
+        "max": 1552.000000141561,
+        "median": 1552.000000141561
+      },
+      "wall_duration_start_to_result_s": 15.079522,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-001/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-001/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-002",
+      "bundle_id": "7781018c-9e51-42e6-8efe-15ce4b5d1fac",
+      "original_producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "source_manifest_sha256": "458c405830582f22a5e5ef57cea7a346a7aed804961f1b3b5bd7ac335e6749f1",
+      "array_sha256": {
+        "a_000001": "bad3d8b8a047370cb0d7648f24a236f18b74da2317b4992145176f1f3bb35ac7",
+        "a_000002": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b"
+      },
+      "raw_bytes_sha256": "c7cd9193793e8065dfd9a932844bb6681068f7c7637eac4f54bfa7a80fe6bfec",
+      "excitation_bytes_sha256": "be1f0b7708b1019cfd41985efcf816d9ba3af7005bbaac0422861118264227b9",
+      "raw_dtype": "float32",
+      "raw_samples": 720000,
+      "finite": true,
+      "exact_zero_count": 1206,
+      "leading_zeros": 1024,
+      "leading_zero_bit_patterns": [
+        0
+      ],
+      "zero_runs_length_ge_2": [
+        {
+          "start": 0,
+          "length": 1024
+        },
+        {
+          "start": 621987,
+          "length": 2
+        },
+        {
+          "start": 688836,
+          "length": 2
+        }
+      ],
+      "first_nonzero_values": [
+        1.385807991027832e-06,
+        3.650784492492676e-07,
+        -1.043081283569336e-06,
+        -1.169741153717041e-06,
+        4.917383193969727e-07,
+        4.071742296218872e-06,
+        3.650784492492676e-07,
+        8.754432201385498e-07
+      ],
+      "raw_peak_dbfs": -22.71707751254028,
+      "quality": [],
+      "diagnostic_summary": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "completed",
+        "status": "valid",
+        "stream_id": "991e2041-7abb-430c-b2ab-56463ed21064",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 720000,
+        "captured_samples": 720000,
+        "submitted_samples": 720000,
+        "callback_frames": 720384,
+        "errors": [],
+        "reasons": [],
+        "start_requested_at": "2026-11-17T09:16:37.871704Z",
+        "finished_at": "2026-11-17T09:16:52.951748Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": true,
+        "finished_callback_received": true,
+        "effective_timeout_s": 25.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "inventory_fingerprint": "5caec51276903e1f5b8020802d5183f2486d41d95680088be721781461b4f8c5",
+      "callback_count": 1407,
+      "frame_count_histogram": {
+        "512": 1407
+      },
+      "captured_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "submitted_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "counter_errors": [],
+      "counter_sums": {
+        "frames": 720384,
+        "captured": 720000,
+        "submitted": 720000
+      },
+      "status_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1406,
+        "outputBufferDacTime:discontinuous": 1406
+      },
+      "timing": {
+        "input_buffer_adc_time": {
+          "first_values": [
+            38129.72633333333,
+            38129.736333333334,
+            38129.778333333335,
+            38129.79033333333,
+            38129.80033333333,
+            38129.81133333333
+          ],
+          "first_steps_s": [
+            0.010000000002037268,
+            0.04200000000128057,
+            0.011999999995168764,
+            0.010000000002037268,
+            0.010999999998603016,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            12.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04200000000128057,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 609,
+            "42": 1,
+            "12": 207,
+            "11": 496,
+            "9": 63,
+            "13": 30
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.02900000000227
+        },
+        "output_buffer_dac_time": {
+          "first_values": [
+            38129.75866666667,
+            38129.76866666667,
+            38129.81066666667,
+            38129.82266666667,
+            38129.83266666667,
+            38129.84366666667
+          ],
+          "first_steps_s": [
+            0.010000000002037268,
+            0.04200000000128057,
+            0.011999999995168764,
+            0.010000000002037268,
+            0.010999999998603016,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            12.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04200000000128057,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 609,
+            "42": 1,
+            "12": 207,
+            "11": 496,
+            "9": 63,
+            "13": 30
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.02900000000227
+        },
+        "current_time": {
+          "first_values": [
+            38129.741,
+            38129.751000000004,
+            38129.793000000005,
+            38129.805,
+            38129.815,
+            38129.826
+          ],
+          "first_steps_s": [
+            0.010000000002037268,
+            0.04200000000128057,
+            0.011999999995168764,
+            0.010000000002037268,
+            0.010999999998603016,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            12.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04200000000128057,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 609,
+            "42": 1,
+            "12": 207,
+            "11": 496,
+            "9": 63,
+            "13": 30
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.02900000000227
+        }
+      },
+      "dac_minus_adc_samples": {
+        "min": 1552.000000141561,
+        "max": 1552.000000141561,
+        "median": 1552.000000141561
+      },
+      "wall_duration_start_to_result_s": 15.080044,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-002/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-002/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-003",
+      "bundle_id": "97df607d-e629-425c-949b-b6c6e65c83c9",
+      "original_producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "source_manifest_sha256": "1aac9a9788ed8b2cbcfaab1a7967ee2baac807d7dc521c04ac209028f5835622",
+      "array_sha256": {
+        "a_000001": "0eb35af012b4a6a658437b08d2ddb91a7bec7f621ede4f9907c35b45baee9336",
+        "a_000002": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b"
+      },
+      "raw_bytes_sha256": "27e324fa14ce327b5bb25089f2d9bb32bf5909873ea5a9ec6eae30bcf67d40ac",
+      "excitation_bytes_sha256": "be1f0b7708b1019cfd41985efcf816d9ba3af7005bbaac0422861118264227b9",
+      "raw_dtype": "float32",
+      "raw_samples": 720000,
+      "finite": true,
+      "exact_zero_count": 1178,
+      "leading_zeros": 1024,
+      "leading_zero_bit_patterns": [
+        0
+      ],
+      "zero_runs_length_ge_2": [
+        {
+          "start": 0,
+          "length": 1024
+        },
+        {
+          "start": 690146,
+          "length": 2
+        },
+        {
+          "start": 696628,
+          "length": 2
+        }
+      ],
+      "first_nonzero_values": [
+        6.332993507385254e-08,
+        -3.8929283618927e-06,
+        4.280358552932739e-06,
+        -7.003545761108398e-07,
+        -9.57399606704712e-07,
+        -3.129243850708008e-06,
+        -1.5981495380401611e-06,
+        -2.7455389499664307e-06
+      ],
+      "raw_peak_dbfs": -22.71698195176464,
+      "quality": [],
+      "diagnostic_summary": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "completed",
+        "status": "valid",
+        "stream_id": "ed60879c-d875-491e-8f94-8511016775f1",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 720000,
+        "captured_samples": 720000,
+        "submitted_samples": 720000,
+        "callback_frames": 720384,
+        "errors": [],
+        "reasons": [],
+        "start_requested_at": "2026-11-17T09:16:59.076650Z",
+        "finished_at": "2026-11-17T09:17:14.157074Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": true,
+        "finished_callback_received": true,
+        "effective_timeout_s": 25.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "inventory_fingerprint": "5caec51276903e1f5b8020802d5183f2486d41d95680088be721781461b4f8c5",
+      "callback_count": 1407,
+      "frame_count_histogram": {
+        "512": 1407
+      },
+      "captured_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "submitted_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "counter_errors": [],
+      "counter_sums": {
+        "frames": 720384,
+        "captured": 720000,
+        "submitted": 720000
+      },
+      "status_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1406,
+        "outputBufferDacTime:discontinuous": 1406
+      },
+      "timing": {
+        "input_buffer_adc_time": {
+          "first_values": [
+            38150.931333333334,
+            38150.941333333336,
+            38150.98333333333,
+            38150.99533333333,
+            38151.005333333334,
+            38151.01633333333
+          ],
+          "first_steps_s": [
+            0.010000000002037268,
+            0.04199999999400461,
+            0.012000000002444722,
+            0.010000000002037268,
+            0.010999999998603016,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            12.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 606,
+            "42": 1,
+            "12": 205,
+            "11": 497,
+            "9": 65,
+            "13": 32
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.029999999998836
+        },
+        "output_buffer_dac_time": {
+          "first_values": [
+            38150.96366666667,
+            38150.97366666667,
+            38151.015666666666,
+            38151.02766666667,
+            38151.03766666667,
+            38151.04866666667
+          ],
+          "first_steps_s": [
+            0.010000000002037268,
+            0.04199999999400461,
+            0.012000000002444722,
+            0.010000000002037268,
+            0.010999999998603016,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            12.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 606,
+            "42": 1,
+            "12": 205,
+            "11": 497,
+            "9": 65,
+            "13": 32
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.029999999998836
+        },
+        "current_time": {
+          "first_values": [
+            38150.946,
+            38150.956000000006,
+            38150.998,
+            38151.01,
+            38151.020000000004,
+            38151.031
+          ],
+          "first_steps_s": [
+            0.010000000002037268,
+            0.04199999999400461,
+            0.012000000002444722,
+            0.010000000002037268,
+            0.010999999998603016,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            10.0,
+            42.0,
+            12.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "10": 606,
+            "42": 1,
+            "12": 205,
+            "11": 497,
+            "9": 65,
+            "13": 32
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.029999999998836
+        }
+      },
+      "dac_minus_adc_samples": {
+        "min": 1552.000000141561,
+        "max": 1552.000000141561,
+        "median": 1552.000000141561
+      },
+      "wall_duration_start_to_result_s": 15.080424,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-003/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-003/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-004",
+      "bundle_id": "00b82ed4-1299-48ef-9261-ba8a9595f6e9",
+      "original_producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "source_manifest_sha256": "e841a90ac369ec32098bfff93afd164f3bf2d1ae8600dba7ed9d30261767424e",
+      "array_sha256": {
+        "a_000001": "e09b5fe341955053d95ff1d4c9fef3d0c72f2db2ef0a95a3513bc090b9729185",
+        "a_000002": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b"
+      },
+      "raw_bytes_sha256": "d91fcdc52d5c3c961c7093c88c4a48c2b3b72e42ad7c22754f6fde1dfd819f37",
+      "excitation_bytes_sha256": "be1f0b7708b1019cfd41985efcf816d9ba3af7005bbaac0422861118264227b9",
+      "raw_dtype": "float32",
+      "raw_samples": 720000,
+      "finite": true,
+      "exact_zero_count": 1199,
+      "leading_zeros": 1024,
+      "leading_zero_bit_patterns": [
+        0
+      ],
+      "zero_runs_length_ge_2": [
+        {
+          "start": 0,
+          "length": 1024
+        },
+        {
+          "start": 7214,
+          "length": 2
+        },
+        {
+          "start": 45878,
+          "length": 2
+        },
+        {
+          "start": 557910,
+          "length": 2
+        },
+        {
+          "start": 591661,
+          "length": 2
+        },
+        {
+          "start": 605774,
+          "length": 2
+        },
+        {
+          "start": 642549,
+          "length": 2
+        },
+        {
+          "start": 698112,
+          "length": 2
+        }
+      ],
+      "first_nonzero_values": [
+        -1.2665987014770508e-07,
+        1.6614794731140137e-06,
+        -2.5704503059387207e-07,
+        2.302229404449463e-06,
+        -2.5331974029541016e-07,
+        3.5800039768218994e-06,
+        -4.850327968597412e-06,
+        -6.332993507385254e-07
+      ],
+      "raw_peak_dbfs": -22.71624493036593,
+      "quality": [],
+      "diagnostic_summary": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "completed",
+        "status": "valid",
+        "stream_id": "ef8f6a58-378b-49f7-aea2-f494de390b44",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 720000,
+        "captured_samples": 720000,
+        "submitted_samples": 720000,
+        "callback_frames": 720384,
+        "errors": [],
+        "reasons": [],
+        "start_requested_at": "2026-11-17T09:17:20.270887Z",
+        "finished_at": "2026-11-17T09:17:35.350585Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": true,
+        "finished_callback_received": true,
+        "effective_timeout_s": 25.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "inventory_fingerprint": "5caec51276903e1f5b8020802d5183f2486d41d95680088be721781461b4f8c5",
+      "callback_count": 1407,
+      "frame_count_histogram": {
+        "512": 1407
+      },
+      "captured_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "submitted_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "counter_errors": [],
+      "counter_sums": {
+        "frames": 720384,
+        "captured": 720000,
+        "submitted": 720000
+      },
+      "status_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1406,
+        "outputBufferDacTime:discontinuous": 1406
+      },
+      "timing": {
+        "input_buffer_adc_time": {
+          "first_values": [
+            38172.12533333333,
+            38172.136333333336,
+            38172.17833333333,
+            38172.189333333336,
+            38172.19933333333,
+            38172.20933333333
+          ],
+          "first_steps_s": [
+            0.011000000005878974,
+            0.04199999999400461,
+            0.011000000005878974,
+            0.00999999999476131,
+            0.010000000002037268,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            11.0,
+            42.0,
+            11.0,
+            10.0,
+            10.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "11": 485,
+            "42": 1,
+            "10": 608,
+            "9": 67,
+            "12": 215,
+            "13": 30
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.030000000006112
+        },
+        "output_buffer_dac_time": {
+          "first_values": [
+            38172.157666666666,
+            38172.16866666667,
+            38172.210666666666,
+            38172.22166666667,
+            38172.23166666667,
+            38172.24166666667
+          ],
+          "first_steps_s": [
+            0.011000000005878974,
+            0.04199999999400461,
+            0.011000000005878974,
+            0.00999999999476131,
+            0.010000000002037268,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            11.0,
+            42.0,
+            11.0,
+            10.0,
+            10.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "11": 485,
+            "42": 1,
+            "10": 608,
+            "9": 67,
+            "12": 215,
+            "13": 30
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.030000000006112
+        },
+        "current_time": {
+          "first_values": [
+            38172.14,
+            38172.151000000005,
+            38172.193,
+            38172.204000000005,
+            38172.214,
+            38172.224
+          ],
+          "first_steps_s": [
+            0.011000000005878974,
+            0.04199999999400461,
+            0.011000000005878974,
+            0.00999999999476131,
+            0.010000000002037268,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            11.0,
+            42.0,
+            11.0,
+            10.0,
+            10.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "11": 485,
+            "42": 1,
+            "10": 608,
+            "9": 67,
+            "12": 215,
+            "13": 30
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.030000000006112
+        }
+      },
+      "dac_minus_adc_samples": {
+        "min": 1552.000000141561,
+        "max": 1552.000000141561,
+        "median": 1552.000000141561
+      },
+      "wall_duration_start_to_result_s": 15.079698,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-004/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-004/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-005",
+      "bundle_id": "c6bb1ec8-95c6-4374-a540-3430aaff088b",
+      "original_producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "source_manifest_sha256": "c3c8ccb5e233f8b6a2bcb9fff032f65ac20c29a7b1b8291f4463bc069b719ff3",
+      "array_sha256": {
+        "a_000001": "9895246ec9f953cc0fb707623d9c026e4fa5489dd389bd98286bae058bb113ea",
+        "a_000002": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b"
+      },
+      "raw_bytes_sha256": "1d05f886d5fef8680ac9a227497ed0794a8cc777e9db9144037ff3c88e059e23",
+      "excitation_bytes_sha256": "be1f0b7708b1019cfd41985efcf816d9ba3af7005bbaac0422861118264227b9",
+      "raw_dtype": "float32",
+      "raw_samples": 720000,
+      "finite": true,
+      "exact_zero_count": 1201,
+      "leading_zeros": 1024,
+      "leading_zero_bit_patterns": [
+        0
+      ],
+      "zero_runs_length_ge_2": [
+        {
+          "start": 0,
+          "length": 1024
+        },
+        {
+          "start": 14462,
+          "length": 2
+        },
+        {
+          "start": 642102,
+          "length": 2
+        },
+        {
+          "start": 684349,
+          "length": 2
+        },
+        {
+          "start": 713449,
+          "length": 2
+        }
+      ],
+      "first_nonzero_values": [
+        -3.0063092708587646e-06,
+        -1.218169927597046e-06,
+        -5.3085386753082275e-06,
+        -4.544854164123535e-07,
+        6.92903995513916e-07,
+        -7.450580596923828e-08,
+        -5.848705768585205e-07,
+        1.5869736671447754e-06
+      ],
+      "raw_peak_dbfs": -22.71816857258635,
+      "quality": [],
+      "diagnostic_summary": {
+        "format": "pyrir-acquisition",
+        "schema_version": "1.0.0",
+        "outcome": "completed",
+        "status": "valid",
+        "stream_id": "8ecc3c35-219b-48c8-a859-81b2b7faa58b",
+        "selection": {
+          "host_api": 2,
+          "input_device": 28,
+          "output_device": 28,
+          "input_channel": 1,
+          "output_channel": 1,
+          "sample_rate_hz": 48000.0,
+          "wasapi_mode": null,
+          "input_stream_channels": null,
+          "output_stream_channels": null,
+          "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+        },
+        "config": {
+          "blocksize": 0,
+          "latency": "high",
+          "timeout_s": null,
+          "max_callback_records": 10000,
+          "memory_budget_bytes": 268435456
+        },
+        "transport": {
+          "input_stream_channels": 1,
+          "output_stream_channels": 1,
+          "input_buffer_channel": 0,
+          "output_buffer_channel": 0,
+          "input_asio_selector": 0,
+          "output_asio_selector": 0,
+          "dtype": "float32",
+          "blocksize": 0,
+          "requested_latency": "high",
+          "wasapi_auto_convert": false,
+          "wasapi_explicit_sample_format": false,
+          "clip_off": true,
+          "dither_off": true
+        },
+        "expected_samples": 720000,
+        "captured_samples": 720000,
+        "submitted_samples": 720000,
+        "callback_frames": 720384,
+        "errors": [],
+        "reasons": [],
+        "start_requested_at": "2026-11-17T09:17:41.679958Z",
+        "finished_at": "2026-11-17T09:17:56.759554Z",
+        "start_attempted": true,
+        "stream_started": true,
+        "playback_completed": true,
+        "finished_callback_received": true,
+        "effective_timeout_s": 25.0,
+        "reported_sample_rate_hz": 48000.0,
+        "reported_input_latency_s": 0.014666666666666666,
+        "reported_output_latency_s": 0.017666666666666667,
+        "clock_status": "declared",
+        "physical_clock_verified": false,
+        "timing_reference": "unshifted_callback_array_counters",
+        "captured_at_definition": "software_start_request_utc_not_adc_time"
+      },
+      "inventory_fingerprint": "5caec51276903e1f5b8020802d5183f2486d41d95680088be721781461b4f8c5",
+      "callback_count": 1407,
+      "frame_count_histogram": {
+        "512": 1407
+      },
+      "captured_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "submitted_count_histogram": {
+        "512": 1406,
+        "128": 1
+      },
+      "counter_errors": [],
+      "counter_sums": {
+        "frames": 720384,
+        "captured": 720000,
+        "submitted": 720000
+      },
+      "status_flags": {},
+      "timing_issues": {
+        "inputBufferAdcTime:discontinuous": 1406,
+        "outputBufferDacTime:discontinuous": 1406
+      },
+      "timing": {
+        "input_buffer_adc_time": {
+          "first_values": [
+            38193.53433333333,
+            38193.545333333335,
+            38193.58733333333,
+            38193.598333333335,
+            38193.60833333333,
+            38193.619333333336
+          ],
+          "first_steps_s": [
+            0.011000000005878974,
+            0.04199999999400461,
+            0.011000000005878974,
+            0.00999999999476131,
+            0.011000000005878974,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            11.0,
+            42.0,
+            11.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "11": 497,
+            "42": 1,
+            "10": 632,
+            "12": 239,
+            "9": 37
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.030000000006112
+        },
+        "output_buffer_dac_time": {
+          "first_values": [
+            38193.566666666666,
+            38193.57766666667,
+            38193.619666666666,
+            38193.63066666667,
+            38193.640666666666,
+            38193.65166666667
+          ],
+          "first_steps_s": [
+            0.011000000005878974,
+            0.04199999999400461,
+            0.011000000005878974,
+            0.00999999999476131,
+            0.011000000005878974,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            11.0,
+            42.0,
+            11.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "11": 497,
+            "42": 1,
+            "10": 632,
+            "12": 239,
+            "9": 37
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.030000000006112
+        },
+        "current_time": {
+          "first_values": [
+            38193.549,
+            38193.560000000005,
+            38193.602,
+            38193.613000000005,
+            38193.623,
+            38193.634000000005
+          ],
+          "first_steps_s": [
+            0.011000000005878974,
+            0.04199999999400461,
+            0.011000000005878974,
+            0.00999999999476131,
+            0.011000000005878974,
+            0.010999999998603016
+          ],
+          "first_steps_ms_rounded": [
+            11.0,
+            42.0,
+            11.0,
+            10.0,
+            11.0,
+            11.0
+          ],
+          "min_step_s": 0.008999999998195563,
+          "max_step_s": 0.04199999999400461,
+          "max_step_into_sequences": [
+            2
+          ],
+          "rounded_ms_step_histogram": {
+            "11": 497,
+            "42": 1,
+            "10": 632,
+            "12": 239,
+            "9": 37
+          },
+          "negative_step_count": 0,
+          "discontinuities_vs_sample_period": 1406,
+          "span_s": 15.030000000006112
+        }
+      },
+      "dac_minus_adc_samples": {
+        "min": 1552.000000141561,
+        "max": 1552.000000141561,
+        "median": 1552.000000141561
+      },
+      "wall_duration_start_to_result_s": 15.079596,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-005/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '<source>/trial-005/exports'"
+        }
+      ]
+    }
+  ],
+  "cross_trial": {
+    "inventory_fingerprint_all_equal": true,
+    "excitation_bytes_sha256_all_equal": true,
+    "frame_count_histogram_all_equal": true,
+    "captured_count_histogram_all_equal": true,
+    "submitted_count_histogram_all_equal": true,
+    "counter_sums_all_equal": true,
+    "leading_zeros_all_equal": true,
+    "timing_issues_all_equal": true,
+    "selection_all_equal": true,
+    "config_all_equal": true,
+    "transport_all_equal": true,
+    "reported_sample_rate_hz_all_equal": true,
+    "reported_input_latency_s_all_equal": true,
+    "reported_output_latency_s_all_equal": true
+  },
+  "current_code_offline_callback_replay": {
+    "scope": "Saved raw blocks and callback metadata are fed to current _CallbackState. The unrecorded final input tail is zero only in this local fixture and never added to the original data. This does not reconstruct driver delivery or identify the original binary.",
+    "results": [
+      {
+        "trial": "trial-001",
+        "full_recording_bit_equal": true,
+        "submitted_prefix_bit_equal": true,
+        "unused_output_tail_count": 384,
+        "unused_output_tail_all_zero": true,
+        "callback_records_equal_original": true,
+        "stop_sequences": [
+          1406
+        ],
+        "abort_sequences": [],
+        "termination": "completed"
+      },
+      {
+        "trial": "trial-002",
+        "full_recording_bit_equal": true,
+        "submitted_prefix_bit_equal": true,
+        "unused_output_tail_count": 384,
+        "unused_output_tail_all_zero": true,
+        "callback_records_equal_original": true,
+        "stop_sequences": [
+          1406
+        ],
+        "abort_sequences": [],
+        "termination": "completed"
+      },
+      {
+        "trial": "trial-003",
+        "full_recording_bit_equal": true,
+        "submitted_prefix_bit_equal": true,
+        "unused_output_tail_count": 384,
+        "unused_output_tail_all_zero": true,
+        "callback_records_equal_original": true,
+        "stop_sequences": [
+          1406
+        ],
+        "abort_sequences": [],
+        "termination": "completed"
+      },
+      {
+        "trial": "trial-004",
+        "full_recording_bit_equal": true,
+        "submitted_prefix_bit_equal": true,
+        "unused_output_tail_count": 384,
+        "unused_output_tail_all_zero": true,
+        "callback_records_equal_original": true,
+        "stop_sequences": [
+          1406
+        ],
+        "abort_sequences": [],
+        "termination": "completed"
+      },
+      {
+        "trial": "trial-005",
+        "full_recording_bit_equal": true,
+        "submitted_prefix_bit_equal": true,
+        "unused_output_tail_count": 384,
+        "unused_output_tail_all_zero": true,
+        "callback_records_equal_original": true,
+        "stop_sequences": [
+          1406
+        ],
+        "abort_sequences": [],
+        "termination": "completed"
+      }
+    ]
+  },
+  "reviewed_current_source_sha256": {
+    "src/pyrir/acquisition.py": "c017598dc0f6c4e415a4d65d2792dd7782ea238887603e9780652e4f3cf8bf26",
+    "src/pyrir/_acquisition_callback.py": "236112350c54e2a40002c221b2de0fd293a7a9f6f78a239bc1813db2250125e8",
+    "src/pyrir/_acquisition_models.py": "8cce0dcd7dabbb578354346937157172c1b70f19238e45507a37a2da07165508",
+    "src/pyrir/loopback.py": "4f932d38883ed27755a488b8e254b7b97aba8871e9938ddc9789bdf670306f69",
+    "src/pyrir/inverse.py": "f7e1085172b82a5626b3695cec85cc961fccd898a41456b7238181627acb0b5a",
+    "src/pyrir/convolution.py": "1a9800e08dff1b8a0b924e433738a867ce6c2d861df2f2c2b5b9923687b5d6a7",
+    "src/pyrir/arrays.py": "e41aeb8e191253630b0dc6d88bd3abb4a1db563e702c580123765e799ae81f58",
+    "src/pyrir/_storage_models.py": "a7998195b946f283ab250d856efa45983d3aed66253555b117ffbbc233fc4364"
+  },
+  "interpretation_limits": [
+    "No callback counter gap or status flag is not proof that no sample was lost/inserted before reaching the callback.",
+    "ADC/DAC timestamp discontinuities are diagnostics, not proof of physical audio dropout; millisecond-rounded timestamp statistics do not alter sample values.",
+    "This review cannot locate the one-sample relative shift at DAC, ADC, internal DSP or stream start; no hardware sample-counter reference is recorded.",
+    "The current Python copy/index implementation is reviewed separately from the original capture; original_producer records the manifest metadata without inferring any missing source revision or dependency lock.",
+    "Missing WAV artifacts in this deliberately reduced archive do not establish WAV creation failure in the original full session."
+  ]
+}

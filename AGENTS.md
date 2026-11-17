@@ -119,3 +119,5 @@ P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.ru
 次の開発工程は依頼に応じてP5.1の最小音響測定API／CLI。新校正コマンドの実機確認は別に残す。校正の音響測定への適用、P5、GUI、D031/P33のWAV②は今回先行実装していない。実施したソフトウェア試験・配布物・CIの結果は`docs/status.md`へ記録する。
 
 2026-11-17、学校の一括校正`school-calibration-01`の索引を受領。全5回の取得valid・推定successとcompletedの記録だが、2回目だけ約1標本短く、範囲0.9999963077標本で校正unstable。原本は`docs/research/p4-4-school-calibration-01-session.json`、確認内容は`docs/research/p4-4-school-calibration-01.md`。現時点は索引構造・算術の確認だけで、原録音・取得診断・保存解析は未照合。次は全5回の原bundleとresult manifestを共有して調査し、試行除外・整列・基準緩和や原因の断定をしない。共有ZIPはWAVとresult配列を省く抜粋で、元データを変更しない。抜粋を完全なsessionとしてloaderへ渡さない。
+
+同日、共有ZIPの原録音5組を受領して検査。trial-002は原録音の1.1–11.1秒を分けた20区間すべてでref trial-001より1標本早く、他3回は0標本差。全5IR/遅延の再計算でも保存遅延と厳密一致、unstableを再現。取得counter・連番に矛盾や欠損通知なし。q/IRの再計算hashはWindows保存値と異なり、元result配列未受領のため要素差・完全なsession検査は未実施。原因は録再開始・driver・機器内部のどこか未特定。次は同条件の別session school-calibration-02へ5回を1セット取得して再発を見る。旧不安定群を置換・除外せず、成功するまで繰返す手順にしない。詳細と再現scriptは上記確認記録に集約。製品・数値基準は不変。
