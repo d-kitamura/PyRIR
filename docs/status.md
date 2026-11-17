@@ -4,12 +4,15 @@
 
 ## 今回の到達点
 
-**P5.4のNUX初回01について原x/y・取得診断まで確認し、保存レベル・品質診断は厳密一致。折返し状成分と約120 Hzの末尾レベル増加を観察した。次はORANGEで同じ保存実xを使った別条件02の単発レベル確認。校正・音響本測定は未完了。**
+**ORANGEの02索引を受領。記録上15秒valid/complete・クリップ候補0、前後無音窓RMSはNUXより低いが、聴感上はヒスがあるとの報告。次は02の原波形を共有して帯域別に確認する。新規校正・音響本測定は未完了。**
+
+- [02の索引・比較記録](research/p5-4-school-acoustic-level-02.md): 入力peak−26.56 dBFS・全録音RMS−41.53 dBFS、前窓RMS−81.81／末尾−78.27 dBFS。末尾−冒頭は＋3.535 dBで警告あり。構造・算術・01実xの参照来歴は整合するが、02の原NPYとの照合は未実施。
+- ユーザーはORANGEでは終盤のエイリアシング様の音が聞こえず、無音時に小さく「サー」と聞こえると申告。無音予定窓RMSは01より約1.99／3.44 dB低い一方、全録音RMSは約6.18 dB高い。帯域分布・設定／配置差が未確認で、SNRやアンプ性能の順位を認定しない。ORANGEノブ位置とURX／マイク配置の変更有無を質問中。
 
 - [初回結果・図・再現コード](research/p5-4-school-acoustic-level-01.md)と[索引原本](research/p5-4-school-acoustic-level-01-session.json)を保存。raw loader・索引との関係、原波形からの診断再計算、2本のWAVとNPYのbit一致を確認した。720,000標本、録音peak−34.06 dBFS・RMS−47.71 dBFS・クリップ候補0。resultは未受領なので完全session検査とは区別する。
 - [終盤図](research/p5-4-school-acoustic-level-01/late-sweep-and-tail.png)で高調波・多数の下降／折返し状成分を確認し、aliasingと整合するパターンを観察した。生成実xには同様の成分は表示尺度内で見られない。原因の機器・内部レートを特定せず、約41 ms／44.1 kHzの記述モデルは物理校正へ使わない。
 - 末尾RMS差＋4.987 dBは主に約120 Hz成分の増加と整合する。固定窓の80–160 Hz帯パワー差は約4.90 dBで、発生源や後無音不足は断定しない。callback連番・counterに矛盾／異常flagsはなく、API時刻の不連続と冒頭1024ゼロは保持して補正しない。
-- 次は[実機手順§2](acoustic-validation.md)のORANGE CRUSH MINI通常INPUTへの接続と単発02。8Ωspeaker出力へURXを接続しない。前回保存した実x（01/rawのr_000002）を再利用し、NUXの01を上書きしない。交換実施や02での取得成功は未確認。
+- ORANGEの02は上記の索引を受領した段階。8Ωspeaker出力へURXを接続しない手順を維持する。01の実xを参照する記録は確認したが、02実xのbit一致・音響成分の変化はraw受領後に検査する。NUXの01を上書きしない。
 
 - 今回も学校Windows 11＋URX44V、LINE L→小型ギターアンプ→マイク→入力1を使うとユーザーが確認した。[一覧05原本](research/p5-4-school-audio-devices-05.json)を製品loaderで検査し、ASIO host 2／device 28／12入力・12出力を確認。driver v2.1.11／48 kHz／Standard／512 Samplesは今回のユーザー確認による。列挙上の既定44.1 kHzと実設定を混同しない。マイク入力・gain・モニター送り等は録再前に別途確認する。
 - [実機手順](acoustic-validation.md)とD041に、単発レベル確認→今回の事前5回校正→音響1回の確認後に2回追加→保存データの再解析・診断図という初期手順を記録した。実励振条件を固めてから校正し、保存実x/qを使う。過去の校正02を自動適用しない。
@@ -235,7 +238,7 @@
 
 ## 次の一歩
 
-次は[実機手順§2](acoustic-validation.md)の条件を確認し、ORANGE CRUSH MINIの通常INPUTへ接続して`school-acoustic-level-02`を1回取得する。8Ωspeaker出力にはURXを接続しない。低いGAIN／VOLUME、送りOFF・設定固定を確認し、同じ保存実xを`--excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002`で再利用する。終了後は02のsession.jsonと聴感・実設定を確認する。01の原波形・診断検査は完了したがresult未受領で完全sessionの検査とは別。NUXの01を置換・削除せず、最終条件を固めてから新しい校正5回へ進む。
+次は[02の確認記録](research/p5-4-school-acoustic-level-02.md)の1行で、既存02のsession.jsonとrawをZIP化して共有する。原x/y・診断・前後PSDと時間周波数を調べ、聴感の変化を確認する。全録音RMSと無音窓RMSを区別し、01の120 Hzや折返しモデルを02へ自動転用しない。ORANGEのノブ位置と前回からのURX／マイク配置変更の回答も記録する。両試行を保持し、result省略の共有を完全session検査と扱わず、最終条件を固めてから新しい校正5回へ進む。
 
 driver v2.1.11／48 kHz／Standard／512 Samples、SM58→CH1・48V OFF・HA表示＋35・LINE OUTフェーダー表示0、TS–TS接続は申告済み。送り／DSP等の未申告設定を成功した索引から推測しない。本測定前にはP5.3の校正関連help・実行版と8項目setupも確認する。一覧の`0.1.0.dev0`だけでソースコミットを特定せず、旧ループバックのHA−8等を現在のマイク設定へ流用しない。
 
