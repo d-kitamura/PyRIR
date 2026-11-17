@@ -244,3 +244,31 @@ Compress-Archive -LiteralPath .\school-loopback-01 -DestinationPath .\school-loo
 ### 手順のオフライン確認
 
 クラウドで上記Python準備処理を一時フォルダーに対して実行し、唯一のroot ID、float32・720,000標本、保存・再読込み、warningsなしを確認した。取得コマンドはCLI引数と一覧02に対する選択・transportを検査した。学校の実機録再とPowerShellでの実行は未確認で、クラウドでPortAudioを開いて代行したものではない。製品コード・依存・既定値は変更していない。
+
+## 11. 初回成功後、同条件の残り4回を取得する
+
+2026-11-17に[school-loopback-01の結果](research/p4-3-school-loopback-01.md)を確認した。15秒の録再・保存はvalid/complete、録音peak−22.722 dBFS、全長IRからの主ピーク遅延33.822673 ms。HA表示−8は、公式ガイドp196のMIC入力の最小ゲイン−8 dBと整合する。
+
+初回から配線、CH1のHA−8、CH3/STEREOのゲインと送り、音声処理、driver設定・48 kHz・512 Samplesを変えていなければ、初回を5回中の1回に含める。変更・再接続・機器再起動があった場合はその内容を共有し、同条件群に混ぜない。変化がなければソフトの更新や励振の再生成は不要。
+
+PowerShellの複数行貼付け確認を避けるため、以下は各ブロックが1行。行末にバックスラッシュを付けない。同じプロジェクトフォルダー・PowerShellで順番に実行し、エラーが出たら次へ進まない。
+
+まず作成済み励振のIDを読み出す（音は出ない。前のPowerShell変数が消えていても復元できる）。
+
+```powershell
+$PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import load_bundle; print(load_bundle('school-excitation-01').manifest['roots'][0])"
+```
+
+次は実際に音声信号を出して録音する。15秒を4回、それぞれ新しいstreamで実行し、保存先を02〜05に変える。各回の非ゼロ終了値で停止する。先頭の変数チェックはIDが読み出せなかった場合の実行を防ぐ。
+
+```powershell
+2..5 | ForEach-Object { if (-not $PyrirExcitationId) { throw "励振IDがありません。前の読み出し結果を確認してください。" }; .\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-01 --excitation-record $PyrirExcitationId --inventory school-audio-devices-02.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output ("school-loopback-{0:D2}" -f $_); if ($LASTEXITCODE -ne 0) { throw "録再を停止しました。表示と保存結果を残してください。" } }
+```
+
+正常に4回終わったら次でZIPを作り、`school-loopback-02-05.zip`を共有する。途中で停止した場合はこのZIPコマンドへ進まず、エラー表示と作成済みフォルダーを残して共有する。既存結果を削除・上書きして繰り返さない。
+
+```powershell
+Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school-loopback-04,.\school-loopback-05 -DestinationPath .\school-loopback-02-05.zip
+```
+
+初回で見つかった開始時のゼロ区間・API時刻の特徴も比較する。前無音やAPI時刻で原録音を補正せず、全長IRの主ピーク指標で反復範囲を評価する。5回の独立取得は長時間連続試験の代わりにはしない。この追加4回の実行結果とPowerShellでのループ実行は、案内時点では未受領・未確認。

@@ -81,3 +81,5 @@ P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/resear
 ユーザーがCH1のHAを約−3.2まで下げないとメーターが振り切れると報告。実経路・波形は未確認。`docs/urx44v-first-run.md`§9でケーブルを外し、CH1 SEND TOとSTEREO SEND FROMを切って確認する手順を案内した。現在はSEND FROM画面・解消結果待ち。ゲインを下げただけで測定可とせず、未確認のUSB再生CHや戻り経路を有効にして再接続しない。
 
 その後ユーザーはCH1／STEREOをONのままCH1の全SEND TOをOFFにし、STEREO側のCH1 SEND FROMも連動してOFFと回答。直接の送りoffの申告として保持し、実波形・全経路の検証とはしない。写真の再提出を必須にせず`docs/urx44v-first-run.md`§10のCH3/4=USB DAW1/2・CH3だけSTEREO送り、低い固定HA、15秒1回の準備／取得／ZIP共有を案内した。次はschool-loopback-01.zipとHA値の確認。製品・依存変更なし。
+
+最新: school-loopback-01.zipを受領し、初回15秒のWindows 11/URX44V/48k/ASIO1/1録再・保存と全長IR解析を確認。`docs/research/p4-3-school-loopback-01.md`へハッシュ・再現コード・図・数値を記録。valid/complete720000標本、peak−22.722dBFS、主ピーク1623.488326標本=33.822673ms。HA表示−8はMIC入力の最小−8dBと整合。API時刻の全1406遷移に不連続、開始seq1→2に42ms間隔、冒頭1024標本ゼロを保持する。原因未確定で、音声欠損・クロックドリフトや補正値へ読み替えない。次は同条件の残り4回（変更なしなら初回を含め計5回）。反復/長時間/中断再開は未完了、P4.4校正統合は未実装。PowerShellは各ブロック1行で案内し、行末にバックスラッシュを付けない。原ZIPと派生bundleはworkspace保持、再利用環境の永続性を保証しない。
