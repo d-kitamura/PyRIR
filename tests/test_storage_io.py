@@ -404,7 +404,8 @@ def test_manifest_consistent_trailing_npy_payload_still_rejected(tmp_path):
         storage_io.read_arrays(tmp_path, [_descriptor(path)], 1024)
 
 
-def test_change_during_hashing_is_detected(tmp_path, monkeypatch):
+@pytest.mark.parametrize("unchanged_metadata", [False, True])
+def test_change_during_hashing_is_detected(tmp_path, monkeypatch, unchanged_metadata):
     descriptor = storage_io.write_array(tmp_path, "a_raw", np.arange(2.0), "recording")
     path = tmp_path / descriptor["path"]
     original = storage_io._hash_stream
@@ -416,7 +417,21 @@ def test_change_during_hashing_is_detected(tmp_path, monkeypatch):
         return digest
 
     monkeypatch.setattr(storage_io, "_hash_stream", mutate)
-    with pytest.raises(OSError, match="changed"):
+    if unchanged_metadata:
+        # 同じ長さの書換えは、OSの更新時刻等へ直ちに反映されるとは限らない。
+        # metadata差を検出できない条件でも、読込中のSHA-256が必ず拒否する。
+        fingerprint = storage_io._fingerprint(path.stat())
+        monkeypatch.setattr(storage_io, "_fingerprint", lambda info: fingerprint)
+        expected_error = ValueError
+        expected_message = "NPY changed while loading: a_raw"
+    else:
+        # 実OSではmetadata検査とpayload検査のどちらで検出されても正しい。
+        expected_error = (OSError, ValueError)
+        expected_message = (
+            r"^(NPY changed (after preflight|while loading): a_raw"
+            r"|file changed while reading: arrays/a_raw\.npy)$"
+        )
+    with pytest.raises(expected_error, match=expected_message):
         storage_io.read_arrays(tmp_path, [descriptor], 1024)
 
 
