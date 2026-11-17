@@ -247,6 +247,8 @@ Compress-Archive -LiteralPath .\school-loopback-01 -DestinationPath .\school-loo
 
 ## 11. 初回成功後、同条件の残り4回を取得する
 
+**現在の再開には§13の一覧03を指定したコマンドを使う。** この節の一覧02を使う案内は、その後のWindows再生先変更前の手順として残している。
+
 2026-11-17に[school-loopback-01の結果](research/p4-3-school-loopback-01.md)を確認した。15秒の録再・保存はvalid/complete、録音peak−22.722 dBFS、全長IRからの主ピーク遅延33.822673 ms。HA表示−8は、公式ガイドp196のMIC入力の最小ゲイン−8 dBと整合する。
 
 初回から配線、CH1のHA−8、CH3/STEREOのゲインと送り、音声処理、driver設定・48 kHz・512 Samplesを変えていなければ、初回を5回中の1回に含める。変更・再接続・機器再起動があった場合はその内容を共有し、同条件群に混ぜない。変化がなければソフトの更新や励振の再生成は不要。
@@ -288,3 +290,31 @@ Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school
 `school-audio-devices-03.json`を添付する。一覧02・初回01内の一覧と比較し、使用機器・チャンネル・rateの選択を改めて確定してから再開する。旧一覧・原録音・励振は削除しない。03が既にある場合は別の未使用名を使い、その名前を共有する。02〜05の保存物がある場合も残し、実施済み回と再開先を確認してから録再する。
 
 クラウドでは既存コードの例外発生位置と一覧取得CLIの引数を確認した。今回のWindowsでの新一覧取得・再開成功は未確認で、製品コードや照合規則は変更しない。
+
+## 13. 一覧03を確認した後の反復再開
+
+一覧03ではWindowsの既定出力がURXからLG/NVIDIAへ変わり、MME/DirectSoundの機器順も変わっていた。ASIO host2／device28の全記述は以前と一致する。[比較記録](research/p4-3-urx44v-checks.md)を参照。番号はそのまま、新一覧03を使って再開する。
+
+Audacityを終了し、Windowsの再生先は現在のまま維持する。URX本体48 kHz・ASIO buffer512 Samples・HA−8・配線・送り・音声処理を初回条件から変えない。これらを変更・機器再起動していた場合は共有し、同条件の反復として無条件に混ぜない。
+
+各ブロックは1行。まず既存励振のIDを読み出し、エラーがなければ次へ進む。励振を再生成しない。
+
+```powershell
+$PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import load_bundle; print(load_bundle('school-excitation-01').manifest['roots'][0])"
+```
+
+次は15秒を4回実際に録再する。一覧03に照合し、各回は新しいstream・別保存先。非ゼロ終了値で停止する。
+
+```powershell
+2..5 | ForEach-Object { if (-not $PyrirExcitationId) { throw "励振IDがありません。前の読み出し結果を確認してください。" }; .\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-01 --excitation-record $PyrirExcitationId --inventory school-audio-devices-03.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output ("school-loopback-{0:D2}" -f $_); if ($LASTEXITCODE -ne 0) { throw "録再を停止しました。表示と保存結果を残してください。" } }
+```
+
+02〜05がすでに存在する場合は削除・上書きしない。既存の成功／失敗と再開先を確認するため表示とフォルダー名を共有する。再び一覧不一致なら、その時点の状態を記録し、照合を回避せず確認する。
+
+4回とも正常終了したらZIPを作り、`school-loopback-02-05.zip`を添付する。途中で止まった場合はZIP作成へ進まず、表示と保存物を残す。
+
+```powershell
+Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school-loopback-04,.\school-loopback-05 -DestinationPath .\school-loopback-02-05.zip
+```
+
+新一覧に対する選択・transport・各回のCLI引数はオフラインで確認済み。再開録再とPowerShellでのループの成功は未確認。製品ソース・測定条件・照合規則は変更しない。

@@ -101,3 +101,27 @@ CH1のSEND TOとSTEREOのSEND FROMで、直接・間接の戻りを切る。HA�
 その後、ユーザーが設定完了を申告して`school-loopback-01.zip`を共有した。HA表示−8、STEREOとCH1メーターは中央程度との報告。原録音・取得診断・既存APIの全長IR解析を[別の結果記録](p4-3-school-loopback-01.md)へまとめた。720,000標本のvalid/complete取得、クリップ候補0、主ピーク遅延33.822673 ms。前無音内の冒頭ゼロ1,024標本とAPI時刻不連続を保持する。単発取得を確認した段階で、次は同条件の残り4回。P4.3全体は未完了。
 
 追加4回の実行で`audio catalog changed`の画像が届いた。当該呼出しは事前の一覧不一致で、Stream生成／start前に停止することをコードで確認。どの一覧項目が変わったか、02〜05の先行成功回があるかは画像だけでは未確定。一覧03を取得して比較し、明示IDを再確認してから再開する。初回01の結果は保持し、照合規則・測定基準は変更しない。
+
+## 一覧03の照合と反復再開の選択
+
+受領ファイル: `school-audio-devices-03.json`、32,180 byte。SHA-256:
+`cfdb046850611a179e370d085272a49275e2544ab3d27a9f5f7041eee8e0f12e`。
+取得日時2026-11-17 12:45:39.424782 JST。新fingerprint:
+`0dcde41f79b83110135db4309a2141f7e17eda3d71208d5238e21848c6c3637f`。
+
+厳密JSON loaderとAudioInventory検査に成功し、5 host API・55 devices。一覧02と初回成功時のinventoryはcollected_at以外一致。一覧03とのcatalog差分は次のとおり。
+
+| 対象 | 一覧02／初回取得時 | 一覧03 |
+| --- | --- | --- |
+| WASAPI既定出力 | 29 A (Yamaha URX44V) | 31 LG Ultra HD (NVIDIA High Definition Audio) |
+| WDM-KS既定出力 | 54 A 2 () | 43 Output (NVIDIA High Definition Audio) |
+| MME device 7/8/9の名前順 | URX A／内蔵スピーカー／LG | LG／URX A／内蔵スピーカー |
+| DirectSound device 21/22/23の名前順 | URX A／内蔵スピーカー／LG | LG／URX A／内蔵スピーカー |
+| ASIO host2の全記述 | device28、既定入出力28 | 全項目一致 |
+| ASIO device28の全記述 | Yamaha Steinberg USB ASIO、12入力12出力 | 全項目一致 |
+
+MMEの既定出力index7、DirectSoundの既定出力index21は同じでも、その番号の機器名が変わっている。ASIOの報告既定44.1 kHzとlatencyも以前のままで、今回の不一致原因ではない。初回は要求48 kHzで録再成功しており、報告既定値と混同しない。
+
+ユーザーはWindowsタスクバーで再生先を変更し、Audacityを起動したと申告。出力先の変更は差分と整合するが、Audacity起動の因果的寄与や取得時点以外の設定変化はこの一覧だけでは判断しない。
+
+新一覧03に対してASIO host2／入出力device28／論理1/1／要求48 kHzを再選択し、各1アプリch・ASIO selector0・float32のtransportとCLI引数をオフライン検査した。機器はクラウドから開いていない。Audacityを終了し、Windowsの現在の再生先・本体・ゲイン・配線・driver設定を維持して反復を再開する。既存02〜05は削除せず、同名保存先エラーなら停止して確認する。再開結果は未受領で、照合規則や製品コードを変更していない。
