@@ -4,7 +4,8 @@ import json
 import os
 import subprocess
 import sys
-from dataclasses import asdict
+from copy import deepcopy
+from dataclasses import asdict, replace
 from pathlib import Path
 from types import ModuleType, SimpleNamespace
 
@@ -148,6 +149,7 @@ def runner(monkeypatch):
         loaded={"status": "cancelled"},
         load_error=None,
         failure=None,
+        quality_diagnostics=None,
     )
 
     def run(*args, **kwargs):
@@ -163,6 +165,7 @@ def runner(monkeypatch):
                 "reasons": list(state.reasons),
                 "warnings": state.warnings.copy(),
                 "failure": state.failure,
+                "quality_diagnostics": deepcopy(state.quality_diagnostics),
             },
         )
 
@@ -473,6 +476,38 @@ def test_clip_warning_does_not_convert_completed_result_to_failure(source, runne
     assert json.loads(capsys.readouterr().out)["warnings"] == runner.warnings
 
 
+@pytest.mark.parametrize("action", ["level-check", "measure"])
+@pytest.mark.parametrize(
+    ("status", "expected"), [("completed", 0), ("failed", 3), ("cancelled", 3)]
+)
+def test_quality_report_is_transparent_and_does_not_replace_operational_status(
+    source, runner, capsys, action, status, expected
+):
+    # CLIは診断の数式やschemaを再実装せず、APIのJSON値を透過的に表示する。
+    # 下のsentinelは実診断の代替schemaではなく、改変検出専用の境界値。
+    diagnostic = {"sentinel": "評価不可の理由を保持", "value": None, "values": [0, 0.002]}
+    warning = {"code": "synthetic_quality_warning", "message": "診断の警告を保持"}
+    runner.status = status
+    runner.quality_diagnostics = deepcopy(diagnostic)
+    runner.warnings = [warning]
+    if status != "completed":
+        runner.reasons = ("acquire: synthetic failure",)
+        runner.failure = {
+            "operation": "acquire",
+            "error_type": "KeyboardInterrupt" if status == "cancelled" else "ValueError",
+            "message": "synthetic failure retained",
+        }
+    assert main(_arguments(source, action)) == expected
+    report = json.loads(capsys.readouterr().out)
+    assert report["quality_diagnostics"] == diagnostic
+    assert report["warnings"] == [warning]
+    assert report["status"] == status
+    assert report["reasons"] == list(runner.reasons)
+    assert report["failure"] == runner.failure
+    assert runner.quality_diagnostics == diagnostic
+    assert len(runner.calls) == 1
+
+
 @pytest.mark.parametrize(
     ("status", "error_type", "expected"),
     [
@@ -526,6 +561,125 @@ def test_info_read_success_has_no_capture_even_for_cancelled_session(runner, cap
     assert runner.calls == []
 
 
+@pytest.mark.parametrize("version", ["1.0.0", "1.1.0"])
+def test_info_preserves_legacy_absence_and_new_quality_report(runner, capsys, version):
+    saved = {"schema_version": version, "status": "completed"}
+    if version == "1.1.0":
+        saved["quality_diagnostics"] = {"sentinel": "診断を補完・正規化せずに表示", "value": None}
+    runner.loaded = deepcopy(saved)
+    assert main(["audio", "measurement-info", "保存済み測定"]) == 0
+    assert json.loads(capsys.readouterr().out) == saved
+    assert runner.loaded == saved
+    assert runner.calls == []
+
+
+def test_real_level_check_quality_survives_cli_save_and_info(source, monkeypatch, capsys):
+    """CLI→実API→保存→実loader。取得だけを合成し、音声backendを開かない。"""
+    import pyrir.measurement as measurement
+    from pyrir import quality
+    from pyrir._acquisition_models import AcquisitionResult, CallbackRecord
+    from pyrir.audio_devices import _transport
+
+    captures = []
+
+    def no_backend(*args, **kwargs):
+        pytest.fail("software CLI integration must not initialize an audio backend")
+
+    monkeypatch.setattr("pyrir.audio_devices._load_sounddevice", no_backend)
+
+    def capture(excitation, inventory, selection, *, config, control, enable_asio):
+        assert enable_asio
+        n = excitation.samples.size
+        counts = excitation.measurement_config.sample_counts()
+        # 前区間に明示DC、予定末尾に大きいRMS。波形を補正せず警告付きで保存する。
+        samples = np.full(n, 0.002, dtype=np.float32)
+        samples[-counts.post_silence_samples :] = np.float32(0.01)
+        result = AcquisitionResult(
+            # 実acquireと同じく、受け取った励振とは別の取得snapshotを返す。
+            excitation=StoredExcitation(excitation.samples, excitation.measurement_config),
+            inventory=inventory,
+            selection=selection,
+            config=config,
+            transport=replace(
+                _transport(inventory, selection),
+                blocksize=config.blocksize,
+                requested_latency=config.latency,
+            ),
+            outcome="completed",
+            samples=samples,
+            submitted_samples=n,
+            callback_frames=n,
+            callbacks=(CallbackRecord(0, 0, n, 0, n, 0, n, 1.0, 1.02, 1.01),),
+            errors=(),
+            reasons=(),
+            stream_id="synthetic-measurement-cli-stream",
+            start_requested_at="2026-11-17T00:00:01Z",
+            finished_at="2026-11-17T00:00:02Z",
+            start_attempted=True,
+            stream_started=True,
+            playback_completed=True,
+            finished_callback_received=True,
+            effective_timeout_s=12,
+            reported_sample_rate_hz=selection.sample_rate_hz,
+            reported_input_latency_s=0.01,
+            reported_output_latency_s=0.02,
+        )
+        captures.append(result)
+        return result
+
+    monkeypatch.setattr(measurement, "acquire", capture)
+    config_path = source.path.parent / "診断区間あり.json"
+    config_path.write_text(
+        json.dumps(
+            {
+                "sweep_duration_s": 0.01,
+                "pre_silence_s": 0.5,
+                "post_silence_s": 0.5,
+                "fade_in_s": 0,
+                "fade_out_s": 0,
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        main(
+            _arguments(
+                source,
+                "level-check",
+                "--measurement-config",
+                str(config_path),
+                "--enable-asio",
+                "--no-wav",
+                saved=False,
+            )
+        )
+        == 0
+    )
+    report = json.loads(capsys.readouterr().out)
+    assert len(captures) == 1
+    assert report["status"] == "completed"
+    assert report["acquisition_status"] == "valid"
+    raw_bundle = load_bundle(source.output / "raw")
+    raw = next(record for record in raw_bundle.roots if isinstance(record, Recording))
+    assert raw.samples.tobytes() == captures[0].samples.tobytes()
+    expected = quality.assess_recording_quality(raw)
+    assert {item["code"] for item in expected["warnings"]} == {
+        "pre_mean_bias_candidate",
+        "recording_tail_level_elevated",
+    }
+    assert report["quality_diagnostics"] == expected
+    for warning in expected["warnings"]:
+        assert report["warnings"].count(warning) == 1
+    session = json.loads((source.output / "session.json").read_text(encoding="utf-8"))
+    assert session["schema_version"] == "1.1.0"
+    assert session["quality_diagnostics"] == expected
+    assert main(["audio", "measurement-info", str(source.output)]) == 0
+    restored = json.loads(capsys.readouterr().out)
+    assert restored["quality_diagnostics"] == expected
+    assert restored["warnings"] == report["warnings"]
+    assert len(captures) == 1
+
+
 @pytest.mark.parametrize("error", [ValueError("invalid session"), OSError("unreadable")])
 def test_info_failure_does_not_capture(runner, capsys, error):
     runner.load_error = error
@@ -557,6 +711,13 @@ assert 'pyrir.measurement' not in sys.modules
     )
     assert completed.returncode == 0, completed.stderr
     assert action in completed.stdout
+    help_text = "".join(completed.stdout.split())
+    assert "0.5秒" in help_text
+    assert "区間不足・未取得・非有限等" in help_text
+    assert "SNRや応答尾部の収録完了を保証しません" in help_text
+    assert "自動DC除去は行いません" in help_text
+    if action == "measurement-info":
+        assert "旧保存形式1.0には診断値を補いません" in help_text
     if action in {"level-check", "measure"}:
         assert "--setup-json" in completed.stdout
         assert "--no-wav" in completed.stdout

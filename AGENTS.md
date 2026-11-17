@@ -136,3 +136,11 @@ P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.ru
 P5.1の追加149件を含む配布wheelの全1,588件成功、LinuxでWindows junctionの1件対象外。独立レビューでclip＋原保存失敗の警告保持と、別実x由来のq/IR混入拒否を修正・回帰確認した。Ruff・ビルド・wheel import・pip check成功。ソフトウェア検証とCI結果はdocs/status.md、保存済み録音の再使用はdocs/research/p5-1-measurement-replay.md。次の開発は依頼に応じP5.2、音響実機確認はLINE L→ギターアンプ→マイクで別途段階的に進める。
 
 実装062790aのGitHub CI（run 44065425728）はLinux/Windowsとも全1,588成功・各OS固有1件対象外。docs/status.mdへログ確認値を記録した。P5.1は実装・ソフトウェア検証完了、音響実機未確認、P5.2は次の依頼待ちである。
+
+### P5.2実装：2026-11-17、計画版0.27
+
+ユーザーの依頼でP5.2の品質診断を追加する。D039とdocs/measurement-quality.mdを参照。前後各0.5秒は固定の予定区間で、valid/complete・全長有限・実xのゼロ・前後無音の長さを確認する。短縮/移動や先頭1024標本の除去はしない。平均偏り1e−3 FS、末尾RMS比sqrt(2)等は工学的な注意値であり、SNR・尾部十分・アナログ非飽和を認定しない。クリップ詳細・±1超過・先頭ゼロ数を記録し、原データと取得qualityを維持する。
+
+新session1.1.0のquality_diagnosticsに派生診断を保存し、旧1.0.0も読む。数値bundleのschemaと録音は不変、診断記録を保つためsession全体を保持する。正本からのスカラー照合と保存値からの警告判定を分け、丸め許容をIR精度へ流用しない。取消時も保存できた部分原録音の軽量診断を可能な限り残し、通常IRにはしない。追加設定・依存はなく既存P06/P07と固定診断方針のヘルプを更新する。次はP5.3を依頼に応じて進める。
+
+P5.2の配布wheelは全1,666成功・LinuxでWindows junction固有1件対象外。新規78件、Ruff/format、build/導入/import/pip checkを確認しeditableへ戻した。独立レビューでsubnormal RMSの等振幅誤判定を修正・回帰確認し、追加の実質的指摘なし。CI結果はdocs/status.mdへ記録する。

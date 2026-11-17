@@ -55,6 +55,13 @@ def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
 
 def install_parser(actions: argparse._SubParsersAction) -> None:
     """helpでは音声backendを初期化しない。取得は明示した単発操作だけで行う。"""
+    diagnostic_help = (
+        "録音冒頭と予定末尾の各0.5秒が前後の無音内に収まる場合に、"
+        "平均値・RMSと末尾レベルを診断します。"
+        "区間不足・未取得・非有限等は理由付きで評価不可と表示します。"
+        "警告は取得状態と別に保持し、SNRや応答尾部の収録完了を保証しません。"
+        "平均減算・ハイパスによる自動DC除去は行いません。"
+    )
     epilog = (
         "各コマンドは1回だけ録再します。出力レベルは自動調整しません。"
         "Ctrl+Cは一度だけ押し、部分保存と終了を待ってください。"
@@ -70,7 +77,8 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "peak/RMSを表示します。連続メーターではありません。"
             "デジタルレベルは音圧やアナログ段の非飽和を"
             "保証しません。IR推定は行いません。"
-        ),
+        )
+        + diagnostic_help,
         epilog=epilog,
     )
     _add_capture_arguments(level)
@@ -81,7 +89,8 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "実際にスピーカーへ信号を再生して録音します。取得が有効な有限録音から"
             "全長の相対IRを推定します。録音のクリップ候補は警告として保持します。"
             "ループバック補正やピーク整列は自動適用しません。"
-        ),
+        )
+        + diagnostic_help,
         epilog=epilog,
     )
     _add_capture_arguments(measure)
@@ -105,7 +114,13 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         ),
     )
     info = actions.add_parser(
-        "measurement-info", help="保存した測定sessionと参照正本を検査して表示。録再は行わない"
+        "measurement-info",
+        help="保存した測定sessionと参照正本・診断を検査して表示。録再は行わない",
+        description=(
+            "保存した測定sessionと参照正本を検査し、保存済みの品質診断を表示します。"
+            "診断のない旧保存形式1.0には診断値を補いません。"
+        )
+        + diagnostic_help,
     )
     info.add_argument("input", help="session.jsonを含むレベル確認／測定sessionフォルダー")
 

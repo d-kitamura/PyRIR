@@ -1,8 +1,9 @@
-# 音響測定のレベル確認と1回測定（P5.1）
+# 音響測定のレベル確認と1回測定（P5.1／P5.2）
 
-更新: 2026-11-17（Asia/Tokyo）。[D038](decisions.md)に基づき、励振・録音・全長IRの推定・保存をつなぐ。測定条件の決め方は[設定パラメータガイド](parameter-guide.md)、数値処理は[逆設計・IR推定](inverse-estimation.md)、取得状態は[録再ガイド](acquisition.md)を参照する。
+更新: 2026-11-17（Asia/Tokyo）。[D038/D039](decisions.md)に基づき、励振・録音・全長IRの推定・保存と原録音の品質診断をつなぐ。測定条件の決め方は[設定パラメータガイド](parameter-guide.md)、数値処理は[逆設計・IR推定](inverse-estimation.md)、取得状態は[録再ガイド](acquisition.md)を参照する。
 
 `audio level-check`で1回の録再後にレベルを確認し、同じ設定の`audio measure`で全長IRを保存できる。どちらも選択した出力から実際に音を出す。**レベル確認は連続メーターではなく、既定では15秒の録再を終えてから結果を示す。** `audio measurement-info`は保存物を読むだけで音を出さない。
+両取得コマンドは原保存後に[品質診断](measurement-quality.md)も行う。前後各0.5秒の平均・RMS等、クリッピング候補の詳細、DC／低域偏り候補と末尾レベルの注意を保存する。新しいCLI引数はなく、警告をSNRや尾部収録完了の合否としない。
 
 特定機種に依存しない1入力・1出力の実装で、同一インターフェース・同一ドライバ・共通クロックを対象とする。URX44Vは実機確認に使っている機種の一つであり、必須機種ではない。この音響測定フローのWindows 11実機成功はまだ確認していない。
 
@@ -84,6 +85,12 @@ P33の`lag_zero`は全長IRの既知オフセットDだけを除く`z[D:]`であ
 
 通常測定のクリッピング候補を、校正の試行採用条件と混同しない。`audio calibrate`ではその後の反復を停止するが、P5.1の1回測定では取得状態を勝手に無効へ変えず、原録音と警告を残す。中断・欠損・非有限値・終了処理失敗による無効取得からは、正常なIRを生成しない。
 
+### 前後区間と品質診断
+
+`quality_diagnostics`には、固定した先頭／予定末尾各0.5秒の平均・RMS・peak、前後レベル比較、クリッピング候補の個数・最長連続数・最初の位置等を記録する。valid／completeの所定長で、窓が前後の実励振ゼロ区間に収まる場合だけ窓を評価する。短い無音・部分取得・非有限値等では理由付きで評価不可となり、窓を短縮したり、冒頭ゼロを飛ばしたりしない。
+
+前区間の平均の絶対値が1e−3 FS以上ならDC／低域偏り候補、前RMSが正で末尾RMSがsqrt(2)倍以上なら末尾レベル上昇の注意を示す。前RMSが0なら別状態を残す。どれも固定の工学的な目安で、前段の非飽和・尾部収録完了・SNRは保証しない。原録音の取得状態・警告・数値を読み合わせる。詳細と出典は[品質診断ガイド](measurement-quality.md)を参照する。
+
 IRは相対尺度で、全長のまま保存する。自動DC除去、ピーク正規化、主ピークの原点への整列、ループバック遅延の控除は行わない。保存した正本からの切出し・窓・周波数解析等は[再解析ガイド](reanalysis.md)へ進める。
 
 ## 4. Python APIと保存
@@ -113,7 +120,7 @@ saved = load_measurement_session("measurement-001")
 
 APIの既定modeは`measure`。`setup`は任意の`dict[str, str]`、`acquisition_config`は既存の`AcquisitionConfig`、`inverse_config`は`measure`で既存の`InverseConfig`を指定できる。`level_check`では`inverse_config=None`と`ir_wav_format="full"`の既定のままとし、逆設計やIR書出し形式の指定をしない。setupはsessionと録音の取得flagsにsnapshotとして保持し、校正用contextを作るものではない。`Recording.acquisition["context"]`はNoneのままにする。
 
-戻り値は状態`status`・`mode`・`session_id`、取得結果`outcome`、原録音`recording`、IR`response`、失敗`failure`、`levels`、保存先とrecord ID、理由・警告を保持し、`to_dict()`で確認できる。level-checkや取得失敗ではIRがないため`response`はNoneとなる。取得・IRの成立・正本保存を別々に判断する。
+戻り値は状態`status`・`mode`・`session_id`、取得結果`outcome`、原録音`recording`、IR`response`、失敗`failure`、`levels`、`quality_diagnostics`、保存先とrecord ID、理由・警告を保持し、`to_dict()`で確認できる。level-checkや取得失敗ではIRがないため`response`はNoneとなる。取得・IRの成立・正本保存を別々に判断する。
 
 `control`で停止・キャンセルを要求でき、`progress`は録音callback外の進行通知として使う。CLIの中断はCtrl+Cを一度押して保存を待つ。保存や終了中の二度目の割込み、電源断、native driverのハングからの完全な回復は保証しない。`excitation_provenance`は既知の出自を引き継ぐ記録で、未知の取得時刻や機器を推定する指定ではない。
 
@@ -121,7 +128,7 @@ APIの既定modeは`measure`。`setup`は任意の`dict[str, str]`、`acquisitio
 
 ```text
 measurement-001/
-  session.json   mode・設定・状態・保存先・レベル要約の索引
+  session.json   mode・設定・状態・保存先・レベル要約・品質診断
   raw/           取得後に先に保存する原録音・診断の通常bundle
   result/        最終結果・失敗を保存する通常bundle
 ```
@@ -131,6 +138,8 @@ measurement-001/
 `level-check`も原保存と最終結果を分ける。取得前の逆設計失敗や保存自体の失敗では、一部の子bundleが作られない場合がある。ファイルの存在だけで成功扱いにせず、索引の状態と理由を確認する。各正本manifestとsession索引は16 MiBの構造上限を持つ。取得領域は既存の16N＋4096C byte（Nは予定標本数、Cはcallback診断容量）の見積もりを確認し、`measure`は主要保持配列も音出し前に解析予算と照合する。これらはプロセス全体のRSSや空きディスク容量の保証ではない。
 
 session全体は`load_measurement_session`／`audio measurement-info`で確認し、通常の`load_bundle`へsessionルートを直接渡さない。子bundleは既存の保存APIで読み込める。読込みは保存整合性の検査で、録再・IR再計算や中断測定の自動再開を行わない。戻り値の`result_verified`は最終正本と索引の照合結果、`bundle_warnings`は子bundleの読込警告である。これらから物理測定精度を認定しない。
+
+P5.2の新しいsessionはschema 1.1.0とし、`quality_diagnostics`を必須欄として持つ。診断未計算の失敗ではNoneを保持し、正常完了時には診断を保存する。この追加診断はsession metadataに置くため、`raw`／`result`だけを取り出さずフォルダー全体を保管する。数値bundleや原録音のqualityは変更しない。旧session 1.0.0はそのまま読めるが、当時の保存物へ診断を自動追加しない。読込み時には新しい診断を原録音と照合し、保存値の丸め許容とIRの数値基準を区別する。
 
 | 実行コマンドの終了値 | 意味 |
 | --- | --- |
@@ -143,6 +152,6 @@ session全体は`load_measurement_session`／`audio measurement-info`で確認�
 
 ## 5. 今回の範囲
 
-P5.1は1回のレベル確認と未補正の音響IR測定をつなぐ工程である。P5.2の録音尾部・SNR等の追加診断、P5.3の校正選択と音響測定への補正、GUI、WAV形式②は含めない。電気ループバックでの実機実績を音響測定へ流用せず、ソフトウェア試験とWindows 11の音響測定結果を[現在地](status.md)へ分けて記録する。
+P5.1は1回のレベル確認と未補正の音響IR測定をつなぎ、P5.2は固定の原録音品質診断を追加する。SNR値や尾部収録完了の自動判定、P5.3の校正選択と音響測定への補正、GUI、WAV形式②は含めない。電気ループバックでの実機実績を音響測定へ流用せず、ソフトウェア試験とWindows 11の音響測定結果を[現在地](status.md)へ分けて記録する。
 
 [保存済み録音のオフライン確認](research/p5-1-measurement-replay.md)では、レベル確認、全長IR WAV、`lag_zero` WAVの3操作で保存・復元まで確認した。取得関数へ過去の電気ループバック録音を渡す試験であり、新しい機器操作や音響測定ではない。

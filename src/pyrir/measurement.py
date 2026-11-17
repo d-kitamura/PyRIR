@@ -28,6 +28,7 @@ from pyrir.config import InverseConfig
 from pyrir.inverse import ImpulseResponse, design_inverse, estimate_impulse_response
 from pyrir.levels import signal_levels
 from pyrir.loopback import _atomic_index, _bundle_warnings, _failure, _manifest_roots, _now
+from pyrir.quality import assess_recording_quality
 from pyrir.storage import (
     OperationFailure,
     Recording,
@@ -74,6 +75,7 @@ class MeasurementRunResult:
     levels: dict
     reasons: tuple[str, ...]
     warnings: tuple[dict, ...]
+    quality_diagnostics: dict | None = None
 
     def to_dict(self) -> dict:
         raw = self.recording
@@ -104,6 +106,7 @@ class MeasurementRunResult:
             },
             "levels": deepcopy(self.levels),
             "quality": [] if raw is None else list(raw.quality),
+            "quality_diagnostics": deepcopy(self.quality_diagnostics),
             "failure": _failure_summary(self.failure),
             "reasons": list(self.reasons),
             "warnings": list(self.warnings),
@@ -158,9 +161,10 @@ def run_measurement(
     """実励振を1回だけ録再する。失敗後の再試行や校正適用は行わない。
 
     measureは音出し前にqを設計し、原録音を保存してから全長IRを計算する。
-    level_checkは逆設計・IRを作らず、全取得区間の振幅だけを要約する。
+    level_checkは逆設計・IRを作らず、全取得区間の振幅と固定の品質診断を要約する。
     有限で有効な取得のclip候補・全ゼロは警告として残し、IRも保持する。
     中断・欠損・非有限の取得から通常のIRは作らない。
+    品質診断は原録音を変更せず、末尾応答の収束・SNR・取得の有効性を認定しない。
 
     新規sessionを予約した後の運用失敗は失敗正本と索引に残す。索引自体の
     I/O失敗や2度目の割込みは例外となり得る。予算はRSS全体の保証ではない。
@@ -199,7 +203,7 @@ def run_measurement(
     session_id, created_at = str(uuid4()), _now()
     status, phase = "running", "preflight"
     attempted, outcome = False, None
-    raw = response = failure = None
+    raw = response = failure = quality_diagnostics = None
     raw_path = raw_id = raw_record_id = result_path = result_id = response_id = None
     retained_bytes = 16 * excitation.samples.size
     reasons, warnings = [], []
@@ -233,6 +237,7 @@ def run_measurement(
             levels,
             tuple(reasons),
             tuple(warnings),
+            quality_diagnostics,
         )
         document = result.to_dict()
         document.pop("path")
@@ -261,11 +266,13 @@ def run_measurement(
         if control.cancel_requested or control.stop_requested:
             raise KeyboardInterrupt("measurement cancelled")
 
-    def notify():
-        check_control()
+    def notify(*, honor_control=True):
+        if honor_control:
+            check_control()
         if progress is not None:
             progress({"phase": phase, "mode": mode, "path": str(path)})
-        check_control()
+        if honor_control:
+            check_control()
 
     checkpoint()
     try:
@@ -342,7 +349,9 @@ def run_measurement(
         phase = "level_summary"
         # rawを安全に保存してから要約する。予期しない要約例外は未計算をnullで示す。
         levels["input"] = None
-        notify()
+        # 取得中のcancel後も、保存できた部分録音の診断は残す。progress自身の
+        # 例外や再度のKeyboardInterruptは従来どおり失敗/中断として保持する。
+        notify(honor_control=False)
         levels["input"] = signal_levels(raw.samples)
         if levels["input"]["state"] == "zero":
             warnings.append(
@@ -352,6 +361,11 @@ def run_measurement(
                     "message": "録音の全標本がゼロです。接続・経路・レベルを確認してください。",
                 }
             )
+        phase = "quality_diagnostics"
+        checkpoint()
+        notify(honor_control=False)
+        quality_diagnostics = assess_recording_quality(raw)
+        warnings.extend(deepcopy(quality_diagnostics["warnings"]))
         phase = "validate_acquisition"
         if captured.status != "valid":
             if outcome in ("cancelled", "stopped"):

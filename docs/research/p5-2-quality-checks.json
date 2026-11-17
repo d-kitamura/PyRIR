@@ -1,0 +1,1548 @@
+{
+  "format": "pyrir-p5-2-quality-study",
+  "scope": "Offline quality checks only; no new audio, inverse design or IR recomputation; fixed engineering thresholds, no SNR or physical tail-completion certification.",
+  "script_sha256": "15ea1e216f8c1c4c1bba95526105657a8210686ae2b528bbacc760c50b6de52a",
+  "capture_reconstruction_script_sha256": "36c79ac7aba75af2136cc31e66791e9987ec9fdfd970861168a65d7ec57668a1",
+  "implementation_base_revision": "38fdeff292cf439ff63d775e562dfc41a4557e9d",
+  "implementation_file_sha256": {
+    "src/pyrir/quality.py": "eb9db634bbe802276bb45a7bfd8539502e8ce40837cd80f5200b017020def587",
+    "src/pyrir/measurement.py": "ad4bae8e24e2d618427359cca9db69e1234d9a1366d3c95617d332c0c8c99c8e",
+    "src/pyrir/_measurement_session.py": "930a3bdd4ca3a5c28461a22573a9823cd4992224ef1f8105f63eebd0d7411ed4",
+    "src/pyrir/levels.py": "862c444a81e87fff5c52702f7cd72902a37acedfa7e34823d6c73eded40d6d31"
+  },
+  "implementation_files_unchanged_during_study": true,
+  "environment": {
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "source_bundle_id": "9dd51527-2696-4c3c-9ea6-4324bf0b6f5c",
+  "source_file_sha256": {
+    "capture": {
+      "arrays/a_000001.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "exports/e_recording_000002.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "manifest.json": "becb8c86bdada705af1b3f42bb539b548780663a54b711c4b8736099a0df978e"
+    },
+    "old_session": {
+      "raw/arrays/a_000001.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "raw/arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "raw/exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "raw/exports/e_recording_000002.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "raw/manifest.json": "a6ef90264dc4d96c857ae6654ec2f6f6836d0a19911aea5901134ea4e34eb909",
+      "result/arrays/a_000001.npy": "7dbea58124c78f4a30d36054a27c1b5c9ad7b390015fa028dfdccd2d5937d1e8",
+      "result/arrays/a_000002.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "result/arrays/a_000003.npy": "5682e22459badadaa54ef16f5bdbcc5e2bf5752cb98610d403d821559383928b",
+      "result/exports/e_excitation_000001.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "result/exports/e_excitation_000003.wav": "a14184c106d223c2acff4913cbb017a753409a448407bf66d24fc764a23e4e49",
+      "result/exports/e_recording_000002.wav": "62826b58e7dfe9bdae817b6845aa83b017d935da5aa81afb13ca2eb6f9079ce8",
+      "result/manifest.json": "ab2a4dcbd31f2db8224916fa660d19997c49875e3427beb1930c4efe1cf709d8",
+      "session.json": "d90a07fad10ae56122044eba7669de7507361d08b171314543d4c4f7bb2c3aff"
+    }
+  },
+  "source_files_unchanged": true,
+  "raw_quality_report": {
+    "format": "pyrir-measurement-quality",
+    "schema_version": "1.0.0",
+    "definitions": {
+      "sample_rate_hz": 48000.0,
+      "window_duration_s": 0.5,
+      "window_samples": 24000,
+      "clipping_threshold_dbfs": -0.1,
+      "clipping_threshold_fs": 0.9885530946569389,
+      "dc_threshold_fs": 0.001,
+      "tail_rms_ratio_threshold": 1.4142135623730951,
+      "tail_power_ratio_threshold": 2.0,
+      "tail_level_difference_db": 3.010299956639812
+    },
+    "source": {
+      "field": "samples",
+      "dtype": "float32"
+    },
+    "acquisition": {
+      "status": "valid",
+      "completion": "complete",
+      "expected_samples": 720000,
+      "captured_samples": 720000
+    },
+    "input_levels": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.07309691607952118,
+      "rms_fs": 0.0420256997000746,
+      "peak_dbfs": -22.722018906232393,
+      "rms_dbfs": -27.529700942254443,
+      "rms_underflow": false
+    },
+    "output_levels": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.10000000149011612,
+      "rms_fs": 0.057709283880379776,
+      "peak_dbfs": -19.99999987057016,
+      "rms_dbfs": -24.775086297132617,
+      "rms_underflow": false
+    },
+    "leading_zero_samples": 1024,
+    "clipping": {
+      "state": "available",
+      "threshold_fs": 0.9885531067848206,
+      "comparison_dtype": "float32",
+      "inclusive": true,
+      "count": 0,
+      "longest_run": 0,
+      "first_index": null,
+      "first_sign": null
+    },
+    "over_range": {
+      "state": "available",
+      "threshold_fs": 1.0,
+      "comparison_dtype": "float32",
+      "inclusive": false,
+      "count": 0,
+      "longest_run": 0,
+      "first_index": null,
+      "first_sign": null
+    },
+    "windows": {
+      "pre": {
+        "state": "available",
+        "reasons": [],
+        "start_sample": 0,
+        "stop_sample": 24000,
+        "mean_fs": -3.9388115207354237e-08,
+        "levels": {
+          "state": "finite",
+          "sample_count": 24000,
+          "finite_count": 24000,
+          "nonfinite_count": 0,
+          "peak_fs": 9.01147723197937e-06,
+          "rms_fs": 2.1795638150857934e-06,
+          "peak_dbfs": -100.90408020459188,
+          "rms_dbfs": -113.23260821648738,
+          "rms_underflow": false
+        }
+      },
+      "tail": {
+        "state": "available",
+        "reasons": [],
+        "start_sample": 696000,
+        "stop_sample": 720000,
+        "mean_fs": -8.918965856234234e-09,
+        "levels": {
+          "state": "finite",
+          "sample_count": 24000,
+          "finite_count": 24000,
+          "nonfinite_count": 0,
+          "peak_fs": 8.966773748397827e-06,
+          "rms_fs": 2.2202001943475685e-06,
+          "peak_dbfs": -100.94727576632886,
+          "rms_dbfs": -113.07215727332485,
+          "rms_underflow": false
+        }
+      }
+    },
+    "dc": {
+      "state": "available",
+      "candidate": false
+    },
+    "tail": {
+      "state": "evaluated",
+      "elevated": false,
+      "rms_ratio": 1.0186442713815083,
+      "ratio_state": "finite",
+      "level_difference_db": 0.16045094316253028
+    },
+    "warnings": []
+  },
+  "independent_window_references": {
+    "pre": {
+      "count": 24000,
+      "mean_fs": -3.938811520735423e-08,
+      "rms_fs": 2.1795638150857934e-06,
+      "peak_fs": 9.01147723197937e-06,
+      "mean_difference_fs": -6.617444900424222e-24,
+      "rms_difference_fs": 0.0
+    },
+    "tail": {
+      "count": 24000,
+      "mean_fs": -8.918965856234232e-09,
+      "rms_fs": 2.2202001943475685e-06,
+      "peak_fs": 8.966773748397827e-06,
+      "mean_difference_fs": -1.6543612251060553e-24,
+      "rms_difference_fs": 0.0
+    }
+  },
+  "pre_if_startup_zeros_were_incorrectly_removed": {
+    "count": 22976,
+    "mean_fs": -4.114357438094105e-08,
+    "rms_fs": 2.2276040497047825e-06,
+    "peak_fs": 9.01147723197937e-06
+  },
+  "acquired_samples_preferred_over_analysis_samples": true,
+  "models": {
+    "scope": "Declared synthetic acquisitions; not physical measurements or SNR certification.",
+    "cases": {
+      "stationary_background": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.025999944657087326,
+          "rms_fs": 0.010222947786231876,
+          "peak_dbfs": -31.700551529158382,
+          "rms_dbfs": -39.80847714723013,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 0,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0010000000474974513,
+              "rms_fs": 0.0010000000474974513,
+              "peak_dbfs": -59.99999958744239,
+              "rms_dbfs": -59.99999958744239,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0010000000474974513,
+              "rms_fs": 0.0010000000474974513,
+              "peak_dbfs": -59.99999958744239,
+              "rms_dbfs": -59.99999958744239,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "evaluated",
+          "elevated": false,
+          "rms_ratio": 1.0,
+          "ratio_state": "finite",
+          "level_difference_db": 0.0
+        },
+        "warnings": []
+      },
+      "background_change_without_reverberation": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.025999944657087326,
+          "rms_fs": 0.010247373394559247,
+          "peak_dbfs": -31.700551529158382,
+          "rms_dbfs": -39.7877487730059,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 0,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0010000000474974513,
+              "rms_fs": 0.0010000000474974513,
+              "peak_dbfs": -59.99999958744239,
+              "rms_dbfs": -59.99999958744239,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0020000000949949026,
+              "rms_fs": 0.0020000000949949026,
+              "peak_dbfs": -53.97939967416277,
+              "rms_dbfs": -53.97939967416277,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "evaluated",
+          "elevated": true,
+          "rms_ratio": 2.0,
+          "ratio_state": "finite",
+          "level_difference_db": 6.020599913279618
+        },
+        "warnings": [
+          {
+            "code": "recording_tail_level_elevated",
+            "severity": "warning",
+            "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+          }
+        ]
+      },
+      "constant_dc": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.0020000000949949026,
+          "rms_fs": 0.0020000000949949026,
+          "peak_dbfs": -53.97939967416277,
+          "rms_dbfs": -53.97939967416277,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 0,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0020000000949949026,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0020000000949949026,
+              "rms_fs": 0.0020000000949949026,
+              "peak_dbfs": -53.97939967416277,
+              "rms_dbfs": -53.97939967416277,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0020000000949949026,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0020000000949949026,
+              "rms_fs": 0.0020000000949949026,
+              "peak_dbfs": -53.97939967416277,
+              "rms_dbfs": -53.97939967416277,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": true
+        },
+        "tail": {
+          "state": "evaluated",
+          "elevated": false,
+          "rms_ratio": 1.0,
+          "ratio_state": "finite",
+          "level_difference_db": 0.0
+        },
+        "warnings": [
+          {
+            "code": "pre_mean_bias_candidate",
+            "severity": "warning",
+            "message": "先頭の出力無音区間に平均の偏りがあります。DC・低域成分・外乱を確認してください。自動補正は行いません。"
+          }
+        ]
+      },
+      "zero_reference": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.0010000000474974513,
+          "rms_fs": 0.0004082483098546163,
+          "peak_dbfs": -59.99999958744239,
+          "rms_dbfs": -67.78151209127883,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 2560,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0010000000474974513,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0010000000474974513,
+              "rms_fs": 0.0010000000474974513,
+              "peak_dbfs": -59.99999958744239,
+              "rms_dbfs": -59.99999958744239,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "zero_reference",
+          "elevated": null,
+          "rms_ratio": null,
+          "ratio_state": "zero_reference",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "recording_tail_without_reference",
+            "severity": "warning",
+            "message": "先頭区間が全ゼロで、録音末尾は非ゼロです。RMS比を定義できません。接続・開始状態・応答尾部等を確認してください。"
+          }
+        ]
+      },
+      "both_zero": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "zero",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.0,
+          "rms_fs": 0.0,
+          "peak_dbfs": null,
+          "rms_dbfs": null,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 3072,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "both_zero",
+          "elevated": null,
+          "rms_ratio": null,
+          "ratio_state": "both_zero",
+          "level_difference_db": null
+        },
+        "warnings": []
+      },
+      "zero_tail": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.0010000000474974513,
+          "rms_fs": 0.0004082483098546163,
+          "peak_dbfs": -59.99999958744239,
+          "rms_dbfs": -67.78151209127883,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 0,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0010000000474974513,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0010000000474974513,
+              "rms_fs": 0.0010000000474974513,
+              "peak_dbfs": -59.99999958744239,
+              "rms_dbfs": -59.99999958744239,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": true
+        },
+        "tail": {
+          "state": "zero_tail",
+          "elevated": false,
+          "rms_ratio": 0.0,
+          "ratio_state": "zero",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "pre_mean_bias_candidate",
+            "severity": "warning",
+            "message": "先頭の出力無音区間に平均の偏りがあります。DC・低域成分・外乱を確認してください。自動補正は行いません。"
+          }
+        ]
+      },
+      "clipping_and_over_range": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 1.2000000476837158,
+          "rms_fs": 0.04230106007004506,
+          "peak_dbfs": 1.583625266098734,
+          "rms_dbfs": -27.47297498025219,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 10,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 4,
+          "longest_run": 3,
+          "first_index": 10,
+          "first_sign": "negative"
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 2,
+          "longest_run": 2,
+          "first_index": 10,
+          "first_sign": "negative"
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0055216915206983685,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 1.2000000476837158,
+              "rms_fs": 0.10361601275043045,
+              "peak_dbfs": 1.583625266098734,
+              "rms_dbfs": -19.69146247641575,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": true
+        },
+        "tail": {
+          "state": "zero_tail",
+          "elevated": false,
+          "rms_ratio": 0.0,
+          "ratio_state": "zero",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "input_out_of_range",
+            "severity": "warning",
+            "message": "録音に絶対値1 FSを超える値があります。原録音は変更していません。"
+          },
+          {
+            "code": "pre_mean_bias_candidate",
+            "severity": "warning",
+            "message": "先頭の出力無音区間に平均の偏りがあります。DC・低域成分・外乱を確認してください。自動補正は行いません。"
+          }
+        ]
+      },
+      "short_pre": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 2304,
+          "captured_samples": 2304
+        },
+        "input_levels": {
+          "state": "zero",
+          "sample_count": 2304,
+          "finite_count": 2304,
+          "nonfinite_count": 0,
+          "peak_fs": 0.0,
+          "rms_fs": 0.0,
+          "peak_dbfs": null,
+          "rms_dbfs": null,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 2304,
+          "finite_count": 2304,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04698727953501579,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -26.560393979784795,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 2304,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "unavailable",
+            "reasons": [
+              "pre_silence_too_short"
+            ],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": null,
+            "levels": null
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 1792,
+            "stop_sample": 2304,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "unavailable",
+          "candidate": null
+        },
+        "tail": {
+          "state": "unavailable",
+          "elevated": null,
+          "rms_ratio": null,
+          "ratio_state": "unavailable",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "pre_window_unavailable",
+            "severity": "info",
+            "message": "先頭0.5秒の診断を評価できません: pre_silence_too_short"
+          }
+        ]
+      },
+      "short_post": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 2304,
+          "captured_samples": 2304
+        },
+        "input_levels": {
+          "state": "zero",
+          "sample_count": 2304,
+          "finite_count": 2304,
+          "nonfinite_count": 0,
+          "peak_fs": 0.0,
+          "rms_fs": 0.0,
+          "peak_dbfs": null,
+          "rms_dbfs": null,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 2304,
+          "finite_count": 2304,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.046987279535015795,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -26.560393979784795,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 2304,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "zero",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0,
+              "rms_fs": 0.0,
+              "peak_dbfs": null,
+              "rms_dbfs": null,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "unavailable",
+            "reasons": [
+              "post_silence_too_short"
+            ],
+            "start_sample": 1792,
+            "stop_sample": 2304,
+            "mean_fs": null,
+            "levels": null
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "unavailable",
+          "elevated": null,
+          "rms_ratio": null,
+          "ratio_state": "unavailable",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "tail_window_unavailable",
+            "severity": "info",
+            "message": "末尾0.5秒の診断を評価できません: post_silence_too_short"
+          }
+        ]
+      },
+      "partial_recording": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "invalid",
+          "completion": "partial",
+          "expected_samples": 3072,
+          "captured_samples": 3071
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3071,
+          "finite_count": 3071,
+          "nonfinite_count": 0,
+          "peak_fs": 0.025999944657087326,
+          "rms_fs": 0.010224596160116322,
+          "peak_dbfs": -31.700551529158382,
+          "rms_dbfs": -39.80707672537886,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.04069217773204434,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.809781345867794,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 0,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "unavailable",
+            "reasons": [
+              "acquisition_not_valid_complete",
+              "recording_length_mismatch"
+            ],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": null,
+            "levels": null
+          },
+          "tail": {
+            "state": "unavailable",
+            "reasons": [
+              "acquisition_not_valid_complete",
+              "recording_length_mismatch"
+            ],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": null,
+            "levels": null
+          }
+        },
+        "dc": {
+          "state": "unavailable",
+          "candidate": null
+        },
+        "tail": {
+          "state": "unavailable",
+          "elevated": null,
+          "rms_ratio": null,
+          "ratio_state": "unavailable",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "pre_window_unavailable",
+            "severity": "info",
+            "message": "先頭0.5秒の診断を評価できません: acquisition_not_valid_complete, recording_length_mismatch"
+          },
+          {
+            "code": "tail_window_unavailable",
+            "severity": "info",
+            "message": "末尾0.5秒の診断を評価できません: acquisition_not_valid_complete, recording_length_mismatch"
+          }
+        ]
+      },
+      "planned_pre_is_not_zero": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 1024.0,
+          "window_duration_s": 0.5,
+          "window_samples": 512,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 3072,
+          "captured_samples": 3072
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.025999944657087326,
+          "rms_fs": 0.010222947786231876,
+          "peak_dbfs": -31.700551529158382,
+          "rms_dbfs": -39.80847714723013,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 3072,
+          "finite_count": 3072,
+          "nonfinite_count": 0,
+          "peak_fs": 0.09999977797269821,
+          "rms_fs": 0.040692177732048335,
+          "peak_dbfs": -20.000019285067808,
+          "rms_dbfs": -27.80978134586694,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 0,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "unavailable",
+            "reasons": [
+              "planned_pre_window_not_zero"
+            ],
+            "start_sample": 0,
+            "stop_sample": 512,
+            "mean_fs": null,
+            "levels": null
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 2560,
+            "stop_sample": 3072,
+            "mean_fs": 0.0,
+            "levels": {
+              "state": "finite",
+              "sample_count": 512,
+              "finite_count": 512,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0010000000474974513,
+              "rms_fs": 0.0010000000474974513,
+              "peak_dbfs": -59.99999958744239,
+              "rms_dbfs": -59.99999958744239,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "unavailable",
+          "candidate": null
+        },
+        "tail": {
+          "state": "unavailable",
+          "elevated": null,
+          "rms_ratio": null,
+          "ratio_state": "unavailable",
+          "level_difference_db": null
+        },
+        "warnings": [
+          {
+            "code": "pre_window_unavailable",
+            "severity": "info",
+            "message": "先頭0.5秒の診断を評価できません: planned_pre_window_not_zero"
+          }
+        ]
+      }
+    },
+    "unobserved_echo_counterexample": {
+      "recorded_samples": 3072,
+      "sample_rate_hz": 1024,
+      "late_echo_delay_samples": 3073,
+      "late_echo_gain": 0.5,
+      "observed_samples_bit_equal": true,
+      "quality_reports_equal": true,
+      "tail_rms_ratio": 1.0,
+      "tail_elevated": false,
+      "modeled_unobserved_difference_energy": 1.2716953548693515,
+      "interpretation": "Identical measured data cannot identify this later echo. No tail-completion or SNR conclusion is available."
+    }
+  },
+  "old_session": {
+    "schema_version": "1.0.0",
+    "status": "completed",
+    "no_fabricated_quality_report": true
+  },
+  "new_session": {
+    "schema_version": "1.1.0",
+    "status": "completed",
+    "quality_matches_independent_assessment": true,
+    "raw_bits_and_diagnostics_preserved": true,
+    "acquisition_quality_unchanged": true,
+    "calls": [
+      "archived_acquisition"
+    ],
+    "warnings": [],
+    "loader_warnings": []
+  },
+  "sounddevice_not_imported": true
+}

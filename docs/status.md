@@ -1,8 +1,17 @@
 # 現在地
 
-更新: 2026-11-17（Asia/Tokyo）。計画版 0.26。
+更新: 2026-11-17（Asia/Tokyo）。計画版 0.27。
 
 ## 今回の到達点
+
+**P5.2の品質診断を実装した。配布wheelで全1,666件成功・OS固有1件対象外。GitHub CIはpush後に確認する。P5.1の単発測定と原保存へ、前後窓の統計・注意情報を接続した。新しい音響実機測定は未実施。**
+
+- [品質診断ガイド](measurement-quality.md): 原録音の先頭／末尾各0.5秒について、取得・標本数・実励振のゼロ区間を確認し、平均・RMS・peakを保存する。区間不足や中断・非有限の場合は窓を縮めず、利用不可の理由を残す。
+- DC／低域偏り候補、末尾高レベル候補、クリップ候補の詳細、±1超過、冒頭連続ゼロ数を記録する。いずれも原データ・取得状態を書き換えず、SNR値や「尾部十分」の合否を出さない。固定の工学的条件を[D039](decisions.md)へ記録した。追加のユーザー判断待ちはない。
+- `run_measurement`／`audio level-check`／`audio measure`の結果に`quality_diagnostics`を追加する。session schema1.1.0へ保存し、`audio measurement-info`で原録音から照合する。旧1.0.0の読込みも維持し、過去の診断を捏造しない。原録音のqualityと数値bundleのschemaは変えない。
+- [設定ガイド](parameter-guide.md)とCLI helpへ区間・閾値・可用性・解釈を反映する。操作用の設定や依存ライブラリは追加しない。今回のLINE L→ギターアンプ→マイクの予定と汎用インターフェース方針は維持する。P5.3の校正適用は次工程。
+
+## P5.1完了時の到達点（P5.2実装前の記録）
 
 **P5.1のレベル確認・単発音響測定API／CLIを実装した。配布wheelとLinux／Windows CIの各環境で全1,588試験が通過（各OS固有1件対象外）。音響経路のWindows 11実機確認は未実施である。**
 
@@ -137,6 +146,8 @@
 
 ## 実施した確認と未実施
 
+- **P5.2:** 新規78件（品質52、測定統合17、CLI9）を含む全1,666件が配布wheelで成功、LinuxではWindows junction固有1件対象外（70.15秒）。Ruff check・format（80ファイル）、sdist経由wheelビルド・強制導入・`pip check`・isolated importとソース一致を確認し、完了後はeditableへ戻した。独立レビューと、通常・零・極小／極大・非有限・窓不足・実x非ゼロ・中断・診断失敗・旧1.0・WAV単独欠落・報告改変の試験を実施した。数値閾値と原録音を変えず、末尾十分の認定は加えていない。[保存済み録音と合成例の確認](research/p5-2-quality-checks.md)は新しい実機測定と区別する。
+
 - **P5.1の[GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/44065425728):** 実装コミット`062790ac6c633a5a0557d02026ed6a08a4292a62`で全ステップ成功。Ubuntu 24.04／Python 3.12.14は1,588成功・Windows junction固有1件対象外（50.50秒）、Windows Server 2025／Python 3.12.10は1,588成功・POSIX named pipe固有1件対象外（91.80秒）を実行ログで確認した。固定依存・lint・format・sdist/wheel・依存整合・音声backend照会とWindows ASIO照会・導入wheelの試験を含む。Windows 11実機の音響測定とは区別する。
 
 - **P5.1:** 新規149件（レベル13、測定コア／保存索引71、CLI65）を含む全1,588件が配布wheelで通過、Windows junction固有1件はLinuxで対象外（70.93秒）。Ruff check・format（78ファイル）、sdist経由のwheelビルド・強制導入・`pip check`・isolated importを確認し、完了後はeditableへ戻した。通常／中断／無効取得／clip／全ゼロ／保存失敗、汎用ASIOとWASAPI exclusiveの合成backend、保存実励振と逆FIR／IRの照合、CLIの入力・終了値を検証した。独立レビューの2件（原保存失敗時のclip警告保持、別実x由来design混入拒否）は修正・回帰確認済み。保存済みP4.3録音の3経路再使用は[確認記録](research/p5-1-measurement-replay.md)へ分ける。新しいWindows 11録再・音響経路は未検証。
@@ -191,9 +202,9 @@
 
 ## 次の一歩
 
-P5.1の実装・ソフトウェア検証を完了した。次の開発工程はユーザーの依頼に応じてP5.2の追加品質情報へ進む。音響実機確認を始める場合は、現在の機器一覧・共通クロック・マイク入力設定を確認し、LINE L→小型ギターアンプ→マイクで低出力の1回レベル確認から段階的に案内する。P5.1で実装したコマンドの成功を実機成功と扱わない。
+依頼されたP5.2の実装・検証を進める。次の開発工程はユーザーの依頼に応じてP5.3の校正選択・総遅延の分離へ進む。音響実機確認を始める場合は、現在の機器一覧・共通クロック・マイク入力設定を確認し、LINE L→小型ギターアンプ→マイクで低出力の1回レベル確認から段階的に案内する。P5.1で実装したコマンドの成功を実機成功と扱わない。
 
-P4.4の01・02の保存フォルダーを保持する。01の2回目の約1標本差は原録音と再解析でも確認したが、発生箇所は未特定であり、02の安定結果で置換・除外したり基準を緩和したりしない。独立streamの原点対応、校正再利用・絶対精度・別機器／別設定などのP4／V3の物理評価は残る。02の完全保存物の検査はユーザーPCのCLI出力を根拠とし、全NPYをクラウドへ受領した意味ではない。P5.2/P5.3、GUI、WAVのI/O遅延除去②は今回先行実装しない。
+P4.4の01・02の保存フォルダーを保持する。01の2回目の約1標本差は原録音と再解析でも確認したが、発生箇所は未特定であり、02の安定結果で置換・除外したり基準を緩和したりしない。独立streamの原点対応、校正再利用・絶対精度・別機器／別設定などのP4／V3の物理評価は残る。02の完全保存物の検査はユーザーPCのCLI出力を根拠とし、全NPYをクラウドへ受領した意味ではない。P5.3、GUI、WAVのI/O遅延除去②は今回先行実装しない。
 
 P4.1の一覧不一致は新しい一覧で再選択してopen／closeに成功した。変化の原因や削除された初回openの成否は未確定として[記録](research/p4-1-volt4-checks.md)を保持する。録再前にも現在の一覧を照合し、古いIDを自動再使用しない。
 
@@ -205,6 +216,6 @@ D031/P33の②は採用済み機能として、分数標本・端点・負時刻
 
 ## 次の担当者へ
 
-`AGENTS.md` → 本書 → `decisions.md` → `roadmap.md` → `acoustic-measurement.md` → `loopback-calibration.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
+`AGENTS.md` → 本書 → `decisions.md` → `roadmap.md` → `acoustic-measurement.md` → `measurement-quality.md` → `loopback-calibration.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
 P1.2/P1.3/P1.4 のスクリプトは数式・設計候補の確認用で、アプリ API の原型や依存確定ではない。本文確認・式の採用・数値確認・製品試験・実機試験を区別する。D015-A/B、D016-A/B は回答反映済み。旧来の前後校正案を初期の必須手順として復活させない。
 Git の保存済み履歴は `git log` とリモートで確認する。文書の記載だけで push や Publish の成功を推測しない。

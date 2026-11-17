@@ -13,6 +13,7 @@ import numpy as np
 import pytest
 from scipy.io import wavfile
 
+import pyrir._measurement_session as session_module
 import pyrir._storage_wav as storage_wav
 import pyrir.measurement as module
 from pyrir._acquisition_models import AcquisitionControl, AcquisitionResult, CallbackRecord
@@ -183,10 +184,13 @@ def test_measurement_keeps_full_raw_ir_and_explicit_acquisition_binding(
     )
     index = load_measurement_session(result.path)
     assert index["format"] == "pyrir-measurement-session"
+    assert index["schema_version"] == "1.1.0"
     assert index["status"] == "completed"
     assert index["setup"] == setup
     assert index["levels"]["input"]["sample_count"] == raw.samples.size
     assert index["levels"]["output"]["sample_count"] == apparatus[0].samples.size
+    assert result.quality_diagnostics == module.assess_recording_quality(raw)
+    assert index["quality_diagnostics"] == result.quality_diagnostics
 
 
 @pytest.mark.parametrize("setup", [None, {}])
@@ -334,7 +338,9 @@ def test_invalid_acquisition_is_saved_without_normal_ir(monkeypatch, tmp_path, a
     final = load_bundle(result.path / "result")
     assert any(isinstance(value, OperationFailure) for value in final.records.values())
     assert not any(isinstance(value, ImpulseResponse) for value in final.records.values())
-    assert load_measurement_session(result.path)["status"] == result.status
+    index = load_measurement_session(result.path)
+    assert index["status"] == result.status
+    assert index["quality_diagnostics"] == module.assess_recording_quality(raw)
 
 
 @pytest.mark.parametrize(
@@ -462,9 +468,11 @@ def test_save_failure_does_not_claim_completion(monkeypatch, tmp_path, apparatus
     assert any(reason.startswith("save_" + where + ":") for reason in result.reasons)
     if where == "result":
         assert _raw(result.path).samples.tobytes() == captures[0].samples.tobytes()
+        assert result.quality_diagnostics is not None
     else:
         final = load_bundle(result.path / "result")
         assert any(isinstance(value, Recording) for value in final.records.values())
+        assert result.quality_diagnostics is None
     if clipped:
         assert any(item.get("code") == "input_clipping_candidate" for item in result.warnings)
     assert load_measurement_session(result.path)["status"] == "failed"
@@ -818,3 +826,230 @@ def test_generic_non_asio_channels_and_common_clock_declaration_are_preserved(
     assert diagnostic["transport"]["input_buffer_channel"] == 1
     assert diagnostic["transport"]["output_buffer_channel"] == 2
     assert diagnostic["physical_clock_verified"] is False
+
+
+@pytest.mark.parametrize("mode", ["measure", "level_check"])
+def test_quality_warnings_preserve_valid_recording_and_optional_full_ir(
+    monkeypatch, tmp_path, apparatus, mode
+):
+    excitation, inventory, selection = apparatus
+    config = replace(excitation.measurement_config, pre_silence_s=0.75, post_silence_s=0.75)
+    excitation = StoredExcitation(generate_excitation(config), config)
+
+    def measured(capture):
+        values = capture.samples.copy()
+        values += np.float32(0.005)
+        values[-512:] += np.tile(np.array([0.03, -0.03], dtype=np.float32), 256)
+        values[800:803] = np.float32(1.125)
+        return replace(capture, samples=values)
+
+    captures = _install_capture(monkeypatch, measured)
+    assess = module.assess_recording_quality
+    assessed = []
+
+    def after_raw_checkpoint(raw):
+        assert (tmp_path / "session" / "raw" / "manifest.json").is_file()
+        assert not (tmp_path / "session" / "result").exists()
+        assessed.append(raw)
+        return assess(raw)
+
+    monkeypatch.setattr(module, "assess_recording_quality", after_raw_checkpoint)
+    result = _run(tmp_path / "session", (excitation, inventory, selection), mode=mode, wav=False)
+    assert result.status == "completed", result.reasons
+    assert len(captures) == len(assessed) == 1
+    raw = _raw(result.path)
+    assert raw.samples.tobytes() == captures[0].samples.tobytes()
+    assert raw.excitation.samples.tobytes() == excitation.samples.tobytes()
+    assert raw.quality == captures[0].to_recording().quality
+    assert raw.acquisition["status"] == "valid"
+    assert (result.response is not None) == (mode == "measure")
+    report = result.quality_diagnostics
+    assert report == assess(raw)
+    assert report["format"] == "pyrir-measurement-quality"
+    assert report["schema_version"] == "1.0.0"
+    assert {item["code"] for item in report["warnings"]} == {
+        "input_out_of_range",
+        "pre_mean_bias_candidate",
+        "recording_tail_level_elevated",
+    }
+    assert all(item["code"] != "input_clipping_candidate" for item in report["warnings"])
+    assert all(result.warnings.count(item) == 1 for item in report["warnings"])
+    assert sum(item["code"] == "input_clipping_candidate" for item in result.warnings) == 1
+    if result.response is not None:
+        assert (
+            result.response.samples.size
+            == raw.samples.size + result.response.design.coefficients.size - 1
+        )
+    assert load_measurement_session(result.path)["quality_diagnostics"] == report
+
+
+def test_quality_exception_retains_original_without_claiming_analysis_success(
+    monkeypatch, tmp_path, apparatus
+):
+    captures = _install_capture(monkeypatch)
+
+    def fail(raw):
+        assert (tmp_path / "session" / "raw" / "manifest.json").is_file()
+        raise RuntimeError("synthetic quality diagnosis failure")
+
+    monkeypatch.setattr(module, "assess_recording_quality", fail)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    assert result.status == "failed"
+    assert len(captures) == 1
+    assert result.quality_diagnostics is None
+    assert result.response is None
+    assert result.levels["input"]["state"] == "finite"
+    assert result.failure.error_type == "RuntimeError"
+    raw = _raw(result.path)
+    assert raw.samples.tobytes() == captures[0].samples.tobytes()
+    assert raw.acquisition["status"] == "valid"
+    index = load_measurement_session(result.path)
+    assert index["status"] == "failed"
+    assert index["quality_diagnostics"] is None
+
+
+@pytest.mark.parametrize("outcome", ["cancelled", "stopped"])
+def test_capture_cancellation_preserves_available_diagnostics_without_ir(
+    monkeypatch, tmp_path, apparatus, outcome
+):
+    control = AcquisitionControl()
+
+    def cancelled(capture):
+        if outcome == "cancelled":
+            control.cancel()
+        else:
+            control.request_stop()
+        return replace(
+            capture,
+            outcome=outcome,
+            reasons=("synthetic user interruption",),
+            samples=capture.samples[:13],
+            submitted_samples=13,
+            callback_frames=13,
+            callbacks=(CallbackRecord(0, 0, 13, 0, 13, 0, 13, 1.0, 1.02, 1.01),),
+            playback_completed=False,
+            finished_callback_received=False,
+        )
+
+    captures = _install_capture(monkeypatch, cancelled)
+    result = _run(tmp_path / "session", apparatus, control=control, wav=False)
+    assert result.status == "cancelled"
+    assert len(captures) == 1
+    assert result.response is None
+    raw = _raw(result.path)
+    assert raw.samples.tobytes() == captures[0].samples.tobytes()
+    assert raw.acquisition["status"] == "invalid"
+    assert result.levels["input"]["sample_count"] == 13
+    assert result.quality_diagnostics == module.assess_recording_quality(raw)
+    assert (
+        load_measurement_session(result.path)["quality_diagnostics"] == result.quality_diagnostics
+    )
+
+
+def test_legacy_session_remains_readable_without_retroactive_quality_diagnostics(
+    monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    document = _document(result.path)
+    report = document.pop("quality_diagnostics")
+    document["schema_version"] = "1.0.0"
+    for warning in report["warnings"]:
+        document["warnings"].remove(warning)
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+
+    def forbidden(*args, **kwargs):
+        pytest.fail("legacy session must not be reinterpreted by new quality diagnostics")
+
+    monkeypatch.setattr(session_module, "validate_quality_report", forbidden)
+    restored = load_measurement_session(result.path)
+    assert restored["schema_version"] == "1.0.0"
+    assert "quality_diagnostics" not in restored
+    assert restored["status"] == "completed"
+    assert restored["result_verified"] is True
+
+
+@pytest.mark.parametrize(
+    "damage", ["missing", "null", "old_with_report", "warning_missing", "warning_duplicate"]
+)
+def test_loader_requires_new_report_and_exactly_once_report_warnings(
+    monkeypatch, tmp_path, apparatus, damage
+):
+    _install_capture(monkeypatch)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    assert result.status == "completed", result.reasons
+    document = _document(result.path)
+    if damage == "missing":
+        del document["quality_diagnostics"]
+    elif damage == "null":
+        document["quality_diagnostics"] = None
+    elif damage == "old_with_report":
+        document["schema_version"] = "1.0.0"
+    elif damage == "warning_missing":
+        document["warnings"].remove(document["quality_diagnostics"]["warnings"][0])
+    else:
+        document["warnings"].append(document["quality_diagnostics"]["warnings"][0])
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(StorageError):
+        load_measurement_session(result.path)
+
+
+@pytest.mark.parametrize("damage", ["rms", "count", "bounds", "warning"])
+def test_loader_validates_saved_quality_against_raw_not_only_warning_copy(
+    monkeypatch, tmp_path, apparatus, damage
+):
+    _install_capture(monkeypatch)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    document = _document(result.path)
+    report = document["quality_diagnostics"]
+    if damage == "rms":
+        report["input_levels"]["rms_fs"] *= 1.01
+    elif damage == "count":
+        report["input_levels"]["sample_count"] += 1
+    elif damage == "bounds":
+        report["windows"]["pre"]["stop_sample"] += 1
+    else:
+        warning = report["warnings"][0]
+        index = document["warnings"].index(warning)
+        warning["code"] = "invented_quality_warning"
+        document["warnings"][index] = dict(warning)
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(StorageError):
+        load_measurement_session(result.path)
+
+
+def test_loader_accepts_declared_rms_rounding_tolerance_without_altering_saved_report(
+    monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+    result = _run(tmp_path / "session", apparatus, wav=False)
+    document = _document(result.path)
+    report = document["quality_diagnostics"]
+    report["input_levels"]["rms_fs"] *= 1 + 2e-13
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+    loaded = load_measurement_session(result.path)
+    assert loaded["quality_diagnostics"] == report
+    assert loaded["status"] == "completed"
+
+
+def test_missing_portable_wav_reports_warning_without_invalidating_quality_or_numeric_data(
+    monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+    result = _run(tmp_path / "session", apparatus)
+    assert result.status == "completed", result.reasons
+    final = load_bundle(result.path / "result")
+    artifact = next(
+        item for item in final.artifacts if item["source_id"] == result.response_record_id
+    )
+    (final.path / artifact["path"]).unlink()
+    loaded = load_measurement_session(result.path)
+    assert loaded["status"] == "completed"
+    assert loaded["result_verified"] is True
+    assert loaded["bundle_warnings"]
+    assert loaded["quality_diagnostics"] == result.quality_diagnostics
+    restored = load_bundle(final.path)
+    assert (
+        restored.records[result.response_record_id].samples.tobytes()
+        == result.response.samples.tobytes()
+    )

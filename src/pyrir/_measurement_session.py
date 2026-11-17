@@ -28,6 +28,7 @@ from pyrir.loopback import (
     _keys,
     _unique_pairs,
 )
+from pyrir.quality import QUALITY_WARNING_CODES, validate_quality_report
 from pyrir.storage import (
     OperationFailure,
     Recording,
@@ -41,7 +42,8 @@ from pyrir.storage import (
 )
 
 FORMAT = "pyrir-measurement-session"
-SCHEMA_VERSION = "1.0.0"
+SCHEMA_VERSION = "1.1.0"
+_PREVIOUS_SCHEMA_VERSION = "1.0.0"
 SETUP_FLAG = "pyrir_measurement_setup_v1"
 _INDEX_LIMIT = 16 * 2**20
 _SETUP_LIMIT = 64 * 2**10
@@ -154,6 +156,12 @@ def _check_levels(stored: dict | None, samples, label: str, *, allow_uncomputed=
 
 
 def _structure(document: dict) -> None:
+    if type(document) is not dict or document.get("schema_version") not in (
+        _PREVIOUS_SCHEMA_VERSION,
+        SCHEMA_VERSION,
+    ):
+        raise StorageError("unsupported measurement session format/version")
+    new_schema = document["schema_version"] == SCHEMA_VERSION
     _keys(
         document,
         {
@@ -183,10 +191,11 @@ def _structure(document: dict) -> None:
             "response_record_id",
             "failure",
             "planned_retained_array_bytes",
-        },
+        }
+        | ({"quality_diagnostics"} if new_schema else set()),
         "measurement session",
     )
-    if document["format"] != FORMAT or document["schema_version"] != SCHEMA_VERSION:
+    if document["format"] != FORMAT:
         raise StorageError("unsupported measurement session format/version")
     _uuid(document["session_id"], "session_id")
     for key in ("created_at", "updated_at"):
@@ -201,11 +210,12 @@ def _structure(document: dict) -> None:
         "acquire",
         "save_raw",
         "level_summary",
+        "quality_diagnostics",
         "validate_acquisition",
         "analyze",
         "save_result",
         "finished",
-    ):
+    ) or (not new_schema and document["phase"] == "quality_diagnostics"):
         raise StorageError("invalid measurement session phase")
     for key in ("attempted", "response_computed"):
         if type(document[key]) is not bool:
@@ -237,6 +247,12 @@ def _structure(document: dict) -> None:
     for key in ("quality", "warnings"):
         if type(document[key]) is not list or any(type(v) is not dict for v in document[key]):
             raise StorageError(f"invalid {key}")
+    if new_schema:
+        report = document["quality_diagnostics"]
+        if report is not None and type(report) is not dict:
+            raise StorageError("quality_diagnostics must be an object or null")
+        if report is None and document["status"] == "completed":
+            raise StorageError("completed session requires quality diagnostics")
     if type(document["reasons"]) is not list or any(
         type(v) is not str or not v for v in document["reasons"]
     ):
@@ -417,6 +433,13 @@ def _check_raw(bundle, raw: Recording, document: dict) -> None:
         "input",
         allow_uncomputed=document["status"] != "completed",
     )
+    if document["schema_version"] == SCHEMA_VERSION:
+        report = document["quality_diagnostics"]
+        if report is not None:
+            try:
+                validate_quality_report(report, raw)
+            except (TypeError, ValueError) as error:
+                raise StorageError(f"quality diagnostics mismatch: {error}") from error
 
 
 def _read_bundle(path: Path, reference: dict):
@@ -450,8 +473,24 @@ def _promoted_bits_equal(analysis: np.ndarray, original: np.ndarray) -> bool:
     )
 
 
+def _check_quality_warnings(document):
+    """品質報告の通知だけを照合する。後日のWAV欠損通知とは混同しない。"""
+    report = document["quality_diagnostics"]
+    expected = [] if report is None else report["warnings"]
+    actual = [
+        item
+        for item in document["warnings"]
+        if type(item.get("code")) is str and item["code"] in QUALITY_WARNING_CODES
+    ]
+    if actual != expected:
+        raise StorageError("session quality diagnostic warnings mismatch")
+
+
 def load_measurement_session(path) -> dict:
-    """全参照を照合して索引を返す。録再・IR再推定・校正認定は行わない。"""
+    """全参照と新形式の品質診断を照合する。録再・IR再推定・校正認定は行わない。
+
+    1.0.0形式へ新しい診断を後付けしない。1.1.0の診断は保存原録音から照合する。
+    """
     path = Path(os.path.abspath(os.fspath(path)))
     _directory_chain(path)
     with _open_member(path, "session.json") as stream:
@@ -585,6 +624,10 @@ def load_measurement_session(path) -> dict:
         if document["status"] == "completed" and failures:
             raise StorageError("completed session contains an operation failure")
         warnings.extend(_bundle_warnings(bundle))
+    if document["schema_version"] == SCHEMA_VERSION:
+        if document["quality_diagnostics"] is not None and raw is None:
+            raise StorageError("quality diagnostics require a saved original recording")
+        _check_quality_warnings(document)
     document["result_verified"] = reference is not None
     document["bundle_warnings"] = warnings
     return document
