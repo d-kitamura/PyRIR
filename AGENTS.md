@@ -110,10 +110,12 @@ P4.3は2026-11-12に着手し、D036・`docs/urx44v-first-run.md`・`docs/resear
 
 ### 最新: 2026-11-17、計画版0.25
 
-P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.run_loopback`と`audio calibrate`で、既定の事前5回を独立openで取得し、各回の原録音を保存した後に全長IR・主ピーク遅延・暫定校正を計算する。数値基準・既定の測定信号・依存版は変更しない。新コマンドのWindows 11実機確認は未実施で、P4.3の実績や保存済み録音のオフライン再使用を、新しい録再成功へ転用しない。
+P4.4はD037・`docs/loopback-calibration.md`を参照する。`pyrir.loopback.run_loopback`と`audio calibrate`で、既定の事前5回を独立openで取得し、各回の原録音を保存した後に全長IR・主ピーク遅延・暫定校正を計算する。数値基準・既定の測定信号・依存版は変更しない。実装時点では新コマンドのWindows 11実機確認は未実施だった。P4.3の実績や保存済み録音のオフライン再使用を、新しい録再成功へ転用しない。後続の実機索引確認は末尾を参照。
 
 `LoopbackSetup`はdriver／driver_version／driver_buffer／input_mode／input_gain／output_gain／dsp／connection_idの8項目を必須の非空文字列として受け取る。自動照会できない値を推測しない。利用者が明示した「不明」は記録できるが、設定一致・校正の再利用性の証明にはならない。比較用contextは選択した構成・実設定と申告を分けて構成し、stream ID・時刻・callback回数を設定同一性へ混ぜない。`restart_verified=False`を維持し、別接続・再起動・再接続・設定変更後は新しい校正を作る。P49/P50と関連設定の説明を維持する。
 
 新規セッションの`session.json`は索引で、`trial-NNN`と最終`result`が既存JSON＋NPYの正本bundle。セッションrootを通常の`load_bundle`へ渡さず、`load_loopback_session`／`audio calibration-info`で子bundle参照を検査する。各回の原録音・取得診断を先に保存し、後段で失敗しても保存済みデータを消さない。中断・無効取得・クリップ候補・解析／保存失敗後は次の取得を始めず、未実施回数と失敗段階を残す。推定なしの回へ架空の`PeakDelayEstimate`を作らず、全予定回の推定が揃わなければ校正を生成しない。成立した全有効値は外れ値として削除しない。全予定回の集計完了と安定条件の達成、原保存とWAV単独警告を区別する。
 
 次の開発工程は依頼に応じてP5.1の最小音響測定API／CLI。新校正コマンドの実機確認は別に残す。校正の音響測定への適用、P5、GUI、D031/P33のWAV②は今回先行実装していない。実施したソフトウェア試験・配布物・CIの結果は`docs/status.md`へ記録する。
+
+2026-11-17、学校の一括校正`school-calibration-01`の索引を受領。全5回の取得valid・推定successとcompletedの記録だが、2回目だけ約1標本短く、範囲0.9999963077標本で校正unstable。原本は`docs/research/p4-4-school-calibration-01-session.json`、確認内容は`docs/research/p4-4-school-calibration-01.md`。現時点は索引構造・算術の確認だけで、原録音・取得診断・保存解析は未照合。次は全5回の原bundleとresult manifestを共有して調査し、試行除外・整列・基準緩和や原因の断定をしない。共有ZIPはWAVとresult配列を省く抜粋で、元データを変更しない。抜粋を完全なsessionとしてloaderへ渡さない。
