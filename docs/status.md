@@ -4,12 +4,13 @@
 
 ## 今回の到達点
 
-**P5.4の一覧05・形式照会03に続き、SM58／CH1／48V OFF／HA表示＋35／LINE OUTフェーダー表示0をユーザーに確認した。次は音を出さずに初回確認用の設定ファイルを作成し、CH1の送りOFF等を確認する。新しい録再結果は未受領で、P5.4は未完了。**
+**P5.4の初回設定ファイル作成成功と、LINE OUT→ギターアンプのTS–TS接続をユーザーに確認した。次は実行前の送りOFF・低いアンプ入力gain／音量を確認して、15秒のレベル確認を1回行う。新しい録再結果は未受領で、P5.4は未完了。**
 
 - 今回も学校Windows 11＋URX44V、LINE L→小型ギターアンプ→マイク→入力1を使うとユーザーが確認した。[一覧05原本](research/p5-4-school-audio-devices-05.json)を製品loaderで検査し、ASIO host 2／device 28／12入力・12出力を確認。driver v2.1.11／48 kHz／Standard／512 Samplesは今回のユーザー確認による。列挙上の既定44.1 kHzと実設定を混同しない。マイク入力・gain・モニター送り等は録再前に別途確認する。
 - [実機手順](acoustic-validation.md)とD041に、単発レベル確認→今回の事前5回校正→音響1回の確認後に2回追加→保存データの再解析・診断図という初期手順を記録した。実励振条件を固めてから校正し、保存実x/qを使う。過去の校正02を自動適用しない。
 - [形式照会03原本](research/p5-4-school-audio-check-03.json)は入出力ともpassed、一覧05とfingerprint・機器記述が一致。48 kHz／float32／各1アプリch／ASIO selector 0を確認した。`duplex_probe=not_requested`、`streaming_verified=false`、`physical_clock_verified=false`であり、今回のopen・録再・物理同期は未確認。次は[実機手順§2](acoustic-validation.md)の入力設定確認。製品コード・数値基準・依存版は変更しない。[要求と確認記録](history/2026-11-18.md)を保持する。
-- マイク・HA・48V・LINE OUT表示値は今回の申告として記録。最初の「Line auto」は追加回答で対象を確認した。CH1全SEND TOは今回未回答であり、入力画面のMIC／LINE・PC側モニター・自動gain／DSP・その他の出力設定も過去値で埋めない。[初回設定JSON](research/school-acoustic-level-config-01.json)は−30 dBFS／48 kHz／計15秒の全11項目を保存する。作成手順をクラウドで確認したが、ユーザーPCでの作成成功はまだ未確認。製品既定−20 dBFSは維持する。
+- SM58／CH1／48V OFF／HA表示＋35／LINE OUTフェーダー表示0は今回の申告として記録。最初の「Line auto」は追加回答で対象を確認した。CH1全SEND TOは今回未回答であり、利用者が実行前にOFFを確認する手順を提示する。入力画面・PC側モニター・自動gain／DSP・その他の出力設定を過去値で埋めない。[初回設定JSON](research/school-acoustic-level-config-01.json)は−30 dBFS／48 kHz／計15秒の全11項目を保存し、ユーザーは`設定ファイルOK`表示を確認済み。製品既定−20 dBFSは維持する。
+- TS–TS接続は公式仕様のLINE OUT=インピーダンスバランスに基づく通常の不平衡接続として説明した。アンプの許容入力は未確認。[実機手順§2](acoustic-validation.md)へ低い入力gain・音量、CH1全SEND TO／PCモニターOFF、設定固定を実行前の条件として示し、`school-acoustic-level-01`へ1回取得する具体的コマンドを案内。静的な引数・設定検査と新規録再成功を区別する。
 
 ## P5.3完了時の到達点（P5.4開始前の記録）
 
@@ -229,7 +230,7 @@
 
 ## 次の一歩
 
-P5.4の一覧05・形式照会03は確認済み。driver v2.1.11／48 kHz／Standard／512 Samples、SM58をCH1へ接続・48V OFF・HA表示＋35・LINE OUTフェーダー表示0は回答済み。次は[実機手順§2](acoustic-validation.md)の1行で初回−30 dBFSの`school-acoustic-level-config-01.json`を作成し、`設定ファイルOK`の表示とCH1全SEND TOがOFFかを確認する。入力画面・PC側モニター・LINE Lからアンプへの経路・低い音量等の残る条件を確認してから単発のレベル確認へ進む。録再前にはP5.3の校正関連help・実行版も確認する。一覧の`0.1.0.dev0`だけでソースコミットを特定しない。旧ループバックのHA−8等を現在のマイク設定へ流用せず、未実施の録再を成功と扱わない。
+P5.4の一覧05・形式照会03・初回設定作成は確認済み。driver v2.1.11／48 kHz／Standard／512 Samples、SM58をCH1へ接続・48V OFF・HA表示＋35・LINE OUTフェーダー表示0、アンプへのTS–TS接続は回答済み。次は[実機手順§2](acoustic-validation.md)の実行前条件を利用者が確認し、`audio level-check`で初回−30 dBFS・15秒を1回取得する。終了後は`school-acoustic-level-01/session.json`の取得・保存状態とレベル・品質診断を確認する。CH1全SEND TO OFF等を既に実施済みとは記録せず、エラー・部分保存は削除や無条件再試行をしない。本測定前にはP5.3の校正関連help・実行版と8項目setupも確認する。一覧の`0.1.0.dev0`だけでソースコミットを特定しない。旧ループバックのHA−8等を現在のマイク設定へ流用せず、未実施の録再を成功と扱わない。
 
 P4.4の01・02の保存フォルダーを保持する。01の2回目の約1標本差は原録音と再解析でも確認したが、発生箇所は未特定であり、02の安定結果で置換・除外したり基準を緩和したりしない。独立streamの原点対応、校正再利用・絶対精度・別機器／別設定などのP4／V3の物理評価は残る。02の完全保存物の検査はユーザーPCのCLI出力を根拠とし、全NPYをクラウドへ受領した意味ではない。今回のP5.3実装はこれらの物理的な残件を解消した意味ではない。GUI、WAVのI/O遅延除去②は別工程のまま。
 

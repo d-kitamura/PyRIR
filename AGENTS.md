@@ -168,3 +168,5 @@ P5.3の予算変更は保存された逆設計履歴も維持する。qを再設
 続いて形式照会03を受領。原本はdocs/research/p5-4-school-audio-check-03.json。一覧05とfingerprint・機器記述が一致し、ASIO host 2／device 28／48 kHz／入力1・出力1／float32の個別形式照会は両方passed。probeはnot_requestedで今回のopen・録再は未確認。次はマイク機種（分かる範囲）、入力1のMIC／LINE・HA表示値・48Vを確認する。旧電気ループバックのHA−8をマイクに指定せず、マイクをアンプへ返す送りとPC側モニターを無効にして、低いアンプ音量から準備する。現在の入力・出力gainやDSP等は未確認として残す。
 
 ユーザーはShure SM58→CH1、48V OFF、HA表示＋35と回答。追加回答で「Line auto」はLINE OUTフェーダー表示0と確認した。単位やCH3／STEREOの値を推測しない。CH1全SEND TOについては今回未回答のまま。docs/acoustic-validation.md§2に、音なしでschool-acoustic-level-config-01.jsonを新規作成する1行を追加した。−30 dBFS・48 kHz・15秒で、製品既定−20 dBFSを変更しない。控えはdocs/research/school-acoustic-level-config-01.json。設定作成成功と送りOFFを確認し、残る配線・モニター等の条件を確認後に単発録再を案内する段階。新しい録再結果はまだない。
+
+続いてユーザーは設定ファイルOKの表示とLINE OUT→ギターアンプのTS–TS接続を回答。公式PDF p20/p197のLINE OUT=インピーダンスバランスに基づき通常のTS不平衡接続として説明し、アンプの許容入力は未確認として低出力・低い入力gain/音量から確認する。docs/acoustic-validation.md§2に初回15秒のaudio level-checkを案内。CH1全SEND TOは回答済みとせず、利用者が実行前にOFFを確認する条件付き手順とした。PCモニターと自動gainも無効、取得中は設定固定。次はschool-acoustic-level-01/session.jsonを受領してレビューする。録再結果はまだない。簡易確認のsetup-jsonは省略し、申告はdocs/history/2026-11-18.mdへ保持、本測定用の8項目setupと混同しない。

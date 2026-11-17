@@ -106,19 +106,33 @@ CH1の全SEND TOは今回の回答ではまだ未確認。入力画面のMIC／L
 
 音を出す前に、LINE L→小型ギターアンプの入力、マイク→URX44V入力1の接続を確認する。アンプ音量を低くし、CH1の全SEND TOをOFF、PC側の入力モニターも無効として、マイク入力をアンプへ返さない。必要なマイク電源は使用機器の仕様に従う。USB DAW1からLINE Lへの送り、CH3／STEREOの表示値、アンプの設定、DSP・自動ゲイン等の実状態は順に記録し、不明な値をoff・以前と同じと推測しない。必要な未開始open確認と実録再は別の確認として扱う。driver bufferとアプリの`blocksize 0`／`latency high`は別の設定である。
 
-### 次の操作：初回確認用の設定ファイルを準備する — 音は出さない
+### 実施済み：初回確認用の設定ファイルを準備する
 
 今回の初回確認では出力−30 dBFS、48 kHz、20–20000 Hz、スイープ10秒＋前1秒＋後4秒、前後10 msフェードを使う。製品既定−20 dBFSを変更せず、[既存ガイド](acoustic-measurement.md)の低出力例を今回のファイルへ明示保存する。設定内容の控えは[JSON](research/school-acoustic-level-config-01.json)を参照する。
 
-PyRIRフォルダーのPowerShellで次の1行を実行する。音は出ず、音声機器の設定も変更しない。
+PyRIRフォルダーのPowerShellで実行した1行を以下に残す。ユーザーは`設定ファイルOK`の表示を確認済みで、再実行不要。音は出ず、音声機器の設定も変更しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -c "import json; from dataclasses import asdict; from pyrir.config import MeasurementConfig; c=MeasurementConfig(output_level_dbfs=-30); f=open('school-acoustic-level-config-01.json','x',encoding='utf-8'); json.dump(asdict(c),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); print('設定ファイルOK')"
 ```
 
-`設定ファイルOK`と表示されたら、その旨とCH1の全SEND TOがOFFかを共有する。同名ファイルが既にある場合は上書きしない。エラー時は表示を共有し、削除や録再で先へ進まない。この作成成功だけでは録再の準備完了とはせず、実機条件を確認してから次の1回取得を案内する。
+ユーザーはLINE OUT→ギターアンプをTS–TSで接続していると回答した。[公式ガイド](https://jp.yamaha.com/download/files/2926941)の印刷p20・p197ではLINE OUTはTRSのインピーダンスバランス出力であり、通常のTSによる不平衡接続として整合する。TS可という直接の記載ではなく、この仕様に基づく技術的な説明である。アンプ入力の許容レベルは未確認で、低めの入力gain・音量と明示した−30 dBFSから確認する。詳細は[履歴](history/2026-11-18.md)を参照する。
 
-### 条件確認後に行う単発レベル確認
+### 次の操作：条件を確認して、1回だけ15秒のレベル確認を行う
+
+CH1全SEND TOがOFFという今回の明示回答はまだない。以下は確認済み状態の記述ではなく、**実行前に利用者が確認・操作する手順**である。
+
+1. CH1自体はONのまま、CH1の全SEND TOをOFFにする。PC側の入力モニターもOFFにして、マイク音をアンプへ戻さない。
+2. アンプの入力GAINと音量を低めにする。初回はクリーン設定・歪みエフェクトなしから確認し、URXのClip Safe／自動ゲイン変更は使わず固定する。マイク側は申告の48V OFF／HA＋35から始め、適切なレベルかは取得結果で判断する。
+3. 録再中は設定を固定する。異常に大きい音やハウリングが出た場合はアンプの音量を下げ、Ctrl+Cを1回押して部分保存と終了を待つ。その回を消さず結果を共有する。
+
+上記を確認できたら、次の1行を実行する。**実際にアンプからスイープ音が出る。** 前1秒は無音、10秒のスイープ、後4秒の無音で計15秒、その後に保存・診断する。既存の同名保存先は上書きしない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --measurement-config school-acoustic-level-config-01.json --output school-acoustic-level-01
+```
+
+終了後は`school-acoustic-level-01/session.json`を共有する。元フォルダーのraw・result等は一式を保持する。エラー時は表示内容と残った結果を共有し、自動的に再試行・削除しない。今回の機器申告は[履歴](history/2026-11-18.md)をこのsessionの実験メモとして保持し、初回簡易確認の`--setup-json`は省略する。校正や本測定の8項目申告を今回の省略から補完しない。
 
 マイクを測定出力へ戻すモニター送りを無効にし、アンプ・出力側の音量を下げた状態から、既存の`audio level-check`で1回取得する。[音響測定ガイド](acoustic-measurement.md)の**−30 dBFSは低めの確認用の明示設定例**であり、製品既定の−20 dBFSを変更せず、音圧・機器への適切なレベルを保証する値でもない。必要な電源・許容入力・配線は使用機器の条件に従う。
 
