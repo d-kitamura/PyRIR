@@ -6,6 +6,8 @@
 
 **ORANGE02も原波形・取得診断まで検査完了。音響側のノブ位置・URX設定・マイク距離の回答を記録した。次は音を出さずに電気ループバック配線を準備する。新規校正・音響本測定は未完了。**
 
+- その後、ユーザーから電気／音響のHA差と校正の目的について質問があり、[D042の検討](research/p5-4-loopback-gain-policy.md)で回答した。現行は時間基準の暫定参照で、HA差は記録するが周波数特性・増幅量は補正しない。完成版の設定復帰表示と、精密な周波数補正等を別機能にする案を未実装の提案として保持する。MathWorksの公式公開文書と現行コードを照合した。今回の回答では録再を進めず、配線完了の申告はまだない。
+
 - [02の原波形・比較記録](research/p5-4-school-acoustic-level-02.md): 入力peak−26.56 dBFS・全録音RMS−41.53 dBFS、前窓RMS−81.81／末尾−78.27 dBFS、末尾差＋3.535 dBの警告を原波形から厳密再現。raw／WAVのbit・取得counterも確認し、実xは01と同一。両resultは共有範囲外なので完全session検査とは区別する。
 - [同尺度の終盤図](research/p5-4-school-acoustic-level-02/late-sweep-comparison.png)ではORANGEにNUXのような多数の目立つ下降／折返し帯は見当たらないが、高調波は残る。無歪みやalias成分不存在の保証ではない。無音窓の2–24 kHzパワーはNUXより冒頭約7.40／末尾約7.63 dB高く、ヒスの聴感と整合し得る。全帯域RMS・SNR・機器単独ノイズ性能を混同しない。
 - [前後PSD](research/p5-4-school-acoustic-level-02/noise-psd-comparison.png)では02の末尾警告は主に低域の変化と整合する。前窓の最大binは18 Hz、末尾は120 Hzで、発生源・後無音不足を断定しない。ORANGEはGAIN 9時／VOLUME 4時／SHAPE左端0、URXはHA＋35／LINE OUT0のまま、SM58からスピーカー前面まで約27 cmと回答済み。NUX時より約5 cm遠く、比較には配置差も含む。原索引のsetupを後付け変更せず、実験記録に対応付けた。

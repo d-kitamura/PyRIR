@@ -180,3 +180,5 @@ ORANGE02の索引を受領。記録上15秒valid/complete、clip0、peak−26.56
 02rawを受領、原診断・WAV/NPY・01実xのbit一致を確認した。result未共有で完全session検査とは別。同尺度STFTでNUXの目立つ折返し帯は02では見当たらず、上昇高調波は残る。02の2–24kHz無音帯域powerは01より約7.40/7.63dB高くヒスの聴感と整合し得る。末尾警告は主に低域変化で、前最大bin18Hz／末尾120Hz、発生源や後無音不足は断定しない。共通図・metricsとp5_4_acoustic_comparison.pyで再現。次はORANGE現ノブ位置、URX HA＋35/LINE OUT0からの変更、マイク距離/配置を記録して校正準備。未回答を推測で埋めず、追加取得を無制限に要求しない。電気ループバックへHA＋35を流用せず別setupを準備する。校正5回と音響本測定は未実施。
 
 続く回答でORANGE GAIN9時／VOLUME4時／SHAPE左端0、URX HA＋35／LINE OUT0のまま、SM58からスピーカー前面まで約27cm（NUXより約5cm遠い）を記録済み。再質問しない。次はdocs/acoustic-validation.md§3の音なし配線準備：アンプ停止・配置維持、48VとCH1送り／PCモニターOFF、HA−8、LINE L→TRS-XLR→入力1。まだ変更実施・録再は未確認。配線完了とCH3 D.Gain／STEREO現在値を受けて電気用8項目setupを準備する。音響復帰時は回答済みのノブ・HA＋35・27cmへ戻し、経路差を保持する。
+
+その後HA差と校正目的の質問にD042・docs/research/p5-4-loopback-gain-policy.mdで回答。現行は時間参照で、gain差はpath_difference_reference_onlyを保存して許容するが、影響ゼロや周波数特性の逆補償は主張しない。MathWorks公開文書も遅延表示補正を説明するが、外部HA変更の明示保証は未確認。完成版UX・減衰器・同時参照・周波数補正は提案として分離し、今回コードは変更しない。配線完了はまだ未申告。
