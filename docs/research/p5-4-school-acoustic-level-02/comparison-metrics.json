@@ -1,0 +1,596 @@
+{
+  "scope": "raw bundles and session indexes; result bundles not supplied",
+  "source_bit_equal": true,
+  "measurement_config_equal": true,
+  "input_hashes_unchanged_after_analysis": true,
+  "runs": {
+    "NUX01": {
+      "bundle_id": "000f2791-08c4-455e-b9b0-5e8f84a41022",
+      "hashes": {
+        "session.json": "01bf8d2b99dd2153eb02fd9592e5f3afa1078e99143c6d8e62960c930157c7df",
+        "raw/manifest.json": "f83c93d731e2c4e89227779967a31164a18e0606166c3839be6e2dfc6d14e44f",
+        "raw/arrays/a_000001.npy": "eaf26a261dd0e74a80cb6bbeed4fabf064145c345f0d658242c2cb98dacf9e98",
+        "raw/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+        "raw/exports/e_excitation_000001.wav": "2dc2521f1d5d08d92b10ec3d063139b2e1c2d2ef754b719fb764b7770a5df9aa",
+        "raw/exports/e_recording_000002.wav": "2fa75533a789ae2f40aa90ad54bdcbac8a64ba5a379c7d03095355ab57195ae4"
+      },
+      "wav_checks": [
+        {
+          "path": "exports/e_excitation_000001.wav",
+          "npy_bit_equal": true
+        },
+        {
+          "path": "exports/e_recording_000002.wav",
+          "npy_bit_equal": true
+        }
+      ],
+      "levels": {
+        "output": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.03162277489900589,
+          "rms_fs": 0.01824927791985583,
+          "peak_dbfs": -30.00000046767787,
+          "rms_dbfs": -34.775086297165075,
+          "rms_underflow": false
+        },
+        "input": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.019818361848592758,
+          "rms_fs": 0.004115831635427699,
+          "peak_dbfs": -34.05864492791202,
+          "rms_dbfs": -47.71084798091424,
+          "rms_underflow": false
+        }
+      },
+      "warnings": [
+        {
+          "code": "recording_tail_level_elevated",
+          "severity": "warning",
+          "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+        }
+      ],
+      "quality_diagnostics": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 48000.0,
+          "window_duration_s": 0.5,
+          "window_samples": 24000,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 720000,
+          "captured_samples": 720000
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.019818361848592758,
+          "rms_fs": 0.004115831635427699,
+          "peak_dbfs": -34.05864492791202,
+          "rms_dbfs": -47.71084798091424,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.03162277489900589,
+          "rms_fs": 0.01824927791985583,
+          "peak_dbfs": -30.00000046767787,
+          "rms_dbfs": -34.775086297165075,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 1024,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 24000,
+            "mean_fs": -1.713141333311796e-06,
+            "levels": {
+              "state": "finite",
+              "sample_count": 24000,
+              "finite_count": 24000,
+              "nonfinite_count": 0,
+              "peak_fs": 0.000261746346950531,
+              "rms_fs": 0.00010213080290615992,
+              "peak_dbfs": -71.6423874163098,
+              "rms_dbfs": -79.8168650770433,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 696000,
+            "stop_sample": 720000,
+            "mean_fs": -3.203842788934708e-07,
+            "levels": {
+              "state": "finite",
+              "sample_count": 24000,
+              "finite_count": 24000,
+              "nonfinite_count": 0,
+              "peak_fs": 0.00035860389471054077,
+              "rms_fs": 0.00018134898421144288,
+              "peak_dbfs": -68.90769995960883,
+              "rms_dbfs": -74.82969745373607,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "evaluated",
+          "elevated": true,
+          "rms_ratio": 1.7756541518435962,
+          "ratio_state": "finite",
+          "level_difference_db": 4.987167623307229
+        },
+        "warnings": [
+          {
+            "code": "recording_tail_level_elevated",
+            "severity": "warning",
+            "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+          }
+        ]
+      },
+      "measurement_config": {
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "sweep_duration_s": 10.0,
+        "pre_silence_s": 1.0,
+        "post_silence_s": 4.0,
+        "output_level_dbfs": -30.0,
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01
+      },
+      "saved_dtype": "<f4",
+      "source_payload_sha256": "ec1020e79475f4c9ba50a4ffd9ad96c19d064517d339ea760dea58dd982b8726",
+      "fixed_windows": {
+        "pre": {
+          "start_s": 0.0,
+          "stop_s": 0.5,
+          "sample_count": 24000,
+          "unwindowed_rms_dbfs": -79.8168650770433,
+          "welch_peak_hz": 120.0,
+          "welch_band_power": {
+            "0-80_Hz": {
+              "power_fs_squared": 4.077657584313062e-10,
+              "power_dbfs": -93.89589246308492
+            },
+            "80-160_Hz": {
+              "power_fs_squared": 1.0094215244312443e-08,
+              "power_dbfs": -79.95927438811717
+            },
+            "160-500_Hz": {
+              "power_fs_squared": 2.9615432558682285e-10,
+              "power_dbfs": -95.28481919734944
+            },
+            "500-2000_Hz": {
+              "power_fs_squared": 9.788040096238116e-11,
+              "power_dbfs": -100.0930426025003
+            },
+            "2000-24000_Hz": {
+              "power_fs_squared": 1.7337494929354864e-10,
+              "power_dbfs": -97.61013652935445
+            }
+          },
+          "welch_total_power_dbfs": -79.55876284470028
+        },
+        "tail": {
+          "start_s": 14.5,
+          "stop_s": 15.0,
+          "sample_count": 24000,
+          "unwindowed_rms_dbfs": -74.82969745373607,
+          "welch_peak_hz": 120.0,
+          "welch_band_power": {
+            "0-80_Hz": {
+              "power_fs_squared": 1.8622886312459853e-10,
+              "power_dbfs": -97.29953007971741
+            },
+            "80-160_Hz": {
+              "power_fs_squared": 3.1177016710973403e-08,
+              "power_dbfs": -75.06165444244951
+            },
+            "160-500_Hz": {
+              "power_fs_squared": 2.9379404245690135e-10,
+              "power_dbfs": -95.31957015061508
+            },
+            "500-2000_Hz": {
+              "power_fs_squared": 8.437988136682109e-11,
+              "power_dbfs": -100.73761089546353
+            },
+            "2000-24000_Hz": {
+              "power_fs_squared": 1.7365943953929637e-10,
+              "power_dbfs": -97.60301604933653
+            }
+          },
+          "welch_total_power_dbfs": -74.960040770665
+        },
+        "tail_minus_pre_rms_db": 4.987167623307229,
+        "tail_minus_pre_welch_band_power_db": {
+          "0-80_Hz": -3.403637616632494,
+          "80-160_Hz": 4.897619945667657,
+          "160-500_Hz": -0.03475095326564315,
+          "500-2000_Hz": -0.6445682929632284,
+          "2000-24000_Hz": 0.00712048001791743
+        }
+      }
+    },
+    "ORANGE02": {
+      "bundle_id": "03629631-f5b9-4640-aab6-ed145c92dc90",
+      "hashes": {
+        "session.json": "6a447811014ca5167267f0dee4294ce1c39b788469fd0deb19a827275930a9b1",
+        "raw/manifest.json": "f1b05e31a718fe5ef34c375ceb560d3774eee92716d283d708a92404aaf799a0",
+        "raw/arrays/a_000001.npy": "d7e99195c19b6a3d85dc8fd9e5afd78eeffd19711e56d0a0256c635716442fab",
+        "raw/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+        "raw/exports/e_excitation_000001.wav": "2dc2521f1d5d08d92b10ec3d063139b2e1c2d2ef754b719fb764b7770a5df9aa",
+        "raw/exports/e_recording_000002.wav": "f7a89a3f4f38b16221242f88a53c61fffe2a9031d66bd49d61961de191c9fe4d"
+      },
+      "wav_checks": [
+        {
+          "path": "exports/e_excitation_000001.wav",
+          "npy_bit_equal": true
+        },
+        {
+          "path": "exports/e_recording_000002.wav",
+          "npy_bit_equal": true
+        }
+      ],
+      "levels": {
+        "output": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.03162277489900589,
+          "rms_fs": 0.01824927791985583,
+          "peak_dbfs": -30.00000046767787,
+          "rms_dbfs": -34.775086297165075,
+          "rms_underflow": false
+        },
+        "input": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.04697558656334877,
+          "rms_fs": 0.008388547328891743,
+          "peak_dbfs": -26.56255576701378,
+          "rms_dbfs": -41.52626481601129,
+          "rms_underflow": false
+        }
+      },
+      "warnings": [
+        {
+          "code": "recording_tail_level_elevated",
+          "severity": "warning",
+          "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+        }
+      ],
+      "quality_diagnostics": {
+        "format": "pyrir-measurement-quality",
+        "schema_version": "1.0.0",
+        "definitions": {
+          "sample_rate_hz": 48000.0,
+          "window_duration_s": 0.5,
+          "window_samples": 24000,
+          "clipping_threshold_dbfs": -0.1,
+          "clipping_threshold_fs": 0.9885530946569389,
+          "dc_threshold_fs": 0.001,
+          "tail_rms_ratio_threshold": 1.4142135623730951,
+          "tail_power_ratio_threshold": 2.0,
+          "tail_level_difference_db": 3.010299956639812
+        },
+        "source": {
+          "field": "samples",
+          "dtype": "float32"
+        },
+        "acquisition": {
+          "status": "valid",
+          "completion": "complete",
+          "expected_samples": 720000,
+          "captured_samples": 720000
+        },
+        "input_levels": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.04697558656334877,
+          "rms_fs": 0.008388547328891743,
+          "peak_dbfs": -26.56255576701378,
+          "rms_dbfs": -41.52626481601129,
+          "rms_underflow": false
+        },
+        "output_levels": {
+          "state": "finite",
+          "sample_count": 720000,
+          "finite_count": 720000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.03162277489900589,
+          "rms_fs": 0.01824927791985583,
+          "peak_dbfs": -30.00000046767787,
+          "rms_dbfs": -34.775086297165075,
+          "rms_underflow": false
+        },
+        "leading_zero_samples": 1024,
+        "clipping": {
+          "state": "available",
+          "threshold_fs": 0.9885531067848206,
+          "comparison_dtype": "float32",
+          "inclusive": true,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "over_range": {
+          "state": "available",
+          "threshold_fs": 1.0,
+          "comparison_dtype": "float32",
+          "inclusive": false,
+          "count": 0,
+          "longest_run": 0,
+          "first_index": null,
+          "first_sign": null
+        },
+        "windows": {
+          "pre": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 0,
+            "stop_sample": 24000,
+            "mean_fs": -3.7295029809077587e-06,
+            "levels": {
+              "state": "finite",
+              "sample_count": 24000,
+              "finite_count": 24000,
+              "nonfinite_count": 0,
+              "peak_fs": 0.00028388574719429016,
+              "rms_fs": 8.122202363132718e-05,
+              "peak_dbfs": -70.9371282234705,
+              "rms_dbfs": -81.80652388692936,
+              "rms_underflow": false
+            }
+          },
+          "tail": {
+            "state": "available",
+            "reasons": [],
+            "start_sample": 696000,
+            "stop_sample": 720000,
+            "mean_fs": -8.0706054965655e-07,
+            "levels": {
+              "state": "finite",
+              "sample_count": 24000,
+              "finite_count": 24000,
+              "nonfinite_count": 0,
+              "peak_fs": 0.0004225894808769226,
+              "rms_fs": 0.00012202468830602894,
+              "peak_dbfs": -67.48162635267671,
+              "rms_dbfs": -78.27104586021753,
+              "rms_underflow": false
+            }
+          }
+        },
+        "dc": {
+          "state": "available",
+          "candidate": false
+        },
+        "tail": {
+          "state": "evaluated",
+          "elevated": true,
+          "rms_ratio": 1.5023596168929267,
+          "ratio_state": "finite",
+          "level_difference_db": 3.5354780267118286
+        },
+        "warnings": [
+          {
+            "code": "recording_tail_level_elevated",
+            "severity": "warning",
+            "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+          }
+        ]
+      },
+      "measurement_config": {
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "sweep_duration_s": 10.0,
+        "pre_silence_s": 1.0,
+        "post_silence_s": 4.0,
+        "output_level_dbfs": -30.0,
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01
+      },
+      "saved_dtype": "<f4",
+      "source_payload_sha256": "ec1020e79475f4c9ba50a4ffd9ad96c19d064517d339ea760dea58dd982b8726",
+      "fixed_windows": {
+        "pre": {
+          "start_s": 0.0,
+          "stop_s": 0.5,
+          "sample_count": 24000,
+          "unwindowed_rms_dbfs": -81.80652388692936,
+          "welch_peak_hz": 18.0,
+          "welch_band_power": {
+            "0-80_Hz": {
+              "power_fs_squared": 3.13763615594262e-09,
+              "power_dbfs": -85.03397419139098
+            },
+            "80-160_Hz": {
+              "power_fs_squared": 1.2100390840009013e-09,
+              "power_dbfs": -89.17200601839093
+            },
+            "160-500_Hz": {
+              "power_fs_squared": 3.730681613017226e-10,
+              "power_dbfs": -94.28211813304358
+            },
+            "500-2000_Hz": {
+              "power_fs_squared": 2.604784704358111e-10,
+              "power_dbfs": -95.84228167018308
+            },
+            "2000-24000_Hz": {
+              "power_fs_squared": 9.533289944093654e-10,
+              "power_dbfs": -90.20757198207778
+            }
+          },
+          "welch_total_power_dbfs": -82.26612143391688
+        },
+        "tail": {
+          "start_s": 14.5,
+          "stop_s": 15.0,
+          "sample_count": 24000,
+          "unwindowed_rms_dbfs": -78.27104586021753,
+          "welch_peak_hz": 120.0,
+          "welch_band_power": {
+            "0-80_Hz": {
+              "power_fs_squared": 5.2854061015425895e-09,
+              "power_dbfs": -82.76921638274567
+            },
+            "80-160_Hz": {
+              "power_fs_squared": 7.39193083937546e-09,
+              "power_dbfs": -81.31242105129145
+            },
+            "160-500_Hz": {
+              "power_fs_squared": 3.817295498355759e-10,
+              "power_dbfs": -94.1824421984183
+            },
+            "500-2000_Hz": {
+              "power_fs_squared": 2.647316525702705e-10,
+              "power_dbfs": -95.77194129288856
+            },
+            "2000-24000_Hz": {
+              "power_fs_squared": 1.0071588643451098e-09,
+              "power_dbfs": -89.9690202054193
+            }
+          },
+          "welch_total_power_dbfs": -78.4372480686211
+        },
+        "tail_minus_pre_rms_db": 3.5354780267118286,
+        "tail_minus_pre_welch_band_power_db": {
+          "0-80_Hz": 2.2647578086453137,
+          "80-160_Hz": 7.8595849670994795,
+          "160-500_Hz": 0.09967593462528157,
+          "500-2000_Hz": 0.07034037729452791,
+          "2000-24000_Hz": 0.2385517766584826
+        }
+      }
+    }
+  },
+  "orange_minus_nux_db": {
+    "pre": {
+      "rms_db": -1.989658809886052,
+      "welch_band_power_db": {
+        "0-80_Hz": 8.861918271693938,
+        "80-160_Hz": -9.212731630273765,
+        "160-500_Hz": 1.0027010643058532,
+        "500-2000_Hz": 4.25076093231722,
+        "2000-24000_Hz": 7.402564547276668
+      }
+    },
+    "tail": {
+      "rms_db": -3.4413484064814526,
+      "welch_band_power_db": {
+        "0-80_Hz": 14.530313696971746,
+        "80-160_Hz": -6.250766608841943,
+        "160-500_Hz": 1.1371279521967779,
+        "500-2000_Hz": 4.965669602574977,
+        "2000-24000_Hz": 7.6339958439172335
+      }
+    }
+  },
+  "stft": {
+    "window": "periodic Hann",
+    "samples": 2048,
+    "hop": 256,
+    "fft_samples": 2048,
+    "frequency_grid_hz": 23.4375,
+    "hann_enbw_hz": 35.15625,
+    "window_duration_s": 0.042666666666666665,
+    "detrend": false,
+    "boundary": null,
+    "padded": false,
+    "one_sided_amplitude": true,
+    "shared_color_limits_dbfs": [
+      -110,
+      -30
+    ]
+  },
+  "welch": {
+    "window": "periodic Hann",
+    "samples": 16000,
+    "overlap": 8000,
+    "fft_samples": 16000,
+    "segments_per_half_second_window": 2,
+    "frequency_grid_hz": 3.0,
+    "hann_enbw_hz": 4.5,
+    "window_duration_s": 0.3333333333333333,
+    "detrend": false,
+    "scaling": "density",
+    "band_power": "sum(PSD bins) * df; [low, high), final band includes Nyquist",
+    "interpretation": "approximate Hann-weighted power, not unwindowed 0.5 s RMS"
+  },
+  "interpretation_limits": [
+    "No normalization, time alignment, DC removal, or calibration applied",
+    "FFT grid spacing is not the resolving power of the Hann window",
+    "Spectrogram amplitudes are windowed components, not THD or band power",
+    "No fitted folding model, internal sample-rate estimate, or causal identification",
+    "Single takes with different acoustic paths/settings are not an equipment ranking"
+  ],
+  "analysis_versions": {
+    "python": "3.12.14",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8"
+  }
+}
