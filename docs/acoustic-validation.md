@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**NUX01／ORANGE02とも原波形まで検査・比較済み。電気ループバック配線とsetup-02の作成成功を利用者が申告した。次は確認済みDSP状態をsetup-03へ記録し、新規校正03を取得する。校正・音響本測定の結果はまだ未受領。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
+更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**校正03の索引を受領し、全5回の取得・推定完了と、2回目の約1標本差によるunstableを確認した。次は原録音を含む抜粋ZIPを共有して切り分ける。取り直し・音響配線への復帰はまだ行わない。** NUX01／ORANGE02は原波形まで検査・比較済み。P5.3までのソフトウェア検証と今回のWindows 11実機確認を区別し、[status](status.md)へ記録する。
 
 今回確認する接続は、利用者が申告した **Windows 11＋URX44V、LINE L → 小型ギターアンプ → マイク → URX44V入力1**。これは実機試験の条件であり、製品が要求する機種ではない。host API・device ID・driver版・buffer・マイク入力の実設定は今回の情報で確認する。以前のdevice 28や512標本という値をコマンドへ固定しない。
 
@@ -226,7 +226,7 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 利用者は`校正用設定ファイルOK`の表示を確認した。上の作成を再実行する必要はない。併せて、CH1／CH3／STEREO／LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gainは全てOFFと回答した。設定変更が行われたとの申告ではなく、これまで未確認だった状態の具体化として扱う。
 
-### 現在の次の操作：DSPの申告を反映し、事前5回校正を実行する
+### 実施済み：DSPの申告を反映し、事前5回校正を実行する
 
 まずsetup-02のDSP記載だけを更新した[setup-03](research/school-loopback-setup-03.json)を新規保存する。古いファイルは保持し、今回の接続を表すconnection_idは変えない。機器のDSPをソフトでOFFにするコマンドではない。
 
@@ -244,7 +244,19 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 終了後は`school-calibration-03/session.json`を共有し、元フォルダー一式（各trialとresultを含む）は保持する。`completed`だけで安定校正と判断せず、校正状態と全試行をレビューする。必要な中断はCtrl+Cを1回押し、部分保存と終了を待つ。エラーや不安定結果でも削除・取り直しをせず、表示と残ったsessionを共有する。`audio catalog changed`なら一覧を再取得して確認する段階へ戻り、番号の推測や照合の迂回はしない。
 
-setup-03の作成と校正03の取得は利用者PCでの結果待ち。この案内自体を取得成功とせず、結果を確認してから保存物の`audio calibration-info`と音響配線への復帰へ進む。
+その後受領した[校正03の索引](research/p5-4-school-calibration-03-session.json)でsetup-03の内容一致と全5回valid／推定successを確認した。ただし2回目だけ約1標本早く、校正はunstableだった。索引の構造・統計の確認と原配列検査を分け、次の共有操作へ進む。上の校正コマンドを再実行しない。
+
+### 現在の次の操作：校正03の原録音を共有する（録再なし）
+
+[確認記録](research/p5-4-school-calibration-03.md)に全5値と制約を整理した。全範囲1.0000066013標本は既定の≤0.1標本を超え、この校正を音響側へ通常適用できない。過去の校正01と似た2回目の差だが、今回の原録音で原因を切り分ける。旧校正02へ差し替えたり、安定するまで取得し直したりしない。
+
+以下の1行で共有用ZIPを新規作成する。session、5試行のmanifestと各2本のNPY、result manifestの17ファイルを、相対フォルダー構造を保って収める。WAVとresultの配列だけを共有対象から省く。元ファイルは削除・移動・上書きせず、同名ZIPも上書きしない。
+
+```powershell
+.\.venv\Scripts\python.exe -c "from pathlib import Path; from zipfile import ZipFile, ZIP_DEFLATED; root=Path('school-calibration-03'); trials=sorted(root.glob('trial-*')); assert len(trials)==5, 'Expected 5 trial folders'; files=[root/'session.json',root/'result'/'manifest.json']+[p for d in trials for p in [d/'manifest.json',*sorted((d/'arrays').glob('*.npy'))]]; assert len(files)==17 and all(p.is_file() for p in files), 'Required file missing or unexpected file count'; name='school-calibration-03-review.zip'; z=ZipFile(name,'x',compression=ZIP_DEFLATED); [z.write(p,p.relative_to(root.parent)) for p in files]; z.close(); print(name, round(Path(name).stat().st_size/2**20,2), 'MiB')"
+```
+
+作成した`school-calibration-03-review.zip`を共有し、元の全フォルダーと配線・設定は保持する。エラー時は表示を共有し、自動再試行しない。このZIPは診断用の抜粋であり、完全なsessionのloaderへ渡すものではない。原録音・診断の確認後に次の操作を決める。
 
 ### 配線・申告の確認後に行うこと
 

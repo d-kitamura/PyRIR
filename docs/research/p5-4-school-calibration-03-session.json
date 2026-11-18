@@ -1,0 +1,194 @@
+{
+  "status": "completed",
+  "block_id": "b1fdb350-9e67-458d-9ab4-45ac6263c7d1",
+  "planned_trials": 5,
+  "attempted_trials": 5,
+  "analyzed_trials": 5,
+  "not_run_trials": 0,
+  "included_trials": 5,
+  "attempts": [
+    {
+      "index": 1,
+      "trial_id": "trial-001",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "f3dca1b8-30a9-4f2d-81d2-cc536ac2846a",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-001",
+        "bundle_id": "8ff3c09d-32e4-435e-afdf-c73e263f10bc",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883199767182,
+      "failure": null
+    },
+    {
+      "index": 2,
+      "trial_id": "trial-002",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "39fe196e-2617-4787-b95b-535390b41ea1",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-002",
+        "bundle_id": "39730f67-9a2f-49f4-9c36-38d8f473a02b",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1622.4883160911959,
+      "failure": null
+    },
+    {
+      "index": 3,
+      "trial_id": "trial-003",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "d00a1ef1-9ad8-45b4-b6bd-83a46ac907cc",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-003",
+        "bundle_id": "2451e8ae-f6a0-4df1-b341-04a3ee5aeee0",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883153817807,
+      "failure": null
+    },
+    {
+      "index": 4,
+      "trial_id": "trial-004",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "249ef0a3-34d9-45ff-9b2a-6b9828c6fb46",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-004",
+        "bundle_id": "f3b7a9e4-ba32-4896-8c61-319bd1643203",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883226925213,
+      "failure": null
+    },
+    {
+      "index": 5,
+      "trial_id": "trial-005",
+      "status": "analyzed",
+      "stage": "analyze",
+      "stream_id": "c2a8efad-dbb7-4a62-abf3-52393fd665b8",
+      "acquisition_status": "valid",
+      "captured_samples": 720000,
+      "raw_bundle": {
+        "path": "trial-005",
+        "bundle_id": "db7df40c-e431-4199-898c-e4a9dd1e2ca2",
+        "record_id": "r_000001"
+      },
+      "estimate_status": "success",
+      "lag_samples": 1623.4883187964967,
+      "failure": null
+    }
+  ],
+  "calibration": {
+    "calibration_id": "98cdb2c6-9248-4fb0-a2d9-7f04f41ef0c9",
+    "version": 1,
+    "status": "unstable",
+    "provisional": true,
+    "median_samples": 1623.4883187964967,
+    "delay_s": 0.033822673308260345,
+    "range_samples": 1.0000066013253672,
+    "mad_samples": 3.4147160477004945e-06,
+    "sample_std_samples": 0.4472149911196755,
+    "included_trial_ids": [
+      "trial-001",
+      "trial-002",
+      "trial-003",
+      "trial-004",
+      "trial-005"
+    ],
+    "exclusions": [],
+    "reasons": [
+      "stability_range_exceeded"
+    ],
+    "notices": [
+      "provisional_pre_only",
+      "acoustic_start_unverified",
+      "caller_declared_context",
+      "restart_unverified"
+    ]
+  },
+  "calibration_record_id": "r_000001",
+  "reasons": [],
+  "warnings": [],
+  "format": "pyrir-loopback-session",
+  "schema_version": "1.0.0",
+  "created_at": "2026-11-18T03:30:47.937208Z",
+  "updated_at": "2026-11-18T03:32:39.713433Z",
+  "setup": {
+    "driver": "Yamaha Steinberg USB Driver",
+    "driver_version": "2.1.11",
+    "driver_buffer": "ASIO Standard / 512 Samples",
+    "input_mode": "INPUT 1 XLR; OUTPUT LINE LからTRS-XLRケーブルで接続; 48V OFF",
+    "input_gain": "CH1 HA表示 -8",
+    "output_gain": "CH3 D.Gain表示 0; STEREOフェーダー表示 0; LINE OUTフェーダー表示 0",
+    "dsp": "CH1の全SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; CH1・CH3・STEREO・LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gainは全てOFF",
+    "connection_id": "school-urx44v-p54-20261118-01"
+  },
+  "settings": {
+    "measurement": {
+      "sample_rate_hz": 48000.0,
+      "start_frequency_hz": 20.0,
+      "stop_frequency_hz": 20000.0,
+      "passband_start_hz": 25.0,
+      "passband_stop_hz": 18000.0,
+      "sweep_duration_s": 10.0,
+      "pre_silence_s": 1.0,
+      "post_silence_s": 4.0,
+      "output_level_dbfs": -30.0,
+      "fade_in_s": 0.01,
+      "fade_out_s": 0.01
+    },
+    "calibration": {
+      "repetitions": 5
+    },
+    "acquisition": {
+      "blocksize": 0,
+      "latency": "high",
+      "timeout_s": null,
+      "max_callback_records": 10000,
+      "memory_budget_bytes": 268435456
+    },
+    "inverse": {
+      "regularization_alpha": 1e-08,
+      "memory_budget_bytes": 4294967296
+    },
+    "delay": {
+      "search_start_s": -0.1,
+      "search_stop_s": 1.0
+    },
+    "selection": {
+      "host_api": 2,
+      "input_device": 28,
+      "output_device": 28,
+      "input_channel": 1,
+      "output_channel": 1,
+      "sample_rate_hz": 48000.0,
+      "wasapi_mode": null,
+      "input_stream_channels": null,
+      "output_stream_channels": null,
+      "clock_evidence": "1台のURX44VのASIO入力と出力を使用"
+    },
+    "wav": true
+  },
+  "phase": "finished",
+  "planned_retained_array_bytes": 275840464,
+  "result_bundle": {
+    "path": "result",
+    "bundle_id": "7204e832-caa6-483e-b31b-7988e0b6e1d0",
+    "calibration_record_id": "r_000001"
+  }
+}

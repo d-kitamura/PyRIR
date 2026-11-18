@@ -4,9 +4,11 @@
 
 ## 今回の到達点
 
-**ORANGE02も原波形・取得診断まで検査完了。利用者が電気ループバック配線とsetup-02作成成功を申告し、CH1／CH3／STEREO／LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gainが全てOFFと回答した。次はsetup-03へ反映して新規事前5回校正03を実行する。新規校正・音響本測定の結果は未受領。**
+**校正03の索引を受領。全5回valid／推定successだが、2回目が他より約1標本早く、全範囲1.0000066013標本でunstable。次は原録音を含む抜粋ZIPを検査する。取り直し・校正適用・音響本測定にはまだ進まない。**
 
-- [setup-02](research/school-loopback-setup-02.json)の作成・読込成功の表示を利用者が確認。未確認だったDSPの状態を追加回答に基づいて[setup-03](research/school-loopback-setup-03.json)へ具体化し、元02を保持する。機器の状態変更とは申告されていないためconnectionは`school-urx44v-p54-20261118-01`を維持する。[実機手順](acoustic-validation.md)へ新規保存と`audio calibrate --repetitions 5`の各1行を追加。機器設定の自動照会やDSP制御ではなく、申告の記録。setup-03・校正03の利用者PCでの実行は未確認。
+- [校正03の確認記録](research/p5-4-school-calibration-03.md)と[索引原本](research/p5-4-school-calibration-03-session.json)を保存した。中央値33.8226733083 ms、全範囲約20.83347 µs。索引構造・全5値からの統計・setupと測定条件を照合した。`completed`は予定処理の完了で、校正状態は`unstable`／`stability_range_exceeded`。原配列・callback診断・完全保存物はまだ未確認。過去01の2回目の差と似るが同じ原因と断定せず、旧02の安定値へ差替えない。
+
+- [setup-02](research/school-loopback-setup-02.json)の作成・読込成功の表示を利用者が確認。未確認だったDSPの状態を追加回答に基づいて[setup-03](research/school-loopback-setup-03.json)へ具体化し、元02を保持した。機器の状態変更とは申告されていないためconnectionは`school-urx44v-p54-20261118-01`を維持する。後に受領した校正03索引のsetupは控えと一致。機器設定の自動照会やDSP制御ではなく、申告の記録である。
 
 - **D042確定／D043採用:** ユーザーはIFのゲイン変更がI/O遅延推定に影響しないとの運用仮定を選択。完成版ではgain変更の必須質問・表示を省き、遅延校正は除去を希望する場合の任意・推奨機能とする。時間遅延のみを校正することをヘルプへ明示する。精密参照構成・I/O周波数特性補正は記録のみで現在の実装予定なし。レベルモニター・I/O遅延を除いた位相表示は将来採用する。[P7の小工程](roadmap.md)へ、現行のgain必須申告からの移行、継続レベル表示、既存位相補正APIのGUI接続を分割した。CLI・保存原本は未変更。その後の配線完了申告と現在の次の操作は冒頭へ記録した。
 
@@ -243,7 +245,7 @@
 
 ## 次の一歩
 
-次は[実機手順§3](acoustic-validation.md)の1行でDSP申告を`school-loopback-setup-03.json`へ反映し、`校正用設定更新OK`の場合に続く1行で`school-calibration-03`へ事前5回を取得する。保存実x（01/raw、r_000002、−30 dBFS）を使い、録再75秒＋解析／保存時間。終了後の`school-calibration-03/session.json`を受領して全試行・校正状態を確認する。エラー・不安定回も削除／上書きしない。元フォルダー一式を保持し、その後に保存物検査と音響配線への復帰を案内する。旧校正01/02の安定値は流用しない。
+次は[実機手順§3](acoustic-validation.md)の1行で`school-calibration-03-review.zip`を作成し、共有を受ける。session・原録音5組のmanifest/NPY・result manifestのみの17ファイルとし、巨大なresult配列とWAVはZIPからだけ省く。今回の2回目の差が原録音から存在するか、実x・callback診断・IRの関係を確認する。元フォルダーと配線・設定は保持し、取り直しや不安定値の通常適用は案内しない。抜粋を完全な保存物検査へ読み替えない。
 
 driver v2.1.11／48 kHz／Standard／512 Samples、SM58→CH1・48V OFF・HA表示＋35・LINE OUTフェーダー表示0、TS–TS接続は申告済み。送り／DSP等の未申告設定を成功した索引から推測しない。本測定前にはP5.3の校正関連help・実行版と8項目setupも確認する。一覧の`0.1.0.dev0`だけでソースコミットを特定せず、旧ループバックのHA−8等を現在のマイク設定へ流用しない。
 

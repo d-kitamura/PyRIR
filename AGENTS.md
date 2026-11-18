@@ -192,3 +192,5 @@ D043は将来のレベルモニターとI/O遅延を除いた位相表示を採�
 続いて利用者は配線完了・CH3 D.Gain 0／STEREOフェーダー0を回答した。案内した電気用HA−8等の準備完了の申告として記録し、追加gain質問はしない。docs/research/school-loopback-setup-02.jsonとdocs/acoustic-validation.md§3に音なしの1行作成手順を用意。EQ／コンプレッサーは記録上未確認でOFF補完なし、新connectionはschool-urx44v-p54-20261118-01。クラウドでJSON作成・CLI loader・既存名拒否を検査済み、利用者の『校正用設定ファイルOK』待ち。新校正5回はまだ未実施で、後段は01/raw r_000002の−30dBFS実xを使い、旧校正02を流用しない。
 
 利用者はsetup-02のOK表示とCH1/CH3/STEREO/LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gain全OFFを回答。docs/acoustic-validation.md§3に02のdspだけを具体化しsetup-03へ新規保存する1行と、その成功後にschool-calibration-03へ事前5回取得する1行を案内した。connectionは同じ、旧02保持、機器設定を変更した申告ではない。保存01/raw r_000002、inventory05、host2/device28、48k、−30dBFS、15秒×5＋解析保存時間。クラウドは設定作成/loader/非上書きとCLI/保存実x/transportの静的確認のみ。新規校正03/session.json受領待ちで、全原本保持・音響配線への復帰は結果確認後。未実行を成功へ読み替えない。
+
+校正03のsessionを受領。docs/research/p5-4-school-calibration-03.mdと同名-session.jsonを参照。全5valid/successだがtrial002だけ約1標本早く、range1.0000066013標本でunstable。索引構造/設定/統計は確認済み、原NPY未受領。旧01と似るが旧02はstableで、原因や必ず2回目とは断定しない。次はdocs/acoustic-validation.md§3の17ファイル抜粋ZIP（raw5組+session+result manifest、WAV/result配列省略）受領。追加録再・試行除外・基準緩和・旧02への差替えは行わず、原データから切り分ける。今回中央値33.8226733083msを適用可と扱わない。
