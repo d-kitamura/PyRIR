@@ -200,3 +200,7 @@ D043は将来のレベルモニターとI/O遅延を除いた位相表示を採�
 その後利用者は、推定差が整数に極めて近いためディジタル領域での1標本ずれが自然と指摘。原波形の対応と小数部の一致に整合する第一仮説として採用する。開始時の入出力標本対応と途中欠損を区別し、背景雑音だけを第一原因として追わない。具体的な層や1標本廃棄・重複は未確認のまま記録する。
 
 続く調査依頼に対しdocs/research/p5-4-school-loopback-process-diagnostic.mdへ新規保存先確認・別Pythonプロセスで5回・17ファイル共有ZIPの各1行を準備。保存01/raw r_000002、inventory05、host2/device28、48k、blocksize0/latencyhigh、WAV on、電気設定03を維持。出力school-loopback-process-01..05は通常bundleでsession/raw子なし、setupは外部申告として同梱し校正contextを偽造しない。非ゼロ終了とJSON quality/reasons/warnings/source_warningsで後続停止。全5正常ならschool-loopback-process-01-05.zipを共有、WAVのみ共有から省く。各引数・AcquisitionConfig/Selectionの03一致・実x hash・音声backend未importを確認、準備/ZIP処理の内容・非上書きを検査。PowerShell・実機は未実行。既存プログラム更新不要、失敗後の削除/番号飛ばし/安定までの反復なし。結果待ち、音響測定は保留。
+
+2026-11-19（JST）、別プロセス群ZIPを受領。docs/research/p5-4-school-loopback-process-results.md参照。全5原bundle/実x/設定/取得診断は整合、20窓の位置差0、共通Linux逆FIRの遅延範囲0.0000107030411982標本。旧03の全5遅延も保存値と一致。今回1標本差は再発せず、細かい桁を物理精度としない。元原本不変、共有WAV省略。利用者は再起動/電源入れ直し/再接続/driver設定変更なしと回答、ただし夜間RDPで実行しcatalog changedで停止した画像を共有。現コードでは録再開始前の停止、今朝の実機側は一覧05と収集時刻以外一致。RDP時の一覧そのものは未受領。安定化を別プロセス単独の効果にしない。
+
+次はdocs/research/p5-4-school-loopback-same-process-diagnostic.md。p5_4_acquire_same_process.pyだけをPCのPyRIR直下へ追加し、既存venv/同じ実x/電気設定で同一PIDから5回audio acquireを呼ぶ。独立stream開始は維持し途中IR解析なし。新root school-loopback-same-process-01、group.json+trial001..005+stdout/stderr、正常なら28ファイルZIPを共有。失敗/警告/割込みで停止し自動再試行なし。専用14試験/独立レビュー/Ruff/ZIP内容・不完全群拒否・非上書きを確認、製品コードは不変。次群の実機結果は未受領、RDPへ切替せず実機側で実施、音響は保留。履歴はdocs/history/2026-11-19.md。

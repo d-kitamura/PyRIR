@@ -1,0 +1,1089 @@
+{
+  "scope": "Common Linux inverse applied to both original groups; diagnostic statistics only; no calibration creation, source alignment, exclusion or mutation.",
+  "script_sha256": "16f4c792d8335ed132d91b19bdfc05194a41bfb0cc36d440840c8122a06b8484",
+  "revision": "db3cc940ebdd3bdd5f5469c6a836c7b6b41e9165",
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "source_file_sha256": {
+    "process": {
+      "school-audio-devices-05.json": "ef077ae44254a69f4965677db92bdb7a811ee125d6335c477832174042ce38f8",
+      "school-loopback-process-01/arrays/a_000001.npy": "5e00ed9cd33513ec377423b6b70e92b60168cb4b5991b9f0c21b1f3d26c26c5d",
+      "school-loopback-process-01/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "school-loopback-process-01/manifest.json": "2052bb7c26ab099d99309e40c714b857e8c295e0ea1eafe4a78374c59bc1f853",
+      "school-loopback-process-02/arrays/a_000001.npy": "ad29b1ce48dacad60ef510392586d5edfdaa31cc16ed7ae73f9c759779ac4a3e",
+      "school-loopback-process-02/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "school-loopback-process-02/manifest.json": "52a692814b7032fd47dd0daf61bd108137f2158d4a83d8909b57cd68e80e9ed0",
+      "school-loopback-process-03/arrays/a_000001.npy": "b69512bba4c1b19e7a41f44456b924f524aade5abf80ae31eeca38b67378b1d1",
+      "school-loopback-process-03/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "school-loopback-process-03/manifest.json": "62857ebf08bb4bf56c02e7e3b723132fce8f7fcbd74d0389fec10c7068c7502c",
+      "school-loopback-process-04/arrays/a_000001.npy": "527c6eb5ec947b383ec911f7fed90dc206365617f5f158893f3019a839d7a1c6",
+      "school-loopback-process-04/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "school-loopback-process-04/manifest.json": "c0e43d51672e6885372288afdbe95048482101c6cfe27d0958d6ff5200230ea6",
+      "school-loopback-process-05/arrays/a_000001.npy": "b192201db84a1f73bf0c9ee05fd8599fd4eb0ed4277a104b0d4d8c15340a9270",
+      "school-loopback-process-05/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "school-loopback-process-05/manifest.json": "6bb802a5a2e1415678e860991e43f278863f7ea8081791eb2e8a5e01d28405b8",
+      "school-loopback-setup-03.json": "c96c74264ccbba3657716a5e477c3de5eaf8db67bd71db95c8c3890e31ebe87b"
+    },
+    "calibration03": {
+      "result/manifest.json": "135fe8138846340ccb6a51f6abf0869191bfd29a8a93074079508f1480f61bd6",
+      "session.json": "e41ae0d21aa86c1d7318c0d15d459da5740781fdfa502a47ced1938cbb67d64a",
+      "trial-001/arrays/a_000001.npy": "09525f4345f069faa41d20dd6184cdab81b19c2c7a4930e3889e31cb3e16687c",
+      "trial-001/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "trial-001/manifest.json": "dfbe06ad379e68168901d419fb9baeae2c31026465039b19f0a575690581a4f6",
+      "trial-002/arrays/a_000001.npy": "c203a38738af8fd5dcc42f55a3ae84a1cef2e8d6521d295b529fb815750eb3a9",
+      "trial-002/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "trial-002/manifest.json": "ec9ce0de1d43825b490ac96496c4dee57c880f9297132fa7b98187137ba53eb9",
+      "trial-003/arrays/a_000001.npy": "a42c2bf349af6db384c232d6d595020f72150d8d8e69bf61f460f6804b86176e",
+      "trial-003/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "trial-003/manifest.json": "0a17c75c5474cfc01be66f74c21739c03661f4c59e29e93e4e178223e21fa976",
+      "trial-004/arrays/a_000001.npy": "df29c0724b19a8ec5efa6c434374da040aa683f006ea32a1fa49df46f6658d37",
+      "trial-004/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "trial-004/manifest.json": "204a4b671c8486c06e4c6b5de8d30ed2c715136ccbd093ecfa81cb6de327d330",
+      "trial-005/arrays/a_000001.npy": "e8935328b4d4692ab70b9dabc60d4c4791d908bb37cf1961c8c3b5c1a302d415",
+      "trial-005/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+      "trial-005/manifest.json": "430b46d12cb8715d6d0ce59f6dd6b8dbf3d8b3974f0ff68a50d7ef02badfff3c"
+    }
+  },
+  "inverse": {
+    "measurement": {
+      "sample_rate_hz": 48000.0,
+      "start_frequency_hz": 20.0,
+      "stop_frequency_hz": 20000.0,
+      "passband_start_hz": 25.0,
+      "passband_stop_hz": 18000.0,
+      "sweep_duration_s": 10.0,
+      "pre_silence_s": 1.0,
+      "post_silence_s": 4.0,
+      "output_level_dbfs": -30.0,
+      "fade_in_s": 0.01,
+      "fade_out_s": 0.01
+    },
+    "config": {
+      "regularization_alpha": 1e-08,
+      "memory_budget_bytes": 4294967296
+    },
+    "fft_length": 2097152,
+    "offset_samples": 1048576,
+    "coefficients_npy_sha256": "5ab14514ad5753496274c21e5cdb6dc1213f7f357c79e9d0422865679ff1a6fd",
+    "coefficients_float64_payload_sha256": "9638d9bb5a0edb2dd2bf6f29fe7384b3346c811bae84f50335a153d7b0050f23",
+    "excitation_float32_payload_sha256": "ec1020e79475f4c9ba50a4ffd9ad96c19d064517d339ea760dea58dd982b8726"
+  },
+  "groups": {
+    "calibration03": {
+      "trials": [
+        {
+          "trial": "trial-001",
+          "bundle_id": "8ff3c09d-32e4-435e-afdf-c73e263f10bc",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883199767182,
+            "delay_s": 0.033822673332848295,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.48831997671820265,
+            "peak_value": 0.5545872830560047,
+            "grid_difference_samples": 1.4055978603266794e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.438204016552389,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09892025733018894,
+                "relative_magnitude": 0.22574018857347156,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.034319266276206774,
+                "relative_magnitude": 0.07831800937430196,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.024075460066894566,
+                "relative_magnitude": 0.054941212671464075,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.02197632427075841,
+                "relative_magnitude": 0.05015089647890312,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.018862298852043612,
+                "relative_magnitude": 0.04304455947356327,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012399501494515592,
+                "relative_magnitude": 0.028296184028776886,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011366453191452373,
+                "relative_magnitude": 0.02593872434323858,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "903c4f1f0db50442c5e775b4b0772a2ca497473d20ce25f22ce33ba5dbff36e5",
+          "ir_samples": 2817151,
+          "saved_lag_samples": 1623.4883199767182,
+          "difference_from_saved_samples": 0.0,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-001/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-001/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "trial-002",
+          "bundle_id": "39730f67-9a2f-49f4-9c36-38d8f473a02b",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1622.4883160911959,
+            "delay_s": 0.033801839918566584,
+            "integer_lag_samples": 1622,
+            "fractional_offset_samples": 0.48831609119583713,
+            "peak_value": 0.554489169965288,
+            "grid_difference_samples": 1.4052647934192919e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1622,
+                "value": 0.4381342542087485,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1626,
+                "value": 0.0988984999155238,
+                "relative_magnitude": 0.22572647302852455,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1630,
+                "value": -0.03430839241063673,
+                "relative_magnitude": 0.07830566106408686,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1617,
+                "value": 0.024066781539219886,
+                "relative_magnitude": 0.05493015281967271,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1620,
+                "value": 0.02198354285666514,
+                "relative_magnitude": 0.050175357542784384,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1635,
+                "value": -0.01885427936968982,
+                "relative_magnitude": 0.043033109574460986,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1612,
+                "value": 0.012399531014867396,
+                "relative_magnitude": 0.028300756893022236,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1640,
+                "value": -0.011362601395466656,
+                "relative_magnitude": 0.025934063101245124,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "f9680d39420cb89e03b8341ae8f4cb7ace9f303dc2c09544cf9e15ae7ed77a26",
+          "ir_samples": 2817151,
+          "saved_lag_samples": 1622.4883160911959,
+          "difference_from_saved_samples": 0.0,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-002/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-002/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "trial-003",
+          "bundle_id": "2451e8ae-f6a0-4df1-b341-04a3ee5aeee0",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883153817807,
+            "delay_s": 0.03382267323712043,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.488315381780735,
+            "peak_value": 0.5545616047562155,
+            "grid_difference_samples": 1.4045431484532855e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.43819124983998803,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09890965402071204,
+                "relative_magnitude": 0.22572256761592194,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.03431787729652181,
+                "relative_magnitude": 0.07831712136893078,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.02406537374322602,
+                "relative_magnitude": 0.0549197952994585,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.02198360444824769,
+                "relative_magnitude": 0.050168971781785525,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.018861124053909727,
+                "relative_magnitude": 0.043043132560947175,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012394991976602794,
+                "relative_magnitude": 0.028286717229358202,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.01136406998110828,
+                "relative_magnitude": 0.025934041323869516,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "b5e74c22c18e9e095c51806e61bb5f4bc8da830ea1c0f696f6d5dceff641367f",
+          "ir_samples": 2817151,
+          "saved_lag_samples": 1623.4883153817807,
+          "difference_from_saved_samples": 0.0,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-003/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-003/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "trial-004",
+          "bundle_id": "f3b7a9e4-ba32-4896-8c61-319bd1643203",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883226925213,
+            "delay_s": 0.03382267338942753,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.48832269252131,
+            "peak_value": 0.5545369901355001,
+            "grid_difference_samples": 1.4062084829902233e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.4381629629839922,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.0989129509904947,
+                "relative_magnitude": 0.22574466430680123,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.034317610826161214,
+                "relative_magnitude": 0.07832156919984808,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.024068441610652223,
+                "relative_magnitude": 0.05493034246149083,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.0219803113585675,
+                "relative_magnitude": 0.05016469490911884,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.01885785655480581,
+                "relative_magnitude": 0.04303845406371045,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.0124014272189172,
+                "relative_magnitude": 0.028303230228453317,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011362767103947877,
+                "relative_magnitude": 0.025932742070586653,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "10b28c664a05ca5cd41a22e50e585f17d8ff06ebfd08604764441040a4b91e17",
+          "ir_samples": 2817151,
+          "saved_lag_samples": 1623.4883226925213,
+          "difference_from_saved_samples": 0.0,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-004/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-004/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "trial-005",
+          "bundle_id": "db7df40c-e431-4199-898c-e4a9dd1e2ca2",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883187964967,
+            "delay_s": 0.033822673308260345,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.48831879649675086,
+            "peak_value": 0.5545381365941007,
+            "grid_difference_samples": 1.4055423491754482e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.43816504416335916,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09890963813429018,
+                "relative_magnitude": 0.225736031323882,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.03431874440764839,
+                "relative_magnitude": 0.07832378430182003,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.02406395025617669,
+                "relative_magnitude": 0.05491983118398882,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.02196912585916693,
+                "relative_magnitude": 0.050138928588233704,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.018855441705128612,
+                "relative_magnitude": 0.04303273836262215,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012398864014298776,
+                "relative_magnitude": 0.028297245933831643,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011363569938970723,
+                "relative_magnitude": 0.02593445116250326,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "7742d1ab3f2f95725758943ca83c012565157ed6501ce964a300b6ca42627f40",
+          "ir_samples": 2817151,
+          "saved_lag_samples": 1623.4883187964967,
+          "difference_from_saved_samples": 0.0,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-005/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-calibration-03-review/school-calibration-03/trial-005/exports'"
+            }
+          ]
+        }
+      ],
+      "median_samples": 1623.4883187964967,
+      "range_samples": 1.0000066013253672,
+      "mad_samples": 3.4147160477004945e-06,
+      "sample_std_samples": 0.4472149911196755,
+      "difference_from_first_samples": [
+        0.0,
+        -1.0000038855223465,
+        -4.5949375362397404e-06,
+        2.7158030206919648e-06,
+        -1.180221488539246e-06
+      ]
+    },
+    "process": {
+      "trials": [
+        {
+          "trial": "school-loopback-process-01",
+          "bundle_id": "b046b455-7458-4b27-ab58-f1b4e10d4621",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883115835507,
+            "delay_s": 0.03382267315799064,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.4883115835508158,
+            "peak_value": 0.5543454875980363,
+            "grid_difference_samples": 1.4049317265119043e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.43801424289458163,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09887798225060673,
+                "relative_magnitude": 0.22574147725694854,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.034306171888807975,
+                "relative_magnitude": 0.0783220464752434,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.0240628019037432,
+                "relative_magnitude": 0.054936117475829375,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.021978151982441324,
+                "relative_magnitude": 0.05017679753334158,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.018856481996208034,
+                "relative_magnitude": 0.043049928859839125,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012397680979529549,
+                "relative_magnitude": 0.028304287316322133,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011365478490527383,
+                "relative_magnitude": 0.025947737259454255,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "498e22ac1d20357b000079d6da76d70a82881b6ed6f8f3460c66f5e357547ede",
+          "ir_samples": 2817151,
+          "saved_lag_samples": null,
+          "difference_from_saved_samples": null,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-01/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-01/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "school-loopback-process-02",
+          "bundle_id": "20fd1982-a04f-4c74-b75f-97f7c7f3da2f",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883028915822,
+            "delay_s": 0.03382267297690796,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.488302891582197,
+            "peak_value": 0.5543232173795797,
+            "grid_difference_samples": 1.4029888362188103e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.4380061229276511,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09886088440846603,
+                "relative_magnitude": 0.2257066265368068,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.034304265215159245,
+                "relative_magnitude": 0.07831914537145762,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.024058138187673224,
+                "relative_magnitude": 0.054926488303103226,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.02197275423144732,
+                "relative_magnitude": 0.050165404274672046,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.018852910910663326,
+                "relative_magnitude": 0.043042573890633505,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012395917206275898,
+                "relative_magnitude": 0.028300785211451095,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011362714346536061,
+                "relative_magnitude": 0.025941907548203223,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "6d54828f7f5e32c4bd48df5cfde20cf728439988346c027999ed5f574fad2051",
+          "ir_samples": 2817151,
+          "saved_lag_samples": null,
+          "difference_from_saved_samples": null,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-02/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-02/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "school-loopback-process-03",
+          "bundle_id": "870d8863-3c17-41aa-99fb-e6faab75873a",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.488308048175,
+            "delay_s": 0.03382267308433698,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.48830804817497503,
+            "peak_value": 0.5543270261197663,
+            "grid_difference_samples": 1.4044876373020543e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.43800288096316803,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09886945703055015,
+                "relative_magnitude": 0.2257278692166049,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.03430795544399278,
+                "relative_magnitude": 0.0783281501905869,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.024055627286290484,
+                "relative_magnitude": 0.05492116223845874,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.02197461629149671,
+                "relative_magnitude": 0.05017002683446863,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.01885635518922628,
+                "relative_magnitude": 0.04305075607667504,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012392951703110066,
+                "relative_magnitude": 0.02829422417464007,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011364088317680624,
+                "relative_magnitude": 0.025945236462123267,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "4962d00e83d4f9da5d2969a25114077ff7aa37bac66c213c664042851e368459",
+          "ir_samples": 2817151,
+          "saved_lag_samples": null,
+          "difference_from_saved_samples": null,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-03/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-03/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "school-loopback-process-04",
+          "bundle_id": "f0fcd398-a540-4f20-adee-38e8527a002f",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.4883008805095,
+            "delay_s": 0.033822672935010616,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.4883008805094807,
+            "peak_value": 0.5543232789940383,
+            "grid_difference_samples": 1.4033774142774291e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.4380065435000811,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09886200724254572,
+                "relative_magnitude": 0.22570897332388234,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.03430278502118734,
+                "relative_magnitude": 0.0783156907818684,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.0240584438831381,
+                "relative_magnitude": 0.054927133487296054,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.021968004604003045,
+                "relative_magnitude": 0.05015451236974266,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.018851967052890717,
+                "relative_magnitude": 0.043040377667068405,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012395674638709761,
+                "relative_magnitude": 0.028300204238175874,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.011360790484361866,
+                "relative_magnitude": 0.02593749032509548,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "e89d5d753e01e49b84243dab8a1fc61d0fa35fe240e603daecd6b427ccfe86a0",
+          "ir_samples": 2817151,
+          "saved_lag_samples": null,
+          "difference_from_saved_samples": null,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-04/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-04/exports'"
+            }
+          ]
+        },
+        {
+          "trial": "school-loopback-process-05",
+          "bundle_id": "65f1aab1-e5df-4c6d-9117-67e56a585de7",
+          "producer": {
+            "pyrir": "0.1.0.dev0",
+            "python": "3.12.10",
+            "numpy": "2.3.5",
+            "scipy": "1.17.0",
+            "platform": "Windows-11-10.0.26300-SP0",
+            "implementation_revision": null,
+            "dependency_lock_sha256": null
+          },
+          "estimate": {
+            "status": "success",
+            "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+            "lag_samples": 1623.488304057128,
+            "delay_s": 0.03382267300119017,
+            "integer_lag_samples": 1623,
+            "fractional_offset_samples": 0.4883040571280519,
+            "peak_value": 0.5542409693787618,
+            "grid_difference_samples": 1.4037104811848167e-12,
+            "search_start_lag_samples": -4800.0,
+            "search_stop_lag_samples": 48000.0,
+            "estimated_workspace_bytes": 272136128,
+            "tied_sample_count": 1,
+            "method_version": "finite-sinc-main-peak-v1",
+            "config": {
+              "search_start_s": -0.1,
+              "search_stop_s": 1.0
+            },
+            "candidates": [
+              {
+                "lag_samples": 1623,
+                "value": 0.43793820506643366,
+                "relative_magnitude": 1.0,
+                "distance_from_selected_samples": 0
+              },
+              {
+                "lag_samples": 1627,
+                "value": 0.09884887348064629,
+                "relative_magnitude": 0.22571420428060454,
+                "distance_from_selected_samples": 4
+              },
+              {
+                "lag_samples": 1631,
+                "value": -0.03429688593916011,
+                "relative_magnitude": 0.07831444149513604,
+                "distance_from_selected_samples": 8
+              },
+              {
+                "lag_samples": 1618,
+                "value": 0.024061800687636473,
+                "relative_magnitude": 0.05494336965642535,
+                "distance_from_selected_samples": -5
+              },
+              {
+                "lag_samples": 1621,
+                "value": 0.02196309522071953,
+                "relative_magnitude": 0.05015112855337161,
+                "distance_from_selected_samples": -2
+              },
+              {
+                "lag_samples": 1636,
+                "value": -0.01885001686920927,
+                "relative_magnitude": 0.04304264083639332,
+                "distance_from_selected_samples": 13
+              },
+              {
+                "lag_samples": 1613,
+                "value": 0.012393251884496142,
+                "relative_magnitude": 0.028299088184407503,
+                "distance_from_selected_samples": -10
+              },
+              {
+                "lag_samples": 1641,
+                "value": -0.01136100612197541,
+                "relative_magnitude": 0.02594203015526354,
+                "distance_from_selected_samples": 18
+              }
+            ]
+          },
+          "ir_npy_sha256": "b9cfbea2e9c7a1947789c46a54a6c9b6cdadb0e049d2bfea8161c9520e2d832d",
+          "ir_samples": 2817151,
+          "saved_lag_samples": null,
+          "difference_from_saved_samples": null,
+          "bundle_warnings": [
+            {
+              "artifact_id": "e_excitation_000001",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-05/exports'"
+            },
+            {
+              "artifact_id": "e_recording_000002",
+              "code": "artifact_integrity",
+              "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-process-01-05/school-loopback-process-05/exports'"
+            }
+          ]
+        }
+      ],
+      "median_samples": 1623.488304057128,
+      "range_samples": 1.0703041198212304e-05,
+      "mad_samples": 3.176618520228658e-06,
+      "sample_std_samples": 4.293247470210357e-06,
+      "difference_from_first_samples": [
+        0.0,
+        -8.691968560015084e-06,
+        -3.535375753926928e-06,
+        -1.0703041198212304e-05,
+        -7.526422677983646e-06
+      ]
+    }
+  },
+  "process_median_minus_calibration03_median_samples": -1.473936868023884e-05,
+  "source_files_unchanged": true
+}
