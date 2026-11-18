@@ -4,11 +4,11 @@
 
 ## 今回の到達点
 
-**ORANGE02も原波形・取得診断まで検査完了。NUX01と実xがbit一致し、保存診断を厳密再現した。同じ図尺度でNUXのような目立つ折返し帯は見当たらず、高域雑音は約7–8 dB高い。次は現設定・配置を記録して事前校正を準備する。新規校正・音響本測定は未完了。**
+**ORANGE02も原波形・取得診断まで検査完了。音響側のノブ位置・URX設定・マイク距離の回答を記録した。次は音を出さずに電気ループバック配線を準備する。新規校正・音響本測定は未完了。**
 
 - [02の原波形・比較記録](research/p5-4-school-acoustic-level-02.md): 入力peak−26.56 dBFS・全録音RMS−41.53 dBFS、前窓RMS−81.81／末尾−78.27 dBFS、末尾差＋3.535 dBの警告を原波形から厳密再現。raw／WAVのbit・取得counterも確認し、実xは01と同一。両resultは共有範囲外なので完全session検査とは区別する。
 - [同尺度の終盤図](research/p5-4-school-acoustic-level-02/late-sweep-comparison.png)ではORANGEにNUXのような多数の目立つ下降／折返し帯は見当たらないが、高調波は残る。無歪みやalias成分不存在の保証ではない。無音窓の2–24 kHzパワーはNUXより冒頭約7.40／末尾約7.63 dB高く、ヒスの聴感と整合し得る。全帯域RMS・SNR・機器単独ノイズ性能を混同しない。
-- [前後PSD](research/p5-4-school-acoustic-level-02/noise-psd-comparison.png)では02の末尾警告は主に低域の変化と整合する。前窓の最大binは18 Hz、末尾は120 Hzで、発生源・後無音不足を断定しない。ORANGEの現ノブ位置、URX設定変更、マイク距離・配置変更は未回答。追加録再の前提を増やさず、この記録を整えて校正準備へ進む。
+- [前後PSD](research/p5-4-school-acoustic-level-02/noise-psd-comparison.png)では02の末尾警告は主に低域の変化と整合する。前窓の最大binは18 Hz、末尾は120 Hzで、発生源・後無音不足を断定しない。ORANGEはGAIN 9時／VOLUME 4時／SHAPE左端0、URXはHA＋35／LINE OUT0のまま、SM58からスピーカー前面まで約27 cmと回答済み。NUX時より約5 cm遠く、比較には配置差も含む。原索引のsetupを後付け変更せず、実験記録に対応付けた。
 
 - [初回結果・図・再現コード](research/p5-4-school-acoustic-level-01.md)と[索引原本](research/p5-4-school-acoustic-level-01-session.json)を保存。raw loader・索引との関係、原波形からの診断再計算、2本のWAVとNPYのbit一致を確認した。720,000標本、録音peak−34.06 dBFS・RMS−47.71 dBFS・クリップ候補0。resultは未受領なので完全session検査とは区別する。
 - [終盤図](research/p5-4-school-acoustic-level-01/late-sweep-and-tail.png)で高調波・多数の下降／折返し状成分を確認し、aliasingと整合するパターンを観察した。生成実xには同様の成分は表示尺度内で見られない。原因の機器・内部レートを特定せず、約41 ms／44.1 kHzの記述モデルは物理校正へ使わない。
@@ -239,7 +239,7 @@
 
 ## 次の一歩
 
-次は[実機手順§2](acoustic-validation.md)の現設定・配置の記録。ORANGEのGAIN／VOLUME／SHAPE位置、URXのHA＋35／LINE OUT0からの変更有無、SM58とスピーカー前面の概略距離・NUX時からの配置変更を確認する。配線切替後に同じ音響条件へ戻すためで、まだ追加録再・配線切替は案内しない。不明なら利用者がその旨を記録する。回答後に音響setupと電気ループバック用setupを分け、マイク用HA＋35を電気接続へ流用せず、新しい事前5回校正を準備する。01／02と警告は保持し、SNRや無歪みの合格判定にはしない。
+次は[実機手順§3](acoustic-validation.md)の音を出さない配線準備。ORANGEの音量を下げて電源を切り、アンプ／SM58をURXから外す。48V・CH1の全SEND TO・PC側モニターOFF、HA表示−8を確認して、前回のTRS–XLRでLINE L→入力1へ直接つなぐ。LINE OUT0と再生経路は維持し、CH3 D.Gain／STEREOフェーダーの現在値を共有する。配線完了の申告後に電気用8項目setupと新規事前5回校正を準備する。録再はまだ案内しない。校正後は記録した音響設定・配置へ戻す。01／02と警告は保持し、SNRや無歪みの合格判定にはしない。
 
 driver v2.1.11／48 kHz／Standard／512 Samples、SM58→CH1・48V OFF・HA表示＋35・LINE OUTフェーダー表示0、TS–TS接続は申告済み。送り／DSP等の未申告設定を成功した索引から推測しない。本測定前にはP5.3の校正関連help・実行版と8項目setupも確認する。一覧の`0.1.0.dev0`だけでソースコミットを特定せず、旧ループバックのHA−8等を現在のマイク設定へ流用しない。
 

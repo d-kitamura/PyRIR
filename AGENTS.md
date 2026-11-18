@@ -178,3 +178,5 @@ P5.3の予算変更は保存された逆設計履歴も維持する。qを再設
 ORANGE02の索引を受領。記録上15秒valid/complete、clip0、peak−26.56dBFS、前窓RMS−81.81／末尾−78.27dBFS、末尾差＋3.535dBで警告。無音窓は01より約1.99／3.44dB低い一方、全録音RMSは6.18dB高いので混同しない。ユーザーは終盤の歪みを聴取せず、無音時にサーと聞こえると報告。索引の構造・算術・01実x参照は整合するが02原NPY未受領。次はschool-acoustic-level-02のsession＋raw ZIP共有。01固有の120Hzやfold候補を02へ自動適用せず、同じPSD／時間周波数で確認する。GAIN/VOLUME/SHAPE位置とURX／マイク配置変更を質問中。記録はdocs/research/p5-4-school-acoustic-level-02.mdと同名-session.json。
 
 02rawを受領、原診断・WAV/NPY・01実xのbit一致を確認した。result未共有で完全session検査とは別。同尺度STFTでNUXの目立つ折返し帯は02では見当たらず、上昇高調波は残る。02の2–24kHz無音帯域powerは01より約7.40/7.63dB高くヒスの聴感と整合し得る。末尾警告は主に低域変化で、前最大bin18Hz／末尾120Hz、発生源や後無音不足は断定しない。共通図・metricsとp5_4_acoustic_comparison.pyで再現。次はORANGE現ノブ位置、URX HA＋35/LINE OUT0からの変更、マイク距離/配置を記録して校正準備。未回答を推測で埋めず、追加取得を無制限に要求しない。電気ループバックへHA＋35を流用せず別setupを準備する。校正5回と音響本測定は未実施。
+
+続く回答でORANGE GAIN9時／VOLUME4時／SHAPE左端0、URX HA＋35／LINE OUT0のまま、SM58からスピーカー前面まで約27cm（NUXより約5cm遠い）を記録済み。再質問しない。次はdocs/acoustic-validation.md§3の音なし配線準備：アンプ停止・配置維持、48VとCH1送り／PCモニターOFF、HA−8、LINE L→TRS-XLR→入力1。まだ変更実施・録再は未確認。配線完了とCH3 D.Gain／STEREO現在値を受けて電気用8項目setupを準備する。音響復帰時は回答済みのノブ・HA＋35・27cmへ戻し、経路差を保持する。
