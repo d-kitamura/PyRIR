@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**NUX01／ORANGE02とも原波形まで検査・比較済み。ORANGEの現設定・距離の回答を記録し、次は§3の電気ループバック配線を準備する。校正・音響本測定はまだ未実施。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
+更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**NUX01／ORANGE02とも原波形まで検査・比較済み。電気ループバックの配線完了を利用者が申告し、次は§3の校正用設定ファイルを作る。校正・音響本測定はまだ未実施。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
 
 今回確認する接続は、利用者が申告した **Windows 11＋URX44V、LINE L → 小型ギターアンプ → マイク → URX44V入力1**。これは実機試験の条件であり、製品が要求する機種ではない。host API・device ID・driver版・buffer・マイク入力の実設定は今回の情報で確認する。以前のdevice 28や512標本という値をコマンドへ固定しない。
 
@@ -200,11 +200,11 @@ NUXとの比較は配置の変化も含み、同じ距離でのアンプ単独�
 
 ## 3. 固定した実励振で、新しい事前ループバック5回を取得する
 
-### 現在の次の操作：音を出さずにループバック配線へ切り替える
+### 実施申告済み：音を出さずにループバック配線へ切り替える
 
-前回この配線を案内した後、ユーザーは[D042](research/p5-4-loopback-gain-policy.md)でゲイン変更がI/O遅延推定に影響しないとの運用仮定、完成版でgain変更を質問・表示しない方針を選んだ。現CLIの8項目setupは未移行なので今回既に得た実験値を使い、追加のgain申告を測定再開の条件にしない。配線完了は未申告。以下は準備手順のまま保持し、実施済みとは扱わない。
+前回この配線を案内した後、ユーザーは[D042](research/p5-4-loopback-gain-policy.md)でゲイン変更がI/O遅延推定に影響しないとの運用仮定、完成版でgain変更を質問・表示しない方針を選んだ。その後「配線完了です．CH3のD.Gainは0，Stereoフェーダーも0です．」と回答した。以下の準備手順への完了申告として保持し、機器設定の自動検出や新しい録再の成功とは区別する。
 
-今回は配線準備までを行う。録再コマンドは実行せず、配線・設定が整ってから8項目setupと実行コマンドを案内する。
+以下は案内した配線準備の記録。まだ新しい録再コマンドは実行していない。
 
 1. PCの音声再生を止め、ORANGEのVOLUMEを下げてアンプの電源を切る。復帰値は4時として上に記録済み。アンプ・マイクの位置と向きをできるだけ動かさない。
 2. URXのLINE Lからアンプへ行くTSケーブルと、入力1からSM58のXLRケーブルを外す。URXのUSB接続と電源、48 kHz／Standard／512 Samplesは維持する。
@@ -212,7 +212,19 @@ NUXとの比較は配置の変化も含み、同じ距離でのアンプ単独�
 4. 前回のTRS–XLRケーブルで、**URX LINE L → URX入力1のXLR**を直接接続する。ORANGEとSM58はこの電気測定の経路に含めない。
 5. LINE OUTフェーダー0とUSB DAW1→CH3→STEREO→LINE Lの再生経路を維持する。再生していないのに入力メーターが振り切れる場合はケーブルを外して送りを再確認し、録再を始めない。
 
-配線完了を共有する。先に求めたCH3 D.Gain／STEREOフェーダーの追加共有はD042を受けて必須にしない。過去値を現在の確認値へ補完せず、setupには今回分かるLINE OUT0等だけを記す。DSP等の遅延を変え得る条件はgainの仮定と区別する。ここまでの実施はまだ未確認で、配線案内を校正の成功へ読み替えない。
+CH3 D.Gain／STEREOフェーダーの共有は必須から外した後、利用者が任意に両表示0を回答したため今回の実験値として保持する。DSP等の遅延を変え得る条件はgainの仮定と区別し、未申告のEQ・コンプレッサー等をOFFと推測しない。
+
+### 現在の次の操作：校正用設定ファイルを作る（音は出ない）
+
+現CLIに必要な8項目を、今回の電気接続用に`school-loopback-setup-02.json`へ新規作成する。[内容の控え](research/school-loopback-setup-02.json)を保存した。driver版・bufferは今回の既存回答、入力端子・HA−8・48V OFF・送りOFFは上の手順への完了申告、出力値は現在と先の明示回答を用いる。EQ・コンプレッサー等は**この実験記録で状態を確認していない**と記し、利用者が不明と回答したことや処理がOFFであることを捏造しない。この記載を含むファイルを作成することを明示する。
+
+PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前に`LoopbackSetup`で検査し、保存後にも読込みを確認する。`open(..., 'x')`なので既存ファイルは上書きしない。機器設定を操作せず、校正の録再も開始しない。
+
+```powershell
+.\.venv\Scripts\python.exe -c "import json; from pathlib import Path; from pyrir.loopback import LoopbackSetup; s=LoopbackSetup(driver='Yamaha Steinberg USB Driver',driver_version='2.1.11',driver_buffer='ASIO Standard / 512 Samples',input_mode='INPUT 1 XLR; OUTPUT LINE LからTRS-XLRケーブルで接続; 48V OFF',input_gain='CH1 HA表示 -8',output_gain='CH3 D.Gain表示 0; STEREOフェーダー表示 0; LINE OUTフェーダー表示 0',dsp='CH1の全SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; EQ・コンプレッサー等の状態はこの記録では未確認',connection_id='school-urx44v-p54-20261118-01'); p=Path('school-loopback-setup-02.json'); f=p.open('x',encoding='utf-8'); json.dump(s.to_dict(),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); LoopbackSetup.from_dict(json.loads(p.read_text(encoding='utf-8'))); print('校正用設定ファイルOK')"
+```
+
+`校正用設定ファイルOK`と表示されたことを共有する。エラーなら既存ファイルを消さず、その表示を共有する。利用者PCでの作成・読込はまだ未確認。次に、01/rawの保存実x `r_000002`（48 kHz、−30 dBFS、15秒）を使う新規事前5回を案内する。旧setup-01／校正01・02と今回のconnectionを区別し、古い安定値を流用しない。
 
 ### 配線・申告の確認後に行うこと
 
