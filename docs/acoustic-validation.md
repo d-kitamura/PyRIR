@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**校正03の索引を受領し、全5回の取得・推定完了と、2回目の約1標本差によるunstableを確認した。次は原録音を含む抜粋ZIPを共有して切り分ける。取り直し・音響配線への復帰はまだ行わない。** NUX01／ORANGE02は原波形まで検査・比較済み。P5.3までのソフトウェア検証と今回のWindows 11実機確認を区別し、[status](status.md)へ記録する。
+更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**校正03の原録音を検査し、2回目の約1標本差がIR処理前の波形にもあることを確認した。ユーザーは遅延のばらつき調査を優先すると回答。取り直し・音響配線への復帰はまだ行わない。** NUX01／ORANGE02は原波形まで検査・比較済み。P5.3までのソフトウェア検証と今回のWindows 11実機確認を区別し、[status](status.md)へ記録する。
 
 今回確認する接続は、利用者が申告した **Windows 11＋URX44V、LINE L → 小型ギターアンプ → マイク → URX44V入力1**。これは実機試験の条件であり、製品が要求する機種ではない。host API・device ID・driver版・buffer・マイク入力の実設定は今回の情報で確認する。以前のdevice 28や512標本という値をコマンドへ固定しない。
 
@@ -250,13 +250,15 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 [確認記録](research/p5-4-school-calibration-03.md)に全5値と制約を整理した。全範囲1.0000066013標本は既定の≤0.1標本を超え、この校正を音響側へ通常適用できない。過去の校正01と似た2回目の差だが、今回の原録音で原因を切り分ける。旧校正02へ差し替えたり、安定するまで取得し直したりしない。
 
-以下の1行で共有用ZIPを新規作成する。session、5試行のmanifestと各2本のNPY、result manifestの17ファイルを、相対フォルダー構造を保って収める。WAVとresultの配列だけを共有対象から省く。元ファイルは削除・移動・上書きせず、同名ZIPも上書きしない。
+以下は受領済みの共有用ZIPを作成した記録で、再実行は不要。session、5試行のmanifestと各2本のNPY、result manifestの17ファイルを、相対フォルダー構造を保って収める。WAVとresultの配列だけを共有対象から省く。元ファイルは削除・移動・上書きせず、同名ZIPも上書きしない。
 
 ```powershell
 .\.venv\Scripts\python.exe -c "from pathlib import Path; from zipfile import ZipFile, ZIP_DEFLATED; root=Path('school-calibration-03'); trials=sorted(root.glob('trial-*')); assert len(trials)==5, 'Expected 5 trial folders'; files=[root/'session.json',root/'result'/'manifest.json']+[p for d in trials for p in [d/'manifest.json',*sorted((d/'arrays').glob('*.npy'))]]; assert len(files)==17 and all(p.is_file() for p in files), 'Required file missing or unexpected file count'; name='school-calibration-03-review.zip'; z=ZipFile(name,'x',compression=ZIP_DEFLATED); [z.write(p,p.relative_to(root.parent)) for p in files]; z.close(); print(name, round(Path(name).stat().st_size/2**20,2), 'MiB')"
 ```
 
-作成した`school-calibration-03-review.zip`を共有し、元の全フォルダーと配線・設定は保持する。エラー時は表示を共有し、自動再試行しない。このZIPは診断用の抜粋であり、完全なsessionのloaderへ渡すものではない。原録音・診断の確認後に次の操作を決める。
+`school-calibration-03-review.zip`を受領し、全5原bundleの整合・取得診断・再解析を確認した。結果と検査範囲は[校正03の記録](research/p5-4-school-calibration-03.md)を参照。元の全フォルダーと配線・設定は保持する。このZIPは診断用の抜粋であり、完全なsessionのloaderへ渡すものではない。
+
+利用者は「遅延のばらつき調査を先に続ける」を選択した。次の候補は同じ保存実x・機器設定で、既存`audio acquire`を別Pythonプロセスから1回ずつ計5回取得する比較である。新しい診断群として全5回を保持し、校正03を置換しない。プロセス寿命に加えて試行間のIR解析と取得間隔も変わるため、安定したとしても原因を一つに確定しない。まだ未実施であり、1標本差と推定方法の説明後に具体的な1行ずつの操作を案内する。次節の音響測定へはまだ進まない。
 
 ### 配線・申告の確認後に行うこと
 
