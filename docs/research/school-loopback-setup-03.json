@@ -1,0 +1,10 @@
+{
+  "driver": "Yamaha Steinberg USB Driver",
+  "driver_version": "2.1.11",
+  "driver_buffer": "ASIO Standard / 512 Samples",
+  "input_mode": "INPUT 1 XLR; OUTPUT LINE LからTRS-XLRケーブルで接続; 48V OFF",
+  "input_gain": "CH1 HA表示 -8",
+  "output_gain": "CH3 D.Gain表示 0; STEREOフェーダー表示 0; LINE OUTフェーダー表示 0",
+  "dsp": "CH1の全SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; CH1・CH3・STEREO・LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gainは全てOFF",
+  "connection_id": "school-urx44v-p54-20261118-01"
+}

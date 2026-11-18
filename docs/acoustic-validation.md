@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**NUX01／ORANGE02とも原波形まで検査・比較済み。電気ループバックの配線完了を利用者が申告し、次は§3の校正用設定ファイルを作る。校正・音響本測定はまだ未実施。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
+更新: 2026-11-18（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**NUX01／ORANGE02とも原波形まで検査・比較済み。電気ループバック配線とsetup-02の作成成功を利用者が申告した。次は確認済みDSP状態をsetup-03へ記録し、新規校正03を取得する。校正・音響本測定の結果はまだ未受領。** P5.3までのソフトウェア検証と、ここで行うWindows 11の音響測定を区別する。現在地と完了した範囲は[status](status.md)へ記録する。
 
 今回確認する接続は、利用者が申告した **Windows 11＋URX44V、LINE L → 小型ギターアンプ → マイク → URX44V入力1**。これは実機試験の条件であり、製品が要求する機種ではない。host API・device ID・driver版・buffer・マイク入力の実設定は今回の情報で確認する。以前のdevice 28や512標本という値をコマンドへ固定しない。
 
@@ -214,7 +214,7 @@ NUXとの比較は配置の変化も含み、同じ距離でのアンプ単独�
 
 CH3 D.Gain／STEREOフェーダーの共有は必須から外した後、利用者が任意に両表示0を回答したため今回の実験値として保持する。DSP等の遅延を変え得る条件はgainの仮定と区別し、未申告のEQ・コンプレッサー等をOFFと推測しない。
 
-### 現在の次の操作：校正用設定ファイルを作る（音は出ない）
+### 実施申告済み：校正用設定ファイルを作る（音は出ない）
 
 現CLIに必要な8項目を、今回の電気接続用に`school-loopback-setup-02.json`へ新規作成する。[内容の控え](research/school-loopback-setup-02.json)を保存した。driver版・bufferは今回の既存回答、入力端子・HA−8・48V OFF・送りOFFは上の手順への完了申告、出力値は現在と先の明示回答を用いる。EQ・コンプレッサー等は**この実験記録で状態を確認していない**と記し、利用者が不明と回答したことや処理がOFFであることを捏造しない。この記載を含むファイルを作成することを明示する。
 
@@ -224,7 +224,27 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 .\.venv\Scripts\python.exe -c "import json; from pathlib import Path; from pyrir.loopback import LoopbackSetup; s=LoopbackSetup(driver='Yamaha Steinberg USB Driver',driver_version='2.1.11',driver_buffer='ASIO Standard / 512 Samples',input_mode='INPUT 1 XLR; OUTPUT LINE LからTRS-XLRケーブルで接続; 48V OFF',input_gain='CH1 HA表示 -8',output_gain='CH3 D.Gain表示 0; STEREOフェーダー表示 0; LINE OUTフェーダー表示 0',dsp='CH1の全SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; EQ・コンプレッサー等の状態はこの記録では未確認',connection_id='school-urx44v-p54-20261118-01'); p=Path('school-loopback-setup-02.json'); f=p.open('x',encoding='utf-8'); json.dump(s.to_dict(),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); LoopbackSetup.from_dict(json.loads(p.read_text(encoding='utf-8'))); print('校正用設定ファイルOK')"
 ```
 
-`校正用設定ファイルOK`と表示されたことを共有する。エラーなら既存ファイルを消さず、その表示を共有する。利用者PCでの作成・読込はまだ未確認。次に、01/rawの保存実x `r_000002`（48 kHz、−30 dBFS、15秒）を使う新規事前5回を案内する。旧setup-01／校正01・02と今回のconnectionを区別し、古い安定値を流用しない。
+利用者は`校正用設定ファイルOK`の表示を確認した。上の作成を再実行する必要はない。併せて、CH1／CH3／STEREO／LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gainは全てOFFと回答した。設定変更が行われたとの申告ではなく、これまで未確認だった状態の具体化として扱う。
+
+### 現在の次の操作：DSPの申告を反映し、事前5回校正を実行する
+
+まずsetup-02のDSP記載だけを更新した[setup-03](research/school-loopback-setup-03.json)を新規保存する。古いファイルは保持し、今回の接続を表すconnection_idは変えない。機器のDSPをソフトでOFFにするコマンドではない。
+
+```powershell
+.\.venv\Scripts\python.exe -c "import json; from pathlib import Path; from pyrir.loopback import LoopbackSetup; d=LoopbackSetup.from_dict(json.loads(Path('school-loopback-setup-02.json').read_text(encoding='utf-8'))).to_dict(); d['dsp']='CH1の全SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; CH1・CH3・STEREO・LINEのEQ・ゲート・コンプレッサー・Clip Safe・Auto Gainは全てOFF'; s=LoopbackSetup.from_dict(d); p=Path('school-loopback-setup-03.json'); f=p.open('x',encoding='utf-8'); json.dump(s.to_dict(),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); LoopbackSetup.from_dict(json.loads(p.read_text(encoding='utf-8'))); print('校正用設定更新OK')"
+```
+
+`校正用設定更新OK`と出た場合だけ、続いて次の1行を実行する。更新が失敗したら録再へ進まず、エラーを共有する。**このコマンドはURX LINE Lへ実信号を出して入力1を録音する。** 電気ループバック配線、HA−8、48V OFF、CH1送りOFFと確認済みの各処理OFFを維持し、途中でgain・Windowsの再生先・driver設定を変えず、Audacity等の別の音声アプリを開かない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio calibrate --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json school-loopback-setup-03.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --repetitions 5 --output school-calibration-03
+```
+
+01/rawの保存実x `r_000002`（48 kHz、−30 dBFS、スイープ10秒＋前1秒＋後4秒）を再使用し、別生成や旧校正値の適用はしない。新規5回の録再は計75秒で、初回の逆設計・各回のIR解析・保存に追加時間がかかる。進行表示`design_inverse`／`analyze`等の間にも処理が続くので、録再75秒だけで終了すると見込まない。予定5回は自動で進むが、中断・無効取得・クリップ候補・処理失敗で次回の取得を止める。
+
+終了後は`school-calibration-03/session.json`を共有し、元フォルダー一式（各trialとresultを含む）は保持する。`completed`だけで安定校正と判断せず、校正状態と全試行をレビューする。必要な中断はCtrl+Cを1回押し、部分保存と終了を待つ。エラーや不安定結果でも削除・取り直しをせず、表示と残ったsessionを共有する。`audio catalog changed`なら一覧を再取得して確認する段階へ戻り、番号の推測や照合の迂回はしない。
+
+setup-03の作成と校正03の取得は利用者PCでの結果待ち。この案内自体を取得成功とせず、結果を確認してから保存物の`audio calibration-info`と音響配線への復帰へ進む。
 
 ### 配線・申告の確認後に行うこと
 
