@@ -109,6 +109,19 @@ py -3.12 -m venv .venv
 
 初回5回がすべて適格で、遅延のばらつきだけが基準を超えると、同じコマンド内で一度だけ5回追加する。録再時間は5回で75秒、10回で150秒。解析・保存が別途あり、10回完了したソフトウェア試験の保存量は約1.10 GBだった。終了後は `school-calibration-d044-3-01/session.json` を共有する。エラーの場合は表示と作成済みのファイルを残して共有し、同じ測定を繰り返さない。[検証時の容量と時間](research/d044-3-checks.md)
 
+#### 新しいクローンで保存励振が見つからない場合
+
+学校PCでは旧作業フォルダーを削除したため、最初の実行は `school-acoustic-level-01/raw` の読込時に `StorageError`（WinError 2）で停止した。これは録再とsession作成より前の入力検査である。会話で共有済みの `school-acoustic-level-01-raw.zip` を新しいクローン直下（`.venv` と同じ階層）へダウンロードする。ZIP内には `raw/manifest.json`、実励振と原録音のNPY、WAV、および `session.json` がある。[受領原本の記録](research/p5-4-school-acoustic-level-01.md)
+
+同名の展開先がまだない状態で、次の2行を上から1行ずつ実行する。展開または検査でエラーが出たら、その表示を確認する。
+
+```powershell
+Expand-Archive -LiteralPath .\school-acoustic-level-01-raw.zip -DestinationPath .\school-acoustic-level-01 -ErrorAction Stop
+.\.venv\Scripts\python.exe -m pyrir inspect .\school-acoustic-level-01\raw
+```
+
+検査結果の `bundle_id` が `000f2791-08c4-455e-b9b0-5e8f84a41022`、`r_000002` の種類が `excitation`、`warnings` が空なら、上記の校正コマンドを同じ出力名で一度実行する。ZIPは元のレベル確認sessionのうち索引とrawを保存したもので、今回必要な励振をすべて含む。
+
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
 ### 実施済み：形式照会（2026-11-18）
