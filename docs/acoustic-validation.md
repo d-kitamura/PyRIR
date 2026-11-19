@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。学校PCでD044-3校正02が初回5回で終了し、原録音と校正結果の読込検査を完了した。**次はORANGE CRUSH MINIとSM58の音響配線に戻す。** [現在の操作](#4-音響測定をまず1回取得し結果をレビューする)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。低出力で取得したNUX01／ORANGE02は原波形まで検査・比較済み。
+更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。学校PCでD044-3校正02の取得・読込検査が完了し、利用者がORANGE CRUSH MINIとSM58の音響配線に戻した。**次はこの校正を選んで、音響IRを1回取得する。** [現在の操作](#4-音響測定をまず1回取得し結果をレビューする)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。低出力で取得したNUX01／ORANGE02は原波形まで検査・比較済み。
 
 D044-3で[上限付き校正の取得](bounded-calibration.md)を追加し、選択時だけ初回5回＋必要時の追加5回を同じ取得計画で扱う。学校の校正03と04は別々の5試行で、いずれも全体判定は不安定。新たな10試行として合算しない。新機能のソフトウェア確認とWindows 11実機確認を分け、現在の一覧・接続条件を確認してから録再手順を一段階ずつ案内する。
 
@@ -338,17 +338,27 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 ## 4. 音響測定をまず1回取得し、結果をレビューする
 
-**今回の操作は音を出さずに配線を戻すところまで。** D044-3校正02を取得したURX44Vの電源・USB接続、48 kHz／ASIO Standard／512 Samplesを維持する。
+以下は校正02から音響配線へ戻した際の手順。D044-3校正02を取得したURX44Vの電源・USB接続、48 kHz／ASIO Standard／512 Samplesを維持する。
 
 1. PCの再生を止めてORANGEのVOLUMEを最小にし、LINE OUT LとINPUT 1を直結していたケーブルを外す。
 2. URX44VのLINE OUT LからTS–TSケーブルでORANGEの通常の楽器入力（INPUT）へ接続する。SM58をXLRケーブルでURX44VのINPUT 1へつなぎ、スピーカー前面から約27 cmの元の位置・向きに戻す。
 3. CH1は48V OFF、全SEND TO OFF、PC側の入力モニターOFF。接続後にCH1のHA表示を−8から＋35へ戻す。CH3 D.Gain／STEREO／LINE OUTは各0。ORANGEはGAIN 9時、SHAPE左端、接続が落ち着いた後にVOLUMEをゆっくり4時へ戻す。
 
-利用者の配線完了報告と変更点があればそれを記録し、実際の音響条件で次の1回分の測定を準備する。
+利用者が音響配線への復帰を報告した。変更点の申告はなく、前回のレベル確認時の設定・配置を[今回の音響用設定](research/school-acoustic-setup-d044-3-01.json)に記録した。校正時と異なる入力経路・ゲイン等は `path_difference_reference_only` として記録される。
 
-機器の起動・接続と静的な取得構成を継続したまま、予定したアンプ／マイクの音響経路へ戻す。電気接続時の入力mode・gainと、音響側のmic mode・gain等を無理に一致させない。現在値を申告し、差は`path_difference_reference_only`として記録する。共通部分の遅延だけを完全に除去できたという意味にはしない。
+1. 学校PCのクローン（`.venv` と `school-calibration-d044-3-02` があるフォルダー）で次の1行を実行し、音響用設定を取得する。
 
-校正の通常`result` bundle、安定校正または成立した候補のrecord ID、継続block ID、同じ保存実xと現在の8項目setupを明示し、`audio measure`を1回実行する。候補を使う場合も親の不安定状態と開始位置のばらつきを保持する。探索範囲は既存の−0.1〜1.0秒から始め、変える必要があれば理由と範囲を記録する。具体的な取得コマンドは、今回の一覧・設定・保存IDを確認してから提示する。
+```powershell
+git pull --ff-only origin main
+```
+
+2. 更新が成功したら、次の1行を一度実行する。スピーカーからレベル確認時と同じ−30 dBFSの対数スイープが出る。録再は前無音1秒＋スイープ10秒＋後無音4秒、続いて解析・保存がある。励振はレベル確認01の保存値、逆フィルタは安定した通常校正02の保存値を使用する。全長IRを保存し、派生した遅延解析で総主ピークと暫定I/O参照値との差を得る。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio measure --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json docs/research/school-acoustic-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --calibration-bundle school-calibration-d044-3-02/result --calibration-record r_000001 --continue-block 9ddfabb1-2b09-4bae-b034-2c2da87b3bd6 --output school-acoustic-ir-01
+```
+
+終了後は `school-acoustic-ir-01/session.json` を共有する。エラーの場合は表示を共有し、作成済みの測定フォルダーを保持する。警告も含めてこの1回をレビューしてから次の反復に進む。
 
 新しい測定sessionの`raw`、未補正`result`、数値専用`delay-analysis`を保持する。`audio measurement-info`で保存整合を確認し、全体statusだけでなく取得状態・品質情報・`delay_analysis.status`・適合性・理由を読む。総主ピーク遅延、選択した参照値、正負を含む差分を別々に確認する。候補の主群中央値と、校正全体の中央値・範囲を混同しない。
 
