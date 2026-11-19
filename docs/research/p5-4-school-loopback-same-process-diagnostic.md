@@ -1,6 +1,6 @@
 # P5.4 — 同一Pythonプロセス・試行間IR解析なしの診断
 
-準備日: 2026-11-19（Asia/Tokyo）。[別プロセス5回](p5-4-school-loopback-process-results.md)では1標本差が再発しなかった。次は同一Pythonプロセスから既存`audio acquire`を5回直接呼ぶ。**本手順の実機実行・結果受領はまだ未実施**。製品の取得実装・数値基準・校正状態は変更しない。
+準備日: 2026-11-19（Asia/Tokyo）。同日、原データを受領し、[確認結果](p5-4-school-loopback-same-process-results.md)を記録した。**同じPIDの5回に1標本差は再発せず、推定範囲は約0.000008271標本。以下は実施済み手順で再実行しない。** [別プロセス5回](p5-4-school-loopback-process-results.md)に続き、同一Pythonプロセスから既存`audio acquire`を5回直接呼ぶ条件を比較した。製品の取得実装・数値基準・校正状態は変更していない。
 
 ## 比較する内容
 

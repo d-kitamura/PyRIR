@@ -1,0 +1,544 @@
+{
+  "scope": "Diagnostic reanalysis only; same float64 inverse coefficients as previous two-group analysis; no calibration creation, alignment, exclusion, source overwrite, or new hardware acquisition.",
+  "script_sha256": "ca614402ebe786ee62b30626a3f9ef387e1a1905de9e62d2a6e80d2ca9962b58",
+  "helper_script_sha256": "16f4c792d8335ed132d91b19bdfc05194a41bfb0cc36d440840c8122a06b8484",
+  "revision": "284363c9c98aa190e20e724a5433f1c3d0be1531",
+  "environment": {
+    "python": "3.12.14",
+    "platform": "Linux-6.18.57-x86_64-with-glibc2.41",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "source_file_sha256": {
+    "school-audio-devices-05.json": "ef077ae44254a69f4965677db92bdb7a811ee125d6335c477832174042ce38f8",
+    "school-loopback-same-process-01/group.json": "d1326a837a1e500c3997a4367555aabe9652d48bd3e73273353ec2bff960aad9",
+    "school-loopback-same-process-01/trial-001/arrays/a_000001.npy": "09dc4e39e791935850dbdfea97648a3c207742cdfc45691859936164553cd245",
+    "school-loopback-same-process-01/trial-001/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "school-loopback-same-process-01/trial-001/manifest.json": "050fbf381af95edefe29f99658b5319961ba6d5957b9e7c7d69f807db9ec82fc",
+    "school-loopback-same-process-01/trial-001.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "school-loopback-same-process-01/trial-001.stdout.txt": "5aa484ce486f801e1e7315c4c0368744f3061593054cb5e528cc69b6fc440a41",
+    "school-loopback-same-process-01/trial-002/arrays/a_000001.npy": "4ba0b0d3369e6e3cf16c2cf60d8aeb3813e5143a3f65322921983fb3be8c825c",
+    "school-loopback-same-process-01/trial-002/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "school-loopback-same-process-01/trial-002/manifest.json": "5a19f2da691af12e284468795c6ef1cf7ee445cebfd0d43a7b11604a998f2a08",
+    "school-loopback-same-process-01/trial-002.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "school-loopback-same-process-01/trial-002.stdout.txt": "bd2aa27adb1cfaee2b0ce3a720d3278ce5c2ac323c18c92aaa6a5b3a4ec2ec61",
+    "school-loopback-same-process-01/trial-003/arrays/a_000001.npy": "3d5c98c3e891210079257a6714967d18701d6568f6d043ed4a55b96593ec227d",
+    "school-loopback-same-process-01/trial-003/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "school-loopback-same-process-01/trial-003/manifest.json": "61e9ef2ae02f8afc0157f6a44423485a763b9fe265de83984027296ceb79be86",
+    "school-loopback-same-process-01/trial-003.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "school-loopback-same-process-01/trial-003.stdout.txt": "10130c32957dd81a8db7a4cc173fbbd9b97cd718c52d70f4d25174f0636c4d1c",
+    "school-loopback-same-process-01/trial-004/arrays/a_000001.npy": "9638e9a401ac62a3b2452035fa5d8015d96e5080df42b2a67873b9c40bd1f168",
+    "school-loopback-same-process-01/trial-004/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "school-loopback-same-process-01/trial-004/manifest.json": "56f94514908eac7587781ce6f586b9f4800ec583130ba2bac6f097672e3fe4a1",
+    "school-loopback-same-process-01/trial-004.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "school-loopback-same-process-01/trial-004.stdout.txt": "4420c06bb9a30ce3eea1aac6c68fcdc9c56f6abcb45eefd7a6672a5056ffbae7",
+    "school-loopback-same-process-01/trial-005/arrays/a_000001.npy": "0a28f4c63cad4671396e800f669af784d64f4b9674e5bda7859374e9e19fa2e3",
+    "school-loopback-same-process-01/trial-005/arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "school-loopback-same-process-01/trial-005/manifest.json": "a2c391b440039be0b821e7f3060c1fc78e91e80f2f95a8ea33f451d85ef1a91e",
+    "school-loopback-same-process-01/trial-005.stderr.txt": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "school-loopback-same-process-01/trial-005.stdout.txt": "47fbf582fa69f0e943597e6af622fd9305eeacd12fa4604cdec3d0e0f2776a14",
+    "school-loopback-setup-03.json": "c96c74264ccbba3657716a5e477c3de5eaf8db67bd71db95c8c3890e31ebe87b"
+  },
+  "previous_report_sha256": "a850110658e4f98e10226fc593ec38e8b4a99e713b206d04839d59119ed1e149",
+  "coefficients_float64_payload_sha256": "9638d9bb5a0edb2dd2bf6f29fe7384b3346c811bae84f50335a153d7b0050f23",
+  "coefficients_bit_equal_previous": true,
+  "inverse_fft_length": 2097152,
+  "inverse_offset_samples": 1048576,
+  "trials": [
+    {
+      "trial": "trial-001",
+      "bundle_id": "91f4007f-9276-49f2-a186-4e466cdbbcba",
+      "producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "estimate": {
+        "status": "success",
+        "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+        "lag_samples": 1623.488327704829,
+        "delay_s": 0.033822673493850604,
+        "integer_lag_samples": 1623,
+        "fractional_offset_samples": 0.4883277048291225,
+        "peak_value": 0.554570268813316,
+        "grid_difference_samples": 1.4066525722000733e-12,
+        "search_start_lag_samples": -4800.0,
+        "search_stop_lag_samples": 48000.0,
+        "estimated_workspace_bytes": 272136128,
+        "tied_sample_count": 1,
+        "method_version": "finite-sinc-main-peak-v1",
+        "config": {
+          "search_start_s": -0.1,
+          "search_stop_s": 1.0
+        },
+        "candidates": [
+          {
+            "lag_samples": 1623,
+            "value": 0.4381858828441116,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 1627,
+            "value": 0.09891760658990509,
+            "relative_magnitude": 0.22574348116344015,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 1631,
+            "value": -0.03431704343762484,
+            "relative_magnitude": 0.07831617763421517,
+            "distance_from_selected_samples": 8
+          },
+          {
+            "lag_samples": 1618,
+            "value": 0.02406652259302348,
+            "relative_magnitude": 0.05492308980110469,
+            "distance_from_selected_samples": -5
+          },
+          {
+            "lag_samples": 1621,
+            "value": 0.021981233556610677,
+            "relative_magnitude": 0.0501641755638912,
+            "distance_from_selected_samples": -2
+          },
+          {
+            "lag_samples": 1636,
+            "value": -0.01886061694088153,
+            "relative_magnitude": 0.04304250246142995,
+            "distance_from_selected_samples": 13
+          },
+          {
+            "lag_samples": 1613,
+            "value": 0.01240094547243316,
+            "relative_magnitude": 0.02830065038139283,
+            "distance_from_selected_samples": -10
+          },
+          {
+            "lag_samples": 1641,
+            "value": -0.011365564540032428,
+            "relative_magnitude": 0.025937769757123433,
+            "distance_from_selected_samples": 18
+          }
+        ]
+      },
+      "ir_npy_sha256": "6b8f0fbe6465f5fdd114baa503f04e406a0b2071fbf8cbed8af59e3acf68cdda",
+      "ir_samples": 2817151,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-001/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-001/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-002",
+      "bundle_id": "e07b7d2d-0886-4d98-af41-8c8a473279f6",
+      "producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "estimate": {
+        "status": "success",
+        "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+        "lag_samples": 1623.488321247511,
+        "delay_s": 0.033822673359323145,
+        "integer_lag_samples": 1623,
+        "fractional_offset_samples": 0.4883212475110431,
+        "peak_value": 0.5545175110581562,
+        "grid_difference_samples": 1.4053758157217544e-12,
+        "search_start_lag_samples": -4800.0,
+        "search_stop_lag_samples": 48000.0,
+        "estimated_workspace_bytes": 272136128,
+        "tied_sample_count": 1,
+        "method_version": "finite-sinc-main-peak-v1",
+        "config": {
+          "search_start_s": -0.1,
+          "search_stop_s": 1.0
+        },
+        "candidates": [
+          {
+            "lag_samples": 1623,
+            "value": 0.4381510816414584,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 1627,
+            "value": 0.09890494600605078,
+            "relative_magnitude": 0.22573251590643176,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 1631,
+            "value": -0.03431488713094099,
+            "relative_magnitude": 0.0783174767077742,
+            "distance_from_selected_samples": 8
+          },
+          {
+            "lag_samples": 1618,
+            "value": 0.024069070042776662,
+            "relative_magnitude": 0.05493326628934931,
+            "distance_from_selected_samples": -5
+          },
+          {
+            "lag_samples": 1621,
+            "value": 0.021977790007936066,
+            "relative_magnitude": 0.05016030070175798,
+            "distance_from_selected_samples": -2
+          },
+          {
+            "lag_samples": 1636,
+            "value": -0.018855309866970548,
+            "relative_magnitude": 0.04303380878653167,
+            "distance_from_selected_samples": 13
+          },
+          {
+            "lag_samples": 1613,
+            "value": 0.012397753840365325,
+            "relative_magnitude": 0.02829561390997656,
+            "distance_from_selected_samples": -10
+          },
+          {
+            "lag_samples": 1641,
+            "value": -0.011361556213759689,
+            "relative_magnitude": 0.025930681652537646,
+            "distance_from_selected_samples": 18
+          }
+        ]
+      },
+      "ir_npy_sha256": "c9b8a26c706dc6a0e40fd060578de08c52c34f16614b41410086ccbe8d7c62dc",
+      "ir_samples": 2817151,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-002/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-002/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-003",
+      "bundle_id": "b7ee9660-acd9-4fcb-a0fd-dce9a9df4514",
+      "producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "estimate": {
+        "status": "success",
+        "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+        "lag_samples": 1623.488323147079,
+        "delay_s": 0.03382267339889748,
+        "integer_lag_samples": 1623,
+        "fractional_offset_samples": 0.4883231470788724,
+        "peak_value": 0.5545420418981316,
+        "grid_difference_samples": 1.4062639941414545e-12,
+        "search_start_lag_samples": -4800.0,
+        "search_stop_lag_samples": 48000.0,
+        "estimated_workspace_bytes": 272136128,
+        "tied_sample_count": 1,
+        "method_version": "finite-sinc-main-peak-v1",
+        "config": {
+          "search_start_s": -0.1,
+          "search_stop_s": 1.0
+        },
+        "candidates": [
+          {
+            "lag_samples": 1623,
+            "value": 0.43816745989494016,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 1627,
+            "value": 0.09891433947644061,
+            "relative_magnitude": 0.22574551633788004,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 1631,
+            "value": -0.03431821875601367,
+            "relative_magnitude": 0.07832215282312882,
+            "distance_from_selected_samples": 8
+          },
+          {
+            "lag_samples": 1618,
+            "value": 0.024066980643478845,
+            "relative_magnitude": 0.054926444444891934,
+            "distance_from_selected_samples": -5
+          },
+          {
+            "lag_samples": 1621,
+            "value": 0.021978848633660543,
+            "relative_magnitude": 0.050160841790785726,
+            "distance_from_selected_samples": -2
+          },
+          {
+            "lag_samples": 1636,
+            "value": -0.018857594839354282,
+            "relative_magnitude": 0.043037415064723854,
+            "distance_from_selected_samples": 13
+          },
+          {
+            "lag_samples": 1613,
+            "value": 0.012396499432839202,
+            "relative_magnitude": 0.028291693399166436,
+            "distance_from_selected_samples": -10
+          },
+          {
+            "lag_samples": 1641,
+            "value": -0.01136351473233151,
+            "relative_magnitude": 0.025934182184720312,
+            "distance_from_selected_samples": 18
+          }
+        ]
+      },
+      "ir_npy_sha256": "2b6f03f9c099e88a7e43473b731067c2d59ea4ff54ed64f43db814b6d91181d0",
+      "ir_samples": 2817151,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-003/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-003/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-004",
+      "bundle_id": "1b1572e6-7acf-4cba-b027-8f495e8fc071",
+      "producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "estimate": {
+        "status": "success",
+        "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+        "lag_samples": 1623.4883246817542,
+        "delay_s": 0.03382267343086988,
+        "integer_lag_samples": 1623,
+        "fractional_offset_samples": 0.48832468175413474,
+        "peak_value": 0.5545795124441404,
+        "grid_difference_samples": 1.4064305275951483e-12,
+        "search_start_lag_samples": -4800.0,
+        "search_stop_lag_samples": 48000.0,
+        "estimated_workspace_bytes": 272136128,
+        "tied_sample_count": 1,
+        "method_version": "finite-sinc-main-peak-v1",
+        "config": {
+          "search_start_s": -0.1,
+          "search_stop_s": 1.0
+        },
+        "candidates": [
+          {
+            "lag_samples": 1623,
+            "value": 0.43819600744039605,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 1627,
+            "value": 0.09891689878998888,
+            "relative_magnitude": 0.22573665006165916,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 1631,
+            "value": -0.034322758381764476,
+            "relative_magnitude": 0.0783274101063851,
+            "distance_from_selected_samples": 8
+          },
+          {
+            "lag_samples": 1618,
+            "value": 0.024068207071378345,
+            "relative_magnitude": 0.05492566491412438,
+            "distance_from_selected_samples": -5
+          },
+          {
+            "lag_samples": 1621,
+            "value": 0.02197797844480791,
+            "relative_magnitude": 0.05015558807389951,
+            "distance_from_selected_samples": -2
+          },
+          {
+            "lag_samples": 1636,
+            "value": -0.018857867325615663,
+            "relative_magnitude": 0.043035233104401875,
+            "distance_from_selected_samples": 13
+          },
+          {
+            "lag_samples": 1613,
+            "value": 0.012398273203992647,
+            "relative_magnitude": 0.028293898149400813,
+            "distance_from_selected_samples": -10
+          },
+          {
+            "lag_samples": 1641,
+            "value": -0.01136356868383661,
+            "relative_magnitude": 0.025932615749316924,
+            "distance_from_selected_samples": 18
+          }
+        ]
+      },
+      "ir_npy_sha256": "42874fe5743891cf1f5a35fddebd7388c7562e963f998bb44a3263cefe3074e4",
+      "ir_samples": 2817151,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-004/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-004/exports'"
+        }
+      ]
+    },
+    {
+      "trial": "trial-005",
+      "bundle_id": "c56be2f9-d25a-4281-ae5d-6d8dda044496",
+      "producer": {
+        "pyrir": "0.1.0.dev0",
+        "python": "3.12.10",
+        "numpy": "2.3.5",
+        "scipy": "1.17.0",
+        "platform": "Windows-11-10.0.26300-SP0",
+        "implementation_revision": null,
+        "dependency_lock_sha256": null
+      },
+      "estimate": {
+        "status": "success",
+        "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+        "lag_samples": 1623.4883194334795,
+        "delay_s": 0.03382267332153083,
+        "integer_lag_samples": 1623,
+        "fractional_offset_samples": 0.48831943347953055,
+        "peak_value": 0.5544724170193385,
+        "grid_difference_samples": 1.4056533714779107e-12,
+        "search_start_lag_samples": -4800.0,
+        "search_stop_lag_samples": 48000.0,
+        "estimated_workspace_bytes": 272136128,
+        "tied_sample_count": 1,
+        "method_version": "finite-sinc-main-peak-v1",
+        "config": {
+          "search_start_s": -0.1,
+          "search_stop_s": 1.0
+        },
+        "candidates": [
+          {
+            "lag_samples": 1623,
+            "value": 0.4381181121060296,
+            "relative_magnitude": 1.0,
+            "distance_from_selected_samples": 0
+          },
+          {
+            "lag_samples": 1627,
+            "value": 0.0988922462610796,
+            "relative_magnitude": 0.2257205158346582,
+            "distance_from_selected_samples": 4
+          },
+          {
+            "lag_samples": 1631,
+            "value": -0.034310464270160615,
+            "relative_magnitude": 0.07831327516963528,
+            "distance_from_selected_samples": 8
+          },
+          {
+            "lag_samples": 1618,
+            "value": 0.024060136143783346,
+            "relative_magnitude": 0.05491700863067838,
+            "distance_from_selected_samples": -5
+          },
+          {
+            "lag_samples": 1621,
+            "value": 0.02197635077967494,
+            "relative_magnitude": 0.0501607903723378,
+            "distance_from_selected_samples": -2
+          },
+          {
+            "lag_samples": 1636,
+            "value": -0.018856154223638903,
+            "relative_magnitude": 0.04303897442860225,
+            "distance_from_selected_samples": 13
+          },
+          {
+            "lag_samples": 1613,
+            "value": 0.01239543056694235,
+            "relative_magnitude": 0.028292440381790275,
+            "distance_from_selected_samples": -10
+          },
+          {
+            "lag_samples": 1641,
+            "value": -0.01136314769802272,
+            "relative_magnitude": 0.02593626555040187,
+            "distance_from_selected_samples": 18
+          }
+        ]
+      },
+      "ir_npy_sha256": "9656cf6106008a2770bd425ee58930de14030f8b2712cd570d543f6c4a433c4a",
+      "ir_samples": 2817151,
+      "bundle_warnings": [
+        {
+          "artifact_id": "e_excitation_000001",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-005/exports'"
+        },
+        {
+          "artifact_id": "e_recording_000002",
+          "code": "artifact_integrity",
+          "message": "[Errno 2] No such file or directory: '/workspace/analysis/p5-4-school-loopback-same-process-01/school-loopback-same-process-01/trial-005/exports'"
+        }
+      ]
+    }
+  ],
+  "statistics": {
+    "median_samples": 1623.488323147079,
+    "range_samples": 8.271349543065298e-06,
+    "mad_samples": 1.8995679056388326e-06,
+    "sample_std_samples": 3.181255862076013e-06,
+    "difference_from_first_samples": [
+      0.0,
+      -6.4573180225124815e-06,
+      -4.557750116873649e-06,
+      -3.023074896191247e-06,
+      -8.271349543065298e-06
+    ],
+    "difference_from_previous_process_median_samples": 1.9089950910711195e-05
+  },
+  "source_files_unchanged": true
+}

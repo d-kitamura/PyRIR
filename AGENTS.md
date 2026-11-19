@@ -204,3 +204,7 @@ D043は将来のレベルモニターとI/O遅延を除いた位相表示を採�
 2026-11-19（JST）、別プロセス群ZIPを受領。docs/research/p5-4-school-loopback-process-results.md参照。全5原bundle/実x/設定/取得診断は整合、20窓の位置差0、共通Linux逆FIRの遅延範囲0.0000107030411982標本。旧03の全5遅延も保存値と一致。今回1標本差は再発せず、細かい桁を物理精度としない。元原本不変、共有WAV省略。利用者は再起動/電源入れ直し/再接続/driver設定変更なしと回答、ただし夜間RDPで実行しcatalog changedで停止した画像を共有。現コードでは録再開始前の停止、今朝の実機側は一覧05と収集時刻以外一致。RDP時の一覧そのものは未受領。安定化を別プロセス単独の効果にしない。
 
 次はdocs/research/p5-4-school-loopback-same-process-diagnostic.md。p5_4_acquire_same_process.pyだけをPCのPyRIR直下へ追加し、既存venv/同じ実x/電気設定で同一PIDから5回audio acquireを呼ぶ。独立stream開始は維持し途中IR解析なし。新root school-loopback-same-process-01、group.json+trial001..005+stdout/stderr、正常なら28ファイルZIPを共有。失敗/警告/割込みで停止し自動再試行なし。専用14試験/独立レビュー/Ruff/ZIP内容・不完全群拒否・非上書きを確認、製品コードは不変。次群の実機結果は未受領、RDPへ切替せず実機側で実施、音響は保留。履歴はdocs/history/2026-11-19.md。
+
+同日、same-process-01 ZIPの28ファイルを受領。docs/research/p5-4-school-loopback-same-process-results.md参照。PID50792の全5完了・stdout/raw/argv整合、記録された製品7ファイル+harnessのhash厳密一致、実x/設定/取得診断整合を確認。20窓は前別process01基準でも群内でも整数差0、前回とbit一致のLinux qで推定範囲8.271349543065298e−6標本。原本不変、WAV共有省略。初回逆設計・試行間IR・配列保持・間隔等の差は残り、同一PIDだけ/IR計算だけを原因にしない。ソースの独立copy/Stream終了/共有controlのstop/cancelを再確認、次の波形をずらす経路は見つからない。native層原因未確定。
+
+次は同結果md末尾の通常audio calibrateによるschool-calibration-04を固定5回1群だけ。現コンソール・電気配線・実x/設定03維持、更新/新補助不要。全5処理終了なら17ファイルschool-calibration-04-review.zip、エラーなら表示と残存原本を共有。04の成否によらず追加録再は一度止めてレビュー、再発しなくても原因解消とせず、03/各群保持・外れ値除外/基準緩和/音響自動移行なし。parser全設定/実x/ZIP非上書き等検査済み、04は未実施。今回の製品/補助コードは不変、研究用再現コードと報告のみ追加。
