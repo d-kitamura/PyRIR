@@ -1,0 +1,369 @@
+{
+  "experiment": "P6.1 finite post-sweep recording in two synthetic noiseless LTI systems",
+  "software": {
+    "python": "3.12.14",
+    "pyrir": "0.1.0.dev0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "reference_measurement_config": {
+    "sample_rate_hz": 48000.0,
+    "start_frequency_hz": 20.0,
+    "stop_frequency_hz": 20000.0,
+    "passband_start_hz": 25.0,
+    "passband_stop_hz": 18000.0,
+    "sweep_duration_s": 10.0,
+    "pre_silence_s": 1.0,
+    "post_silence_s": 4.0,
+    "output_level_dbfs": -30.0,
+    "fade_in_s": 0.01,
+    "fade_out_s": 0.01
+  },
+  "inverse_config": {
+    "regularization_alpha": 1e-08,
+    "memory_budget_bytes": 4294967296
+  },
+  "reference_recording_samples": 720000,
+  "relative_l2_tolerance": 1e-10,
+  "models": {
+    "late_reflection": [
+      [
+        48,
+        0.6
+      ],
+      [
+        36000,
+        0.3
+      ]
+    ],
+    "decaying_echoes": [
+      [
+        48,
+        0.6
+      ],
+      [
+        6000,
+        0.25
+      ],
+      [
+        12000,
+        0.2
+      ],
+      [
+        18000,
+        0.16000000000000003
+      ],
+      [
+        24000,
+        0.12800000000000003
+      ],
+      [
+        30000,
+        0.10240000000000002
+      ],
+      [
+        36000,
+        0.08192000000000002
+      ],
+      [
+        42000,
+        0.06553600000000002
+      ],
+      [
+        48000,
+        0.05242880000000002
+      ],
+      [
+        54000,
+        0.04194304000000002
+      ],
+      [
+        60000,
+        0.033554432000000016
+      ],
+      [
+        66000,
+        0.026843545600000015
+      ],
+      [
+        72000,
+        0.021474836480000013
+      ]
+    ]
+  },
+  "designs": [
+    {
+      "post_silence_s": 0.0,
+      "excitation_f32le_sha256": "f94ed7a5866c09e03ed892f12bf297ca38a7119d484f7eeb9182c22def02b6f3",
+      "inverse_f64le_sha256": "fecfd3c383b048848c8b992ac395e714b612339561292e3c927acd65de22fd17",
+      "reference_fft_length": 4194304
+    },
+    {
+      "post_silence_s": 0.25,
+      "excitation_f32le_sha256": "90f389d3c9f6f090e3c76e87797cb88e172d01d224ea54ddcc7da9e75a4ed12e",
+      "inverse_f64le_sha256": "fecfd3c383b048848c8b992ac395e714b612339561292e3c927acd65de22fd17",
+      "reference_fft_length": 4194304
+    },
+    {
+      "post_silence_s": 0.75,
+      "excitation_f32le_sha256": "153dadf3f33955bf3dcff80d5894503fd4177c076be2503154a4c9d48ea40452",
+      "inverse_f64le_sha256": "fecfd3c383b048848c8b992ac395e714b612339561292e3c927acd65de22fd17",
+      "reference_fft_length": 4194304
+    },
+    {
+      "post_silence_s": 1.5,
+      "excitation_f32le_sha256": "c80840350ff1afdb2cb77c605bd864b61d413a52f19dfe7122d83b0a03cd15cd",
+      "inverse_f64le_sha256": "fecfd3c383b048848c8b992ac395e714b612339561292e3c927acd65de22fd17",
+      "reference_fft_length": 4194304
+    },
+    {
+      "post_silence_s": 4.0,
+      "excitation_f32le_sha256": "3786bea8862ec0883746ecc30e89ca3f871030832ec033b829c56b2e19b69cb0",
+      "inverse_f64le_sha256": "fecfd3c383b048848c8b992ac395e714b612339561292e3c927acd65de22fd17",
+      "reference_fft_length": 4194304
+    }
+  ],
+  "cases": [
+    {
+      "model": "late_reflection",
+      "post_silence_s": 0.0,
+      "captured_samples": 528000,
+      "native_ir_samples": 2625151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": false,
+      "full_y_f64le_sha256": "bce797120d7118a95779f7955996c4eaadf03625dde332064fe8ba157cd50470",
+      "captured_y_f64le_sha256": "9efa5ab30f7cb32c7f9b4ffff77b60577f64ad7358a6a59c4ee7275b8d8dda93",
+      "missing_y_relative_l2": 0.12197412434415762,
+      "ir_relative_l2_error": 0.27021644116296756,
+      "identity_relative_l2_residual": 1.1169484653481855e-15,
+      "last_tap_lag_samples": 36000,
+      "last_tap_reference_ir_sample": 0.23721868985364364,
+      "last_tap_observed_ir_sample": 0.1486320410705268,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 0.013223433132020287,
+      "passband_abs_db_difference_p95": 4.479337228650632,
+      "passed": true
+    },
+    {
+      "model": "decaying_echoes",
+      "post_silence_s": 0.0,
+      "captured_samples": 528000,
+      "native_ir_samples": 2625151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": false,
+      "full_y_f64le_sha256": "51d9e6b9b1ab3cf71013872bda363ab312928ef1bf7dd0f35e23c1064c9736d2",
+      "captured_y_f64le_sha256": "584610122a0675602bb35eeef9b69e840a141b363afa60bdd3a5c1590d76eda2",
+      "missing_y_relative_l2": 0.10379093984337952,
+      "ir_relative_l2_error": 0.216741028566596,
+      "identity_relative_l2_residual": 1.1022425752751626e-15,
+      "last_tap_lag_samples": 72000,
+      "last_tap_reference_ir_sample": 0.01698177090981018,
+      "last_tap_observed_ir_sample": 0.006329772819634749,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 0.1766146926763912,
+      "passband_abs_db_difference_p95": 2.87483190727343,
+      "passed": true
+    },
+    {
+      "model": "late_reflection",
+      "post_silence_s": 0.25,
+      "captured_samples": 540000,
+      "native_ir_samples": 2637151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": false,
+      "full_y_f64le_sha256": "bce797120d7118a95779f7955996c4eaadf03625dde332064fe8ba157cd50470",
+      "captured_y_f64le_sha256": "8f6769dcf984800e182cd4186cf52263e38018be48b1cdb6dea5e1992d6e6d70",
+      "missing_y_relative_l2": 0.09938169310909575,
+      "ir_relative_l2_error": 0.2214331608995472,
+      "identity_relative_l2_residual": 1.1380120622038679e-15,
+      "last_tap_lag_samples": 36000,
+      "last_tap_reference_ir_sample": 0.23721868985364364,
+      "last_tap_observed_ir_sample": 0.17670338663606033,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 0.009130961977899218,
+      "passband_abs_db_difference_p95": 3.5170002763637447,
+      "passed": true
+    },
+    {
+      "model": "decaying_echoes",
+      "post_silence_s": 0.25,
+      "captured_samples": 540000,
+      "native_ir_samples": 2637151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": false,
+      "full_y_f64le_sha256": "51d9e6b9b1ab3cf71013872bda363ab312928ef1bf7dd0f35e23c1064c9736d2",
+      "captured_y_f64le_sha256": "8f836a9876fe2d63fe4338c1e59f8a429a977774ed435211cef2f29fc1f49a76",
+      "missing_y_relative_l2": 0.06545498696421984,
+      "ir_relative_l2_error": 0.1367310967890022,
+      "identity_relative_l2_residual": 1.1088929831442623e-15,
+      "last_tap_lag_samples": 72000,
+      "last_tap_reference_ir_sample": 0.01698177090981018,
+      "last_tap_observed_ir_sample": 0.007529198477563121,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 0.05428103868610057,
+      "passband_abs_db_difference_p95": 1.5823617159747583,
+      "passed": true
+    },
+    {
+      "model": "late_reflection",
+      "post_silence_s": 0.75,
+      "captured_samples": 564000,
+      "native_ir_samples": 2661151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": true,
+      "full_y_f64le_sha256": "bce797120d7118a95779f7955996c4eaadf03625dde332064fe8ba157cd50470",
+      "captured_y_f64le_sha256": "608b60e531b89b188155744a915d94b201d67453ec7ccaa7ce689d9b7a205ddb",
+      "missing_y_relative_l2": 0.0,
+      "ir_relative_l2_error": 1.0919687568921443e-15,
+      "identity_relative_l2_residual": 1.0919687568921443e-15,
+      "last_tap_lag_samples": 36000,
+      "last_tap_reference_ir_sample": 0.23721868985364364,
+      "last_tap_observed_ir_sample": 0.2372186898536436,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 4.821637332766436e-15,
+      "passband_abs_db_difference_p95": 1.5429239464852578e-14,
+      "passed": true
+    },
+    {
+      "model": "decaying_echoes",
+      "post_silence_s": 0.75,
+      "captured_samples": 564000,
+      "native_ir_samples": 2661151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": false,
+      "full_y_f64le_sha256": "51d9e6b9b1ab3cf71013872bda363ab312928ef1bf7dd0f35e23c1064c9736d2",
+      "captured_y_f64le_sha256": "c84fe1b28e01205289b41a09fef7ecdbf70c9d34762f73dad1570a70036f608b",
+      "missing_y_relative_l2": 0.024343804971909723,
+      "ir_relative_l2_error": 0.05044017299148783,
+      "identity_relative_l2_residual": 1.122535235685154e-15,
+      "last_tap_lag_samples": 72000,
+      "last_tap_reference_ir_sample": 0.01698177090981018,
+      "last_tap_observed_ir_sample": 0.010641194634299108,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 0.0005425590142006443,
+      "passband_abs_db_difference_p95": 0.6414559343726307,
+      "passed": true
+    },
+    {
+      "model": "late_reflection",
+      "post_silence_s": 1.5,
+      "captured_samples": 600000,
+      "native_ir_samples": 2697151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": true,
+      "full_y_f64le_sha256": "bce797120d7118a95779f7955996c4eaadf03625dde332064fe8ba157cd50470",
+      "captured_y_f64le_sha256": "adaa05fcec897ea59c279f849d8b99ed410f528da47509c286506fa573f01dcc",
+      "missing_y_relative_l2": 0.0,
+      "ir_relative_l2_error": 1.0996747328149311e-15,
+      "identity_relative_l2_residual": 1.0996747328149311e-15,
+      "last_tap_lag_samples": 36000,
+      "last_tap_reference_ir_sample": 0.23721868985364364,
+      "last_tap_observed_ir_sample": 0.2372186898536436,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 4.821637332766436e-15,
+      "passband_abs_db_difference_p95": 1.5429239464852578e-14,
+      "passed": true
+    },
+    {
+      "model": "decaying_echoes",
+      "post_silence_s": 1.5,
+      "captured_samples": 600000,
+      "native_ir_samples": 2697151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": true,
+      "full_y_f64le_sha256": "51d9e6b9b1ab3cf71013872bda363ab312928ef1bf7dd0f35e23c1064c9736d2",
+      "captured_y_f64le_sha256": "f7de5164fcfde931c52b7ae001853e4ad54b30f3ed4eb7c1115e42bacc8ce000",
+      "missing_y_relative_l2": 0.0,
+      "ir_relative_l2_error": 1.1296442781698719e-15,
+      "identity_relative_l2_residual": 1.1296442781698719e-15,
+      "last_tap_lag_samples": 72000,
+      "last_tap_reference_ir_sample": 0.01698177090981018,
+      "last_tap_observed_ir_sample": 0.01698177090981018,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 5.785964799319721e-15,
+      "passband_abs_db_difference_p95": 1.5429239464852607e-14,
+      "passed": true
+    },
+    {
+      "model": "late_reflection",
+      "post_silence_s": 4.0,
+      "captured_samples": 720000,
+      "native_ir_samples": 2817151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": true,
+      "full_y_f64le_sha256": "bce797120d7118a95779f7955996c4eaadf03625dde332064fe8ba157cd50470",
+      "captured_y_f64le_sha256": "bce797120d7118a95779f7955996c4eaadf03625dde332064fe8ba157cd50470",
+      "missing_y_relative_l2": 0.0,
+      "ir_relative_l2_error": 1.339144745993716e-15,
+      "identity_relative_l2_residual": 1.339144745993716e-15,
+      "last_tap_lag_samples": 36000,
+      "last_tap_reference_ir_sample": 0.23721868985364364,
+      "last_tap_observed_ir_sample": 0.2372186898536434,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 6.7502922658730125e-15,
+      "passband_abs_db_difference_p95": 1.8322221864512472e-14,
+      "passed": true
+    },
+    {
+      "model": "decaying_echoes",
+      "post_silence_s": 4.0,
+      "captured_samples": 720000,
+      "native_ir_samples": 2817151,
+      "padded_ir_samples": 2817151,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "expected_complete": true,
+      "full_y_f64le_sha256": "51d9e6b9b1ab3cf71013872bda363ab312928ef1bf7dd0f35e23c1064c9736d2",
+      "captured_y_f64le_sha256": "51d9e6b9b1ab3cf71013872bda363ab312928ef1bf7dd0f35e23c1064c9736d2",
+      "missing_y_relative_l2": 0.0,
+      "ir_relative_l2_error": 1.3116198235327264e-15,
+      "identity_relative_l2_residual": 1.3116198235327264e-15,
+      "last_tap_lag_samples": 72000,
+      "last_tap_reference_ir_sample": 0.01698177090981018,
+      "last_tap_observed_ir_sample": 0.01698177090981017,
+      "band_fft_length": 2834352,
+      "passband_bins": 1061406,
+      "comparable_bins": 1061406,
+      "passband_abs_db_difference_median": 5.785964799319725e-15,
+      "passband_abs_db_difference_p95": 1.928654933106572e-14,
+      "passed": true
+    }
+  ],
+  "passed": true
+}
