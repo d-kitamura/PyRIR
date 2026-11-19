@@ -1,0 +1,277 @@
+{
+  "experiment": "P6.1 synthetic LTI level and additive recording noise",
+  "software": {
+    "python": "3.12.14",
+    "pyrir": "0.1.0.dev0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "taps_lag_gain": [
+    [
+      57,
+      0.6
+    ],
+    [
+      154,
+      -0.2
+    ],
+    [
+      341,
+      0.1
+    ]
+  ],
+  "generator": "PCG64 standard_normal, float64 synthetic recording, no ADC quantization",
+  "clean_relative_l2_limit": 1e-10,
+  "clean_scale_change": {
+    "expected_change_db": 0,
+    "observed_low_minus_high_db": 0.0,
+    "tolerance_db": 0.001,
+    "passed": true
+  },
+  "paired_change_tolerance_db": 0.01,
+  "levels": [
+    {
+      "measurement_config": {
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "sweep_duration_s": 10.0,
+        "pre_silence_s": 1.0,
+        "post_silence_s": 4.0,
+        "output_level_dbfs": -30.0,
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01
+      },
+      "inverse_config": {
+        "regularization_alpha": 1e-08,
+        "memory_budget_bytes": 4294967296
+      },
+      "actual_excitation_f32le_sha256": "3786bea8862ec0883746ecc30e89ca3f871030832ec033b829c56b2e19b69cb0",
+      "inverse_f64le_sha256": "fecfd3c383b048848c8b992ac395e714b612339561292e3c927acd65de22fd17",
+      "recording_samples": 720000,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "ir_samples": 2817151,
+      "fft_length_for_band_metrics": 2834352,
+      "passband_bins": 1061406,
+      "reference_l2_norm": 0.5657640321344675,
+      "clean_ir_l2_norm": 0.5657640321344671,
+      "clean_ir_relative_l2_error": 1.3347944312474062e-15,
+      "clean_check_passed": true,
+      "noisy_trials": [
+        {
+          "seed": 6101,
+          "noise_mode": "fixed",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 9.997719815649704e-05,
+          "ir_relative_l2_error": 0.014045807970179895,
+          "ir_relative_l2_error_db": -37.049065468303965,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.050992731282554354,
+          "passband_abs_db_difference_p95": 0.2032854257443955
+        },
+        {
+          "seed": 6101,
+          "noise_mode": "scaled",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 9.997719815649704e-05,
+          "ir_relative_l2_error": 0.014045807970179895,
+          "ir_relative_l2_error_db": -37.049065468303965,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.050992731282554354,
+          "passband_abs_db_difference_p95": 0.2032854257443955
+        },
+        {
+          "seed": 6102,
+          "noise_mode": "fixed",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 9.990078297160239e-05,
+          "ir_relative_l2_error": 0.014055078547978222,
+          "ir_relative_l2_error_db": -37.04333445917679,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.051070512727177844,
+          "passband_abs_db_difference_p95": 0.204393706195007
+        },
+        {
+          "seed": 6102,
+          "noise_mode": "scaled",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 9.990078297160239e-05,
+          "ir_relative_l2_error": 0.014055078547978222,
+          "ir_relative_l2_error_db": -37.04333445917679,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.051070512727177844,
+          "passband_abs_db_difference_p95": 0.204393706195007
+        },
+        {
+          "seed": 6103,
+          "noise_mode": "fixed",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 0.00010001051301374776,
+          "ir_relative_l2_error": 0.014058065343019252,
+          "ir_relative_l2_error_db": -37.04148884757988,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.05106435095697626,
+          "passband_abs_db_difference_p95": 0.20447906017921258
+        },
+        {
+          "seed": 6103,
+          "noise_mode": "scaled",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 0.00010001051301374776,
+          "ir_relative_l2_error": 0.014058065343019252,
+          "ir_relative_l2_error_db": -37.04148884757988,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.05106435095697626,
+          "passband_abs_db_difference_p95": 0.20447906017921258
+        }
+      ]
+    },
+    {
+      "measurement_config": {
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "sweep_duration_s": 10.0,
+        "pre_silence_s": 1.0,
+        "post_silence_s": 4.0,
+        "output_level_dbfs": -36.0,
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01
+      },
+      "inverse_config": {
+        "regularization_alpha": 1e-08,
+        "memory_budget_bytes": 4294967296
+      },
+      "actual_excitation_f32le_sha256": "ce089e88e5bc6f4ff363d21050b25fbcf2fef592ee8b9d7280bb416f6ab00f19",
+      "inverse_f64le_sha256": "d54c657738a63a80647b3cc0076b8770f65600e9bb8e8b588b35e4fd29250917",
+      "recording_samples": 720000,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "ir_samples": 2817151,
+      "fft_length_for_band_metrics": 2834352,
+      "passband_bins": 1061406,
+      "reference_l2_norm": 0.5657640321344675,
+      "clean_ir_l2_norm": 0.5657640321344671,
+      "clean_ir_relative_l2_error": 1.3282617018441122e-15,
+      "clean_check_passed": true,
+      "noisy_trials": [
+        {
+          "seed": 6101,
+          "noise_mode": "fixed",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 9.997719815649704e-05,
+          "ir_relative_l2_error": 0.028025071320270437,
+          "ir_relative_l2_error_db": -31.049065470138473,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.10172627320343869,
+          "passband_abs_db_difference_p95": 0.4055019485430936
+        },
+        {
+          "seed": 6101,
+          "noise_mode": "scaled",
+          "noise_std_fs": 5.0118723362727224e-05,
+          "realized_recording_noise_rms_fs": 5.010729536986037e-05,
+          "ir_relative_l2_error": 0.014045807967213345,
+          "ir_relative_l2_error_db": -37.04906547013848,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.05099273445012739,
+          "passband_abs_db_difference_p95": 0.20328543142110922
+        },
+        {
+          "seed": 6102,
+          "noise_mode": "fixed",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 9.990078297160239e-05,
+          "ir_relative_l2_error": 0.028043568556891774,
+          "ir_relative_l2_error_db": -31.04333446035893,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.10189267174506506,
+          "passband_abs_db_difference_p95": 0.4078529950875308
+        },
+        {
+          "seed": 6102,
+          "noise_mode": "scaled",
+          "noise_std_fs": 5.0118723362727224e-05,
+          "realized_recording_noise_rms_fs": 5.006899705473591e-05,
+          "ir_relative_l2_error": 0.014055078546065343,
+          "ir_relative_l2_error_db": -37.043334460358935,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.05107050753698936,
+          "passband_abs_db_difference_p95": 0.20439369867633578
+        },
+        {
+          "seed": 6103,
+          "noise_mode": "fixed",
+          "noise_std_fs": 0.0001,
+          "realized_recording_noise_rms_fs": 0.00010001051301374776,
+          "ir_relative_l2_error": 0.028049527995654286,
+          "ir_relative_l2_error_db": -31.04148884901736,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.10187530223463359,
+          "passband_abs_db_difference_p95": 0.40805773623267527
+        },
+        {
+          "seed": 6103,
+          "noise_mode": "scaled",
+          "noise_std_fs": 5.0118723362727224e-05,
+          "realized_recording_noise_rms_fs": 5.0123992351004546e-05,
+          "ir_relative_l2_error": 0.014058065340692698,
+          "ir_relative_l2_error_db": -37.041488849017355,
+          "comparable_bins": 1061406,
+          "passband_abs_db_difference_median": 0.051064350028514074,
+          "passband_abs_db_difference_p95": 0.2044790385196559
+        }
+      ]
+    }
+  ],
+  "comparisons": [
+    {
+      "noise_mode": "fixed",
+      "seed": 6101,
+      "expected_change_db": 6.0,
+      "observed_low_minus_high_db": 5.999999998165492,
+      "passed": true
+    },
+    {
+      "noise_mode": "scaled",
+      "seed": 6101,
+      "expected_change_db": 0.0,
+      "observed_low_minus_high_db": -1.8345147623222147e-09,
+      "passed": true
+    },
+    {
+      "noise_mode": "fixed",
+      "seed": 6102,
+      "expected_change_db": 6.0,
+      "observed_low_minus_high_db": 5.999999998817859,
+      "passed": true
+    },
+    {
+      "noise_mode": "scaled",
+      "seed": 6102,
+      "expected_change_db": 0.0,
+      "observed_low_minus_high_db": -1.1821441603387939e-09,
+      "passed": true
+    },
+    {
+      "noise_mode": "fixed",
+      "seed": 6103,
+      "expected_change_db": 6.0,
+      "observed_low_minus_high_db": 5.999999998562519,
+      "passed": true
+    },
+    {
+      "noise_mode": "scaled",
+      "seed": 6103,
+      "expected_change_db": 0.0,
+      "observed_low_minus_high_db": -1.4374776924341859e-09,
+      "passed": true
+    }
+  ],
+  "passed": true
+}
