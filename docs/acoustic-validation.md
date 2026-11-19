@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。学校PCでD044-3校正02の取得・読込検査が完了し、利用者がORANGE CRUSH MINIとSM58の音響配線に戻した。**次はこの校正を選んで、音響IRを1回取得する。** [現在の操作](#4-音響測定をまず1回取得し結果をレビューする)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。低出力で取得したNUX01／ORANGE02は原波形まで検査・比較済み。
+更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で初回の音響IRを取得した。校正02のI/O参照を差し引いた主ピークは1.1942 ms。次は保存物を読み戻し、録音末尾のレベル警告を原波形で確認する。[現在の操作](#音響ir01の結果と保存物の確認)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。低出力で取得したNUX01／ORANGE02は原波形まで検査・比較済み。
 
 D044-3で[上限付き校正の取得](bounded-calibration.md)を追加し、選択時だけ初回5回＋必要時の追加5回を同じ取得計画で扱う。学校の校正03と04は別々の5試行で、いずれも全体判定は不安定。新たな10試行として合算しない。新機能のソフトウェア確認とWindows 11実機確認を分け、現在の一覧・接続条件を確認してから録再手順を一段階ずつ案内する。
 
@@ -363,6 +363,30 @@ git pull --ff-only origin main
 新しい測定sessionの`raw`、未補正`result`、数値専用`delay-analysis`を保持する。`audio measurement-info`で保存整合を確認し、全体statusだけでなく取得状態・品質情報・`delay_analysis.status`・適合性・理由を読む。総主ピーク遅延、選択した参照値、正負を含む差分を別々に確認する。候補の主群中央値と、校正全体の中央値・範囲を混同しない。
 
 `restart_verified=False`、暫定、経路差は予定される注意情報であり、消して成功表示へ変えない。取得無効、補正の動的構成不一致、主ピーク未確定、保存失敗等があれば、その状態と残った原データを先にレビューする。クリップや末尾の警告も原データを見て判断し、警告ゼロを測定精度の合格条件にしない。
+
+### 音響IR01の結果と保存物の確認
+
+[初回測定の索引](research/p5-4-school-acoustic-ir-01-session.json)は取得 `valid`、測定 `completed`、全長IR計算済み、校正 `applied`。48 kHzで720,000標本（15秒）を取得した。入力ピーク−26.76 dBFS、録音全体のRMS −41.58 dBFS、クリップ候補・範囲超過は各0標本。利用者の聴感は「音量もいい感じでした．」。
+
+| 遅延 | サンプル | ms |
+|---|---:|---:|
+| 音響IRの総主ピーク | 1,680.80835 | 35.01684 |
+| 校正02のI/O往復遅延（中央値） | 1,623.48832 | 33.82267 |
+| 差し引き後の主ピーク | 57.32004 | 1.19417 |
+
+差分は電気ループバックを基準とした音響経路の主ピーク位置で、アンプ・スピーカー・マイクの応答や音響伝搬が寄与し得る。保存結果には経路差・事前校正・取得開始位置の不確かさが記録されている。
+
+品質警告は `recording_tail_level_elevated` が1件。先頭と末尾の各0.5秒のRMSは−81.25、−77.17 dBFS。末尾が4.08 dB高く、判定基準の3.01 dBを超えた。要約値だけでは応答尾部や背景雑音の変化の寄与を分離できない。次の2行は追加録再をせずに保存済みデータを確認する。学校PCのPyRIRフォルダーで1行ずつ実行し、エラー時は表示を共有する。
+
+```powershell
+$report = .\.venv\Scripts\python.exe -m pyrir audio measurement-info .\school-acoustic-ir-01; if ($LASTEXITCODE -ne 0) { throw "保存物の読込検査でエラーが出ました。" }; $report | Out-File -FilePath .\school-acoustic-ir-01-info.json -Encoding ascii -NoClobber -ErrorAction Stop
+```
+
+```powershell
+Compress-Archive -LiteralPath .\school-acoustic-ir-01-info.json,.\school-acoustic-ir-01\raw -DestinationPath .\school-acoustic-ir-01-review.zip -ErrorAction Stop
+```
+
+`school-acoustic-ir-01-review.zip` を共有する。学校PCでは測定フォルダー全体を保持する。このZIPで検査出力と原信号・原録音を照合し、先頭・末尾の時間変化を確認する。IRの再解析と同条件での反復比較は後続の段階で行う。
 
 ## 5. 同条件で2回追加し、3回を個別に比較する
 
