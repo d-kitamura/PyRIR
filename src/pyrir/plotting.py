@@ -26,7 +26,13 @@ def _processing_label(view: IRView | DelayCorrection) -> str:
     """元の逆設計の合格を、窓処理後の精度保証として表示しない。"""
     if isinstance(view, DelayCorrection):
         qualifier = "; path differs" if view.compatibility.path_difference else ""
-        return f"Provisional loopback correction{qualifier}; {_processing_label(view.view)}"
+        label = f"Provisional loopback correction{qualifier}; {_processing_label(view.view)}"
+        if view.assessment is not None:
+            # 図だけを共有しても、どの試行の中央値を使い、開始位置に差があったか伝える。
+            selected = len(view.assessment.representative_trial_ids)
+            total = len(view.calibration.trials)
+            label += f"\nRepresentative delay ({selected}/{total} trials, observed start variation)"
+        return label
     return "Derived IR (cropped/windowed)" if view.is_modified else "Full unprocessed IR"
 
 

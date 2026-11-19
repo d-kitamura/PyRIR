@@ -66,6 +66,7 @@ __all__ = [
 
 _SCHEMA = "1.0.0"
 _ANALYSIS_SCHEMA = "1.1.0"
+_BOUNDED_SCHEMA = "1.2.0"
 _FORMAT = "pyrir-bundle"
 _PENDING_PREFIX = ".pyrir-pending-"
 _MANIFEST_KEYS = {
@@ -203,10 +204,11 @@ def _manifest_structure(manifest: dict) -> dict[str, str]:
     if manifest["format"] != _FORMAT or manifest["schema_version"] not in (
         _SCHEMA,
         _ANALYSIS_SCHEMA,
+        _BOUNDED_SCHEMA,
     ):
         raise StorageError(
             f"unsupported format/schema: {manifest['format']!r}/{manifest['schema_version']!r}; "
-            f"supported {_FORMAT}/{_SCHEMA}, {_ANALYSIS_SCHEMA}"
+            f"supported {_FORMAT}/{_SCHEMA}, {_ANALYSIS_SCHEMA}, {_BOUNDED_SCHEMA}"
         )
     _uuid(manifest["bundle_id"], "bundle_id")
     _timestamp(manifest["created_at"], "created_at")
@@ -224,6 +226,11 @@ def _manifest_structure(manifest: dict) -> dict[str, str]:
         _provenance(record["provenance"])
         if manifest["schema_version"] == _SCHEMA and record.get("kind") == "analysis_run":
             raise StorageError("analysis_run requires schema version 1.1.0")
+        if manifest["schema_version"] != _BOUNDED_SCHEMA and (
+            record.get("kind") == "bounded_calibration_assessment"
+            or (record.get("kind") == "delay_correction" and "assessment_id" in record)
+        ):
+            raise StorageError("bounded calibration assessment requires schema version 1.2.0")
     roles = validate_graph_structure(manifest["records"], manifest["roots"])
     actual_roles: dict[str, str] = {}
     for array in manifest["arrays"]:
@@ -453,11 +460,16 @@ def _save_encoded(
         validate_objects(decode_graph(records, arrays, root_ids))
     except (ValueError, TypeError, KeyError, OverflowError) as exc:
         raise StorageError(f"cannot save inconsistent result graph: {exc}") from exc
+    # 使用したrecord種別を表せる最も古い形式で書き、通常校正の互換性を保つ。
+    kinds = {record["kind"] for record in records}
+    schema_version = _SCHEMA
+    if "bounded_calibration_assessment" in kinds:
+        schema_version = _BOUNDED_SCHEMA
+    elif "analysis_run" in kinds:
+        schema_version = _ANALYSIS_SCHEMA
     manifest = {
         "format": _FORMAT,
-        "schema_version": _ANALYSIS_SCHEMA
-        if any(record["kind"] == "analysis_run" for record in records)
-        else _SCHEMA,
+        "schema_version": schema_version,
         "bundle_id": str(uuid4()),
         "created_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
         "producer": _current_producer(),
@@ -514,7 +526,12 @@ def _save_encoded(
             f"bundle could not be completed: {exc}; staging_path={staging}", staging_path=staging
         ) from exc
     return SaveResult(
-        path, manifest["bundle_id"], tuple(artifacts), tuple(_warnings(artifacts)), size_estimate
+        path,
+        manifest["bundle_id"],
+        tuple(artifacts),
+        tuple(_warnings(artifacts)),
+        size_estimate,
+        tuple(root_ids),
     )
 
 

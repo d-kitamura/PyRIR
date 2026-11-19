@@ -17,11 +17,17 @@ from pathlib import Path
 import numpy as np
 import pytest
 
+from pyrir.analysis import frequency_response
 from pyrir.calibration import check_calibration_compatibility, summarize_loopback
-from pyrir.calibration_policy import BoundedCalibrationAssessment, assess_bounded_loopback
+from pyrir.calibration_policy import (
+    BoundedCalibrationAssessment,
+    assess_bounded_loopback,
+    assess_existing_loopback,
+    check_bounded_compatibility,
+    validate_bounded_assessment,
+)
 from pyrir.config import CalibrationConfig, DelayConfig
-from pyrir.correction import CorrectionError, apply_delay_correction
-from pyrir.storage import save_bundle
+from pyrir.correction import CorrectionError, apply_delay_correction, correct_frequency_response
 from pyrir.windowing import prepare_impulse_response
 
 _SPEC = importlib.util.spec_from_file_location(
@@ -392,7 +398,7 @@ def test_duplicate_trial_id_is_rejected_before_selection(base_estimate):
         _assess(trials)
 
 
-def test_assessment_is_immutable_and_does_not_change_or_authorize_source(base_estimate, tmp_path):
+def test_assessment_is_immutable_and_does_not_implicitly_authorize_source(base_estimate):
     trials = _trials(base_estimate, (1.0, *((0.0,) * 9)))
     before = tuple(trial.estimate.source.recording.tobytes() for trial in trials)
     result = _assess(iter(trials))
@@ -413,8 +419,239 @@ def test_assessment_is_immutable_and_does_not_change_or_authorize_source(base_es
         apply_delay_correction(view, acoustic, result.calibration, context)
     with pytest.raises(TypeError):
         apply_delay_correction(view, acoustic, result, context)
-    with pytest.raises(TypeError, match="unsupported"):
-        save_bundle(tmp_path / "not-a-stored-calibration", (result,))
+
+
+def _distinct_medians(base):
+    # 全10回の中央値12.0390625と、主群8回の中央値12.0546875を意図的に分ける。
+    # 2個の少数値は時間的に離れ、最初5回も厳格基準では不安定になる。
+    values = (11, 12, 12.015625, 12.03125, 12.046875, 12.0625, 12.078125, 11, 12.09375, 12.09375)
+    return _assess(_trials(base, values))
+
+
+def test_existing_calibration_keeps_exact_parent_config_and_all_trial_objects(base_estimate):
+    original = _distinct_medians(base_estimate)
+    result = assess_existing_loopback(original.calibration)
+    assert result.calibration is original.calibration
+    assert result.calibration.config is original.calibration.config
+    assert result.calibration.trials is original.calibration.trials
+    assert result == original
+    assert validate_bounded_assessment(result) is None
+
+
+def test_existing_standard_deviation_roundoff_is_preserved_without_relaxing_policy(base_estimate):
+    original = _distinct_medians(base_estimate)
+    old_std = original.calibration.sample_std_samples
+    stored_std = float(np.nextafter(old_std, np.inf))
+    stored = replace(original.calibration, sample_std_samples=stored_std)
+    result = assess_existing_loopback(stored)
+    assert result.calibration is stored
+    assert stored.sample_std_samples == stored_std != old_std
+    assert result.representative_samples == original.representative_samples
+    assert result.status == original.status
+    assert validate_bounded_assessment(result) is None
+    with pytest.raises(ValueError, match="sample_std_samples"):
+        assess_existing_loopback(replace(stored, sample_std_samples=old_std + 1e-8))
+
+
+@pytest.mark.parametrize("planned,actual", [(10, 5), (5, 10), (12, 10)])
+def test_existing_calibration_does_not_relabel_planned_count(base_estimate, planned, actual):
+    strict = summarize_loopback(
+        _trials(base_estimate, (11, *((12.0,) * (actual - 1)))),
+        calibration_id="original-planned-count",
+        version=4,
+        config=CalibrationConfig(repetitions=planned),
+    )
+    result = assess_existing_loopback(strict)
+    assert result.calibration is strict
+    assert result.status == "rejected"
+    assert result.reasons == ("planned_trial_count_mismatch",)
+    assert strict.config.repetitions == planned
+    assert validate_bounded_assessment(result) is None
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("median_samples", 12.0),
+        ("delay_s", 0.0),
+        ("range_samples", 0.01),
+        ("minimum_samples", 12.0),
+        ("maximum_samples", 12.0),
+        ("mad_samples", 0.0),
+        ("sample_std_samples", 0.0),
+        ("status", "stable_provisional"),
+        ("reasons", ()),
+        ("reasons", ("stability_range_exceeded", "unknown_rejection")),
+        ("notices", ()),
+        ("included_trial_ids", ("trial-1",)),
+        ("reference_trial_id", "trial-1"),
+        ("sample_rate_hz", 44100.0),
+        ("context", None),
+        ("analysis_signature", None),
+    ],
+)
+def test_existing_summary_is_recomputed_instead_of_trusted(base_estimate, field, value):
+    original = _distinct_medians(base_estimate)
+    altered = replace(original.calibration, **{field: value})
+    with pytest.raises(ValueError, match="calibration field"):
+        assess_existing_loopback(altered)
+    with pytest.raises(ValueError):
+        validate_bounded_assessment(replace(original, calibration=altered))
+
+
+@pytest.mark.parametrize(
+    "field,value",
+    [
+        ("method_version", "future-or-altered-method"),
+        ("status", "stable_provisional"),
+        ("reasons", ("invented_reason",)),
+        ("notices", ()),
+        ("initial_range_samples", 0.0),
+        ("representative_trial_ids", ("trial-1",)),
+        ("nonrepresentative_trial_ids", ()),
+        ("representative_samples", 12.0390625),
+        ("representative_delay_s", 0.0),
+        ("representative_range_samples", 0.0),
+        ("additional_trials", 5),
+        ("additional_trials", False),
+    ],
+)
+def test_altered_assessment_metadata_and_candidate_are_not_trusted(base_estimate, field, value):
+    result = _distinct_medians(base_estimate)
+    forged = replace(result, **{field: value})
+    with pytest.raises(ValueError, match="bounded assessment field"):
+        validate_bounded_assessment(forged)
+    acoustic = _HELPERS._estimate(base_estimate, 20.0)
+    with pytest.raises(CorrectionError, match="invalid bounded assessment"):
+        apply_delay_correction(
+            prepare_impulse_response(acoustic.source),
+            acoustic,
+            result.calibration,
+            _HELPERS._context(),
+            assessment=forged,
+        )
+
+
+def test_representative_correction_uses_main_median_for_time_residual_and_phase(base_estimate):
+    result = _distinct_medians(base_estimate)
+    strict = result.calibration
+    assert result.representative_samples == 12.0546875
+    assert strict.median_samples == 12.0390625
+    acoustic = _HELPERS._estimate(base_estimate, 20.0)
+    view = prepare_impulse_response(acoustic.source)
+    before = view.samples.tobytes(), view.times_s.tobytes(), acoustic.source.samples.tobytes()
+    correction = apply_delay_correction(
+        view, acoustic, strict, _HELPERS._context(), assessment=result
+    )
+    assert correction.assessment is result
+    assert correction.calibration is strict
+    assert strict.status == "unstable" and not strict.can_reference
+    assert correction.correction_samples == 12.0546875
+    assert correction.correction_seconds == 12.0546875 / 1024
+    assert correction.residual_delay_samples == 20 - 12.0546875
+    assert correction.residual_delay_s == (20 - 12.0546875) / 1024
+    expected_times = np.array(
+        [(lag - 12.0546875) / 1024 for lag in range(view.first_lag_samples, view.stop_lag_samples)]
+    )
+    np.testing.assert_array_equal(correction.times_s, expected_times)
+    response = frequency_response(view)
+    corrected = correct_frequency_response(response, correction)
+    expected = response.values * np.exp(2j * np.pi * response.frequencies_hz * 12.0546875 / 1024)
+    np.testing.assert_allclose(corrected.values, expected, atol=2e-14, rtol=2e-14)
+    old_median_phase = response.values * np.exp(
+        2j * np.pi * response.frequencies_hz * strict.median_samples / 1024
+    )
+    assert np.max(np.abs(corrected.values - old_median_phase)) > 1e-4
+    assert corrected.magnitude_db is response.magnitude_db
+    assert correction.samples is view.samples
+    assert before == (
+        view.samples.tobytes(),
+        view.times_s.tobytes(),
+        acoustic.source.samples.tobytes(),
+    )
+    assert "observed_start_variation" in correction.compatibility.notices
+    assert "representative_delay_selected" in correction.compatibility.notices
+    assert "assessment_only_not_applied" not in correction.compatibility.notices
+
+
+def test_equal_but_different_parent_is_not_silently_substituted(base_estimate):
+    result = _distinct_medians(base_estimate)
+    other = replace(result.calibration)
+    assert other == result.calibration and other is not result.calibration
+    acoustic = _HELPERS._estimate(base_estimate, 20.0)
+    with pytest.raises(CorrectionError, match="same calibration object"):
+        apply_delay_correction(
+            prepare_impulse_response(acoustic.source),
+            acoustic,
+            other,
+            _HELPERS._context(),
+            assessment=result,
+        )
+
+
+@pytest.mark.parametrize(
+    "kind", ["block", "configuration", "reused_nonrepresentative_stream", "analysis", "failed_peak"]
+)
+def test_representative_selection_keeps_existing_acoustic_compatibility_checks(base_estimate, kind):
+    result = _distinct_medians(base_estimate)
+    context = _HELPERS._context()
+    acoustic = _HELPERS._estimate(base_estimate, 20.0)
+    if kind == "block":
+        context = replace(context, block_id="other-block")
+        expected = "block_mismatch"
+    elif kind == "configuration":
+        context = replace(
+            context,
+            configuration=_HELPERS._change_snapshot(context.configuration, "buffer", "other"),
+        )
+        expected = "configuration_mismatch"
+    elif kind == "reused_nonrepresentative_stream":
+        context = replace(context, stream_id=result.calibration.trials[0].context.stream_id)
+        expected = "acoustic_stream_reuses_loopback"
+    elif kind == "analysis":
+        acoustic = _HELPERS._different_analysis(acoustic, "method")
+        expected = "analysis_mismatch"
+    else:
+        acoustic = replace(acoustic, status="search_boundary")
+        expected = "delay_estimation_failed:search_boundary"
+    checked = check_bounded_compatibility(result, acoustic, context)
+    assert not checked.can_apply
+    assert expected in checked.reasons
+    with pytest.raises(CorrectionError):
+        apply_delay_correction(
+            prepare_impulse_response(acoustic.source),
+            acoustic,
+            result.calibration,
+            context,
+            assessment=result,
+        )
+
+
+def test_representative_keeps_path_and_search_difference_notices(base_estimate):
+    result = _distinct_medians(base_estimate)
+    context = _HELPERS._context()
+    context = replace(context, path=_HELPERS._change_snapshot(context.path, "input_gain", "35 dB"))
+    acoustic = replace(
+        _HELPERS._estimate(base_estimate, 20.0), config=DelayConfig(search_stop_s=0.5)
+    )
+    checked = check_bounded_compatibility(result, acoustic, context)
+    assert checked.can_apply and checked.path_difference
+    assert "path_difference_reference_only" in checked.notices
+    assert "acoustic_search_differs" in checked.notices
+    assert "restart_unverified" in checked.notices
+
+
+@pytest.mark.parametrize(
+    "values", [(12.0,) * 5, (11.0, *((12.0,) * 4)), (11.0, 11.0, *((12.0,) * 8))]
+)
+def test_non_candidate_assessment_is_not_an_application_route(base_estimate, values):
+    result = _assess(_trials(base_estimate, values))
+    assert result.status != "representative_candidate"
+    assert validate_bounded_assessment(result) is None
+    acoustic = _HELPERS._estimate(base_estimate, 20.0)
+    checked = check_bounded_compatibility(result, acoustic, _HELPERS._context())
+    assert not checked.can_apply
+    assert "assessment_not_representative_candidate" in checked.reasons
 
 
 def test_import_does_not_initialize_audio_backend():

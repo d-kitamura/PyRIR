@@ -35,6 +35,7 @@ from pyrir.calibration import (
     LoopbackTrial,
     TrialExclusion,
 )
+from pyrir.calibration_policy import BOUNDED_METHOD_VERSION, BoundedCalibrationAssessment
 from pyrir.config import (
     CalibrationConfig,
     DelayConfig,
@@ -150,6 +151,12 @@ _SCHEMAS = (
         },
     ),
     _Schema(
+        BoundedCalibrationAssessment,
+        "bounded_calibration_assessment",
+        {},
+        {"calibration": ("calibration_id", "loopback_calibration", False)},
+    ),
+    _Schema(
         DelayCorrection,
         "delay_correction",
         {
@@ -159,6 +166,7 @@ _SCHEMAS = (
             "view": ("view_id", "ir_view", False),
             "estimate": ("estimate_id", "peak_delay_estimate", False),
             "calibration": ("calibration_id", "loopback_calibration", False),
+            "assessment": ("assessment_id", "bounded_calibration_assessment", False),
         },
     ),
     _Schema(
@@ -584,7 +592,7 @@ def _quality(value: object, location: str) -> tuple[dict, ...]:
     return tuple(result)
 
 
-def _schema_keys(kind: str) -> set[str]:
+def _schema_keys(kind: str, *, with_assessment: bool = False) -> set[str]:
     if kind in _SPECIAL_KEYS:
         return _COMMON | _SPECIAL_KEYS[kind]
     schema = _BY_KIND[kind]
@@ -600,6 +608,10 @@ def _schema_keys(kind: str) -> set[str]:
     elif kind == "impulse_response":
         names.remove("recording")
         names.add("recording_id")
+    elif kind == "delay_correction" and not with_assessment:
+        # 通常校正の旧grammarにはnullの新fieldも加えない。新fieldがある場合は
+        # 必ず実在assessmentへの参照を要求し、曖昧な第三の状態を作らない。
+        names.remove("assessment_id")
     return _COMMON | names
 
 
@@ -691,6 +703,8 @@ def _references(record: dict) -> list[tuple[str, str | None]]:
             {name: (target, many, False) for name, target, many in schema.references.values()}
         )
     for name, (target, many, nullable) in specifications.items():
+        if kind == "delay_correction" and name == "assessment_id" and name not in record:
+            continue
         value = record[name]
         if value is None and nullable:
             continue
@@ -736,7 +750,7 @@ def _topological(records: list[dict], roots: list[str]) -> tuple[dict[str, dict]
         kind = _text(record.get("kind"), f"{identifier}.kind")
         if kind not in _BY_KIND and kind not in _SPECIAL_KEYS:
             raise ValueError(f"{identifier}: unsupported record kind {kind!r}")
-        _keys(record, _schema_keys(kind), identifier)
+        _keys(record, _schema_keys(kind, with_assessment="assessment_id" in record), identifier)
         validate_provenance(record["provenance"], f"{identifier}.provenance")
         if identifier in by_id:
             raise ValueError(f"duplicate record ID {identifier}")
@@ -747,6 +761,11 @@ def _topological(records: list[dict], roots: list[str]) -> tuple[dict[str, dict]
             raise ValueError(f"{identifier}: unsupported inverse method/acceptance version")
         if kind == "peak_delay_estimate" and record["method_version"] != "finite-sinc-main-peak-v1":
             raise ValueError(f"{identifier}: unsupported delay method version")
+        if (
+            kind == "bounded_calibration_assessment"
+            and record["method_version"] != BOUNDED_METHOD_VERSION
+        ):
+            raise ValueError(f"{identifier}: unsupported bounded assessment method version")
         _record_scalars(record)
         by_id[identifier] = record
     dependencies = {}
@@ -1006,6 +1025,8 @@ def encode_graph(
                     record[name] = add_array(value, role, dtypes)
                 elif attr in schema.references:
                     name, _, many = schema.references[attr]
+                    if cls is DelayCorrection and attr == "assessment" and value is None:
+                        continue
                     record[name] = [visit(parent) for parent in value] if many else visit(value)
                 elif cls is ImpulseResponse and attr == "recording":
                     recording = bindings.get(id(obj), recordings.get(id(value)))
@@ -1126,6 +1147,13 @@ def decode_graph(
                         arguments[name] = restored_arrays[record[schema.arrays[name][0]]]
                     elif name in schema.references:
                         saved, _, many = schema.references[name]
+                        if (
+                            kind == "delay_correction"
+                            and name == "assessment"
+                            and saved not in record
+                        ):
+                            arguments[name] = None
+                            continue
                         arguments[name] = (
                             tuple(objects[k] for k in record[saved])
                             if many

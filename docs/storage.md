@@ -4,6 +4,8 @@
 
 P3.2は保存された値と参照関係の復元を扱い、P3.3の[再解析API／CLI](reanalysis.md)は保存入力から新しい結果を計算する。読込みだけでは再解析しない。録音再生はP4、GUIはP7の工程である。P33の全長と①計算遅延除去は使用できる。②事前ループバック遅延を波形から除く形式は、別工程で数値方式と境界条件を検証して実装する。
 
+D044-2（2026-11-19）では、`BoundedCalibrationAssessment`と、その明示参照を持つ補正を保存・読込みできる。通常bundleのschema 1.2.0と旧1.0.0／1.1.0を区別する。固定規則・候補選択は[上限付き校正ガイド](bounded-calibration.md)を参照。
+
 ## 1. 録音だけを保存する最小例
 
 ```python
@@ -73,14 +75,15 @@ ir_wav_formats(calibration=None)
 | `metadata` | `RecordMetadata(result, provenance)`の列。保存対象と同じオブジェクトを明示して出自を付ける。派生保存で指定できるのは新しい結果のみ |
 | `recording_sources` | `(ImpulseResponse, Recording)`の組の列。IRに対応する取得列・取得情報を明示する。詳細は§3 |
 | `memory_budget_bytes` | 読込み用配列の見積もり上限。正整数byte、既定4 GiB。解析のメモリ予算とは独立 |
-| `SaveResult` | 完成した`path`、新しい`bundle_id`、出力ごとの`artifacts`、`warnings`、保存前の容量見積もり`size_estimate` |
+| `SaveResult` | 完成した`path`、新しい`bundle_id`、出力ごとの`artifacts`、`warnings`、保存前の容量見積もり`size_estimate`、保存されたrootのID列`root_ids` |
 | `LoadedBundle` | `manifest`、IDから復元オブジェクトへの`records`、選択順の`roots`、正本配列の`arrays`、`warnings`。共有参照も復元する |
 
-`roots`には`StoredExcitation`、`Recording`、`OperationFailure`、`AnalysisRun`に加え、P2.3–P2.5の結果を渡せる。対応する数値結果は`InverseDesign`、`ImpulseResponse`、`IRView`、`FrequencyResponse`、`PeakDelayEstimate`、`LoopbackTrial`、`LoopbackCalibration`、`DelayCorrection`、`CorrectedFrequencyResponse`である。任意のPythonオブジェクトを保存するAPIではない。
+`roots`には`StoredExcitation`、`Recording`、`OperationFailure`、`AnalysisRun`に加え、P2.3–P2.5の結果を渡せる。対応する数値結果は`InverseDesign`、`ImpulseResponse`、`IRView`、`FrequencyResponse`、`PeakDelayEstimate`、`LoopbackTrial`、`LoopbackCalibration`、`BoundedCalibrationAssessment`、`DelayCorrection`、`CorrectedFrequencyResponse`である。任意のPythonオブジェクトを保存するAPIではない。
 
 例えば補正済みの周波数応答をrootにすると、補正前応答、窓、全長IR、録音、実励振、逆設計、校正の全試行まで含める。除外された校正回も保持する。同じ親を共有していた結果は読込み後も同じ親オブジェクトを参照する。値が偶然一致する別の測定を自動的に一つへまとめない。
 
-通常保存のschemaは引き続き1.0.0。`AnalysisRun`を含む保存物だけ1.1.0にする。現readerは両版を受け入れ、未知版や1.0.0内の`analysis_run`は拒否する。旧1.0.0専用readerで新しい再解析履歴を読めるわけではない。
+schemaは`BoundedCalibrationAssessment`を参照閉包に含む場合1.2.0、それがなく`AnalysisRun`を含む場合1.1.0、どちらもなければ1.0.0。現readerは3版を受け入れ、未知版や、旧schemaへの新record混在を拒否する。旧readerで新しい候補・補正参照を読める保証はない。
+候補は親校正・全試行と一緒に保存する。`assess_existing_loopback(calibration)`で既存校正を評価し、`save_derived_bundle`へ渡せば、元bundle全体を保持した別の保存物になる。ロード時は固定方式の候補判定と保存値を照合する。元校正の不安定状態を安定へ改変したり、保存候補を自動適用したりしない。
 
 ## 3. 実励振・取得情報・処理時の出自
 
@@ -168,7 +171,7 @@ artifactの`status`は`written`／`failed`／`skipped`。読込み時にWAVだ�
 
 配列予算は`2 × Σ(固有配列payloadのbyte数)`の見積もりであり、Pythonオブジェクト・manifest・ライブラリ・OSを含むRSS全体の上限ではない。manifest 16 MiB、深さ32、record／array／artifact合計10万件、NPYヘッダー4096 byteも別に制限する。保存時の親参照の深さは128以内とする。
 
-読込み後は、長さ・既知D・時刻式・窓・マスク・校正統計などの整合も検査する。逆設計、畳み込み、FFT、主ピーク探索を再実行して保存値を置換しない。NPY往復のビット保持と、軽量な式の整合検査に用いる浮動小数点許容値は別の規約である。検査の詳細は[保存仕様§6](storage-spec.md#6-読込時の検査とオブジェクト再構成)を参照する。
+読込み後は、長さ・既知D・時刻式・窓・マスク・校正統計に加え、D044の固定候補判定と補正参照の整合も検査する。逆設計、畳み込み、FFT、主ピーク探索を再実行して保存値を置換しない。NPY往復のビット保持と、軽量な式の整合検査に用いる浮動小数点許容値は別の規約である。検査の詳細は[保存仕様§6](storage-spec.md#6-読込時の検査とオブジェクト再構成)を参照する。
 
 SHA-256と構造検査は破損・矛盾の検出に使う。manifestごと変更したデータの真正性や、実機測定・理論モデルの正しさを認定するものではない。
 

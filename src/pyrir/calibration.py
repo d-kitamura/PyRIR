@@ -418,6 +418,21 @@ def check_calibration_compatibility(
     この関数は音響録音の取得状態を新しく認定しない。取得状態・警告は
     別の結果として保持し、数値的なピーク計算と実機の正常性を区別する。
     """
+    return _check_calibration_compatibility(calibration, estimate, context)
+
+
+def _check_calibration_compatibility(
+    calibration: LoopbackCalibration,
+    estimate: PeakDelayEstimate,
+    context: AcquisitionContext,
+    *,
+    allow_unstable: bool = False,
+) -> CalibrationCompatibility:
+    """通常校正と再検証済みD044候補で共有する条件照合。
+
+    allow_unstableはcalibration_policyが候補の全条件を再検証した後だけ使用する。
+    公開の厳格APIは既定Falseを維持し、構成等の不適合理由を文字列で削除しない。
+    """
     if not isinstance(calibration, LoopbackCalibration):
         raise TypeError("calibration must be a LoopbackCalibration")
     if not isinstance(estimate, PeakDelayEstimate):
@@ -426,7 +441,7 @@ def check_calibration_compatibility(
         raise TypeError("context must be an AcquisitionContext")
     reasons = list(_estimate_reasons(estimate))
     notices = list(calibration.notices)
-    if not calibration.can_reference:
+    if not calibration.can_reference and not (allow_unstable and calibration.status == "unstable"):
         reasons.append(f"calibration_{calibration.status}")
         reasons.extend(calibration.reasons)
     path_difference = False

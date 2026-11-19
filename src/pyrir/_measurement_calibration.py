@@ -30,6 +30,12 @@ from pyrir.calibration import (
     _array_digest,
     check_calibration_compatibility,
 )
+from pyrir.calibration_policy import (
+    BOUNDED_METHOD_VERSION,
+    BoundedCalibrationAssessment,
+    _assessment_notices,
+    check_bounded_compatibility,
+)
 from pyrir.config import DelayConfig, InverseConfig, IRWindowConfig, MeasurementConfig
 from pyrir.correction import CorrectionError, DelayCorrection, apply_delay_correction
 from pyrir.delay import PeakDelayEstimate, estimate_peak_delay
@@ -82,8 +88,19 @@ def _graph_digest(bundle, record_ids, array_ids):
     return digest.hexdigest()
 
 
-def _selection_summary(source, calibration, record_id, block_id, graph):
-    return {
+def _assessment_summary(assessment):
+    # 親の試行graphをasdictで展開せず、判定と代表値のsnapshotだけを保持する。
+    return _snapshot(
+        {
+            item.name: getattr(assessment, item.name)
+            for item in fields(BoundedCalibrationAssessment)
+            if item.name != "calibration"
+        }
+    )
+
+
+def _selection_summary(source, calibration, record_id, block_id, graph, assessment=None):
+    summary = {
         "source_bundle_id": source.bundle_id,
         "record_id": record_id,
         "continue_block_id": block_id,
@@ -94,6 +111,12 @@ def _selection_summary(source, calibration, record_id, block_id, graph):
         "source_array_bytes": sum(source.arrays[key].nbytes for key in graph["array_ids"]),
         "source_graph": deepcopy(graph),
     }
+    if assessment is not None:
+        summary["calibration_record_id"] = next(
+            key for key, value in source.records.items() if value is calibration
+        )
+        summary["assessment"] = _assessment_summary(assessment)
+    return summary
 
 
 @dataclass(frozen=True, slots=True, init=False)
@@ -102,6 +125,7 @@ class MeasurementCalibration:
 
     source: LoadedBundle = field(repr=False)
     calibration: LoopbackCalibration
+    assessment: BoundedCalibrationAssessment | None
     record_id: str
     continue_block_id: str
     _summary: str = field(repr=False)
@@ -123,10 +147,16 @@ def load_measurement_calibration(
     if type(continue_block_id) is not str or not continue_block_id.strip():
         raise ValueError("continue_block_id must be explicitly supplied")
     source = load_bundle(bundle_path)
-    calibration = source.records.get(record_id)
+    selected = source.records.get(record_id)
+    assessment = selected if type(selected) is BoundedCalibrationAssessment else None
+    calibration = assessment.calibration if assessment is not None else selected
     if type(calibration) is not LoopbackCalibration:
-        raise ValueError("selected record is not a loopback calibration")
-    if not calibration.can_reference or calibration.context is None:
+        raise ValueError("selected record is not a loopback calibration or bounded assessment")
+    if assessment is not None:
+        # load_bundleが全試行から候補を検証済み。ここでは明示選択の種別だけを制限する。
+        if assessment.status != "representative_candidate":
+            raise ValueError("selected assessment is not a representative candidate")
+    if (assessment is None and not calibration.can_reference) or calibration.context is None:
         raise ValueError(f"selected calibration cannot be referenced: {calibration.status}")
     if calibration.context.block_id != continue_block_id:
         raise ValueError("continue_block_id differs from the selected calibration block")
@@ -136,12 +166,15 @@ def load_measurement_calibration(
         "array_ids": sorted(source.arrays),
     }
     graph["sha256"] = _graph_digest(source, graph["record_ids"], graph["array_ids"])
-    summary = _selection_summary(source, calibration, record_id, continue_block_id, graph)
+    summary = _selection_summary(
+        source, calibration, record_id, continue_block_id, graph, assessment
+    )
     validate_measurement_selection(summary)
     instance = object.__new__(MeasurementCalibration)
     for key, value in {
         "source": source,
         "calibration": calibration,
+        "assessment": assessment,
         "record_id": record_id,
         "continue_block_id": continue_block_id,
         "_summary": _json(summary),
@@ -156,9 +189,19 @@ def _check_selection(selection):
     # 再照合する。校正1件だけでなく失敗試行等を含む元graph全体を移入する。
     if type(selection) is not MeasurementCalibration:
         raise TypeError("calibration_selection must be loaded by load_measurement_calibration")
-    source, calibration = selection.source, selection.calibration
-    if source.records.get(selection.record_id) is not calibration or not calibration.can_reference:
+    source, calibration, assessment = selection.source, selection.calibration, selection.assessment
+    selected = calibration if assessment is None else assessment
+    if source.records.get(selection.record_id) is not selected:
         raise ValueError("selected calibration object changed")
+    if assessment is None:
+        if not calibration.can_reference:
+            raise ValueError("selected calibration object changed")
+    else:
+        if (
+            assessment.calibration is not calibration
+            or assessment.status != "representative_candidate"
+        ):
+            raise ValueError("selected assessment object changed")
     summary = selection.to_dict()
     graph = summary["source_graph"]
     if (
@@ -169,7 +212,7 @@ def _check_selection(selection):
     validate_objects(source.records)
     if _json(
         _selection_summary(
-            source, calibration, selection.record_id, selection.continue_block_id, graph
+            source, calibration, selection.record_id, selection.continue_block_id, graph, assessment
         )
     ) != _json(summary):
         raise ValueError("selected calibration metadata changed")
@@ -315,8 +358,10 @@ def _failure_summary(failure):
     )
 
 
-def _delay_summary(bundle_id, ids, calibration, estimate, correction, compatibility, failure):
-    return {
+def _delay_summary(
+    bundle_id, ids, calibration, estimate, correction, compatibility, failure, assessment=None
+):
+    summary = {
         "status": "applied" if correction is not None else "unavailable",
         "bundle": {"path": "delay-analysis", "bundle_id": bundle_id},
         "record_ids": ids,
@@ -327,6 +372,15 @@ def _delay_summary(bundle_id, ids, calibration, estimate, correction, compatibil
         "residual_delay_s": None if correction is None else correction.residual_delay_s,
         "failure": _failure_summary(failure),
     }
+    if assessment is not None:
+        # 全試行のstrict統計をreferenceに残し、選択した代表基準を別項目にする。
+        # unavailable時は選択値の記録であって適用成功を示さず、残差はNoneのまま。
+        summary.update(
+            assessment=_assessment_summary(assessment),
+            reference_delay_samples=assessment.representative_samples,
+            reference_delay_s=assessment.representative_delay_s,
+        )
+    return summary
 
 
 def save_measurement_delay(
@@ -354,29 +408,46 @@ def save_measurement_delay(
         raise ValueError("delay analysis recording differs from the original IR input")
     estimate = correction = compatibility = failure = None
     calibration = prepared.selection.calibration
+    assessment = prepared.selection.assessment
     try:
         estimate = estimate_peak_delay(response, delay_config)
-        compatibility = check_calibration_compatibility(calibration, estimate, context)
+        compatibility = (
+            check_calibration_compatibility(calibration, estimate, context)
+            if assessment is None
+            else check_bounded_compatibility(assessment, estimate, context)
+        )
         if not compatibility.can_apply:
             raise CorrectionError(
                 "calibration is incompatible: " + "; ".join(compatibility.reasons), compatibility
             )
-        correction = apply_delay_correction(
-            prepare_impulse_response(response), estimate, calibration, context
-        )
+        if assessment is None:
+            correction = apply_delay_correction(
+                prepare_impulse_response(response), estimate, calibration, context
+            )
+        else:
+            correction = apply_delay_correction(
+                prepare_impulse_response(response),
+                estimate,
+                calibration,
+                context,
+                assessment=assessment,
+            )
     except (Exception, KeyboardInterrupt) as error:
+        inputs = (response if estimate is None else estimate, calibration)
+        if assessment is not None:
+            inputs += (assessment,)
         if isinstance(error, KeyboardInterrupt):
             failure = OperationFailure(
                 "measurement_delay",
                 "KeyboardInterrupt",
                 str(error) or "cancelled",
-                inputs=(response, calibration) if estimate is None else (estimate, calibration),
+                inputs=inputs,
             )
         else:
             failure = OperationFailure.from_exception(
                 "measurement_delay",
                 error,
-                inputs=(response, calibration) if estimate is None else (estimate, calibration),
+                inputs=inputs,
                 requested_settings={"delay": asdict(delay_config)},
             )
     roots = tuple(item for item in (estimate, correction, failure) if item is not None)
@@ -391,7 +462,13 @@ def save_measurement_delay(
     with _open_member(saved.path, "manifest.json") as stream:
         manifest = json.load(stream)
     added = [r for r in manifest["records"] if r["id"] not in prepared.selection.source.records]
-    ids = {"calibration": prepared.selection.record_id}
+    ids = {
+        "calibration": prepared.selection.to_dict().get(
+            "calibration_record_id", prepared.selection.record_id
+        )
+    }
+    if assessment is not None:
+        ids["assessment"] = prepared.selection.record_id
     for key, kind in (
         ("response", "impulse_response"),
         ("estimate", "peak_delay_estimate"),
@@ -405,7 +482,14 @@ def save_measurement_delay(
     return MeasurementDelayOutcome(
         _snapshot(
             _delay_summary(
-                saved.bundle_id, ids, calibration, estimate, correction, compatibility, failure
+                saved.bundle_id,
+                ids,
+                calibration,
+                estimate,
+                correction,
+                compatibility,
+                failure,
+                assessment,
             )
         ),
         failure,
@@ -433,6 +517,7 @@ def _finite(value, label, *, nonnegative=False, nullable=False):
 
 def validate_measurement_selection(summary: dict) -> None:
     """未取得sessionでも選択情報を検査する。外部sourceは再読込しない。"""
+    bounded = type(summary) is dict and "assessment" in summary
     _keys(
         summary,
         {
@@ -445,7 +530,8 @@ def validate_measurement_selection(summary: dict) -> None:
             "reference_delay_config",
             "source_array_bytes",
             "source_graph",
-        },
+        }
+        | ({"assessment", "calibration_record_id"} if bounded else set()),
         "calibration selection",
     )
     _uuid(summary["source_bundle_id"], "selected source bundle ID")
@@ -578,7 +664,8 @@ def validate_measurement_selection(summary: dict) -> None:
         or calibration["provisional"] is not True
     ):
         raise StorageError("invalid selected calibration identity")
-    if calibration["status"] not in ("stable_provisional", "insufficient_count"):
+    allowed_statuses = ("unstable",) if bounded else ("stable_provisional", "insufficient_count")
+    if calibration["status"] not in allowed_statuses:
         raise StorageError("selected calibration is not referenceable")
     for key in ("median_samples", "delay_s"):
         _finite(calibration[key], "selected " + key)
@@ -591,7 +678,8 @@ def validate_measurement_selection(summary: dict) -> None:
         raise StorageError("selected delay units disagree")
     for key in ("included_trial_ids", "reasons", "notices"):
         _text_list(calibration[key], "selected " + key, unique=key == "included_trial_ids")
-    if not calibration["included_trial_ids"] or calibration["reasons"]:
+    expected_reasons = ["stability_range_exceeded"] if bounded else []
+    if not calibration["included_trial_ids"] or calibration["reasons"] != expected_reasons:
         raise StorageError("invalid referenceable calibration trial summary")
     count = len(calibration["included_trial_ids"])
     if (
@@ -600,6 +688,7 @@ def validate_measurement_selection(summary: dict) -> None:
             and (count < 5 or calibration["range_samples"] > 0.1)
         )
         or (calibration["status"] == "insufficient_count" and count >= 5)
+        or (bounded and (count != 10 or calibration["range_samples"] <= 0.1))
         or (calibration["sample_std_samples"] is None) != (count == 1)
     ):
         raise StorageError("selected calibration count/statistics disagree with its status")
@@ -610,7 +699,66 @@ def validate_measurement_selection(summary: dict) -> None:
         if type(exclusion["trial_id"]) is not str or not exclusion["trial_id"]:
             raise StorageError("invalid selected excluded trial ID")
         _text_list(exclusion["reasons"], "selected exclusion reasons")
+    if bounded:
+        _validate_selected_assessment(summary, config)
     _json(summary)
+
+
+def _validate_selected_assessment(summary, config):
+    """未取得段階の候補snapshotを検査。保存childでは全試行からの再検証も行う。"""
+    assessment, calibration = summary["assessment"], summary["calibration"]
+    _keys(
+        assessment,
+        {item.name for item in fields(BoundedCalibrationAssessment) if item.name != "calibration"},
+        "selected assessment",
+    )
+    parent_id = summary["calibration_record_id"]
+    if (
+        type(parent_id) is not str
+        or parent_id not in summary["source_graph"]["record_ids"]
+        or parent_id == summary["record_id"]
+    ):
+        raise StorageError("invalid selected assessment parent record")
+    if (
+        assessment["method_version"] != BOUNDED_METHOD_VERSION
+        or assessment["status"] != "representative_candidate"
+        or assessment["reasons"] != []
+        or type(assessment["additional_trials"]) is not int
+        or assessment["additional_trials"] != 0
+        or calibration["exclusions"]
+    ):
+        raise StorageError("selected assessment is not a representative candidate")
+    for key in ("reasons", "notices", "representative_trial_ids", "nonrepresentative_trial_ids"):
+        _text_list(assessment[key], "selected assessment " + key, unique=key.endswith("trial_ids"))
+    if assessment["notices"] != list(
+        _assessment_notices(tuple(calibration["notices"]), "representative_candidate")
+    ):
+        raise StorageError("selected assessment notices differ from the policy")
+    for key in ("representative_samples", "representative_delay_s"):
+        _finite(assessment[key], "selected assessment " + key)
+    for key in ("initial_range_samples", "representative_range_samples"):
+        _finite(assessment[key], "selected assessment " + key, nonnegative=True)
+    if (
+        assessment["initial_range_samples"] <= 0.1
+        or assessment["representative_range_samples"] > 0.1
+        or assessment["representative_delay_s"]
+        != assessment["representative_samples"] / config.sample_rate_hz
+    ):
+        raise StorageError("selected assessment statistics/units are inconsistent")
+    included = calibration["included_trial_ids"]
+    main = assessment["representative_trial_ids"]
+    other = assessment["nonrepresentative_trial_ids"]
+    if (
+        not 8 <= len(main) <= 9
+        or set(main) & set(other)
+        or set(main) | set(other) != set(included)
+        or main != [identifier for identifier in included if identifier in main]
+        or other != [identifier for identifier in included if identifier in other]
+    ):
+        raise StorageError("selected assessment trial partition is inconsistent")
+    positions = [included.index(identifier) for identifier in other]
+    if any(second == first + 1 for first, second in zip(positions, positions[1:], strict=False)):
+        raise StorageError("selected assessment contains consecutive nonrepresentative trials")
 
 
 def _same_design(a, b):
@@ -689,6 +837,7 @@ def validate_measurement_delay(
             raise StorageError("acoustic request differs from selected calibration")
     if delay_summary is None:
         return []
+    bounded = "assessment" in selection_summary
     _keys(
         delay_summary,
         {
@@ -701,7 +850,8 @@ def validate_measurement_delay(
             "residual_delay_samples",
             "residual_delay_s",
             "failure",
-        },
+        }
+        | ({"assessment", "reference_delay_samples", "reference_delay_s"} if bounded else set()),
         "delay analysis",
     )
     _keys(delay_summary["bundle"], {"path", "bundle_id"}, "delay bundle")
@@ -733,14 +883,37 @@ def validate_measurement_delay(
         ):
             raise StorageError("imported source provenance differs")
     ids = delay_summary["record_ids"]
-    _keys(ids, {"calibration", "response", "estimate", "correction", "failure"}, "delay record IDs")
-    if ids["calibration"] != selection_summary["record_id"]:
+    _keys(
+        ids,
+        {"calibration", "response", "estimate", "correction", "failure"}
+        | ({"assessment"} if bounded else set()),
+        "delay record IDs",
+    )
+    if ids["calibration"] != selection_summary.get(
+        "calibration_record_id", selection_summary["record_id"]
+    ):
         raise StorageError("delay analysis selected another calibration")
     calibration = bundle.records.get(ids["calibration"])
     if type(calibration) is not LoopbackCalibration:
         raise StorageError("selected calibration is absent from child")
+    assessment = None
+    if bounded:
+        if ids["assessment"] != selection_summary["record_id"]:
+            raise StorageError("delay analysis selected another assessment")
+        assessment = bundle.records.get(ids["assessment"])
+        if (
+            type(assessment) is not BoundedCalibrationAssessment
+            or assessment.calibration is not calibration
+            or assessment.status != "representative_candidate"
+        ):
+            raise StorageError("selected assessment is absent or has another parent")
     derived_selection = _selection_summary(
-        bundle, calibration, ids["calibration"], selection_summary["continue_block_id"], graph
+        bundle,
+        calibration,
+        selection_summary["record_id"],
+        selection_summary["continue_block_id"],
+        graph,
+        assessment,
     )
     derived_selection["source_bundle_id"] = selection_summary["source_bundle_id"]
     if _json(derived_selection) != _json(selection_summary):
@@ -784,12 +957,17 @@ def validate_measurement_delay(
     compatibility = (
         None
         if estimate is None
-        else check_calibration_compatibility(calibration, estimate, context)
+        else (
+            check_calibration_compatibility(calibration, estimate, context)
+            if assessment is None
+            else check_bounded_compatibility(assessment, estimate, context)
+        )
     )
     if correction is not None and (
         type(correction) is not DelayCorrection
         or correction.estimate is not estimate
         or correction.calibration is not calibration
+        or correction.assessment is not assessment
         or correction.context != context
     ):
         raise StorageError("delay correction reference differs")
@@ -807,15 +985,24 @@ def validate_measurement_delay(
         raise StorageError("P5.3 correction must retain the full unwindowed IR")
     if failure is not None:
         inputs = (child_ir, calibration) if estimate is None else (estimate, calibration)
+        if assessment is not None:
+            inputs += (assessment,)
         if (
             failure.operation != "measurement_delay"
-            or len(failure.inputs) != 2
+            or len(failure.inputs) != len(inputs)
             or any(a is not b for a, b in zip(failure.inputs, inputs, strict=True))
         ):
             raise StorageError("delay failure inputs/operation mismatch")
     expected = _snapshot(
         _delay_summary(
-            bundle.bundle_id, ids, calibration, estimate, correction, compatibility, failure
+            bundle.bundle_id,
+            ids,
+            calibration,
+            estimate,
+            correction,
+            compatibility,
+            failure,
+            assessment,
         )
     )
     if _json(delay_summary) != _json(expected):

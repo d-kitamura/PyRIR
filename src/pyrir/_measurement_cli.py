@@ -94,6 +94,8 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "全長の相対IRを推定します。録音のクリップ候補は警告として保持します。"
             "校正を明示選択した場合だけ、指定範囲の総主ピーク遅延・校正の往復基準値・"
             "差分を表示し、派生データの時間座標へ補正を適用します。"
+            "保存済みの代表候補recordを選んだ場合は代表遅延を用い、"
+            "全試行のunstable判定と候補の選択履歴を別に保持します。"
             "補正は暫定で、stream再開始の原点一致は未検証です。経路差を記録し、"
             "差分を純粋な空気中の伝搬遅延と断定しません。原IRの波形は保持します。"
         )
@@ -128,7 +130,11 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         help="使用する校正の正本bundle（例: loopback-001/result）。record・continue-blockと組で指定",
     )
     measure.add_argument(
-        "--calibration-record", help="明示選択する校正のrecord ID。最新の校正を自動選択しない"
+        "--calibration-record",
+        help=(
+            "明示選択する通常校正または成立済み代表候補のrecord ID。"
+            "候補はbounded_calibration_assessmentを指定。最新や代表候補を自動選択しない"
+        ),
     )
     measure.add_argument(
         "--continue-block",

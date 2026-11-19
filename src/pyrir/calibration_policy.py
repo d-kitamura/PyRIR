@@ -1,19 +1,29 @@
 """D044の代表遅延候補を、取得順の全試行からオフラインで判定する。
 
-全体の安定性と代表値の候補成立を別々に保持する。取得・保存・補正は行わず、
+全体の安定性と代表値の候補成立を別々に保持する。取得は行わず、
 既存のunstable校正のcan_referenceを変更しない。少数の別位置は取得失敗では
 ないため、既存のTrialExclusionへ入れず、代表値の計算対象からだけ分ける。
 数値条件は工学的な運用規則であり、次の音響試行の開始位置を保証しない。
 """
 
+import math
+import sys
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, fields
 from itertools import islice
 from statistics import median
 from typing import Literal
 
-from pyrir.calibration import LoopbackCalibration, LoopbackTrial, summarize_loopback
+from pyrir.calibration import (
+    AcquisitionContext,
+    CalibrationCompatibility,
+    LoopbackCalibration,
+    LoopbackTrial,
+    _check_calibration_compatibility,
+    summarize_loopback,
+)
 from pyrir.config import CalibrationConfig
+from pyrir.delay import PeakDelayEstimate
 
 AssessmentStatus = Literal[
     "stable_provisional",
@@ -22,7 +32,7 @@ AssessmentStatus = Literal[
     "rejected",
 ]
 
-_METHOD_VERSION = "bounded-representative-v1"
+BOUNDED_METHOD_VERSION = "bounded-representative-v1"
 _INITIAL_TRIALS = 5
 _MAXIMUM_TRIALS = 10
 _MINIMUM_DOMINANT_TRIALS = 8
@@ -31,14 +41,24 @@ _MINIMUM_DEVIATION_SAMPLES = 0.9
 _MAXIMUM_DEVIATION_SAMPLES = 1.1
 
 
+def _assessment_notices(
+    calibration_notices: tuple[str, ...], status: AssessmentStatus
+) -> tuple[str, ...]:
+    """候補診断の通知規約。未取得sessionのsnapshot検査でも同じ式を使う。"""
+    notices = calibration_notices + ("trial_order_caller_declared", "assessment_only_not_applied")
+    if status == "representative_candidate":
+        notices += ("observed_start_variation",)
+    return notices
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class BoundedCalibrationAssessment:
     """全試行の通常校正と、D044による代表候補の判定結果。
 
     calibrationは全有効値による中央値・ばらつき・無効理由を保持する。
     representative_candidateでもcalibrationはunstableのまま。選択IDは入力の
-    取得順で、非選択の有効試行を削除しない。判定のみの容器で保存・補正APIは
-    未接続。additional_trials=5は追加が必要という診断で、自動取得の許可ではない。
+    取得順で、非選択の有効試行を削除しない。明示選択した候補の適用時にも
+    この容器を参照する。additional_trials=5は診断で、自動取得の許可ではない。
     """
 
     calibration: LoopbackCalibration
@@ -107,6 +127,12 @@ def assess_bounded_loopback(
         version=version,
         config=CalibrationConfig(repetitions=len(retained)),
     )
+    return _assess_calibration(calibration)
+
+
+def _assess_calibration(calibration: LoopbackCalibration) -> BoundedCalibrationAssessment:
+    """再検査済みの厳格校正を、その同一参照のまま候補判定へ渡す。"""
+    retained = calibration.trials
     initial_range = None
 
     def report(
@@ -126,18 +152,12 @@ def assess_bounded_loopback(
             if chosen
             else ()
         )
-        notices = calibration.notices + (
-            "trial_order_caller_declared",
-            "assessment_only_not_applied",
-        )
-        if status == "representative_candidate":
-            notices += ("observed_start_variation",)
         return BoundedCalibrationAssessment(
             calibration=calibration,
-            method_version=_METHOD_VERSION,
+            method_version=BOUNDED_METHOD_VERSION,
             status=status,
             reasons=tuple(reasons),
-            notices=notices,
+            notices=_assessment_notices(calibration.notices, status),
             initial_range_samples=initial_range,
             representative_trial_ids=selected_ids,
             nonrepresentative_trial_ids=other_ids,
@@ -147,6 +167,9 @@ def assess_bounded_loopback(
             additional_trials=additional,
         )
 
+    # 予定10回の途中5回等を、完了した初回5回の校正へ読み替えない。
+    if calibration.config.repetitions != len(retained):
+        return report("rejected", ("planned_trial_count_mismatch",))
     # 失敗やクリッピングを取り除いて「8/8」にする救済は行わない。
     if calibration.exclusions:
         return report("rejected", ("ineligible_trials",) + calibration.reasons)
@@ -183,3 +206,101 @@ def assess_bounded_loopback(
     if any(second == first + 1 for first, second in zip(others, others[1:], strict=False)):
         return report("rejected", ("consecutive_deviations",))
     return report("representative_candidate", selected=selected)
+
+
+def assess_existing_loopback(calibration: LoopbackCalibration) -> BoundedCalibrationAssessment:
+    """既存校正の全試行・設定・集計値を再検査し、元の親を保持して判定する。
+
+    統計だけを書き換えた容器を信じず、同じconfigで全試行を再集計して照合する。
+    配列を複製した別の校正へ置き換えず、入力オブジェクトを正本の親として残す。
+    予定回数と実数が違う完成記録は判定結果をrejectedにする。録再やIR再推定は
+    行わないが、原録音の有限性・クリップと実x/qの署名は通常集計と同じく調べる。
+    標準偏差だけは既存の保存検証と同じ微小な丸め差を許し、保存値を変更しない。
+    判定へ使う値・状態と、代表値の規則はこの許容差で緩めない。
+    """
+    if not isinstance(calibration, LoopbackCalibration):
+        raise ValueError("calibration must be a LoopbackCalibration")
+    if not isinstance(calibration.trials, tuple) or len(calibration.trials) not in (
+        _INITIAL_TRIALS,
+        _MAXIMUM_TRIALS,
+    ):
+        raise ValueError("bounded assessment requires exactly 5 or 10 chronological trials")
+    try:
+        regenerated = summarize_loopback(
+            calibration.trials,
+            calibration_id=calibration.calibration_id,
+            version=calibration.version,
+            config=calibration.config,
+        )
+        for field in fields(LoopbackCalibration):
+            if field.name == "trials":
+                # 同じ原試行を渡して再集計した。ndarrayを含むdataclassの==は使わない。
+                continue
+            actual = getattr(calibration, field.name)
+            expected = getattr(regenerated, field.name)
+            if (
+                field.name == "sample_std_samples"
+                and type(actual) is float
+                and type(expected) is float
+            ):
+                # sqrtを含む統計の環境差を、従来の保存検証と同じ式で許容する。
+                # これは候補の0.1/0.9/1.1標本の閾値には使わない。
+                allowance = 256 * (
+                    1 + math.ceil(math.log2(len(calibration.trials)))
+                ) * sys.float_info.epsilon * max(abs(actual), abs(expected)) + 8 * math.ulp(0.0)
+                if math.isfinite(actual) and abs(actual - expected) <= allowance:
+                    continue
+            if type(actual) is not type(expected) or actual != expected:
+                raise ValueError(f"calibration field is inconsistent: {field.name}")
+    except (TypeError, AttributeError, OverflowError) as exc:
+        raise ValueError("calibration cannot be validated from its original trials") from exc
+    return _assess_calibration(calibration)
+
+
+def validate_bounded_assessment(assessment: BoundedCalibrationAssessment) -> None:
+    """方式・選択ID・代表値・全通知を元の厳格校正から再生成して照合する。"""
+    if not isinstance(assessment, BoundedCalibrationAssessment):
+        raise ValueError("assessment must be a BoundedCalibrationAssessment")
+    expected = assess_existing_loopback(assessment.calibration)
+    for field in fields(BoundedCalibrationAssessment):
+        if field.name == "calibration":
+            continue
+        actual_value = getattr(assessment, field.name)
+        expected_value = getattr(expected, field.name)
+        if type(actual_value) is not type(expected_value) or actual_value != expected_value:
+            raise ValueError(f"bounded assessment field is inconsistent: {field.name}")
+
+
+def check_bounded_compatibility(
+    assessment: BoundedCalibrationAssessment,
+    estimate: PeakDelayEstimate,
+    context: AcquisitionContext,
+) -> CalibrationCompatibility:
+    """明示した代表候補を再検証し、既存の全構成・解析・取得条件を照合する。
+
+    厳格校正そのものはunstableを保つ。検証済み候補だけは全体の不安定性を
+    適用不可の理由にしないが、別block・別x/q等の検査を省かない。候補以外は
+    従来のstable校正でもこの経路から適用しない。通常APIを明示的に選択する。
+    """
+    validate_bounded_assessment(assessment)
+    candidate = assessment.status == "representative_candidate"
+    compatibility = _check_calibration_compatibility(
+        assessment.calibration, estimate, context, allow_unstable=candidate
+    )
+    reasons = compatibility.reasons
+    notices = compatibility.notices
+    if not candidate:
+        reasons = ("assessment_not_representative_candidate",) + reasons
+    else:
+        # assessment_only_not_appliedは診断容器の意味なので、適用通知へ転記しない。
+        notices += (
+            "representative_delay_selected",
+            "observed_start_variation",
+            "trial_order_caller_declared",
+        )
+    return CalibrationCompatibility(
+        can_apply=not reasons,
+        reasons=tuple(dict.fromkeys(reasons)),
+        path_difference=compatibility.path_difference,
+        notices=tuple(dict.fromkeys(notices)),
+    )

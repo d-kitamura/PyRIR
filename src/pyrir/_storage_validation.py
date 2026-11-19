@@ -23,6 +23,11 @@ from pyrir.calibration import (
     check_calibration_compatibility,
     summarize_loopback,
 )
+from pyrir.calibration_policy import (
+    BoundedCalibrationAssessment,
+    check_bounded_compatibility,
+    validate_bounded_assessment,
+)
 from pyrir.correction import CorrectedFrequencyResponse, DelayCorrection
 from pyrir.delay import METHOD_VERSION, PeakDelayEstimate
 from pyrir.inverse import DesignAttempt, ImpulseResponse, InverseDesign
@@ -721,14 +726,23 @@ def _correction(obj: DelayCorrection) -> None:
     _require(
         obj.view.source is obj.estimate.source, "source: view and estimate must share original IR"
     )
-    expected = check_calibration_compatibility(obj.calibration, obj.estimate, obj.context)
+    if obj.assessment is None:
+        expected = check_calibration_compatibility(obj.calibration, obj.estimate, obj.context)
+        median = _finite(obj.calibration.median_samples, "calibration.median_samples")
+        delay = _finite(obj.calibration.delay_s, "calibration.delay_s")
+    else:
+        _require(
+            obj.assessment.calibration is obj.calibration,
+            "assessment: correction and assessment must share original calibration",
+        )
+        expected = check_bounded_compatibility(obj.assessment, obj.estimate, obj.context)
+        median = _finite(obj.assessment.representative_samples, "assessment.representative_samples")
+        delay = _finite(obj.assessment.representative_delay_s, "assessment.representative_delay_s")
     _require(
         obj.compatibility == expected and expected.can_apply,
         "compatibility: inconsistent or correction cannot apply",
     )
     _require(obj.estimate.status == "success", "estimate: correction requires success")
-    median = _finite(obj.calibration.median_samples, "calibration.median_samples")
-    delay = _finite(obj.calibration.delay_s, "calibration.delay_s")
     residual = obj.estimate.lag_samples - median
     _close(
         obj.residual_delay_samples,
@@ -761,7 +775,13 @@ def _corrected_spectrum(obj: CorrectedFrequencyResponse) -> None:
     size = response.values.size
     _array(obj.values, "values", "c16", size=size)
     _array(obj.phase_rad, "phase_rad", size=size, finite=False)
-    shift = _finite(correction.calibration.median_samples, "calibration.median_samples")
+    shift = (
+        _finite(correction.calibration.median_samples, "calibration.median_samples")
+        if correction.assessment is None
+        else _finite(
+            correction.assessment.representative_samples, "assessment.representative_samples"
+        )
+    )
     integer = math.floor(shift)
     fraction = shift - integer
     remainder = integer % response.fft_length
@@ -838,6 +858,7 @@ _VALIDATORS = {
     PeakDelayEstimate: _delay,
     LoopbackTrial: _trial,
     LoopbackCalibration: _calibration,
+    BoundedCalibrationAssessment: validate_bounded_assessment,
     DelayCorrection: _correction,
     CorrectedFrequencyResponse: _corrected_spectrum,
     OperationFailure: _failure,

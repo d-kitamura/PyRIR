@@ -1,12 +1,18 @@
 # 現在地
 
-更新: 2026-11-19（Asia/Tokyo）。計画版 0.30。
+更新: 2026-11-19（Asia/Tokyo）。計画版 0.31。
 
 ## 今回の到達点
 
-**D044をユーザーが採用。最初の小工程D044-1として、上限付き代表候補の判定仕様とオフラインAPIを実装した。** [仕様と段階分け](bounded-calibration.md)／[P54](parameter-guide.md)。5/10回の全試行を再検査し、一意な主群・幅・必要数・群外差・連続群外の規則を固定した。代表候補と全体のunstableを別に保持する。保存/補正接続と追加取得はD044-2/3で扱い、現校正03/04と現行CLIの適用条件は不変。追加の方針回答・実機操作は不要。
+**D044-2を実装した。** 保存済みの全試行から代表遅延を判定して別フォルダーへ保存し、候補のIDを明示して測定・再解析の時間軸と位相に適用できる。全試行をまとめた判定 `unstable`、全体統計、群外を含む原録音を保持する。手順と結果は[代表遅延の仕様](bounded-calibration.md)、[検証記録](research/d044-2-checks.md)を参照。次の開発はD044-3の上限付き追加録再。P5.4の実機確認は保留中で、利用者の追加操作・方針回答は不要。
+
+導入wheelで全1,999件成功・Windows専用1件対象外。旧版の校正・音響sessionの再読込と、新版で書いた通常校正・再解析結果の旧readerによる読込みを確認した。
+
+### D044-1の完了記録
 
 - [D044-1検証記録](research/d044-1-policy-checks.md): 新規74試験、独立した全部分集合との照合、Ruff、sdist→wheelを確認。導入wheelで全1,868成功・Windows専用1件対象外（88.80秒）。依存・lockは不変。[GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/44465579081)（実装`150f33a`）も両OS成功。Ubuntu 24.04/Python 3.12.14は1,868成功・OS専用1件対象外（105.48秒）、Windows Server 2025/Python 3.12.10も1,868成功・OS専用1件対象外（139.84秒）。Windows 11実機録再の検証とは別。
+
+### 学校での実機検証の経緯
 
 **通常一括校正04を検査し、今回は1回目が約1標本早い差を確認。全5遅延は原録音からの再計算と一致した。固定2回目の問題や直前試行のIR解析だけでは説明できない。校正はunstableで適用しない。予定した限定比較を終え、追加録再は停止。原因の層は未特定、音響本測定は保留でP5.4は未完了。**
 
@@ -262,7 +268,7 @@
 
 ## 次の一歩
 
-次の小工程はD044-2：候補の全試行・選択ID・方式版・理由を保持する保存/読込/再解析と、明示した代表値の補正への接続。D044は採用済みなので方針確認を繰り返さない。D044-3で上限付き録再とCLI/ヘルプを接続してから実機案内へ戻る。今回の判定APIだけで03/04が補正可能になったとはしない。
+次の小工程はD044-3。通常の事前5回で全試行が適格かつ遅延範囲だけが不安定なときに、固定5回の追加を一度だけ扱う。失敗・中断の保存、回数上限と進捗表示を検証してから実機確認へ戻る。校正03と04はそれぞれ独立した5回のまま保持する。
 
 [校正04のレビュー](research/p5-4-school-calibration-04.md)を完了し、約束どおり追加の実機録再を停止した。04は初回が約1標本早くunstableのため補正へ適用しない。全原データを保持し、初回除外・旧安定群への差替え・≤0.1標本基準の緩和はしない。現データと限定ソース確認では発生層を確定できず、実ロードnative実装との対応とstream開始原点が残る調査論点。原因の根拠なしに製品を変更せず、音響へも自動移行しない。利用者の追加操作・回答待ちはない。
 
@@ -280,6 +286,6 @@ D031/P33の②は採用済み機能として、分数標本・端点・負時刻
 
 ## 次の担当者へ
 
-`AGENTS.md` → 本書 → `decisions.md` → `roadmap.md` → `acoustic-measurement.md` → `calibration-application.md` → `measurement-quality.md` → `loopback-calibration.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
+`AGENTS.md` → 本書 → `decisions.md` → `bounded-calibration.md` → `roadmap.md` → `acoustic-measurement.md` → `calibration-application.md` → `measurement-quality.md` → `loopback-calibration.md` → `storage.md` → `storage-spec.md` → `storage-field-map.md` → `software-foundation.md` → `excitation-generation.md` → `inverse-estimation.md` → `response-analysis.md` → `delay-estimation.md` → `dependencies.md` → `sweep-inverse-spec.md` → `numerical-acceptance.md` → `measurement-spec.md` → `latency-spec.md` と関連する確認記録・対応表・履歴の順で読む。
 P1.2/P1.3/P1.4 のスクリプトは数式・設計候補の確認用で、アプリ API の原型や依存確定ではない。本文確認・式の採用・数値確認・製品試験・実機試験を区別する。D015-A/B、D016-A/B は回答反映済み。旧来の前後校正案を初期の必須手順として復活させない。
 Git の保存済み履歴は `git log` とリモートで確認する。文書の記載だけで push や Publish の成功を推測しない。

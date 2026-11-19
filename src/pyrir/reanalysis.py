@@ -16,6 +16,11 @@ from typing import Any
 from pyrir._reanalysis_comparison import compare_results
 from pyrir.analysis import FrequencyResponse, frequency_response
 from pyrir.calibration import LoopbackCalibration, LoopbackTrial, summarize_loopback
+from pyrir.calibration_policy import (
+    BOUNDED_METHOD_VERSION,
+    BoundedCalibrationAssessment,
+    assess_existing_loopback,
+)
 from pyrir.config import DelayConfig, InverseConfig, IRWindowConfig, SpectrumConfig
 from pyrir.correction import (
     CorrectedFrequencyResponse,
@@ -50,6 +55,7 @@ _SUPPORTED = (
     PeakDelayEstimate,
     LoopbackTrial,
     LoopbackCalibration,
+    BoundedCalibrationAssessment,
     DelayCorrection,
     CorrectedFrequencyResponse,
 )
@@ -111,6 +117,8 @@ def _parents(value: object) -> tuple[object, ...]:
             return (value.estimate,)
         case LoopbackCalibration():
             return value.trials
+        case BoundedCalibrationAssessment():
+            return (value.calibration,)
         case DelayCorrection():
             return (value.view, value.estimate)
         case CorrectedFrequencyResponse():
@@ -235,15 +243,24 @@ class _Replay:
                     version=version,
                     config=original.config,
                 )
+            case BoundedCalibrationAssessment():
+                # 親校正が全試行を再解析して一度だけ版を増やす。この段階は
+                # 同じ新親を判定するだけで、群の再集計・再度の版増加はしない。
+                return assess_existing_loopback(self.get(original.calibration))
             case DelayCorrection():
-                calibration = self.selected_calibration
-                if calibration is None:
-                    calibration = original.calibration
+                calibration, assessment = original.calibration, original.assessment
+                if isinstance(self.selected_calibration, BoundedCalibrationAssessment):
+                    assessment = self.selected_calibration
+                    calibration = assessment.calibration
+                elif self.selected_calibration is not None:
+                    # 裸の校正への明示変更に、元の代表候補を暗黙に持ち越さない。
+                    calibration, assessment = self.selected_calibration, None
                 return apply_delay_correction(
                     self.get(original.view),
                     self.get(original.estimate),
                     calibration,
                     original.context,
+                    assessment=assessment,
                 )
             case CorrectedFrequencyResponse():
                 return correct_frequency_response(
@@ -291,8 +308,10 @@ def reanalyze(
 
     対象と無関係な設定・不正な設定は計算前にValueErrorで拒否する。
     計算中の数値・資源・校正不適合の失敗はrun.failureへ残す。
-    校正recordの再解析は版を増やす。補正recordの再解析は選択した校正を
-    そのまま照合し、校正の再集計・別校正への代替を暗黙に行わない。
+    校正またはD044判定recordの再解析は全試行を再計算し、校正版を一度増やす。
+    補正recordの再解析は選択した校正・D044判定をそのまま照合し、校正の
+    再集計・判定の取り直し・別校正への代替を暗黙に行わない。
+    calibration_record_idは保存済み校正またはD044判定を明示選択できる。
     """
     if not isinstance(bundle, LoadedBundle):
         raise TypeError("bundle must be a LoadedBundle")
@@ -320,8 +339,11 @@ def reanalyze(
         if not isinstance(calibration_record_id, str):
             raise ValueError("calibration_record_id must be a record ID")
         calibration = bundle.records.get(calibration_record_id)
-        if not isinstance(calibration, LoopbackCalibration):
-            raise ValueError("calibration_record_id must select a saved LoopbackCalibration")
+        if not isinstance(calibration, (LoopbackCalibration, BoundedCalibrationAssessment)):
+            raise ValueError(
+                "calibration_record_id must select a saved LoopbackCalibration "
+                "or BoundedCalibrationAssessment"
+            )
         if not any(isinstance(node, DelayCorrection) for node in nodes):
             raise ValueError("calibration selection requires a correction target")
     configs, config_snapshot = {}, {}
@@ -356,6 +378,13 @@ def reanalyze(
             "inverse_acceptance": "inverse-acceptance-v1",
         },
     }
+    if isinstance(calibration, BoundedCalibrationAssessment) or any(
+        isinstance(node, BoundedCalibrationAssessment)
+        or isinstance(node, DelayCorrection)
+        and node.assessment is not None
+        for node in nodes
+    ):
+        settings["method_versions"]["bounded_calibration"] = BOUNDED_METHOD_VERSION
     replay = _Replay(bundle, nodes, configs, inverse_mode, calibration, settings)
     inputs = (target,) if calibration is None else (target, calibration)
     failure = None

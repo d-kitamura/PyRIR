@@ -11,6 +11,7 @@ import numpy as np
 
 from pyrir.analysis import FrequencyResponse
 from pyrir.calibration import LoopbackCalibration, LoopbackTrial
+from pyrir.calibration_policy import BoundedCalibrationAssessment
 from pyrir.config import (
     CalibrationConfig,
     DelayConfig,
@@ -33,6 +34,7 @@ _RESULT_TYPES = (
     PeakDelayEstimate,
     LoopbackTrial,
     LoopbackCalibration,
+    BoundedCalibrationAssessment,
     DelayCorrection,
     CorrectedFrequencyResponse,
 )
@@ -53,6 +55,7 @@ _PARENT_FIELDS = {
     "correction",
     "estimate",
     "calibration",
+    "assessment",
     "context",
 }
 
@@ -207,5 +210,17 @@ def compare_results(before: object, after: object) -> dict:
                 "before": left,
                 "after": right,
                 "equal": left == right,
+            }
+        elif (
+            type(first) is tuple
+            and type(second) is tuple
+            and all(type(value) is str for value in (*first, *second))
+        ):
+            # D044の選択/非選択IDと理由を取得順のまま比較する。個数だけが
+            # 同じ別集合や、順序が変わった履歴を同一と報告しない。
+            report.setdefault("sequences", {})[field.name] = {
+                "before": list(first),
+                "after": list(second),
+                "equal": first == second,
             }
     return report

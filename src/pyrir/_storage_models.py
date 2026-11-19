@@ -293,6 +293,8 @@ class SaveResult:
     artifacts: tuple[dict[str, Any], ...]
     warnings: tuple[StorageWarning, ...]
     size_estimate: StorageSizeEstimate
+    # 派生保存の追加rootも、巨大bundleを再読込せず正確なIDで案内する。
+    root_ids: tuple[str, ...] = ()
 
     @property
     def all_wavs_written(self) -> bool:

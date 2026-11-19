@@ -143,7 +143,14 @@ def _source_request(
         return None
     time_origin = None if first_lag is None else first_lag / fs
     if coordinate_corrected:
-        time_origin -= records[calibration_id]["delay_s"]
+        # 波形を動かさない派生座標でも、明示選択した代表値を原点へ反映する。
+        # 親の全体中央値で上書きせず、参照先assessmentの保持値を使う。
+        assessment_id = record.get("assessment_id")
+        time_origin -= (
+            records[assessment_id]["representative_delay_s"]
+            if assessment_id is not None
+            else records[calibration_id]["delay_s"]
+        )
     parameters = {
         "source_array_id": array_id,
         "source_dtype": arrays[array_id].dtype.newbyteorder("<").str,

@@ -19,6 +19,7 @@ from pyrir.calibration import (
     LoopbackCalibration,
     check_calibration_compatibility,
 )
+from pyrir.calibration_policy import BoundedCalibrationAssessment, check_bounded_compatibility
 from pyrir.config import _finite_real
 from pyrir.delay import PeakDelayEstimate
 from pyrir.windowing import IRView
@@ -61,6 +62,7 @@ class DelayCorrection:
     residual_delay_samples: float
     residual_delay_s: float
     estimated_workspace_bytes: int
+    assessment: BoundedCalibrationAssessment | None = None
 
     @property
     def samples(self) -> Float64Array:
@@ -68,10 +70,14 @@ class DelayCorrection:
 
     @property
     def correction_samples(self) -> float:
+        if self.assessment is not None:
+            return self.assessment.representative_samples
         return self.calibration.median_samples
 
     @property
     def correction_seconds(self) -> float:
+        if self.assessment is not None:
+            return self.assessment.representative_delay_s
         return self.calibration.delay_s
 
 
@@ -117,6 +123,8 @@ def apply_delay_correction(
     estimate: PeakDelayEstimate,
     calibration: LoopbackCalibration,
     context: AcquisitionContext,
+    *,
+    assessment: BoundedCalibrationAssessment | None = None,
 ) -> DelayCorrection:
     """選択した校正を照合し、元のIRを動かさず補正時間軸を作る。
 
@@ -124,6 +132,8 @@ def apply_delay_correction(
     初期状態はこの関数を呼ばない未補正表示。無効化時はviewへ戻ればよく、
     逆方向の補正を繰り返して丸めを蓄積しない。二重補正用の入力型は受けない。
     作業見積もり32*N byteをP16で検査する。描画・全RSSの保証ではない。
+    assessmentを明示した場合だけ、同じ厳格校正を親とする検証済みD044候補の
+    代表値を使う。全体のunstableと全試行は保持し、候補を自動選択しない。
     """
     if not isinstance(view, IRView) or not isinstance(estimate, PeakDelayEstimate):
         raise TypeError("view and estimate must be an IRView and a PeakDelayEstimate")
@@ -135,7 +145,23 @@ def apply_delay_correction(
         )
     if view.source is not estimate.source:
         raise CorrectionError("view and peak estimate must refer to the same original IR")
-    compatibility = check_calibration_compatibility(calibration, estimate, context)
+    if assessment is None:
+        compatibility = check_calibration_compatibility(calibration, estimate, context)
+        selected_delay = calibration.delay_s
+        selected_samples = calibration.median_samples
+    else:
+        if not isinstance(assessment, BoundedCalibrationAssessment):
+            raise TypeError("assessment must be a BoundedCalibrationAssessment or None")
+        if assessment.calibration is not calibration:
+            raise CorrectionError(
+                "assessment and correction must share the same calibration object"
+            )
+        try:
+            compatibility = check_bounded_compatibility(assessment, estimate, context)
+        except ValueError as exc:
+            raise CorrectionError(f"invalid bounded assessment: {exc}") from exc
+        selected_delay = assessment.representative_delay_s
+        selected_samples = assessment.representative_samples
     if not compatibility.can_apply:
         raise CorrectionError(
             "calibration is incompatible: " + "; ".join(compatibility.reasons), compatibility
@@ -143,8 +169,8 @@ def apply_delay_correction(
     if estimate.status != "success" or estimate.lag_samples is None:
         raise CorrectionError("a successful original-IR peak estimate is required", compatibility)
 
-    delay = _finite_real("calibration.delay_s", calibration.delay_s)
-    median = _finite_real("calibration.median_samples", calibration.median_samples)
+    delay = _finite_real("selected calibration delay_s", selected_delay)
+    median = _finite_real("selected calibration samples", selected_samples)
     residual = _finite_real("estimate.lag_samples", estimate.lag_samples) - median
     residual_s = residual / view.sample_rate_hz
     if not math.isfinite(residual) or not math.isfinite(residual_s):
@@ -160,7 +186,16 @@ def apply_delay_correction(
         raise CorrectionError("corrected time coordinates must be finite", compatibility)
     times.setflags(write=False)
     return DelayCorrection(
-        view, estimate, calibration, context, compatibility, times, residual, residual_s, workspace
+        view,
+        estimate,
+        calibration,
+        context,
+        compatibility,
+        times,
+        residual,
+        residual_s,
+        workspace,
+        assessment,
     )
 
 

@@ -4,6 +4,8 @@
 現行オブジェクトの項目対応は[保存フィールド対応表](storage-field-map.md)、形式の限定確認は[確認記録](research/p3-1-format-notes.md)を参照する。
 追加回答（2026-11-11）: [D029](decisions.md)の推奨案をユーザーが承認した。WAVだけ失敗しても正常な正本保存を完了し、出力ごとの状態・理由を知らせる。D030/D031は全長NPYを保持し、P33「IRのWAV保存形式」で全長（既定）／①計算遅延Dのみ除去／②Dと事前ループバック遅延の両方を除去、から1種類を選ぶ。全長WAVと処理後WAVは自動併存させない。旧P34は未実装段階でP33の②へ統合し、独立設定や新しい意味へのID再利用はしない。P3.2は全長と①、採用済みの②は数値方式・保存拡張・試験を別小工程で定義して実装する。
 
+D044-2追加（2026-11-19）: 全試行を保持した`bounded_calibration_assessment`と、これを明示参照する補正をschema 1.2.0へ追加する。旧校正の統計・statusと、候補に用いる代表値を分ける。取得フロー・WAV②はこの変更へ含めない。
+
 ## 1. 利用者が残すもの
 
 一つの保存フォルダー（bundle）へ、選択した結果と、その結果を説明・再計算するための親データをまとめる。
@@ -29,8 +31,8 @@ measurement-001/                 # 利用者指定の新しい保存先
 
 ## 2. 形式・版・識別子
 
-- `format`は`"pyrir-bundle"`。P3.1/P3.2の`schema_version="1.0.0"`は引き続き読込可能。`analysis_run`を含むbundleはP3.3で追加した`"1.1.0"`として保存し、含まない通常保存は`"1.0.0"`を維持する。schemaはNPYの版・PyRIRの版・算法の版・校正の版とは独立。
-- 現readerは**1.0.0と1.1.0だけ**を受け入れる。未知版・未知kind・規定外のキーを黙って無視せず、1.0.0に`analysis_run`を混在させた場合も拒否する。旧1.0.0専用readerが1.1.0を読めるという意味ではない。互換性のある追加はminor、意味・必須項目・尺度の変更はmajor、意味を変えない文書訂正はpatchとし、対応版は明示的に増やす。
+- `format`は`"pyrir-bundle"`。D044-2の`bounded_calibration_assessment`を参照閉包に含む保存は`schema_version="1.2.0"`。それがなく`analysis_run`を含む保存は`"1.1.0"`、どちらもない通常保存は`"1.0.0"`を維持する。schemaはNPYの版・PyRIRの版・算法の版・校正の版・measurement sessionの版とは独立。
+- 現readerは**1.0.0／1.1.0／1.2.0**を受け入れる。未知版・未知kind・規定外のキーを黙って無視せず、1.0.0に`analysis_run`、1.0.0／1.1.0に`bounded_calibration_assessment`を混在させた場合も拒否する。旧readerが新recordや新しい補正参照を読めるという意味ではない。互換性のある追加はminor、意味・必須項目・尺度の変更はmajor、意味を変えない文書訂正はpatchとし、対応版は明示的に増やす。
 - `bundle_id`は新しいUUID文字列。各record/array/artifactの`id`はbundle内でそれぞれ一意の`[a-z][a-z0-9_]{0,63}`。ファイル名になるarray IDは`a_`、artifact IDは`e_`を必須prefixとし、Windowsの予約名（CON/NUL等）を生成しない。IDは値の等価性や測定の成功を表さない。APIの`trial_id`や`calibration_id`と別の参照用IDである。
 - 親への参照は`*_id`、配列への参照は`*_array_id`。循環・欠けた参照・異なるkindへの参照を拒否する。参照解決は必ずbundle内で完結する。
 - 校正はAPIの`calibration_id`と正整数`version`も保持する。同じ組に異なる内容を割り当てない。再集計・条件変更は新しい版を作り、古い補正結果の参照先は変えない。
@@ -105,7 +107,8 @@ NPY v1.0のヘッダー長の制限は、今回の単純な1次元dtypeでは問
 | `peak_delay_estimate` | `source_id`→全長IR、探索設定／実交差、主ピーク・候補・精細化差、状態・理由・算法版。未確定も同じkindで保存 |
 | `loopback_trial` | `estimate_id`、APIのtrial ID、取得構成／経路snapshot、取得状態・除外理由 |
 | `loopback_calibration` | 全`trial_ids`、設定、校正ID／版、採用ID・除外理由、参照試行・構成・解析指紋・全統計・状態／理由／notice。全試行を含み、採用回だけに絞らない |
-| `delay_correction` | `view_id`, `estimate_id`, `calibration_id`（record ID）、構成、適合性、補正時刻列・残差。APIの校正名／版は親校正から取得 |
+| `bounded_calibration_assessment`（1.2.0） | `calibration_id`で全試行の厳格校正を参照。方式版・候補status／理由／notice・初回範囲・主群／群外のID・代表値／秒値／群幅・追加必要数を保持 |
+| `delay_correction` | `view_id`, `estimate_id`, `calibration_id`（record ID）、構成、適合性、補正時刻列・残差。候補明示時だけ1.2.0の`assessment_id`を追加。APIの校正名／版は親校正から取得 |
 | `corrected_frequency_response` | `response_id`, `correction_id`、補正後複素値・位相。元の周波数／振幅／maskは親を共有 |
 | `operation_failure` | `operation`, `error_type`, `message`, `input_ids`, `requested_settings`, `diagnostics`。失敗時の試行履歴・予算不足等を保持し、存在しない成功結果を作らない |
 | `analysis_run`（1.1.0） | `operation`, `method_version`, `input_ids`, `output_ids`, `failure_id`, `settings`, `comparisons`。1回の再解析の元入力、新しい結果／完成済み途中結果、失敗と比較を正本の参照グラフへ保持 |
@@ -134,6 +137,14 @@ NPY v1.0のヘッダー長の制限は、今回の単純な1次元dtypeでは問
 逆設計失敗の`diagnostics`には`method_version`と`acceptance_criteria_version`も保存し、成功designが存在しなくてもattemptsを当時の固定基準へ対応付ける。
 
 P3.2の保存境界には`StoredExcitation`、`Recording`、`OperationFailure`を用いる。`Recording`は渡された配列を所有する読取専用コピーにし、取得情報を省略するとunknownを保持する。数値IRに取得時の列・状態を結び付ける場合は、`save_bundle(..., recording_sources=[(ir, recording)])`で対応を明示する。対応する`recording.samples`にはIRが使用したfloat64解析列を渡し、取得時のfloat32等が残っていれば`acquired_samples`へ分けて渡す。fs・shape・符号付き零を含む解析列のビットと、既知なら励振の条件・値を照合する。同じ数値の別測定を値比較だけで自動統合しない。明示対応のないIRでは、保存済み解析列と取得unknownの境界レコードを作る。`recording_sources`は保存する親閉包にあるIRだけを指せる。読込済み`LoadedBundle`の再保存では既存の取得対応を維持し、新しい対応を重ねて指定しない。
+
+### D044-2の代表候補と補正参照
+
+`bounded_calibration_assessment`は全試行を保持した親校正を参照する別の正本recordであり、全体の`unstable`や統計を置き換えない。`calibration_id`以外のフィールド名は`BoundedCalibrationAssessment`と同じ。代表算出に使わない有効試行も親校正へ残し、取得失敗の除外へ移さない。候補不成立・追加必要という評価結果も保存できる。
+
+読込みでは親校正の全試行・計画回数と、固定方式版の判定を再照合し、status、IDの所属／順序、代表値・群幅・理由／noticeの矛盾を拒否する。保存されたstatusだけを信じず、勝手に新しい評価値へ置換しない。全長IR・ピーク推定は再計算しない。未知方式版は配列確保前に拒否する。
+
+`delay_correction.assessment_id`は候補を明示選択した場合だけ存在する。省略は従来の厳格校正による補正を意味し、明示nullや別校正のassessment参照は拒否する。選択したassessmentの親と`calibration_id`は同じオブジェクトへ復元する。補正量は選択assessmentの代表値、未選択時は校正全体の中央値。全体のstatusや`can_reference`を改変せず、この明示参照と適合性検査で両経路を区別する。詳細なフィールド対応は[対応表§7–8](storage-field-map.md)を参照する。
 
 ## 6. 読込時の検査とオブジェクト再構成
 
@@ -232,14 +243,14 @@ WAV artifactの`parameters`は次の固定キーを全て持ち、未知のキ�
 | `target_dtype`, `rounding`, `normalization` | 順に`"<f4"`, `"nearest_ties_to_even"`, `"none"` |
 | `sample_rate_hz` | 元recordまたはdesignの公称fs。非整数fsの失敗時も丸めず保持 |
 | `source_start_index`, `source_stop_index` | 参照した配列内の半開区間。全列なら`[0,N)`、①なら全長zの`[D,N)`。派生viewではview配列自身の`[0,N)` |
-| `first_lag_samples`, `time_origin_s` | 先頭の未補正整数ラグと出力に対応する秒座標。通常は`first_lag_samples/fs`。座標補正済みなら後者だけから`calibration.delay_s`を引く |
+| `first_lag_samples`, `time_origin_s` | 先頭の未補正整数ラグと出力に対応する秒座標。通常は`first_lag_samples/fs`。座標補正済みなら後者だけから`correction.correction_seconds`を引く（候補選択時は代表値、従来は校正全体中央値） |
 | `delay_correction_applied`, `coordinate_correction_applied` | P3.2では両方とも、`coordinate_corrected_ir`だけtrue。それ以外はfalse |
 | `waveform_delay_correction_applied` | P3.2では常にfalse。座標補正を②の波形移動として表示しない |
 | `calibration_record_id` | 座標補正済み出力が参照した校正record ID。それ以外はnull |
 | `requested_ir_wav_format` | 全長IRを対象とする要求では`full` / `lag_zero` / `loopback_corrected`、他のquantityはnull |
 | `changed_sample_count`, `max_abs_error`, `underflow_to_zero_count`, `subnormal_count` | 下記の変換診断。未計算時は4項目ともnull |
 
-未実装②の失敗では元の全長IR／配列とstopを残し、未設計の範囲・原点を捏造しないためstart・first_lag・time_originはnull、校正IDもnullとする。変換診断は未計算のまま。座標補正済み出力の`first_lag_samples`は補正前の整数ラグであり、分数の補正座標は`time_origin_s`と校正参照で区別する。WAV単独の再生アプリがこのmetadataを解釈する保証はない。
+未実装②の失敗では元の全長IR／配列とstopを残し、未設計の範囲・原点を捏造しないためstart・first_lag・time_originはnull、校正IDもnullとする。変換診断は未計算のまま。座標補正済み出力の`first_lag_samples`は補正前の整数ラグであり、分数の補正座標は`time_origin_s`と校正参照で区別する。WAV単独の再生アプリがこのmetadataを解釈する保証はない。D044-2で候補を用いた座標補正の場合もartifactの既存キーは維持し、`source_id`が指す補正recordの`assessment_id`から選択候補を追跡する。`calibration_record_id`は親の厳格校正を指し、時間原点に引く値は代表値である。
 診断は変換後列をfloat64へ正確に昇格して元列と比較する。`changed_sample_count`は数値が異なる標本数、`max_abs_error`は同じ尺度での最大絶対差（空列は0）、`underflow_to_zero_count`は非零から零になった数、`subnormal_count`は非零のfloat32 subnormal出力数。符号付き零は別途保持を確認する。変換不能なら診断値を偽造して完成artifactを作らない。
 WAVの再読込列は**変換後のfloat32列とビット一致**を要求する。元float64正本との丸め差は破損ではなく、定義した変換の結果として記録する。通常の微小な丸めだけで警告を乱発せず、表現限界の通知と区別する。
 

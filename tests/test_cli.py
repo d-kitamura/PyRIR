@@ -219,3 +219,66 @@ def test_inspect_reports_missing_wav_warning(tmp_path, response, capsys):
     assert main(["inspect", str(destination)]) == 0
     report = json.loads(capsys.readouterr().out)
     assert report["warnings"]
+
+
+def test_assess_loopback_cli_retains_parent_records_and_distinguishes_outcomes(
+    response, tmp_path, capsys
+):
+    """新しい結果だけを既存の取得履歴へ追加し、明示選択に使うrecord IDを返す。"""
+    from dataclasses import replace
+
+    from pyrir.calibration import (
+        REQUIRED_CONFIGURATION_KEYS,
+        REQUIRED_PATH_KEYS,
+        AcquisitionContext,
+        LoopbackTrial,
+        summarize_loopback,
+    )
+    from pyrir.delay import estimate_peak_delay
+    from pyrir.inverse import estimate_impulse_response
+
+    source = tmp_path / "source"
+    output = tmp_path / "assessment"
+    impulse = response.view.source
+    design = impulse.design
+    original = estimate_peak_delay(impulse)
+    early = estimate_peak_delay(estimate_impulse_response(np.roll(impulse.recording, -1), design))
+    context = AcquisitionContext(
+        block_id="cli-test",
+        stream_id="first",
+        configuration=tuple((key, "test") for key in REQUIRED_CONFIGURATION_KEYS),
+        path=tuple((key, "test") for key in REQUIRED_PATH_KEYS),
+    )
+    trials = tuple(
+        LoopbackTrial(
+            trial_id=f"trial-{i}",
+            estimate=early if i == 1 else original,
+            context=replace(context, stream_id=f"stream-{i}"),
+            acquisition_status="valid",
+        )
+        for i in range(5)
+    )
+    calibration = summarize_loopback(trials, calibration_id="cli-test", version=2)
+    save_bundle(source, [calibration, response], wav=False)
+    before = (source / "manifest.json").read_bytes()
+    source_manifest = json.loads(before)
+    parent_id = source_manifest["roots"][0]
+    args = ["assess-loopback", str(source), str(output), "--record", parent_id, "--no-wav"]
+    assert main(args) == 0
+    report = json.loads(capsys.readouterr().out)
+    restored = load_bundle(output)
+    assessment = restored.records[report["assessment_record_id"]]
+    assert assessment.calibration is restored.records[parent_id]
+    assert assessment.calibration.version == 2
+    assert assessment.status == report["status"] == "additional_trials_required"
+    assert report["additional_trials"] == 5
+    assert report["representative_samples"] is None
+    assert report["strict_status"] == "unstable"
+    assert restored.manifest["roots"] == [*source_manifest["roots"], report["assessment_record_id"]]
+    assert restored.manifest["arrays"] == source_manifest["arrays"]
+    assert restored.manifest["records"][-1]["provenance"]["source_record_id"] == parent_id
+    assert main(args) == 1
+    assert json.loads(capsys.readouterr().err)["status"] == "save_error"
+    assert (source / "manifest.json").read_bytes() == before
+    assert main(["assess-loopback", str(source), str(output), "--record", "missing"]) == 2
+    assert json.loads(capsys.readouterr().err)["status"] == "input_error"

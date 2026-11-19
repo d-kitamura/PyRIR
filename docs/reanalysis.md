@@ -3,6 +3,8 @@
 更新: 2026-11-11（Asia/Tokyo）。P3.3・D033。保存済みの正本を入力し、明示した解析を新しい結果として残す。
 音声機器へ接続せず、録音のやり直しやGUI操作は行わない。検証結果と未実施範囲は[現在地](status.md)を参照する。
 
+D044-2追加（2026-11-19）: 保存した代表候補assessment自体の再評価と、補正済み結果が参照する候補の明示選択へ対応する。旧校正の統計・statusは保持し、詳細は[上限付き校正ガイド](bounded-calibration.md)を参照。
+
 ## 1. できることと入力
 
 `load_bundle`は保存値の復元と整合性検査だけを行う。再計算は`pyrir.reanalysis.reanalyze`または`pyrir reanalyze`で明示的に開始する。
@@ -25,6 +27,7 @@
 | `IRView` / `FrequencyResponse` | 全長IRから切出し・窓、必要なら周波数応答まで |
 | `PeakDelayEstimate` / `LoopbackTrial` | 全長IRから指定範囲の主ピークを再推定。trialの取得状態・構成は保持 |
 | `LoopbackCalibration` | 保存した全試行を再解析し、新しい版として再集計 |
+| `BoundedCalibrationAssessment` | 親校正の全試行を再解析して新しい校正版を作り、その全試行から固定D044規則を再評価。以前の主群IDだけを再利用しない |
 | `DelayCorrection` / `CorrectedFrequencyResponse` | 音響側の解析を再計算し、明示した保存済み校正との適合性を確認して座標・位相を補正 |
 
 `Recording`だけの保存物、`StoredExcitation`、失敗記録、`AnalysisRun`自体を対象にして、新しい解析手順を自動で組み立てる機能は含めない。再解析履歴を含む保存物では、その中の数値結果のrecord IDを選ぶ。
@@ -64,7 +67,7 @@ python -m pyrir reanalyze measurement-001 analysis-redesign --record RECORD_ID -
 | `--start-lag-samples` / `--stop-lag-samples` / `--taper-alpha` | P23–P25。窓を含む対象の切出し・対称Tukey窓。省略値は元の窓設定を保持 |
 | `--fft-length` / `--phase-min-magnitude` | P26/P27。周波数応答を含む対象で使用。省略値は元の設定を保持 |
 | `--search-start-s` / `--search-stop-s` | P19/P20。遅延推定を含む対象の未補正ラグの秒範囲。省略値は元の設定を保持 |
-| `--calibration-record` | P21。補正済み結果を再解析するときに使う、同じ保存物内の校正record ID。省略時は元の補正が参照した校正 |
+| `--calibration-record` | P21。補正済み結果を再解析するときに使う、同じ保存物内の通常校正または成立したassessmentのrecord ID。省略時は元の補正が参照した選択を保持 |
 | `--load-memory-budget-bytes` | P32。正整数byte、既定4294967296。読込み用で、解析のP16とは独立 |
 | `--no-wav` | P30。今回の保存先でWAVの生成を省略。省略時はfloat32 WAVも保存 |
 | `--ir-wav-format` | P33。`full`（既定）または`lag_zero`。IRごとに選んだ1種類だけを保存 |
@@ -132,18 +135,26 @@ result.save(destination, *, wav=True, ir_wav_format="full", notes=None)
 
 ## 4. 校正の扱い
 
-補正済み結果を対象にした場合は、元の結果が明示参照した校正を保持する。`calibration_record_id`で同じbundle内の別の校正を選ぶこともできるが、適合性を再確認する。校正record IDと、校正の`calibration_id`・`version`は別の識別子である。
+補正済み結果を対象にした場合は、元の結果が明示参照した校正と、候補を使っていた場合はassessmentも保持する。`calibration_record_id`／`--calibration-record`で同じbundle内の通常校正またはassessment recordを明示選択できるが、固定候補判定・親校正と今回条件の適合性を再確認する。通常校正を指定すれば全試行中央値の従来経路、`representative_candidate`のassessmentを指定すれば主群代表値の経路になる。候補を自動選択しない。record IDと、親校正の`calibration_id`・`version`は別の識別子である。
 逆設計を変更すると、保存した電気側のx/q・解析条件と合わなくなる場合がある。その際は失敗と理由を残し、似た校正への自動切替や、校正の黙った再集計で回避しない。
 
 電気側も再解析する場合は、まず`LoopbackCalibration`のrecord IDを対象にする。除外された試行も含めて保存済みの全試行を再解析し、同じ`calibration_id`について入力bundleにある最大の`version`に1を加えた版として集計する。元の版・全試行は保持する。新しい版番号は取得日時が新しいことや、校正が成立したことを表さない。
 その結果を保存・読み込み直して、明示した新しい校正record IDを音響側の再解析に指定する。条件が合わなければ、ここでも補正は拒否する。
+D044の候補も更新したい場合は、`BoundedCalibrationAssessment`のrecord IDを再解析対象にする。親校正の全試行から新しい校正版を作り、その結果に固定規則を再適用して新assessmentを残す。元の主群・代表値・厳格statusを上書きせず、新しい候補が不成立ならそのstatusと理由を読む。評価処理の完了を、候補成立や補正適用の成功と同一視しない。
 
-事前5回・暫定参照・主ピーク指標というD016の意味は維持する。時間座標・位相の補正は、WAVの標本列を移動するP33の②とは別であり、今回②は実装しない。
+```text
+python -m pyrir reanalyze calibration-assessed calibration-reanalyzed --record ASSESSMENT_RECORD_ID --no-wav
+python -m pyrir reanalyze measurement-source analysis-with-candidate --record CORRECTION_RECORD_ID --calibration-record ASSESSMENT_RECORD_ID --no-wav
+```
+
+後者の2つのIDは同じ入力bundle内に存在する必要がある。異なる保存物から最新候補を探して流用する指定ではない。音響側の補正だけを再解析する場合は選択した保存assessmentを使い、親の電気側を黙って再集計しない。
+
+通常取得の既定5回と、暫定参照・主ピーク指標というD016の意味は維持する。D044の候補を選んでも絶対精度や次の音響試行の開始原点を保証しない。時間座標・位相の補正は、WAVの標本列を移動するP33の②とは別であり、今回②は実装しない。
 
 ## 5. 保存する履歴と比較の読み方
 
 `result.save`は入力bundle内の全recordと正本配列を保持し、新しい結果・親関係・再解析記録を加えて別の保存先へ完成する。処理済み結果だけを抜き出し、元の取得情報を失う保存にはしない。元の日時・dtype・取得状態の不明値を推測で補わない。
-必須の再解析履歴は`analysis_run` recordとして保存する。今回の処理環境、元bundleの保存時環境（`source_bundle_producer`）、元計算の出自を区別し、不明な処理版を保存時環境から推測しない。このrecordを含む保存物はスキーマ1.1.0を使い、読込みは従来の1.0.0にも対応する。旧版のアプリで1.1.0を読める保証はない。
+必須の再解析履歴は`analysis_run` recordとして保存する。今回の処理環境、元bundleの保存時環境（`source_bundle_producer`）、元計算の出自を区別し、不明な処理版を保存時環境から推測しない。assessmentを含む保存物はschema 1.2.0、含まず`analysis_run`を持つ保存物は1.1.0を使う。読込みは従来の1.0.0／1.1.0も維持し、旧readerで新しい候補参照を読める保証はない。
 
 比較は各結果の配列や設定・状態について、ビット一致、有限／非有限の分類、値の差、形状・FFT長等の違いを記録する。wrapped位相は複素位相でも比較する。長さが異なる配列を黙って整列・切詰めして一致させない。比較不能な指標は理由とともに記録し、任意の測定結果へ万能の合格閾値を適用しない。配列は同じ添字で比較するため、切出し始点やDが変わった場合は同じ物理時刻の比較とは限らない。校正の除外一覧・主ピーク候補等のタプル構造は比較要約に含めず、新旧の結果自体に全件を保持する。
 

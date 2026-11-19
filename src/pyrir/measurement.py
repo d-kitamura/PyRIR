@@ -22,6 +22,7 @@ from pyrir._measurement_calibration import (
     save_measurement_delay,
 )
 from pyrir._measurement_session import (
+    BOUNDED_SCHEMA_VERSION,
     FORMAT,
     SCHEMA_VERSION,
     SETUP_FLAG,
@@ -295,7 +296,11 @@ def run_measurement(
         document.pop("path")
         document.update(
             format=FORMAT,
-            schema_version=SCHEMA_VERSION,
+            schema_version=(
+                BOUNDED_SCHEMA_VERSION
+                if calibration_summary is not None and "assessment" in calibration_summary
+                else SCHEMA_VERSION
+            ),
             created_at=created_at,
             updated_at=_now(),
             phase=phase,

@@ -28,6 +28,16 @@ def _parser() -> argparse.ArgumentParser:
     install_parser(commands)
     inspect = commands.add_parser("inspect", help="正本を検査し、結果IDと種類をJSONで表示")
     inspect.add_argument("input", help="保存済み正本フォルダー")
+    assess = commands.add_parser(
+        "assess-loopback",
+        help="保存した電気ループバック全試行から代表遅延候補を判定し、新しい正本へ保存",
+        description="入力の校正recordを指定します。元の録音・全試行・全体の統計も保存します。",
+        epilog="終了コード0は判定結果の保存成功です。補正への利用可否はstatusで確認します。",
+    )
+    assess.add_argument("input", help="校正を含む正本フォルダー")
+    assess.add_argument("output", help="新しい保存先")
+    assess.add_argument("--record", required=True, help="評価対象のloopback_calibrationのID")
+    assess.add_argument("--no-wav", action="store_true", help="交換用WAVの書出しを省略")
     analyze = commands.add_parser(
         "reanalyze",
         help="結果IDを指定して再解析し、新しい正本フォルダーへ保存",
@@ -101,7 +111,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     analyze.add_argument(
         "--calibration-record",
-        help="補正に使う同じ正本内の校正結果ID。既存の補正結果を選択した場合のみ",
+        help="補正に使う同じ正本内の校正または代表候補のrecord ID。補正結果の再解析時に指定",
     )
     analyze.add_argument(
         "--no-wav", action="store_true", help="交換用WAVを保存しない（既定は保存）"
@@ -116,7 +126,7 @@ def _parser() -> argparse.ArgumentParser:
             "入出力システムのループバック遅延は残ります。"
         ),
     )
-    for command in (inspect, analyze):
+    for command in (inspect, assess, analyze):
         command.add_argument(
             "--load-memory-budget-bytes",
             type=int,
@@ -157,6 +167,63 @@ def _inspect(bundle) -> None:
     )
 
 
+def _assess_loopback(arguments, bundle) -> int:
+    """入力校正を親に持つ判定を追記し、移入した原recordのIDと取得情報を保持する。"""
+    from datetime import UTC, datetime
+
+    from pyrir.calibration import LoopbackCalibration
+    from pyrir.calibration_policy import assess_existing_loopback
+    from pyrir.storage import RecordMetadata, _current_producer, save_derived_bundle
+
+    try:
+        calibration = bundle.records.get(arguments.record)
+        if not isinstance(calibration, LoopbackCalibration):
+            raise ValueError("--record must select a saved LoopbackCalibration")
+        assessment = assess_existing_loopback(calibration)
+    except (ValueError, TypeError, MemoryError) as error:
+        _json({"status": "input_error", "message": str(error)}, error=True)
+        return 2
+
+    provenance = {
+        "origin": "computed",
+        "processed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
+        "software": _current_producer(),
+        "source_bundle_id": bundle.bundle_id,
+        "source_record_id": arguments.record,
+    }
+    try:
+        saved = save_derived_bundle(
+            arguments.output,
+            bundle,
+            (assessment,),
+            metadata=(RecordMetadata(assessment, provenance),),
+            wav=not arguments.no_wav,
+        )
+    except (ValueError, TypeError, OSError, MemoryError) as error:
+        _json({"status": "save_error", "message": str(error)}, error=True)
+        return 1
+    _json(
+        {
+            "path": str(saved.path),
+            "bundle_id": saved.bundle_id,
+            "assessment_record_id": saved.root_ids[-1],
+            "status": assessment.status,
+            "method_version": assessment.method_version,
+            "reasons": assessment.reasons,
+            "notices": assessment.notices,
+            "strict_status": calibration.status,
+            "strict_range_samples": calibration.range_samples,
+            "representative_samples": assessment.representative_samples,
+            "representative_trial_ids": assessment.representative_trial_ids,
+            "nonrepresentative_trial_ids": assessment.nonrepresentative_trial_ids,
+            "additional_trials": assessment.additional_trials,
+            "warnings": [asdict(warning) for warning in saved.warnings],
+            "source_warnings": [asdict(warning) for warning in bundle.warnings],
+        }
+    )
+    return 0
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """コマンド終了コードを返す。KeyboardInterruptや内部実装エラーを成功へ変換しない。"""
     arguments = _parser().parse_args(argv)
@@ -178,7 +245,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         _inspect(bundle)
         return 0
 
-    # inspectは数値再解析を呼ばない。計算入口はこのコマンドだけで明示する。
+    if arguments.command == "assess-loopback":
+        return _assess_loopback(arguments, bundle)
+
     from pyrir.reanalysis import reanalyze
 
     try:

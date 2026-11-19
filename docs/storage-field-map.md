@@ -4,6 +4,8 @@
 形式・版・単位・検証・失敗時の扱いは[保存仕様](storage-spec.md)を正本とする。
 ここでは現在のオブジェクトが持つ情報を落とさず、何を参照し、何を再導出できるかを示す。
 
+D044-2追加（2026-11-19）: `BoundedCalibrationAssessment`のschema 1.2.0対応と、`DelayCorrection.assessment`の任意参照を追加した。P3.1時点の棚卸し件数は過去の母数として維持する。
+
 ## 1. 対応表の読み方
 
 `records` は `id` と `kind` を持つレコードの配列、`arrays` は NPY ファイルの記述子の配列とする。
@@ -38,7 +40,7 @@ NPY は v1.0、1 次元 C order、little endian の `<f4` / `<f8` / `<c16` と `
 | `Recording(samples, sample_rate_hz, excitation, acquired_samples, acquisition, quality)` | `recording`。配列2種を`*_array_id`、励振を`excitation_id`へ。他は同名。Noneのsamplesは未取得の理由付き境界として保持 |
 | `OperationFailure(operation, error_type, message, inputs, requested_settings, diagnostics)` | `operation_failure`。inputsを`input_ids`へ、他は同名。`from_exception`は既知例外のattempts・資源数値・適合性を取り込む。例外オブジェクト自体は保存しない |
 | `RecordMetadata(result, provenance)` | resultのidentityに対応するrecordの`provenance`。独立recordは作らない |
-| `SaveResult(path, bundle_id, artifacts, warnings, size_estimate)` | 完成保存の返却値。pathは返却情報でありmanifestの外部参照にしない。`all_wavs_written`は各artifactのstatusから導出 |
+| `SaveResult(path, bundle_id, artifacts, warnings, size_estimate, root_ids)` | 完成保存の返却値。pathは返却情報でありmanifestの外部参照にしない。`all_wavs_written`は各artifactのstatusから導出。`root_ids`は保存したrootのrecord IDを返す |
 | `StorageSizeEstimate(npy_bytes, wav_bytes, manifest_reserve_bytes, available_bytes)` | 書込み前の容量見積り。`total_bytes`は先頭3項目の和。返却情報でありschemaの必須recordには追加しない |
 | `LoadedBundle(path, manifest, records, roots, warnings, arrays)` | 復元オブジェクト・読取専用配列のID写像と元manifest。rootsは同じrecordsのオブジェクトを参照。再保存時は元bundle/recordをprovenanceに記録 |
 | `StorageWarning(artifact_id, code, message)` | 保存／読込時の交換用出力の診断。保存時のartifact状態と読込時の欠落診断を混同しない |
@@ -48,7 +50,7 @@ NPY は v1.0、1 次元 C order、little endian の `<f4` / `<f8` / `<c16` と `
 
 ### 1.2 P3.3の`AnalysisRun` → `analysis_run`
 
-`pyrir.storage.AnalysisRun`は再解析1回の必須履歴を参照グラフへ載せるfrozen dataclass。schema 1.1.0で追加し、1.0.0にこのkindを混ぜた保存物や未知の方法版は拒否する。1.0.0の読込みは維持し、`analysis_run`を含まない通常保存は引き続き1.0.0を出力する。既存1.0.0専用readerへ1.1.0の互換読込みを約束するものではない。
+`pyrir.storage.AnalysisRun`は再解析1回の必須履歴を参照グラフへ載せるfrozen dataclass。schema 1.1.0で追加し、1.0.0にこのkindを混ぜた保存物や未知の方法版は拒否する。1.0.0の読込みは維持する。D044-2のassessmentを閉包に含む場合は1.2.0、それ以外は`analysis_run`ありで1.1.0、なしで1.0.0を出力する。既存1.0.0専用readerへ1.1.0の互換読込みを約束するものではない。
 
 | constructorフィールド | 保存先・条件 |
 | --- | --- |
@@ -271,6 +273,21 @@ NPY ヘッダまで含める `arrays[].sha256` とは別の定義であり、相
 現方式では 5 回以上・全範囲 0.1 標本以下でも事前校正は暫定である。`config.repetitions` が別の値でもこの安定判定下限を変更しない。
 有効な外れ値を保存時に削除しない。音響側と電気側の探索条件・block/stream の関係を保持する。
 
+### 7.4 `BoundedCalibrationAssessment` → `bounded_calibration_assessment`
+
+D044-2でschema 1.2.0へ追加する。固定方式の代表候補と全体の厳格校正は別recordで保持し、元校正の全統計・試行を省略しない。
+
+| constructorフィールド | 保存先・検査 |
+| --- | --- |
+| `calibration` | `calibration_id` → 親の`loopback_calibration`。全試行の閉包と共有identityを保持 |
+| `method_version`, `status`, `reasons`, `notices` | 同名。固定方式版と全試行からの判定結果を照合し、未知版・状態の捏造を拒否 |
+| `initial_range_samples` | 同名。初回5回の範囲、計算できない場合はnull |
+| `representative_trial_ids`, `nonrepresentative_trial_ids` | 同名の順序付きJSON配列。親校正のtrial IDに対応し、所属・取得順を検査 |
+| `representative_samples`, `representative_delay_s`, `representative_range_samples` | 同名の有限値またはnull。主群中央値・秒値・主群全幅であり、全試行統計とは分ける |
+| `additional_trials` | 同名の整数。固定規則による追加必要数で、自動取得済みの回数ではない |
+
+書込み・読込みでは保存された判定文字列だけに依存せず、元校正と固定方式の再評価で全フィールドを照合する。親の計画回数不一致や条件不成立を記録したassessmentも保存できるが、補正に使えるとは限らない。原IRのピークを再探索したり、全体の`unstable`を変更したりしない。少数の有効試行を`TrialExclusion`へ移さない。
+
 ## 8. 明示した時間・位相補正
 
 ### 8.1 `CalibrationCompatibility` と `DelayCorrection`
@@ -282,12 +299,13 @@ NPY ヘッダまで含める `arrays[].sha256` とは別の定義であり、相
 | `DelayCorrection` の現フィールド | `delay_correction` の保存先 |
 | --- | --- |
 | `view`, `estimate`, `calibration` | `view_id`, `estimate_id`, `calibration_id` → 対応レコード。参照先の業務上の校正 ID・版も検査する |
+| `assessment` | 候補明示時だけ`assessment_id` → `bounded_calibration_assessment`。省略はNoneの旧経路。明示nullは拒否し、親校正の同一参照を検査 |
 | `context`, `compatibility` | 同名の入れ子 |
-| `times_s` | `times_s_array_id` → `<f8`。`view.times_s-calibration.delay_s` の派生座標 |
+| `times_s` | `times_s_array_id` → `<f8`。`view.times_s-correction.correction_seconds` の派生座標 |
 | `residual_delay_samples`, `residual_delay_s`, `estimated_workspace_bytes` | 同名の数値・整数 |
 
 `samples` は view の同じ配列を参照し、別コピーや移動済み波形を保存しない。
-`correction_samples` / `correction_seconds` は校正の中央値・秒値から導出する。負の残差は保持する。
+`correction_samples` / `correction_seconds` はassessmentなしなら校正全体の中央値・秒値、明示した候補があればその代表値・秒値から導出する。負の残差は保持し、親校正の中央値や厳格statusを上書きしない。
 補正前の全長 IR のピーク差であり、窓付き v でピークを再推定した結果ではない。
 校正版 ID・版・暫定状態、経路差の注意を結果の説明から落とさない。
 
@@ -347,11 +365,11 @@ H'=H exp(+j2πfτ_loop) の符号・単位・原点を保持し、既知 D・前
 | `recording.samples_array_id` | `recording`、取得済み列を自動対象。nullは架空のWAVにしない。acquired_samplesから2本目を自動追加しない |
 | `impulse_response.samples_array_id` | 選んだ`full_ir`か`ir_from_lag_zero`の1本だけ。後者は正本zの添字`[D,N)`で、NPYに負ラグを保持 |
 | rootsに明示された`ir_view.samples_array_id` | `ir_view`。view自身の全列と元のfirst_lagを保持 |
-| rootsに明示された`delay_correction.view_id`のview列 | `coordinate_corrected_ir`。波形は不変、時間原点はviewの原点から親校正delay_sを引く |
+| rootsに明示された`delay_correction.view_id`のview列 | `coordinate_corrected_ir`。波形は不変、時間原点はviewの原点からcorrection_secondsを引く。候補明示時は主群代表値 |
 | 全長IRへの未実装`loopback_corrected`要求 | `ir_from_loopback_zero`の失敗専用記録。writtenや他形式へのfallbackは作らない |
 
 artifactの固定キーは`id`, `status`, `path`, `media_type`, `source_id`, `quantity`, `encoding`, `file_size`, `sha256`, `parameters`, `diagnostic`。パラメータ全キーとnullable条件は[保存仕様§8.2](storage-spec.md#82-wavの数値規約と失敗例)を参照する。`source_array_id`は実際の変換元へ、`source_start_index`/`source_stop_index`はその配列内の区間へ対応する。viewでは全長zの添字に見せかけず、view配列の`[0,N)`を指す。
 
-`coordinate_corrected_ir`だけ`delay_correction_applied=true`、`coordinate_correction_applied=true`、`calibration_record_id`あり。それでも`waveform_delay_correction_applied=false`であり、P33②の波形移動を適用したとは扱わない。他の現行出力では3つの補正flagはfalse、校正IDはnull。通常の丸め差は変換診断へ、零丸め・subnormalは件数と警告へ、出力不能は診断付きfailed/skippedへ分ける。IRの全長float64正本を含め、正本配列の値・dtype・長さ・参照は変更しない。
+`coordinate_corrected_ir`だけ`delay_correction_applied=true`、`coordinate_correction_applied=true`、`calibration_record_id`あり。それでも`waveform_delay_correction_applied=false`であり、P33②の波形移動を適用したとは扱わない。他の現行出力では3つの補正flagはfalse、校正IDはnull。D044-2の候補参照はartifactの`source_id`が指す補正recordの`assessment_id`から追跡し、artifactキーは増やさない。親校正IDは全試行の厳格校正を指し、実際に引く代表値と混同しない。通常の丸め差は変換診断へ、零丸め・subnormalは件数と警告へ、出力不能は診断付きfailed/skippedへ分ける。IRの全長float64正本を含め、正本配列の値・dtype・長さ・参照は変更しない。
 
 P3.3の`ReanalysisResult.save`は成功時に`analysis_run`と利用者が選んだ最終結果をrootsへ追加する。その最終結果が`ir_view`／`delay_correction`なら上表の明示対象となる。runが参照する全途中viewをWAVへ自動展開するわけではなく、周波数応答の複素配列もWAVにはしない。派生保存のWAVは今回の保存設定から作り、元artifactのファイルをコピーする契約ではない。

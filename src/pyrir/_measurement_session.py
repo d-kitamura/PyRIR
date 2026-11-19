@@ -44,7 +44,9 @@ from pyrir.storage import (
 
 FORMAT = "pyrir-measurement-session"
 SCHEMA_VERSION = "1.2.0"
-_QUALITY_SCHEMA_VERSIONS = ("1.1.0", SCHEMA_VERSION)
+BOUNDED_SCHEMA_VERSION = "1.3.0"
+_CALIBRATION_SCHEMA_VERSIONS = (SCHEMA_VERSION, BOUNDED_SCHEMA_VERSION)
+_QUALITY_SCHEMA_VERSIONS = ("1.1.0", *_CALIBRATION_SCHEMA_VERSIONS)
 _SUPPORTED_SCHEMA_VERSIONS = ("1.0.0", *_QUALITY_SCHEMA_VERSIONS)
 SETUP_FLAG = "pyrir_measurement_setup_v1"
 _INDEX_LIMIT = 16 * 2**20
@@ -164,7 +166,7 @@ def _structure(document: dict) -> None:
     ):
         raise StorageError("unsupported measurement session format/version")
     has_quality = document["schema_version"] in _QUALITY_SCHEMA_VERSIONS
-    has_calibration = document["schema_version"] == SCHEMA_VERSION
+    has_calibration = document["schema_version"] in _CALIBRATION_SCHEMA_VERSIONS
     _keys(
         document,
         {
@@ -273,6 +275,11 @@ def _structure(document: dict) -> None:
             raise StorageError("delay_analysis must be an object or null")
         if selected is None and analysis is not None:
             raise StorageError("delay analysis requires an explicitly selected calibration")
+        # 旧sessionへ候補選択を後付けしない。1.3は明示した候補IDを持つ場合だけ使う。
+        if (document["schema_version"] == BOUNDED_SCHEMA_VERSION) != (
+            selected is not None and "assessment" in selected
+        ):
+            raise StorageError("measurement schema differs from explicit assessment selection")
         if document["mode"] == "level_check" and selected is not None:
             raise StorageError("level_check must not select a calibration")
         if (
@@ -691,7 +698,7 @@ def load_measurement_session(path) -> dict:
         if document["quality_diagnostics"] is not None and raw is None:
             raise StorageError("quality diagnostics require a saved original recording")
         _check_quality_warnings(document)
-    if document["schema_version"] == SCHEMA_VERSION:
+    if document["schema_version"] in _CALIBRATION_SCHEMA_VERSIONS:
         selected = document["calibration_selection"]
         if selected is not None:
             try:
