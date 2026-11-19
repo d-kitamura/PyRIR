@@ -1,6 +1,6 @@
 # 音響測定へ事前ループバックを明示適用する（P5.3）
 
-D044-2追加（2026-11-19）: [固定規則で成立した代表候補](bounded-calibration.md)を保存し、assessment recordを明示選択して補正できる。全体の不安定判定・全試行統計を保持し、通常校正だけを指定する従来経路は維持する。上限付きの追加取得はD044-3で接続する。
+D044追加（2026-11-19）: [固定規則で成立した代表候補](bounded-calibration.md)を保存し、assessment recordを明示選択して補正できる。全体の不安定判定・全試行統計を保持し、通常校正だけを指定する従来経路は維持する。D044-3の`audio calibrate --bounded`は必要時だけ5回を追加して最大10回で終了するが、候補を音響測定へ自動適用しない。
 
 更新: 2026-11-17（Asia/Tokyo）。[D040](decisions.md)に基づく単発測定の拡張。ソフトウェア試験・配布wheel・CIの進捗は[現在地](status.md)を参照する。新しいWindows 11音響実機測定は未実施であり、以前の電気ループバック結果から成功を引き継がない。
 
@@ -40,6 +40,8 @@ python -m pyrir inspect calibration-assessed
 ```
 
 `status=representative_candidate`を確認した場合だけ、後述の測定コマンドの`--calibration-bundle`を`calibration-assessed`、`--calibration-record`を`ASSESSMENT_RECORD_ID`へ置き換える。`--continue-block`は親校正のblockを用い、現在の条件との適合性も検査する。`additional_trials_required`や`rejected`は候補として適用できない。`stable_provisional`のassessmentなら、その親の安定校正を従来どおり指定する。評価CLIの終了値0は保存完了であり、候補成立や適用成功を意味しない。これは既存の完全な5回／10回の校正を評価する例で、今ここで新しい実機取得を始める手順ではない。
+
+上限付き取得から選ぶ場合は、`audio calibration-info`で完了状態と最終assessmentを確認し、そのsessionの`result`bundleと候補record IDを明示する。追加前の`initial`は初回の不安定5回を保持するcheckpointで、最終候補の代わりには使わない。5回で安定して終わった場合は通常校正のIDを選ぶ。途中停止・候補不成立・保存未完了を、以前の安定校正への自動切替で補わない。
 
 現在の8項目を`acoustic-setup.json`へ記入する。`<...>`は置換する記入欄で、ソフトの既定値ではない。driver bufferとアプリの`--blocksize`は異なる。入力gain等には単位やノブ位置を含む確認した表記を使う。
 

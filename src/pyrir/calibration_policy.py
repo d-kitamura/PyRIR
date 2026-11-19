@@ -33,8 +33,8 @@ AssessmentStatus = Literal[
 ]
 
 BOUNDED_METHOD_VERSION = "bounded-representative-v1"
-_INITIAL_TRIALS = 5
-_MAXIMUM_TRIALS = 10
+INITIAL_TRIALS = 5
+MAXIMUM_TRIALS = 10
 _MINIMUM_DOMINANT_TRIALS = 8
 _GROUP_WIDTH_SAMPLES = 0.1
 _MINIMUM_DEVIATION_SAMPLES = 0.9
@@ -118,8 +118,8 @@ def assess_bounded_loopback(
     閾値は入力floatで直接比較し、整数丸め・iscloseによる許容拡大をしない。
     """
     # 不正な長い/無限のiterableを最後まで消費せず、11個目で上限違反とする。
-    retained = tuple(islice(trials, _MAXIMUM_TRIALS + 1))
-    if len(retained) not in (_INITIAL_TRIALS, _MAXIMUM_TRIALS):
+    retained = tuple(islice(trials, MAXIMUM_TRIALS + 1))
+    if len(retained) not in (INITIAL_TRIALS, MAXIMUM_TRIALS):
         raise ValueError("bounded assessment requires exactly 5 or 10 chronological trials")
     calibration = summarize_loopback(
         retained,
@@ -179,11 +179,11 @@ def _assess_calibration(calibration: LoopbackCalibration) -> BoundedCalibrationA
         return report("rejected", calibration.reasons)
 
     values = tuple(trial.estimate.lag_samples for trial in retained)
-    initial = values[:_INITIAL_TRIALS]
+    initial = values[:INITIAL_TRIALS]
     initial_range = max(initial) - min(initial)
-    if len(retained) == _INITIAL_TRIALS:
+    if len(retained) == INITIAL_TRIALS:
         if calibration.stable:
-            return report("stable_provisional", selected=tuple(range(_INITIAL_TRIALS)))
+            return report("stable_provisional", selected=tuple(range(INITIAL_TRIALS)))
         return report("additional_trials_required", ("stability_range_exceeded",), additional=5)
     if initial_range <= _GROUP_WIDTH_SAMPLES:
         return report("rejected", ("initial_group_already_stable",))
@@ -221,8 +221,8 @@ def assess_existing_loopback(calibration: LoopbackCalibration) -> BoundedCalibra
     if not isinstance(calibration, LoopbackCalibration):
         raise ValueError("calibration must be a LoopbackCalibration")
     if not isinstance(calibration.trials, tuple) or len(calibration.trials) not in (
-        _INITIAL_TRIALS,
-        _MAXIMUM_TRIALS,
+        INITIAL_TRIALS,
+        MAXIMUM_TRIALS,
     ):
         raise ValueError("bounded assessment requires exactly 5 or 10 chronological trials")
     try:

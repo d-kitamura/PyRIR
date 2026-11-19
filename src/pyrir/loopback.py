@@ -25,6 +25,12 @@ from pyrir._storage_io import _directory_chain, _open_member
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl, _validate_request, acquire
 from pyrir.audio_devices import AudioInventory, AudioSelection
 from pyrir.calibration import LoopbackCalibration, LoopbackTrial, summarize_loopback
+from pyrir.calibration_policy import (
+    INITIAL_TRIALS,
+    MAXIMUM_TRIALS,
+    BoundedCalibrationAssessment,
+    assess_bounded_loopback,
+)
 from pyrir.config import CalibrationConfig, DelayConfig, InverseConfig, MeasurementConfig
 from pyrir.delay import PeakDelayEstimate, estimate_peak_delay
 from pyrir.inverse import InverseDesign, design_inverse, estimate_impulse_response
@@ -46,6 +52,7 @@ from pyrir.storage import (
 _SESSION_LIMIT = 16 * 2**20
 _FORMAT = "pyrir-loopback-session"
 _VERSION = "1.0.0"
+_BOUNDED_VERSION = "1.1.0"
 
 
 def _now() -> str:
@@ -95,6 +102,19 @@ def _bundle_warnings(bundle) -> list[dict]:
         dict(asdict(item), bundle_path=bundle.path.name, bundle_id=bundle.bundle_id)
         for item in bundle.warnings
     ]
+
+
+def _assessment_summary(assessment: BoundedCalibrationAssessment | None) -> dict | None:
+    """長い原配列へ触れず、判定の全スカラー・ID・通知だけを索引へ写す。"""
+    if assessment is None:
+        return None
+    result = {}
+    for field in fields(assessment):
+        if field.name == "calibration":
+            continue
+        value = getattr(assessment, field.name)
+        result[field.name] = list(value) if isinstance(value, tuple) else value
+    return result
 
 
 @dataclass(frozen=True, slots=True)
@@ -157,10 +177,14 @@ class LoopbackRunResult:
     attempts: tuple[LoopbackAttempt, ...]
     reasons: tuple[str, ...]
     warnings: tuple[dict, ...]
+    bounded: bool = False
+    assessment: BoundedCalibrationAssessment | None = None
+    assessment_record_id: str | None = None
+    initial_bundle: dict | None = None
 
     def to_dict(self) -> dict:
         calibration = self.calibration
-        return {
+        result = {
             "path": str(self.path),
             "status": self.status,
             "block_id": self.block_id,
@@ -178,6 +202,14 @@ class LoopbackRunResult:
             "reasons": list(self.reasons),
             "warnings": list(self.warnings),
         }
+        # 従来経路のJSON構造は変更せず、明示した上限付き経路だけへ加える。
+        if self.bounded:
+            result["bounded"] = {
+                "initial_bundle": deepcopy(self.initial_bundle),
+                "assessment_record_id": self.assessment_record_id,
+                "assessment": _assessment_summary(self.assessment),
+            }
+        return result
 
 
 def _atomic_index(path: Path, document: dict) -> None:
@@ -225,13 +257,18 @@ def run_loopback(
     control: AcquisitionControl | None = None,
     progress: Callable[[dict], None] | None = None,
     excitation_provenance: dict | None = None,
+    bounded: bool = False,
 ) -> LoopbackRunResult:
     """既定5回を独立openで取得し、全試行の原保存後に暫定校正を作る。
 
     この呼出しは実際に音を出す。各回の原録音を保存してからIR解析する。
     中断・無効取得・clip候補・解析例外・保存失敗後は次の取得を開始しない。
     全予定回の推定が揃う前に停止した場合、校正を偽造せず進行索引と失敗を
-    保存する。有効な外れ値を除く処理や、自動再試行・自動補正は行わない。
+    保存する。既定経路は有効な外れ値を除かず、予定回数だけを取得する。
+
+    bounded=TrueはD044の固定上限付き取得を明示選択する。初回5回が全て
+    適格かつ範囲超過の場合に限り、その判定と原本を保存してから同じ実x/qで
+    固定5回を一度だけ追加する。全体の不安定性を保持し、自動補正は行わない。
 
     新規フォルダーを予約した後の運用エラーは結果と索引へ記録する。ただし
     索引自体のI/O失敗や2回目の割込みは例外となり、既存の原保存を残す。
@@ -252,6 +289,10 @@ def run_loopback(
             raise TypeError(f"{name} must be {cls.__name__}")
     if progress is not None and not callable(progress):
         raise TypeError("progress must be callable or None")
+    if type(bounded) is not bool:
+        raise TypeError("bounded must be bool")
+    if bounded and calibration_config.repetitions != INITIAL_TRIALS:
+        raise ValueError("bounded loopback requires exactly 5 initial repetitions")
     if excitation_provenance is not None and type(excitation_provenance) is not dict:
         raise TypeError("excitation_provenance must be a dictionary or None")
     provenance = deepcopy(excitation_provenance)
@@ -279,12 +320,17 @@ def run_loopback(
     result_bundle = None
     result_bundle_id = None
     calibration_record_id = None
+    assessment = None
+    assessment_record_id = None
+    initial_bundle = None
+    planned_trials = calibration_config.repetitions
     status, phase = "running", "preflight"
     retained_bytes = None
     created_at = _now()
     path.mkdir()  # 他のsessionとの競合は存在確認後も拒否する。
 
     def checkpoint():
+        nonlocal phase
         result = LoopbackRunResult(
             path,
             status,
@@ -292,17 +338,21 @@ def run_loopback(
             result_bundle,
             calibration_record_id,
             block_id,
-            calibration_config.repetitions,
+            planned_trials,
             tuple(attempts),
             tuple(reasons),
             tuple(warnings),
+            bounded,
+            assessment,
+            assessment_record_id,
+            initial_bundle,
         )
         document = result.to_dict()
         document.pop("path")
         document.pop("calibration_bundle_path")
         document.update(
             format=_FORMAT,
-            schema_version=_VERSION,
+            schema_version=_BOUNDED_VERSION if bounded else _VERSION,
             created_at=created_at,
             updated_at=_now(),
             setup=asdict(setup),
@@ -325,7 +375,12 @@ def run_loopback(
                 "calibration_record_id": calibration_record_id,
             },
         )
-        _atomic_index(path, document)
+        try:
+            _atomic_index(path, document)
+        except (OSError, StorageResourceError):
+            # 追加開始前の索引保存が失敗した場合も次のstreamを開かず、保存エラーとして返す。
+            phase = "save_index"
+            raise
         return result
 
     def notify(stage, index=None):
@@ -334,7 +389,7 @@ def run_loopback(
                 {
                     "phase": stage,
                     "trial": index,
-                    "planned_trials": calibration_config.repetitions,
+                    "planned_trials": planned_trials,
                     "path": str(path),
                 }
             )
@@ -359,7 +414,9 @@ def run_loopback(
         per_trial_bytes = 32 * excitation.samples.size + 8 * (
             excitation.samples.size + design.coefficients.size - 1
         )
-        retained_bytes = calibration_config.repetitions * per_trial_bytes + sum(
+        # 追加決定後に資源不足が初めて分かることを避け、上限10回を先に見積もる。
+        budget_trials = MAXIMUM_TRIALS if bounded else planned_trials
+        retained_bytes = budget_trials * per_trial_bytes + sum(
             array.nbytes
             for array in (
                 excitation.samples,
@@ -372,7 +429,9 @@ def run_loopback(
             raise StorageResourceError(
                 "planned loopback retained arrays exceed inverse memory budget"
             )
-        for index in range(1, calibration_config.repetitions + 1):
+        index = 0
+        while index < planned_trials:
+            index += 1
             if control.cancel_requested or control.stop_requested:
                 raise KeyboardInterrupt("cancelled between loopback trials")
             phase = "acquire"
@@ -418,7 +477,7 @@ def run_loopback(
                 attempt,
                 raw_bundle_path=saved.path,
                 raw_bundle_id=saved.bundle_id,
-                raw_record_id=_manifest_roots(saved.path)[0],
+                raw_record_id=saved.root_ids[0],
                 status="raw_saved",
             )
             attempts[-1] = attempt
@@ -432,6 +491,16 @@ def run_loopback(
                 raise ValueError("invalid acquisition: " + ("; ".join(raw.acquisition["reasons"])))
             if captured.quality:
                 raise ValueError("input_clipping_candidate: stop and inspect the saved recording")
+            if bounded and (
+                raw.excitation.measurement_config != excitation.measurement_config
+                or raw.excitation.samples.dtype != excitation.samples.dtype
+                or raw.excitation.samples.shape != excitation.samples.shape
+                or memoryview(raw.excitation.samples).cast("B")
+                != memoryview(excitation.samples).cast("B")
+            ):
+                # 取得層が返した実出力列を原保存した後で照合する。異なるxに同じqを
+                # 適用してから候補判定することも、変更した実xを捨てることもしない。
+                raise ValueError("acquired excitation differs from the bounded block excitation")
             phase = "analyze"
             attempt = replace(attempt, stage=phase)
             attempts[-1] = attempt
@@ -459,31 +528,106 @@ def run_loopback(
                 acquisition_status=captured.status,
                 rejection_reasons=captured.reasons,
             )
+            if bounded:
+                # 追加群が途中で停止して最終校正を作れなくても、生成済みの試行IDと
+                # context・推定の対応を正本へ残す。完成時は同じ参照が共有される。
+                roots.append(trial)
             attempt = replace(attempt, status="analyzed", trial=trial)
             attempts[-1] = attempt
             checkpoint()
-            if estimate.status != "success" and index < calibration_config.repetitions:
+            if estimate.status != "success" and index < planned_trials:
                 raise ValueError(f"peak delay unresolved: {estimate.reason}")
+            if bounded and INITIAL_TRIALS < index < MAXIMUM_TRIALS:
+                phase = "validate_trials"
+                # 追加群の途中でも構成変更・重複stream・不適格試行を検知して停止する。
+                # ここでは代表候補を早期採用せず、純粋な範囲超過だけなら10回まで続ける。
+                partial = summarize_loopback(
+                    (item.trial for item in attempts),
+                    calibration_id=calibration_id,
+                    version=2,
+                    config=CalibrationConfig(repetitions=MAXIMUM_TRIALS),
+                )
+                if partial.exclusions or partial.reasons not in (
+                    (),
+                    ("stability_range_exceeded",),
+                ):
+                    detail = [*partial.reasons]
+                    detail.extend(
+                        f"{item.trial_id}: {', '.join(item.reasons)}" for item in partial.exclusions
+                    )
+                    raise ValueError("bounded trial eligibility changed: " + "; ".join(detail))
+            if bounded and index == INITIAL_TRIALS:
+                phase = "assess_initial"
+                checkpoint()
+                notify(phase, index)
+                if control.cancel_requested or control.stop_requested:
+                    raise KeyboardInterrupt("cancelled before initial bounded assessment")
+                initial = assess_bounded_loopback(
+                    (item.trial for item in attempts), calibration_id=calibration_id, version=1
+                )
+                if initial.status == "additional_trials_required":
+                    # 最終判定がまだない状態でも初回判断を失わない。保存例外のinputsにも
+                    # この判定を含めるため、先に集約正本のroot候補へ保持する。
+                    roots.insert(0, initial)
+                    phase = "save_initial"
+                    checkpoint()
+                    notify(phase, index)
+                    if control.cancel_requested or control.stop_requested:
+                        raise KeyboardInterrupt("cancelled before initial bounded checkpoint")
+                    saved_initial = save_bundle(
+                        path / "initial",
+                        tuple(roots),
+                        wav=wav,
+                        recording_sources=tuple(bindings),
+                        metadata=tuple(metadata),
+                        notes="Initial five bounded loopback trials; retained before additional acquisition.",
+                    )
+                    warnings.extend(_bundle_warnings(saved_initial))
+                    initial_bundle = {
+                        "path": "initial",
+                        "bundle_id": saved_initial.bundle_id,
+                        "assessment_record_id": saved_initial.root_ids[0],
+                    }
+                    planned_trials = MAXIMUM_TRIALS
+                    phase = "additional_trials"
+                    checkpoint()  # 第6回の通知・取得より先に追加理由と上限を永続化する。
+                    notify(phase, index)
+                else:
+                    assessment = initial
         phase = "summarize"
         if control.cancel_requested or control.stop_requested:
             raise KeyboardInterrupt("cancelled before calibration summary")
-        calibration = summarize_loopback(
-            (attempt.trial for attempt in attempts),
-            calibration_id=calibration_id,
-            version=1,
-            config=calibration_config,
-        )
-        roots.insert(0, calibration)
+        if bounded:
+            if assessment is None:
+                assessment = assess_bounded_loopback(
+                    (attempt.trial for attempt in attempts),
+                    calibration_id=calibration_id,
+                    version=2,
+                )
+            calibration = assessment.calibration
+            roots[0:0] = [calibration, assessment]
+        else:
+            calibration = summarize_loopback(
+                (attempt.trial for attempt in attempts),
+                calibration_id=calibration_id,
+                version=1,
+                config=calibration_config,
+            )
+            roots.insert(0, calibration)
     except (Exception, KeyboardInterrupt) as error:
         status = "cancelled" if isinstance(error, KeyboardInterrupt) else "failed"
         control.cancel()
+        if bounded:
+            # 初回5回の判定が生成できても、取消／追加途中失敗を完成校正へ昇格しない。
+            calibration = None
+            assessment = None
         failure = _failure(phase, error, inputs=tuple(roots))
         roots.append(failure)
         reasons.append(f"{phase}: {type(error).__name__}: {str(error) or 'cancelled'}")
         if attempts and attempts[-1].status != "analyzed":
             attempts[-1] = replace(attempts[-1], status=status, stage=phase, failure=failure)
-        elif attempts and phase == "analyze":
-            attempts[-1] = replace(attempts[-1], status=status, failure=failure)
+        elif attempts and phase in ("analyze", "validate_trials"):
+            attempts[-1] = replace(attempts[-1], status=status, stage=phase, failure=failure)
     phase = "save_result"
     checkpoint()
     try:
@@ -497,7 +641,9 @@ def run_loopback(
         )
         result_bundle, result_bundle_id = saved.path, saved.bundle_id
         if calibration is not None:
-            calibration_record_id = _manifest_roots(saved.path)[0]
+            calibration_record_id = saved.root_ids[0]
+            if bounded:
+                assessment_record_id = saved.root_ids[1]
             status = "completed"
         warnings.extend(_bundle_warnings(saved))
     except (Exception, KeyboardInterrupt) as error:
@@ -567,7 +713,7 @@ def _check_raw_settings(raw: Recording, document: dict) -> None:
         raise StorageError(f"invalid raw acquisition diagnostic: {error}") from error
 
 
-def _capture_fingerprint(recording: Recording) -> str:
+def _capture_fingerprint(recording: Recording, *, acquired: bool = False) -> str:
     """原保存と集約保存の内容を照合する。異なる取得を値で統合はしない。"""
     digest = hashlib.sha256()
     header = {
@@ -580,7 +726,7 @@ def _capture_fingerprint(recording: Recording) -> str:
     }
     digest.update(json.dumps(header, sort_keys=True, default=asdict, allow_nan=False).encode())
     for array in (
-        recording.samples,
+        recording.acquired_samples if acquired else recording.samples,
         None if recording.excitation is None else recording.excitation.samples,
     ):
         if array is None:
@@ -592,6 +738,7 @@ def _capture_fingerprint(recording: Recording) -> str:
 
 
 def _session_structure(document: dict) -> None:
+    bounded = document["schema_version"] == _BOUNDED_VERSION
     _keys(
         document,
         {
@@ -616,7 +763,8 @@ def _session_structure(document: dict) -> None:
             "phase",
             "result_bundle",
             "planned_retained_array_bytes",
-        },
+        }
+        | ({"bounded"} if bounded else set()),
         "session",
     )
     _uuid(document["block_id"], "session.block_id")
@@ -672,7 +820,11 @@ def _session_structure(document: dict) -> None:
             cls(**settings[name])
     except (ValueError, TypeError) as error:
         raise StorageError(f"invalid loopback settings: {error}") from error
-    if type(settings["wav"]) is not bool or settings["calibration"]["repetitions"] != count:
+    requested_count = INITIAL_TRIALS if bounded else count
+    if (
+        type(settings["wav"]) is not bool
+        or settings["calibration"]["repetitions"] != requested_count
+    ):
         raise StorageError("inconsistent loopback settings")
     analyzed = 0
     for index, attempt in enumerate(attempts, 1):
@@ -759,6 +911,10 @@ def _session_structure(document: dict) -> None:
         or document["reasons"]
     ):
         raise StorageError("completed session requires all planned trials and saved calibration")
+    if bounded:
+        from pyrir._loopback_bounded_reader import validate_bounded_structure
+
+        validate_bounded_structure(document)
 
 
 def load_loopback_session(path) -> dict:
@@ -782,7 +938,7 @@ def load_loopback_session(path) -> dict:
     if (
         type(document) is not dict
         or document.get("format") != _FORMAT
-        or document.get("schema_version") != _VERSION
+        or document.get("schema_version") not in (_VERSION, _BOUNDED_VERSION)
     ):
         raise StorageError("unsupported loopback session format/version")
     _finite_json(document)
@@ -791,6 +947,7 @@ def load_loopback_session(path) -> dict:
     warnings = []
     raw_contexts = {}
     raw_fingerprints = Counter()
+    raw_by_trial = {}
     for attempt in attempts:
         reference = attempt["raw_bundle"]
         if reference is None:
@@ -812,13 +969,21 @@ def load_loopback_session(path) -> dict:
         ):
             raise StorageError("raw recording summary mismatch")
         raw_contexts[attempt["trial_id"]] = context
-        raw_fingerprints[_capture_fingerprint(raw)] += 1
+        fingerprint = _capture_fingerprint(raw)
+        raw_fingerprints[fingerprint] += 1
+        raw_by_trial[attempt["trial_id"]] = fingerprint
         warnings.extend(_bundle_warnings(bundle))
     reference = document["result_bundle"]
+    final_bundle = None
     if reference is not None:
         bundle = load_bundle(path / "result")
+        final_bundle = bundle
         if bundle.bundle_id != reference["bundle_id"]:
             raise StorageError("referenced loopback bundle ID mismatch")
+        if document["schema_version"] == _VERSION and any(
+            isinstance(value, BoundedCalibrationAssessment) for value in bundle.records.values()
+        ):
+            raise StorageError("legacy session cannot discard bounded assessment history")
         for value in bundle.records.values():
             if (
                 isinstance(value, InverseDesign)
@@ -849,7 +1014,10 @@ def load_loopback_session(path) -> dict:
             ):
                 raise StorageError("calibration summary mismatch")
             if (
-                asdict(calibration.config) != document["settings"]["calibration"]
+                (
+                    document["schema_version"] == _VERSION
+                    and asdict(calibration.config) != document["settings"]["calibration"]
+                )
                 or calibration.config.repetitions != document["planned_trials"]
                 or len(calibration.trials) != len(attempts)
             ):
@@ -864,6 +1032,10 @@ def load_loopback_session(path) -> dict:
                 ):
                     raise StorageError("calibration trial summary mismatch")
         warnings.extend(_bundle_warnings(bundle))
+    if document["schema_version"] == _BOUNDED_VERSION:
+        from pyrir._loopback_bounded_reader import verify_bounded_checkpoints
+
+        warnings.extend(verify_bounded_checkpoints(path, document, raw_by_trial, final_bundle))
     document["bundle_warnings"] = warnings
     document["calibration_verified"] = (
         reference is not None and document["calibration_record_id"] is not None

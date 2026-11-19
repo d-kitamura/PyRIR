@@ -40,7 +40,7 @@ from pyrir.config import DelayConfig, InverseConfig, IRWindowConfig, Measurement
 from pyrir.correction import CorrectionError, DelayCorrection, apply_delay_correction
 from pyrir.delay import PeakDelayEstimate, estimate_peak_delay
 from pyrir.inverse import ImpulseResponse, InverseDesign
-from pyrir.loopback import _bundle_warnings, _calibration_summary
+from pyrir.loopback import _assessment_summary, _bundle_warnings, _calibration_summary
 from pyrir.storage import (
     LoadedBundle,
     OperationFailure,
@@ -86,17 +86,6 @@ def _graph_digest(bundle, record_ids, array_ids):
         digest.update(_json([identifier, array.dtype.str, array.shape]).encode())
         digest.update(memoryview(array).cast("B"))
     return digest.hexdigest()
-
-
-def _assessment_summary(assessment):
-    # 親の試行graphをasdictで展開せず、判定と代表値のsnapshotだけを保持する。
-    return _snapshot(
-        {
-            item.name: getattr(assessment, item.name)
-            for item in fields(BoundedCalibrationAssessment)
-            if item.name != "calibration"
-        }
-    )
 
 
 def _selection_summary(source, calibration, record_id, block_id, graph, assessment=None):

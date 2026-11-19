@@ -25,11 +25,11 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "中断・取得無効・クリップ候補・処理失敗の後に次回を自動開始しません。"
         ),
         epilog=(
-            "5回が安定しても校正は暫定です。別設定・再接続後へ自動適用しません。"
+            "追加5回の可否は初回5回の全試行で判定します。校正は暫定です。別設定・再接続後へ自動適用しません。"
             "Ctrl+Cは一度だけ押し、部分保存と終了を待ってください。"
-            "終了コード: 0=全予定回と安定した暫定校正の保存完了、"
+            "終了コード: 0=安定した暫定校正、または--boundedで代表候補の保存完了、"
             "1=保存等の実行エラー、2=入力・設定エラー、"
-            "3=中断・失敗・回数不足・不安定等を保存済み。"
+            "3=中断・失敗・回数不足・参照できる候補なし等を保存済み。"
         ),
     )
     add_selection_arguments(parser, clock_required=True)
@@ -53,6 +53,15 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
     )
     parser.add_argument(
         "--repetitions", type=int, default=5, help="事前の予定回数（正整数、既定5）。5未満は参考値"
+    )
+    parser.add_argument(
+        "--bounded",
+        action="store_true",
+        help=(
+            "初回5回がすべて有効で遅延範囲だけが基準を超えた場合、同じ条件で5回を"
+            "一度だけ追加する（最大10回、既定OFF、--repetitionsは5のみ）。"
+            "全試行を保持し、代表候補の補正には別途明示選択が必要"
+        ),
     )
     parser.add_argument(
         "--enable-asio", action="store_true", help="sounddevice import前にWindows ASIO DLLを要求"
@@ -179,6 +188,7 @@ def dispatch(arguments: argparse.Namespace) -> int:
     from pyrir._storage_io import _directory_chain
     from pyrir.acquisition import AcquisitionConfig
     from pyrir.audio_devices import AudioBackendError, AudioSelection
+    from pyrir.calibration_policy import INITIAL_TRIALS
     from pyrir.config import CalibrationConfig, DelayConfig, InverseConfig
     from pyrir.loopback import load_loopback_session, run_loopback
     from pyrir.storage import _destination
@@ -200,6 +210,8 @@ def dispatch(arguments: argparse.Namespace) -> int:
         return 0
     try:
         # 設定・宛先を全て検査してから生成／取得へ進む。未知値はAPIへ補完しない。
+        if arguments.bounded and arguments.repetitions != INITIAL_TRIALS:
+            raise ValueError("--bounded requires --repetitions 5 (initial 5, maximum 10)")
         setup = LoopbackSetup.from_dict(_read_settings(arguments.setup_json))
         acquisition_config = AcquisitionConfig(
             blocksize=arguments.blocksize,
@@ -249,6 +261,7 @@ def dispatch(arguments: argparse.Namespace) -> int:
             inverse_config=inverse_config,
             delay_config=delay_config,
             calibration_config=calibration_config,
+            bounded=arguments.bounded,
             enable_asio=arguments.enable_asio,
             wav=not arguments.no_wav,
             excitation_provenance=provenance,
@@ -288,13 +301,19 @@ def dispatch(arguments: argparse.Namespace) -> int:
     # 原保存／最終保存の失敗は、索引へ記録できた場合も保存エラーとして返す。
     # Ctrl+Cは保存中でもキャンセルの終了値を維持する。
     if result.status != "cancelled" and any(
-        reason.startswith(("save_raw:", "save_result:")) for reason in result.reasons
+        reason.startswith(("save_raw:", "save_index:", "save_initial:", "save_result:"))
+        for reason in result.reasons
     ):
         return 1
-    return (
-        0
-        if result.status == "completed"
-        and result.calibration is not None
-        and result.calibration.stable
-        else 3
-    )
+    if result.status != "completed":
+        return 3
+    if arguments.bounded:
+        # 候補が使えても全体の校正はunstableのまま。保存済みの判定を区別して返す。
+        if result.assessment_record_id is None or result.assessment is None:
+            return 3
+        return (
+            0
+            if result.assessment.status in ("stable_provisional", "representative_candidate")
+            else 3
+        )
+    return 0 if result.calibration is not None and result.calibration.stable else 3

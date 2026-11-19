@@ -157,7 +157,15 @@ def runner(monkeypatch):
     # 他のテストで必要な数値層のimportと、実機backendの初期化を混同しない。
     import pyrir.loopback as loopback
 
-    state = SimpleNamespace(calls=[], status="completed", stable=True, error=None, reasons=())
+    state = SimpleNamespace(
+        calls=[],
+        status="completed",
+        stable=True,
+        assessment=None,
+        assessment_record_id=None,
+        error=None,
+        reasons=(),
+    )
 
     def run(*args, **kwargs):
         state.calls.append((args, kwargs))
@@ -168,6 +176,8 @@ def runner(monkeypatch):
         return SimpleNamespace(
             status=state.status,
             reasons=state.reasons,
+            assessment=state.assessment,
+            assessment_record_id=state.assessment_record_id,
             calibration=None if state.stable is None else SimpleNamespace(stable=state.stable),
             to_dict=lambda: report.copy(),
         )
@@ -198,6 +208,7 @@ def test_default_generation_and_provisional_five_trials(source, runner, capsys, 
     assert selection.sample_rate_hz == sample_rate
     assert inventory.devices[0].name == "合成機器①"
     assert kwargs["setup"].to_dict() == source.setup
+    assert kwargs["bounded"] is False
     assert kwargs["calibration_config"].repetitions == 5
     assert kwargs["wav"] is True
     assert kwargs["enable_asio"] is False
@@ -480,6 +491,8 @@ def test_saved_outcome_exit_codes(source, runner, capsys, status, stable, expect
     [
         ("failed", "save_raw: synthetic disk full", 1),
         ("failed", "save_result: synthetic permission denied", 1),
+        ("failed", "save_initial: synthetic disk full", 1),
+        ("failed", "save_index: synthetic device unavailable", 1),
         ("cancelled", "save_result: KeyboardInterrupt", 3),
     ],
 )
@@ -592,3 +605,33 @@ assert 'sounddevice' not in sys.modules
     assert completed.returncode == 0, completed.stderr
     assert completed.stdout == ""
     assert json.loads(completed.stderr)["status"] == "input_error"
+
+
+@pytest.mark.parametrize(
+    ("stable", "assessment_status", "saved", "expected"),
+    [
+        (False, "representative_candidate", True, 0),
+        (True, "stable_provisional", True, 0),
+        (False, "rejected", True, 3),
+        (False, "additional_trials_required", True, 3),
+        (False, "representative_candidate", False, 3),
+    ],
+)
+def test_bounded_exit_depends_on_saved_assessment(
+    source, runner, capsys, stable, assessment_status, saved, expected
+):
+    runner.stable = stable
+    runner.assessment = SimpleNamespace(status=assessment_status)
+    runner.assessment_record_id = "r_000002" if saved else None
+    assert main(_arguments(source, "--bounded")) == expected
+    assert runner.calls[0][1]["bounded"] is True
+    assert runner.calls[0][1]["calibration_config"].repetitions == 5
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
+
+
+@pytest.mark.parametrize("count", ["0", "4", "6", "10"])
+def test_bounded_rejects_custom_count_before_excitation_or_device(source, runner, capsys, count):
+    assert main(_arguments(source, "--bounded", "--repetitions", count)) == 2
+    assert "--bounded requires --repetitions 5" in _error(capsys, "input_error")["message"]
+    assert not runner.calls
+    assert not source.output.exists()
