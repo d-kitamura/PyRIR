@@ -84,7 +84,17 @@ py -3.12 -m venv .venv
 
 ヘルプに`--bounded`があることを確認する。一覧保存先が既に存在する場合は、以前の結果を消さず別の新しい名前を使う。
 
-**今回はここまでを実行する。** `school-audio-devices-d044-3-01.json`と、`--bounded`がヘルプに表示されたかの2点を共有する。GitのコミットIDまたはZIPの取得版・取得日時は実験記録へ保持する。現在の機器番号・接続状態・保存励振を確認してから新しい上限付き校正の開始手順を案内する。以下の過去コマンドを新しい番号へ機械的に置き換えたり、旧校正を適用したりしない。
+### D044-3用の一覧受領と次の形式照会（2026-11-19）
+
+学校PCの新しい一覧 `school-audio-devices-d044-3-01.json` を受領した。ASIO host 2、device 28（Yamaha Steinberg USB ASIO、12入力・12出力）を確認した。列挙の既定値は44.1 kHz。今回のドライバ設定と、ローカルの校正ヘルプでの `--bounded` 表示はまだ報告されていない。[受領記録](history/2026-11-19.md)
+
+同じ学校PCのPyRIRフォルダーで、電気ループバックに使う入出力各ch 1の48 kHz／float32形式を照会する。この段階では配線の切替は不要。次の1行をPowerShellで実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio check --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output school-audio-check-d044-3-01.json
+```
+
+この形式照会はstreamを開かず、音も出さない。生成したJSONと、校正ヘルプで `--bounded` が表示されたかを共有する。実機録再は形式照会と現在の配線・設定を確認した後の段階とする。
 
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
