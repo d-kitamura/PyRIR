@@ -222,7 +222,7 @@ def test_candidate_session_rejects_wrong_selection_or_reference_snapshot(
 ):
     result = _measure(monkeypatch, tmp_path, apparatus, bounded_source)
     path = result.path / "session.json"
-    document = json.loads(path.read_text())
+    document = json.loads(path.read_text(encoding="utf-8"))
     selected = document["calibration_selection"]
     if damage == "schema":
         document["schema_version"] = "1.2.0"
@@ -234,7 +234,7 @@ def test_candidate_session_rejects_wrong_selection_or_reference_snapshot(
         document["delay_analysis"]["reference_delay_samples"] += 1
     else:
         selected["calibration"]["status"] = "stable_provisional"
-    path.write_text(json.dumps(document))
+    path.write_text(json.dumps(document, ensure_ascii=False), encoding="utf-8")
     with pytest.raises(StorageError):
         load_measurement_session(result.path)
 
@@ -313,8 +313,8 @@ def test_cli_selects_saved_candidate_id_and_info_preserves_the_new_session(
 ):
     selected, setup = bounded_source
     inventory_path, setup_path = tmp_path / "inventory.json", tmp_path / "setup.json"
-    inventory_path.write_text(json.dumps(apparatus[1].to_dict()))
-    setup_path.write_text(json.dumps(setup.to_dict()))
+    inventory_path.write_text(json.dumps(apparatus[1].to_dict()), encoding="utf-8")
+    setup_path.write_text(json.dumps(setup.to_dict()), encoding="utf-8")
     excitation_id = next(
         key for key, value in selected.source.records.items() if isinstance(value, StoredExcitation)
     )

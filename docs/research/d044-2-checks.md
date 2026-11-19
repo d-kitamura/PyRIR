@@ -9,6 +9,8 @@
 - 再解析は4状態すべてを対象とし、推定不能・条件変更による適用失敗も保存する。原recordとの対応、失敗の入力、全試行を確認。補正だけの再演と、判定を選択して原録音から全試行を計算し直す操作を検査した。[再解析の試験](../../tests/test_bounded_reanalysis.py)
 - 模擬の同期入出力を使い、音響測定で候補IDを選んだ場合の補正値とsessionの再読込、元校正だけを選んだ場合の拒否、補正不成立時の原データと選択記録を検証した。[音響測定の試験](../../tests/test_measurement_bounded.py)
 
+別プロセスからのCLIでも `assess-loopback` → `inspect` → `reanalyze` を確認した。10試行中9試行が主群となる合成例で、新しい判定IDを指定すると10回のピークを再推定し、周波数応答の補正を再演したbundleは同じIDを参照した。親の集計は `unstable` のままだった。
+
 ## 旧版が書き出したフォルダーでの確認
 
 P5.3で作成・保存した小規模な合成データを、ディスク上の旧形式のまま検査した。2つの校正sessionはいずれも1.0.0で、それぞれの `result` の通常校正IDを指定して `assess-loopback` を実行した。
@@ -27,6 +29,10 @@ P5.3で作成・保存した小規模な合成データを、ディスク上の�
 - Linux x64／Python 3.12.14。sdistからwheelを作成して導入し、`site-packages`の43個のPythonモジュールが検査対象ソースとバイト単位で一致することを確認した。Ruff check／format、依存検査、変更文書の相対リンク先を確認した。
 - 導入したwheelに対する全体試験は **1,999件成功、Windows junctionの1件対象外（104.47秒）**。前工程から成功件数は131件増えた。検証後は通常のeditable導入へ戻し、import元と依存整合を確認した。
 - このローカル検証に用いたwheelのSHA-256は `3cbce27b45533e856c7c74e040a11de03038ab65bd29af26795eeed266c1764f`、sdistは `fe93aa751ba6ec90b4bd992b7a715b2463d4def7f5b9e1545f9d9cfe865a0137`。
+
+### Windows CIで見つかった試験コードの修正
+
+[初回のCI](https://github.com/d-kitamura/PyRIR/actions/runs/44468874618)で、Ubuntuは1,999件成功、Windowsは1,994件成功・5件失敗（各OS専用1件対象外）。失敗5件は候補sessionの改変検出試験が日本語を含むUTF-8のJSONを `Path.read_text()` の既定cp1252で開いた箇所だった。新規試験のJSON読書きにUTF-8を明示し、改変後も日本語を保持して製品readerの検査を実行する。
 
 ## 適用範囲
 
