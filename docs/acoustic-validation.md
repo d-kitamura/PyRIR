@@ -96,7 +96,18 @@ py -3.12 -m venv .venv
 
 受領した `school-audio-check-d044-3-01.json` では、48 kHz・float32で入力ch 1、出力ch 1の個別照会がともに `passed`。同時録再の試験は要求しておらず、streamは開始していない。
 
-次はPCの音声再生を止めた状態で、現在のドライバ設定（48 kHz、Standard、512 Samples）と電気ループバック経路を確認する。前回はLINE OUT LからINPUT 1 XLRへ直結し、48VとCH1の全SEND TOをOFFにした。[前回の配線・レベル・DSP設定](research/school-loopback-setup-03.json)と照合し、現状を確認してから新しい校正ブロックを準備する。
+### D044-3の電気ループバック校正を1ブロック取得する
+
+利用者はドライバ（v2.1.11、48 kHz、Standard、512 Samples）、LINE OUT LからINPUT 1 XLRへの直結、48V・CH1の全SEND TO・PC入力モニターOFFを含む設定が前回の校正と同じと確認した。今回の設定ファイルにはこの申告を反映し、新しいブロック用の接続識別子を付けた。
+
+1. [今回の設定ファイル](research/school-loopback-setup-d044-3-01.json)をGitHubの「Download raw file」で保存し、学校PCで形式照会をしたPyRIRフォルダー（`.venv` と同じ階層）に同名で置く。
+2. 電気ループバックのまま、同フォルダーのPowerShellで次の1行を一度実行する。レベル確認01の保存済み励振（48 kHz、−30 dBFS、前1秒＋スイープ10秒＋後4秒）を使用する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio calibrate --bounded --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json school-loopback-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --output school-calibration-d044-3-01
+```
+
+初回5回がすべて適格で、遅延のばらつきだけが基準を超えると、同じコマンド内で一度だけ5回追加する。録再時間は5回で75秒、10回で150秒。解析・保存が別途あり、10回完了したソフトウェア試験の保存量は約1.10 GBだった。終了後は `school-calibration-d044-3-01/session.json` を共有する。エラーの場合は表示と作成済みのファイルを残して共有し、同じ測定を繰り返さない。[検証時の容量と時間](research/d044-3-checks.md)
 
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
