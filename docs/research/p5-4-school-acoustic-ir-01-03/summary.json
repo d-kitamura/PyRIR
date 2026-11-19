@@ -1,0 +1,391 @@
+{
+  "versions": {
+    "python": "3.12.10",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "matplotlib": "3.10.8"
+  },
+  "script_sha256": "5b3b5237010b424a2ebdacde6587ad4b2d189638a2650d3359cd155fc9e8aa7c",
+  "measurement": {
+    "sample_rate_hz": 48000.0,
+    "start_frequency_hz": 20.0,
+    "stop_frequency_hz": 20000.0,
+    "passband_start_hz": 25.0,
+    "passband_stop_hz": 18000.0,
+    "sweep_duration_s": 10.0,
+    "pre_silence_s": 1.0,
+    "post_silence_s": 4.0,
+    "output_level_dbfs": -30.0,
+    "fade_in_s": 0.01,
+    "fade_out_s": 0.01
+  },
+  "analysis_signature": {
+    "coefficients_sha256": "68e1a169f8acf0ca5fa0a1c938622c6310a876f6b858c0cf29cd229aeec89d20",
+    "delay_method_version": "finite-sinc-main-peak-v1",
+    "excitation_sha256": "572321be9ef607613519bffc221a323fc6c3d0568a39b461a4d1ddfc8464fe6f",
+    "fft_length": 2097152,
+    "inverse_method_version": "finite-regularized-fir-v1",
+    "measurement_config": {
+      "fade_in_s": 0.01,
+      "fade_out_s": 0.01,
+      "output_level_dbfs": -30.0,
+      "passband_start_hz": 25.0,
+      "passband_stop_hz": 18000.0,
+      "post_silence_s": 4.0,
+      "pre_silence_s": 1.0,
+      "sample_rate_hz": 48000.0,
+      "start_frequency_hz": 20.0,
+      "stop_frequency_hz": 20000.0,
+      "sweep_duration_s": 10.0
+    },
+    "offset_samples": 1048576,
+    "regularization_alpha": 1e-08
+  },
+  "reference": {
+    "calibration_id": "82f60a26-8315-451d-a907-7af016d236ac",
+    "delay_s": 0.03382267323410993,
+    "exclusions": [],
+    "included_trial_ids": [
+      "trial-001",
+      "trial-002",
+      "trial-003",
+      "trial-004",
+      "trial-005"
+    ],
+    "mad_samples": 1.0953378932754276e-06,
+    "median_samples": 1623.4883152372768,
+    "notices": [
+      "provisional_pre_only",
+      "acoustic_start_unverified",
+      "caller_declared_context",
+      "restart_unverified"
+    ],
+    "provisional": true,
+    "range_samples": 5.636668220176944e-06,
+    "reasons": [],
+    "sample_std_samples": 2.549077599486139e-06,
+    "status": "stable_provisional",
+    "version": 1
+  },
+  "methods": {
+    "recordings": "Stored excitation and recording in the IR graph, verified against the session. Sample times i/fs. Full views show extrema of contiguous time blocks.",
+    "impulse_responses": "Full rectangular IR on the original lag grid (i-D)/fs. Corrected axis subtracts the selected provisional loopback delay. All coefficients unchanged.",
+    "frequency_responses": "pyrir.frequency_response defaults: real FFT with next_fast_len(N, real=True), original lag origin, no normalization or smoothing. Corrected H = H exp(+2πjfτ).",
+    "diagnostic_windows": "start_sample inclusive, stop_sample exclusive",
+    "pairwise": "No peak alignment or gain normalization. Every jointly finite linear-frequency FFT bin in the evaluation band has equal weight in dB differences.",
+    "display": "720 logarithmic frequency intervals. Magnitude extrema in each interval, floor -120 dB for display only. Wrapped phase uses 180 angular intervals; a cell is colored if it contains any defined bin."
+  },
+  "runs": [
+    {
+      "run": "01",
+      "session_id": "b9c772d1-6698-401b-87ce-81cd9b53eea5",
+      "stream_id": "7af7989c-e106-4fb8-939d-316c061aea90",
+      "session_json_sha256": "4301ff34569cdcdabb6a710ade66315e0792afc186acc3d2ece7bfec1f4410f7",
+      "raw_bundle": {
+        "path": "raw",
+        "bundle_id": "8716108a-d1ff-463a-a48e-f629aa53134f",
+        "record_id": "r_000001"
+      },
+      "result_bundle": {
+        "path": "result",
+        "bundle_id": "824ee643-b5eb-478b-abd6-311e0cf1a4a6",
+        "response_record_id": "r_000001"
+      },
+      "delay_bundle": {
+        "bundle_id": "1a967077-790a-414c-9086-b2d3e16eaf66",
+        "path": "delay-analysis"
+      },
+      "delay_record_ids": {
+        "calibration": "r_000001",
+        "correction": "r_000042",
+        "estimate": "r_000036",
+        "failure": null,
+        "response": "r_000037"
+      },
+      "quality_warnings": [
+        {
+          "code": "recording_tail_level_elevated",
+          "severity": "warning",
+          "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+        }
+      ],
+      "diagnostic_windows": {
+        "pre": {
+          "state": "available",
+          "reasons": [],
+          "start_sample": 0,
+          "stop_sample": 24000,
+          "mean_fs": -6.097811274230481e-07,
+          "levels": {
+            "state": "finite",
+            "sample_count": 24000,
+            "finite_count": 24000,
+            "nonfinite_count": 0,
+            "peak_fs": 0.00025415048003196716,
+            "rms_fs": 8.662840173961016e-05,
+            "peak_dbfs": -71.89818131355665,
+            "rms_dbfs": -81.24679396183429,
+            "rms_underflow": false
+          }
+        },
+        "tail": {
+          "state": "available",
+          "reasons": [],
+          "start_sample": 696000,
+          "stop_sample": 720000,
+          "mean_fs": -7.042873961230118e-07,
+          "levels": {
+            "state": "finite",
+            "sample_count": 24000,
+            "finite_count": 24000,
+            "nonfinite_count": 0,
+            "peak_fs": 0.00037160515785217285,
+            "rms_fs": 0.00013855159077523255,
+            "peak_dbfs": -68.59836533322392,
+            "rms_dbfs": -77.16776967032509,
+            "rms_underflow": false
+          }
+        }
+      },
+      "delay_compatibility": {
+        "can_apply": true,
+        "notices": [
+          "provisional_pre_only",
+          "acoustic_start_unverified",
+          "caller_declared_context",
+          "restart_unverified",
+          "path_difference_reference_only"
+        ],
+        "path_difference": true,
+        "reasons": []
+      },
+      "bundle_warnings": [],
+      "samples": 2817151,
+      "first_lag_samples": -1048576,
+      "fft_length": 2834352,
+      "fft_spacing_hz": 0.016935087808430286,
+      "passband_bins": 1061406,
+      "phase_undefined_in_band": 0,
+      "phase_definition_changes_in_band": 0,
+      "total_peak_samples": 1680.8083506233747,
+      "loopback_samples": 1623.4883152372768,
+      "corrected_peak_samples": 57.32003538609797,
+      "max_before_after_magnitude_abs_difference_re_1": 6.661338147750939e-16
+    },
+    {
+      "run": "02",
+      "session_id": "d8291cb2-28c3-4093-abc8-a5932113419a",
+      "stream_id": "5817ffbf-f15e-4aca-9671-6705eb53b241",
+      "session_json_sha256": "5bb6c23462f9a65069e11686d6610dffd1a31a02ce6eefde065a0e345e4718b8",
+      "raw_bundle": {
+        "path": "raw",
+        "bundle_id": "43f49d18-a997-451d-95f5-c11359a0cec3",
+        "record_id": "r_000001"
+      },
+      "result_bundle": {
+        "path": "result",
+        "bundle_id": "6119b943-2321-4332-b1bd-a484bc63090e",
+        "response_record_id": "r_000001"
+      },
+      "delay_bundle": {
+        "bundle_id": "fd52e69a-bfb3-42f1-b00e-c7de6b444b6a",
+        "path": "delay-analysis"
+      },
+      "delay_record_ids": {
+        "calibration": "r_000001",
+        "correction": "r_000042",
+        "estimate": "r_000036",
+        "failure": null,
+        "response": "r_000037"
+      },
+      "quality_warnings": [],
+      "diagnostic_windows": {
+        "pre": {
+          "state": "available",
+          "reasons": [],
+          "start_sample": 0,
+          "stop_sample": 24000,
+          "mean_fs": 4.5366243769725163e-07,
+          "levels": {
+            "state": "finite",
+            "sample_count": 24000,
+            "finite_count": 24000,
+            "nonfinite_count": 0,
+            "peak_fs": 0.00038586556911468506,
+            "rms_fs": 0.0001460250944325644,
+            "peak_dbfs": -68.27127943819195,
+            "rms_dbfs": -76.7114500847096,
+            "rms_underflow": false
+          }
+        },
+        "tail": {
+          "state": "available",
+          "reasons": [],
+          "start_sample": 696000,
+          "stop_sample": 720000,
+          "mean_fs": 3.9179017767310135e-07,
+          "levels": {
+            "state": "finite",
+            "sample_count": 24000,
+            "finite_count": 24000,
+            "nonfinite_count": 0,
+            "peak_fs": 0.00019861385226249695,
+            "rms_fs": 5.2615761863381786e-05,
+            "peak_dbfs": -74.03980930096495,
+            "rms_dbfs": -85.57768273484056,
+            "rms_underflow": false
+          }
+        }
+      },
+      "delay_compatibility": {
+        "can_apply": true,
+        "notices": [
+          "provisional_pre_only",
+          "acoustic_start_unverified",
+          "caller_declared_context",
+          "restart_unverified",
+          "path_difference_reference_only"
+        ],
+        "path_difference": true,
+        "reasons": []
+      },
+      "bundle_warnings": [],
+      "samples": 2817151,
+      "first_lag_samples": -1048576,
+      "fft_length": 2834352,
+      "fft_spacing_hz": 0.016935087808430286,
+      "passband_bins": 1061406,
+      "phase_undefined_in_band": 0,
+      "phase_definition_changes_in_band": 0,
+      "total_peak_samples": 1680.8217433594864,
+      "loopback_samples": 1623.4883152372768,
+      "corrected_peak_samples": 57.333428122209625,
+      "max_before_after_magnitude_abs_difference_re_1": 6.661338147750939e-16
+    },
+    {
+      "run": "03",
+      "session_id": "1a3906c0-d749-4bc2-9b19-ca7e38c9daf1",
+      "stream_id": "c7de1d78-0777-4cd6-880f-517621941baa",
+      "session_json_sha256": "a7379dae427f676170fde882cfb64a2294e84bd0e0c4edeec209776f3504d3a5",
+      "raw_bundle": {
+        "path": "raw",
+        "bundle_id": "c53c3f7d-4225-4d55-a89f-c9fce58e14d0",
+        "record_id": "r_000001"
+      },
+      "result_bundle": {
+        "path": "result",
+        "bundle_id": "21ebeaae-ba1c-4010-83fc-68b634fa3222",
+        "response_record_id": "r_000001"
+      },
+      "delay_bundle": {
+        "bundle_id": "d71266fd-95a9-44d7-b93a-809563b0503c",
+        "path": "delay-analysis"
+      },
+      "delay_record_ids": {
+        "calibration": "r_000001",
+        "correction": "r_000042",
+        "estimate": "r_000036",
+        "failure": null,
+        "response": "r_000037"
+      },
+      "quality_warnings": [],
+      "diagnostic_windows": {
+        "pre": {
+          "state": "available",
+          "reasons": [],
+          "start_sample": 0,
+          "stop_sample": 24000,
+          "mean_fs": 1.0177974278728162e-07,
+          "levels": {
+            "state": "finite",
+            "sample_count": 24000,
+            "finite_count": 24000,
+            "nonfinite_count": 0,
+            "peak_fs": 0.00031170621514320374,
+            "rms_fs": 9.251194120618116e-05,
+            "peak_dbfs": -70.12509076386407,
+            "rms_dbfs": -80.6760441203027,
+            "rms_underflow": false
+          }
+        },
+        "tail": {
+          "state": "available",
+          "reasons": [],
+          "start_sample": 696000,
+          "stop_sample": 720000,
+          "mean_fs": 2.1261426930626233e-07,
+          "levels": {
+            "state": "finite",
+            "sample_count": 24000,
+            "finite_count": 24000,
+            "nonfinite_count": 0,
+            "peak_fs": 0.0002583824098110199,
+            "rms_fs": 8.132687951930088e-05,
+            "peak_dbfs": -71.7547411124585,
+            "rms_dbfs": -81.79531782180659,
+            "rms_underflow": false
+          }
+        }
+      },
+      "delay_compatibility": {
+        "can_apply": true,
+        "notices": [
+          "provisional_pre_only",
+          "acoustic_start_unverified",
+          "caller_declared_context",
+          "restart_unverified",
+          "path_difference_reference_only"
+        ],
+        "path_difference": true,
+        "reasons": []
+      },
+      "bundle_warnings": [],
+      "samples": 2817151,
+      "first_lag_samples": -1048576,
+      "fft_length": 2834352,
+      "fft_spacing_hz": 0.016935087808430286,
+      "passband_bins": 1061406,
+      "phase_undefined_in_band": 0,
+      "phase_definition_changes_in_band": 0,
+      "total_peak_samples": 1680.8118278325817,
+      "loopback_samples": 1623.4883152372768,
+      "corrected_peak_samples": 57.32351259530492,
+      "max_before_after_magnitude_abs_difference_re_1": 6.661338147750939e-16
+    }
+  ],
+  "pairs": [
+    {
+      "runs": [
+        "01",
+        "02"
+      ],
+      "full_ir_max_abs_difference": 0.005281792075905531,
+      "full_ir_rms_difference": 1.8404792983232686e-05,
+      "passband_comparable_db_bins": 1061406,
+      "passband_abs_db_difference_median": 0.37083414022102845,
+      "passband_abs_db_difference_p95": 3.980820801935213
+    },
+    {
+      "runs": [
+        "01",
+        "03"
+      ],
+      "full_ir_max_abs_difference": 0.005225163359102832,
+      "full_ir_rms_difference": 1.7423556719356456e-05,
+      "passband_comparable_db_bins": 1061406,
+      "passband_abs_db_difference_median": 0.3594846673195413,
+      "passband_abs_db_difference_p95": 4.009784628338519
+    },
+    {
+      "runs": [
+        "02",
+        "03"
+      ],
+      "full_ir_max_abs_difference": 0.0034999103606415433,
+      "full_ir_rms_difference": 1.0117960296910567e-05,
+      "passband_comparable_db_bins": 1061406,
+      "passband_abs_db_difference_median": 0.28037005015480343,
+      "passband_abs_db_difference_p95": 4.004496938583896
+    }
+  ]
+}
