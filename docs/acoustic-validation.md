@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で予定の3回を取得し、学校PCで保存物を読み戻した。補正後の主ピークは1.19417〜1.19445 ms、末尾レベル上昇の警告は01だけだった。[3回の比較](research/p5-4-school-acoustic-ir-repeats.md)。実機録再はここで終了し、次は保存した波形を使って01の未補正・補正後の結果を再計算する。
+更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で3回を取得し、学校PCで保存物を読み戻した。01の保存録音から全長IR・主ピーク・補正後の時間座標も再現できた。次は同じ3回の正本から時間・周波数の図を作成する。[再解析と3回の比較](research/p5-4-school-acoustic-ir-repeats.md)
 
 D044-3で[上限付き校正の取得](bounded-calibration.md)を追加し、選択時だけ初回5回＋必要時の追加5回を同じ取得計画で扱う。学校の校正03と04は別々の5試行で、いずれも全体判定は不安定。新たな10試行として合算しない。新機能のソフトウェア確認とWindows 11実機確認を分け、現在の一覧・接続条件を確認してから録再手順を一段階ずつ案内する。
 
@@ -448,6 +448,19 @@ $r = .\.venv\Scripts\python.exe -m pyrir reanalyze .\school-acoustic-ir-01\delay
 - `delay-analysis`から今回の`DelayCorrection`を選び、同じ保存q・校正・探索設定で再解析する。元の校正5回を黙って再設計・再集計しない。元graph、原録音、全長IR、適合性と暫定状態を維持する。
 - 原録音yと計画xの時間図に、出力スイープ範囲と固定診断窓を示す。全長未補正IRと補正時間軸の図は負時間も残す。図だけを拡大する場合は表示範囲とし、保存配列の切捨てとは区別する。
 - 既存の`prepare_impulse_response`、`frequency_response`、`correct_frequency_response`で全長・矩形を基準に時間／周波数結果を作る。`plot_time_response`は未補正viewと`DelayCorrection`、`plot_frequency_response`は未補正／補正後の周波数応答を受け取れる。MatplotlibのFigureをPNG等へ保存する。新しいGUIや音声操作は追加しない。
+
+### 3回の時間波形と周波数特性の比較
+
+学校PCのPyRIRフォルダーで以下を上から1行ずつ実行する。1行目で研究用の描画スクリプトを取得し、2行目で保存済みの `school-acoustic-ir-01`、`02`、`03` を読む。再録音や配線の変更は不要。
+
+```powershell
+git pull --ff-only
+.\.venv\Scripts\python.exe .\docs\research\p5_4_plot_acoustic_repeats.py
+```
+
+完了後に共有するのは `school-acoustic-ir-01-03-figures.zip` 1点。3回の正本は学校PCに保持する。[描画スクリプト](research/p5_4_plot_acoustic_repeats.py)
+
+ZIPには励振と3録音、全長IRと主ピーク近傍、振幅応答と補正前後の位相の3図、および `summary.json` が入る。時間図の拡大範囲は01の主ピークを基準に全回で固定する。長い時間波形と帯域内の振幅を縮小表示するときは、各表示区間の最大・最小を残す。位相図の色は、その区画に定義された位相のFFT標本が入っていることを示す。集計は表示前の数値を使い、全長IRの最大絶対差とRMS差、評価帯域で両回とも有限なFFT標本の振幅dB差の絶対値（中央値・95パーセンタイル）を全3組について記録する。等間隔のFFT標本を等しく重み付けする。
 
 3回の比較では同じ尺度・表示条件・対象帯域・FFT条件を使い、正規化しない。周波数図の既定表示下限−120 dBは描画上の条件であり、測定できた雑音床や解析値の置換ではない。位相未定義点のmaskも維持する。時間座標補正では振幅応答は理論上変わらず、位相だけが`+2πfτ_loop`に対応して変わる。補正前後の同じ波形値を別時刻に描いたことを、別の波形を取得した結果としない。
 

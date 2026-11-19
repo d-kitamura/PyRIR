@@ -1,0 +1,315 @@
+{
+  "path": "school-acoustic-ir-01-replay-ir",
+  "bundle_id": "e1fa08c2-ba66-4c93-a6e6-d36dd514b94a",
+  "status": "success",
+  "outputs": [
+    "ImpulseResponse"
+  ],
+  "comparisons": {
+    "r_000004": {
+      "result_type": "InverseDesign",
+      "arrays": {
+        "excitation": {
+          "before": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 720000,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "coefficients": {
+          "before": {
+            "shape": [
+              2097152
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2097152,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2097152
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2097152,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2097152,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "effective_kernel": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        }
+      },
+      "scalars": {
+        "fft_length": {
+          "before": 2097152,
+          "after": 2097152,
+          "equal": true
+        },
+        "offset_samples": {
+          "before": 1048576,
+          "after": 1048576,
+          "equal": true
+        },
+        "kernel_fft_length": {
+          "before": 2834352,
+          "after": 2834352,
+          "equal": true
+        },
+        "excitation_energy": {
+          "before": 239.78602410921889,
+          "after": 239.78602410921889,
+          "equal": true
+        },
+        "regularization_lambda": {
+          "before": 2.397860241092189e-06,
+          "after": 2.397860241092189e-06,
+          "equal": true
+        },
+        "planned_recording_samples": {
+          "before": 720000,
+          "after": 720000,
+          "equal": true
+        },
+        "coefficient_l1_norm": {
+          "before": 31.837489031389605,
+          "after": 31.837489031389605,
+          "equal": true
+        },
+        "coefficient_l2_norm": {
+          "before": 0.09373805881804816,
+          "after": 0.09373805881804816,
+          "equal": true
+        },
+        "kernel_tail_l1_norm": {
+          "before": 2.4574439669952437e-07,
+          "after": 2.4574439669952437e-07,
+          "equal": true
+        },
+        "kernel_tail_l2_norm": {
+          "before": 1.1097931080834564e-09,
+          "after": 1.1097931080834564e-09,
+          "equal": true
+        }
+      },
+      "configs": {
+        "measurement_config": {
+          "before": {
+            "sample_rate_hz": 48000.0,
+            "start_frequency_hz": 20.0,
+            "stop_frequency_hz": 20000.0,
+            "passband_start_hz": 25.0,
+            "passband_stop_hz": 18000.0,
+            "sweep_duration_s": 10.0,
+            "pre_silence_s": 1.0,
+            "post_silence_s": 4.0,
+            "output_level_dbfs": -30.0,
+            "fade_in_s": 0.01,
+            "fade_out_s": 0.01
+          },
+          "after": {
+            "sample_rate_hz": 48000.0,
+            "start_frequency_hz": 20.0,
+            "stop_frequency_hz": 20000.0,
+            "passband_start_hz": 25.0,
+            "passband_stop_hz": 18000.0,
+            "sweep_duration_s": 10.0,
+            "pre_silence_s": 1.0,
+            "post_silence_s": 4.0,
+            "output_level_dbfs": -30.0,
+            "fade_in_s": 0.01,
+            "fade_out_s": 0.01
+          },
+          "equal": true
+        },
+        "inverse_config": {
+          "before": {
+            "regularization_alpha": 1e-08,
+            "memory_budget_bytes": 4294967296
+          },
+          "after": {
+            "regularization_alpha": 1e-08,
+            "memory_budget_bytes": 4294967296
+          },
+          "equal": true
+        }
+      }
+    },
+    "r_000001": {
+      "result_type": "ImpulseResponse",
+      "arrays": {
+        "samples": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "recording": {
+          "before": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 720000,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        }
+      },
+      "scalars": {
+        "fft_length": {
+          "before": 2834352,
+          "after": 2834352,
+          "equal": true
+        },
+        "estimated_workspace_bytes": {
+          "before": 361696224,
+          "after": 361696224,
+          "equal": true
+        }
+      },
+      "configs": {}
+    }
+  },
+  "failure": null,
+  "source_warnings": [],
+  "warnings": []
+}

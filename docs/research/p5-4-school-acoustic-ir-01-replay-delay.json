@@ -1,0 +1,630 @@
+{
+  "path": "school-acoustic-ir-01-replay-delay",
+  "bundle_id": "b00064fc-5212-4818-9735-21bf22844956",
+  "status": "success",
+  "outputs": [
+    "ImpulseResponse",
+    "IRView",
+    "PeakDelayEstimate",
+    "DelayCorrection"
+  ],
+  "comparisons": {
+    "r_000040": {
+      "result_type": "InverseDesign",
+      "arrays": {
+        "excitation": {
+          "before": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 720000,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "coefficients": {
+          "before": {
+            "shape": [
+              2097152
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2097152,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2097152
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2097152,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2097152,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "effective_kernel": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        }
+      },
+      "scalars": {
+        "fft_length": {
+          "before": 2097152,
+          "after": 2097152,
+          "equal": true
+        },
+        "offset_samples": {
+          "before": 1048576,
+          "after": 1048576,
+          "equal": true
+        },
+        "kernel_fft_length": {
+          "before": 2834352,
+          "after": 2834352,
+          "equal": true
+        },
+        "excitation_energy": {
+          "before": 239.78602410921889,
+          "after": 239.78602410921889,
+          "equal": true
+        },
+        "regularization_lambda": {
+          "before": 2.397860241092189e-06,
+          "after": 2.397860241092189e-06,
+          "equal": true
+        },
+        "planned_recording_samples": {
+          "before": 720000,
+          "after": 720000,
+          "equal": true
+        },
+        "coefficient_l1_norm": {
+          "before": 31.837489031389605,
+          "after": 31.837489031389605,
+          "equal": true
+        },
+        "coefficient_l2_norm": {
+          "before": 0.09373805881804816,
+          "after": 0.09373805881804816,
+          "equal": true
+        },
+        "kernel_tail_l1_norm": {
+          "before": 2.4574439669952437e-07,
+          "after": 2.4574439669952437e-07,
+          "equal": true
+        },
+        "kernel_tail_l2_norm": {
+          "before": 1.1097931080834564e-09,
+          "after": 1.1097931080834564e-09,
+          "equal": true
+        }
+      },
+      "configs": {
+        "measurement_config": {
+          "before": {
+            "sample_rate_hz": 48000.0,
+            "start_frequency_hz": 20.0,
+            "stop_frequency_hz": 20000.0,
+            "passband_start_hz": 25.0,
+            "passband_stop_hz": 18000.0,
+            "sweep_duration_s": 10.0,
+            "pre_silence_s": 1.0,
+            "post_silence_s": 4.0,
+            "output_level_dbfs": -30.0,
+            "fade_in_s": 0.01,
+            "fade_out_s": 0.01
+          },
+          "after": {
+            "sample_rate_hz": 48000.0,
+            "start_frequency_hz": 20.0,
+            "stop_frequency_hz": 20000.0,
+            "passband_start_hz": 25.0,
+            "passband_stop_hz": 18000.0,
+            "sweep_duration_s": 10.0,
+            "pre_silence_s": 1.0,
+            "post_silence_s": 4.0,
+            "output_level_dbfs": -30.0,
+            "fade_in_s": 0.01,
+            "fade_out_s": 0.01
+          },
+          "equal": true
+        },
+        "inverse_config": {
+          "before": {
+            "regularization_alpha": 1e-08,
+            "memory_budget_bytes": 4294967296
+          },
+          "after": {
+            "regularization_alpha": 1e-08,
+            "memory_budget_bytes": 4294967296
+          },
+          "equal": true
+        }
+      }
+    },
+    "r_000037": {
+      "result_type": "ImpulseResponse",
+      "arrays": {
+        "samples": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "recording": {
+          "before": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              720000
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 720000,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 720000,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        }
+      },
+      "scalars": {
+        "fft_length": {
+          "before": 2834352,
+          "after": 2834352,
+          "equal": true
+        },
+        "estimated_workspace_bytes": {
+          "before": 361696224,
+          "after": 361696224,
+          "equal": true
+        }
+      },
+      "configs": {}
+    },
+    "r_000043": {
+      "result_type": "IRView",
+      "arrays": {
+        "samples": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "window_weights": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        },
+        "times_s": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        }
+      },
+      "scalars": {
+        "first_lag_samples": {
+          "before": -1048576,
+          "after": -1048576,
+          "equal": true
+        },
+        "stop_lag_samples": {
+          "before": 1768575,
+          "after": 1768575,
+          "equal": true
+        },
+        "source_start_index": {
+          "before": 0,
+          "after": 0,
+          "equal": true
+        },
+        "source_stop_index": {
+          "before": 2817151,
+          "after": 2817151,
+          "equal": true
+        },
+        "modification_l1_norm": {
+          "before": 0.0,
+          "after": 0.0,
+          "equal": true
+        },
+        "modification_l2_norm": {
+          "before": 0.0,
+          "after": 0.0,
+          "equal": true
+        },
+        "estimated_workspace_bytes": {
+          "before": 360595328,
+          "after": 360595328,
+          "equal": true
+        }
+      },
+      "configs": {
+        "config": {
+          "before": {
+            "start_lag_samples": null,
+            "stop_lag_samples": null,
+            "taper_alpha": 0.0
+          },
+          "after": {
+            "start_lag_samples": null,
+            "stop_lag_samples": null,
+            "taper_alpha": 0.0
+          },
+          "equal": true
+        }
+      }
+    },
+    "r_000036": {
+      "result_type": "PeakDelayEstimate",
+      "arrays": {},
+      "scalars": {
+        "status": {
+          "before": "success",
+          "after": "success",
+          "equal": true
+        },
+        "reason": {
+          "before": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+          "after": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+          "equal": true
+        },
+        "lag_samples": {
+          "before": 1680.8083506233747,
+          "after": 1680.8083506233747,
+          "equal": true
+        },
+        "delay_s": {
+          "before": 0.035016840637986976,
+          "after": 0.035016840637986976,
+          "equal": true
+        },
+        "integer_lag_samples": {
+          "before": 1681,
+          "after": 1681,
+          "equal": true
+        },
+        "fractional_offset_samples": {
+          "before": -0.19164937662535175,
+          "after": -0.19164937662535175,
+          "equal": true
+        },
+        "peak_value": {
+          "before": 0.17897802061938464,
+          "after": 0.17897802061938464,
+          "equal": true
+        },
+        "grid_difference_samples": {
+          "before": 4.551553578480139e-12,
+          "after": 4.551553578480139e-12,
+          "equal": true
+        },
+        "search_start_lag_samples": {
+          "before": -4800.0,
+          "after": -4800.0,
+          "equal": true
+        },
+        "search_stop_lag_samples": {
+          "before": 48000.0,
+          "after": 48000.0,
+          "equal": true
+        },
+        "estimated_workspace_bytes": {
+          "before": 272136128,
+          "after": 272136128,
+          "equal": true
+        },
+        "tied_sample_count": {
+          "before": 1,
+          "after": 1,
+          "equal": true
+        },
+        "method_version": {
+          "before": "finite-sinc-main-peak-v1",
+          "after": "finite-sinc-main-peak-v1",
+          "equal": true
+        }
+      },
+      "configs": {
+        "config": {
+          "before": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "after": {
+            "search_start_s": -0.1,
+            "search_stop_s": 1.0
+          },
+          "equal": true
+        }
+      }
+    },
+    "r_000042": {
+      "result_type": "DelayCorrection",
+      "arrays": {
+        "times_s": {
+          "before": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "after": {
+            "shape": [
+              2817151
+            ],
+            "dtype": "<f8",
+            "class_counts": {
+              "real": {
+                "finite": 2817151,
+                "nan": 0,
+                "+inf": 0,
+                "-inf": 0
+              }
+            }
+          },
+          "shape_equal": true,
+          "dtype_equal": true,
+          "bitwise_equal": true,
+          "classifications_equal": true,
+          "jointly_finite_count": 2817151,
+          "max_abs_difference": 0.0,
+          "difference_reason": null
+        }
+      },
+      "scalars": {
+        "residual_delay_samples": {
+          "before": 57.32003538609797,
+          "after": 57.32003538609797,
+          "equal": true
+        },
+        "residual_delay_s": {
+          "before": 0.001194167403877041,
+          "after": 0.001194167403877041,
+          "equal": true
+        },
+        "estimated_workspace_bytes": {
+          "before": 90148832,
+          "after": 90148832,
+          "equal": true
+        }
+      },
+      "configs": {}
+    }
+  },
+  "failure": null,
+  "source_warnings": [],
+  "warnings": []
+}
