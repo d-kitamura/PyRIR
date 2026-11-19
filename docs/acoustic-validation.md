@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で初回の音響IRを取得した。校正02のI/O参照を差し引いた主ピークは1.1942 ms。次は保存物を読み戻し、録音末尾のレベル警告を原波形で確認する。[現在の操作](#音響ir01の結果と保存物の確認)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。低出力で取得したNUX01／ORANGE02は原波形まで検査・比較済み。
+更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で初回の音響IRを取得し、学校PCでの読込みと原録音のレビューを終えた。校正02のI/O参照を差し引いた主ピークは1.1942 ms。末尾レベルが上がった主な帯域は80–160 Hz。次は配置・ゲイン・無音長を保って[同条件で2回測定する](#5-同条件で2回追加し3回を個別に比較する)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。
 
 D044-3で[上限付き校正の取得](bounded-calibration.md)を追加し、選択時だけ初回5回＋必要時の追加5回を同じ取得計画で扱う。学校の校正03と04は別々の5試行で、いずれも全体判定は不安定。新たな10試行として合算しない。新機能のソフトウェア確認とWindows 11実機確認を分け、現在の一覧・接続条件を確認してから録再手順を一段階ずつ案内する。
 
@@ -388,7 +388,33 @@ Compress-Archive -LiteralPath .\school-acoustic-ir-01-info.json,.\school-acousti
 
 `school-acoustic-ir-01-review.zip` を共有する。学校PCでは測定フォルダー全体を保持する。このZIPで検査出力と原信号・原録音を照合し、先頭・末尾の時間変化を確認する。IRの再解析と同条件での反復比較は後続の段階で行う。
 
+受領した[読込検査結果](research/p5-4-school-acoustic-ir-01-info.json)の索引部分は先の添付と全項目一致し、`result_verified=true`、`bundle_warnings=[]`。クラウドでは共有された `raw` から品質診断を再計算し、先頭・末尾のRMS差＋4.079 dB、入力クリップ候補0などが保存値と一致した。励振・録音ともWAVとNPYの全標本が一致した。学校PCで検査した全長IRと遅延解析の配列本体は、今回のZIPの対象外である。
+
+スイープ終了予定時刻11秒から録音終了15秒までを0.5秒ごとに区切ると、8区間のRMSは−77.17〜−76.45 dBFSで、明瞭な単調減衰は見えない。先頭・末尾各0.5秒のWelchスペクトル（48 kHz、16,000点の周期Hann窓、50%重複、平均除去なし）では両窓に120 Hzの最大ピークがあり、80–160 Hz帯のパワーが末尾で4.47 dB増加した。2–24 kHz帯は＋0.07 dB。録音冒頭の1,024標本はゼロであり、その影響を含む固定窓で警告を再現した。増加の主な帯域は特定できたが、発生源や応答尾部が完全に収まった時刻は決められない。今回の警告を保持し、予定の反復では音量・無音長を維持する。[診断図](research/p5-4-school-acoustic-ir-01/tail-diagnostics.png)／[数値](research/p5-4-school-acoustic-ir-01/tail-metrics.json)／[再現コード](research/p5_4_acoustic_tail.py)
+
 ## 5. 同条件で2回追加し、3回を個別に比較する
+
+学校PCのPyRIRフォルダーで、同じPowerShellへ次の1行を貼る。01のコマンドのうち保存先だけを引数にした。この行では録再は始まらない。
+
+```powershell
+function Measure-SchoolIR($Folder) { .\.venv\Scripts\python.exe -m pyrir audio measure --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json docs/research/school-acoustic-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --calibration-bundle school-calibration-d044-3-02/result --calibration-record r_000001 --continue-block 9ddfabb1-2b09-4bae-b034-2c2da87b3bd6 --output $Folder }
+```
+
+次の2行を1行ずつ実行する。各回15秒の録再後に解析と保存が続く。02が `completed`、遅延解析が `applied` で、目立つ外乱、エラー、新しい警告がなければ、室内が静かになってから03を実行する。01と同じ末尾レベル上昇の警告は比較対象として残す。途中で止まった場合は表示と既存の測定結果を共有する。
+
+```powershell
+Measure-SchoolIR school-acoustic-ir-02
+```
+
+```powershell
+Measure-SchoolIR school-acoustic-ir-03
+```
+
+両方終わったら各フォルダーを読み戻し、2つの検査出力を共有する。次の1行では再生・録音は行わない。
+
+```powershell
+foreach ($run in 'school-acoustic-ir-02','school-acoustic-ir-03') { $report = .\.venv\Scripts\python.exe -m pyrir audio measurement-info $run; if ($LASTEXITCODE -ne 0) { throw "$run の読込検査でエラーが出ました。" }; $report | Out-File -FilePath "$run-info.json" -Encoding ascii -NoClobber -ErrorAction Stop }
+```
 
 最初の音響記録をレビューした後、配置・方向・機材設定・実x・q・選択校正を維持して、独立したstreamの音響測定を2回追加する。各回は別の新しいsessionへ保存する。校正ブロックを同じに保っても、実stream IDは3回それぞれ異なる。
 
