@@ -120,7 +120,17 @@ Expand-Archive -LiteralPath .\school-acoustic-level-01-raw.zip -DestinationPath 
 .\.venv\Scripts\python.exe -m pyrir inspect .\school-acoustic-level-01\raw
 ```
 
-検査結果の `bundle_id` が `000f2791-08c4-455e-b9b0-5e8f84a41022`、`r_000002` の種類が `excitation`、`warnings` が空なら、上記の校正コマンドを同じ出力名で一度実行する。ZIPは元のレベル確認sessionのうち索引とrawを保存したもので、今回必要な励振をすべて含む。
+検査結果の `bundle_id` が `000f2791-08c4-455e-b9b0-5e8f84a41022`、`r_000002` の種類が `excitation`、`warnings` が空なら、今回必要な励振を読み込めた。ZIPは元のレベル確認sessionのうち索引とrawを保存したものである。
+
+#### 校正01の索引が見つからなかった後の新規取得
+
+学校PCの利用者から今回の校正01の索引が見つからないとの報告と、新しい録再の許可を受けた。01の録再回数・終了状態は不明。電気ループバック配線と設定が前回の確認時のままなら、上の `inspect` で確認した励振を使い、次の1行を一度だけ実行する。保存先を新しい `school-calibration-d044-3-02` とし、01とは独立した最大10回のブロックとして扱う。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio calibrate --bounded --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json school-loopback-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --output school-calibration-d044-3-02
+```
+
+終了後は `school-calibration-d044-3-02/session.json` を共有する。途中でエラーが出た場合はその表示を共有する。
 
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
