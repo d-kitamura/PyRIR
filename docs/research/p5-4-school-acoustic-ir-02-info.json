@@ -1,0 +1,557 @@
+{
+  "status": "completed",
+  "mode": "measure",
+  "session_id": "d8291cb2-28c3-4093-abc8-a5932113419a",
+  "attempted": true,
+  "outcome": "completed",
+  "acquisition_status": "valid",
+  "stream_id": "5817ffbf-f15e-4aca-9671-6705eb53b241",
+  "captured_samples": 720000,
+  "response_computed": true,
+  "response_record_id": "r_000001",
+  "raw_bundle": {
+    "path": "raw",
+    "bundle_id": "43f49d18-a997-451d-95f5-c11359a0cec3",
+    "record_id": "r_000001"
+  },
+  "result_bundle": {
+    "path": "result",
+    "bundle_id": "6119b943-2321-4332-b1bd-a484bc63090e",
+    "response_record_id": "r_000001"
+  },
+  "levels": {
+    "output": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.03162277489900589,
+      "rms_fs": 0.01824927791985583,
+      "peak_dbfs": -30.00000046767787,
+      "rms_dbfs": -34.775086297165075,
+      "rms_underflow": false
+    },
+    "input": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.046708185225725174,
+      "rms_fs": 0.008348894618004395,
+      "peak_dbfs": -26.612140124492413,
+      "rms_dbfs": -41.567420413871446,
+      "rms_underflow": false
+    }
+  },
+  "quality": [],
+  "quality_diagnostics": {
+    "format": "pyrir-measurement-quality",
+    "schema_version": "1.0.0",
+    "definitions": {
+      "sample_rate_hz": 48000.0,
+      "window_duration_s": 0.5,
+      "window_samples": 24000,
+      "clipping_threshold_dbfs": -0.1,
+      "clipping_threshold_fs": 0.9885530946569389,
+      "dc_threshold_fs": 0.001,
+      "tail_rms_ratio_threshold": 1.4142135623730951,
+      "tail_power_ratio_threshold": 2.0,
+      "tail_level_difference_db": 3.010299956639812
+    },
+    "source": {
+      "field": "samples",
+      "dtype": "float32"
+    },
+    "acquisition": {
+      "status": "valid",
+      "completion": "complete",
+      "expected_samples": 720000,
+      "captured_samples": 720000
+    },
+    "input_levels": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.046708185225725174,
+      "rms_fs": 0.008348894618004395,
+      "peak_dbfs": -26.612140124492413,
+      "rms_dbfs": -41.567420413871446,
+      "rms_underflow": false
+    },
+    "output_levels": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.03162277489900589,
+      "rms_fs": 0.01824927791985583,
+      "peak_dbfs": -30.00000046767787,
+      "rms_dbfs": -34.775086297165075,
+      "rms_underflow": false
+    },
+    "leading_zero_samples": 1024,
+    "clipping": {
+      "state": "available",
+      "threshold_fs": 0.9885531067848206,
+      "comparison_dtype": "float32",
+      "inclusive": true,
+      "count": 0,
+      "longest_run": 0,
+      "first_index": null,
+      "first_sign": null
+    },
+    "over_range": {
+      "state": "available",
+      "threshold_fs": 1.0,
+      "comparison_dtype": "float32",
+      "inclusive": false,
+      "count": 0,
+      "longest_run": 0,
+      "first_index": null,
+      "first_sign": null
+    },
+    "windows": {
+      "pre": {
+        "state": "available",
+        "reasons": [],
+        "start_sample": 0,
+        "stop_sample": 24000,
+        "mean_fs": 4.5366243769725163e-07,
+        "levels": {
+          "state": "finite",
+          "sample_count": 24000,
+          "finite_count": 24000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.00038586556911468506,
+          "rms_fs": 0.0001460250944325644,
+          "peak_dbfs": -68.27127943819195,
+          "rms_dbfs": -76.7114500847096,
+          "rms_underflow": false
+        }
+      },
+      "tail": {
+        "state": "available",
+        "reasons": [],
+        "start_sample": 696000,
+        "stop_sample": 720000,
+        "mean_fs": 3.9179017767310135e-07,
+        "levels": {
+          "state": "finite",
+          "sample_count": 24000,
+          "finite_count": 24000,
+          "nonfinite_count": 0,
+          "peak_fs": 0.00019861385226249695,
+          "rms_fs": 5.2615761863381786e-05,
+          "peak_dbfs": -74.03980930096495,
+          "rms_dbfs": -85.57768273484056,
+          "rms_underflow": false
+        }
+      }
+    },
+    "dc": {
+      "state": "available",
+      "candidate": false
+    },
+    "tail": {
+      "state": "evaluated",
+      "elevated": false,
+      "rms_ratio": 0.3603199988867679,
+      "ratio_state": "finite",
+      "level_difference_db": -8.866232650130968
+    },
+    "warnings": []
+  },
+  "calibration_selection": {
+    "analysis_signature": {
+      "coefficients_sha256": "68e1a169f8acf0ca5fa0a1c938622c6310a876f6b858c0cf29cd229aeec89d20",
+      "delay_method_version": "finite-sinc-main-peak-v1",
+      "excitation_sha256": "572321be9ef607613519bffc221a323fc6c3d0568a39b461a4d1ddfc8464fe6f",
+      "fft_length": 2097152,
+      "inverse_method_version": "finite-regularized-fir-v1",
+      "measurement_config": {
+        "fade_in_s": 0.01,
+        "fade_out_s": 0.01,
+        "output_level_dbfs": -30.0,
+        "passband_start_hz": 25.0,
+        "passband_stop_hz": 18000.0,
+        "post_silence_s": 4.0,
+        "pre_silence_s": 1.0,
+        "sample_rate_hz": 48000.0,
+        "start_frequency_hz": 20.0,
+        "stop_frequency_hz": 20000.0,
+        "sweep_duration_s": 10.0
+      },
+      "offset_samples": 1048576,
+      "regularization_alpha": 1e-08
+    },
+    "calibration": {
+      "calibration_id": "82f60a26-8315-451d-a907-7af016d236ac",
+      "delay_s": 0.03382267323410993,
+      "exclusions": [],
+      "included_trial_ids": [
+        "trial-001",
+        "trial-002",
+        "trial-003",
+        "trial-004",
+        "trial-005"
+      ],
+      "mad_samples": 1.0953378932754276e-06,
+      "median_samples": 1623.4883152372768,
+      "notices": [
+        "provisional_pre_only",
+        "acoustic_start_unverified",
+        "caller_declared_context",
+        "restart_unverified"
+      ],
+      "provisional": true,
+      "range_samples": 5.636668220176944e-06,
+      "reasons": [],
+      "sample_std_samples": 2.549077599486139e-06,
+      "status": "stable_provisional",
+      "version": 1
+    },
+    "continue_block_id": "9ddfabb1-2b09-4bae-b034-2c2da87b3bd6",
+    "record_id": "r_000001",
+    "reference_context": {
+      "block_id": "9ddfabb1-2b09-4bae-b034-2c2da87b3bd6",
+      "configuration": [
+        [
+          "audio_library",
+          "sounddevice/PortAudio"
+        ],
+        [
+          "audio_library_version",
+          "{\"portaudio\":1246976,\"portaudio_text\":\"PortAudio V19.7.0-devel, revision unknown\",\"sounddevice\":\"0.5.6\"}"
+        ],
+        [
+          "buffer",
+          "{\"driver_setting_declared\":\"ASIO Standard / 512 Samples\",\"requested_blocksize\":0,\"requested_latency\":\"high\"}"
+        ],
+        [
+          "clock",
+          "{\"evidence_declared\":\"1\u53f0\u306eURX44V\u306eASIO\u5165\u529b\u3068\u51fa\u529b\u3092\u4f7f\u7528\",\"physical_clock_verified\":false}"
+        ],
+        [
+          "connection_id",
+          "school-urx44v-d044-3-20261119-01"
+        ],
+        [
+          "context_method",
+          "loopback-acquisition-context-v1"
+        ],
+        [
+          "conversion",
+          "{\"blocksize\":0,\"clip_off\":true,\"dither_off\":true,\"dtype\":\"float32\",\"input_asio_selector\":0,\"input_buffer_channel\":0,\"input_stream_channels\":1,\"output_asio_selector\":0,\"output_buffer_channel\":0,\"output_stream_channels\":1,\"requested_latency\":\"high\",\"wasapi_auto_convert\":false,\"wasapi_explicit_sample_format\":false}"
+        ],
+        [
+          "device",
+          "{\"input\":{\"default_high_input_latency_s\":0.011609977324263039,\"default_high_output_latency_s\":0.011609977324263039,\"default_low_input_latency_s\":0.011609977324263039,\"default_low_output_latency_s\":0.011609977324263039,\"default_sample_rate_hz\":44100.0,\"driver_name\":null,\"driver_version\":null,\"host_api\":2,\"host_api_name\":\"ASIO\",\"index\":28,\"max_input_channels\":12,\"max_output_channels\":12,\"name\":\"Yamaha Steinberg USB ASIO\",\"physical_channel_names\":null,\"physical_clock\":null},\"output\":{\"default_high_input_latency_s\":0.011609977324263039,\"default_high_output_latency_s\":0.011609977324263039,\"default_low_input_latency_s\":0.011609977324263039,\"default_low_output_latency_s\":0.011609977324263039,\"default_sample_rate_hz\":44100.0,\"driver_name\":null,\"driver_version\":null,\"host_api\":2,\"host_api_name\":\"ASIO\",\"index\":28,\"max_input_channels\":12,\"max_output_channels\":12,\"name\":\"Yamaha Steinberg USB ASIO\",\"physical_channel_names\":null,\"physical_clock\":null}}"
+        ],
+        [
+          "driver",
+          "Yamaha Steinberg USB Driver"
+        ],
+        [
+          "driver_version",
+          "2.1.11"
+        ],
+        [
+          "host_api",
+          "{\"index\":2,\"name\":\"ASIO\"}"
+        ],
+        [
+          "host_mode",
+          "{\"wasapi_mode\":null}"
+        ],
+        [
+          "input_channel",
+          "1"
+        ],
+        [
+          "lifecycle",
+          "independent-open-start-stop-close-v1"
+        ],
+        [
+          "os",
+          "Windows-11-10.0.26300-SP0"
+        ],
+        [
+          "output_channel",
+          "1"
+        ],
+        [
+          "reported_timing",
+          "{\"input_latency_s\":0.014666666666666666,\"output_latency_s\":0.017666666666666667,\"sample_rate_hz\":48000.0}"
+        ],
+        [
+          "sample_rate_hz",
+          "48000.0"
+        ]
+      ],
+      "path": [
+        [
+          "dsp",
+          "CH1\u306e\u5168SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; CH1\u30fbCH3\u30fbSTEREO\u30fbLINE\u306eEQ\u30fb\u30b2\u30fc\u30c8\u30fb\u30b3\u30f3\u30d7\u30ec\u30c3\u30b5\u30fc\u30fbClip Safe\u30fbAuto Gain\u306f\u5168\u3066OFF"
+        ],
+        [
+          "input_gain",
+          "CH1 HA\u8868\u793a -8"
+        ],
+        [
+          "input_mode",
+          "INPUT 1 XLR; OUTPUT LINE L\u304b\u3089TRS-XLR\u30b1\u30fc\u30d6\u30eb\u3067\u63a5\u7d9a; 48V OFF"
+        ],
+        [
+          "output_gain",
+          "CH3 D.Gain\u8868\u793a 0; STEREO\u30d5\u30a7\u30fc\u30c0\u30fc\u8868\u793a 0; LINE OUT\u30d5\u30a7\u30fc\u30c0\u30fc\u8868\u793a 0"
+        ]
+      ],
+      "restart_verified": false,
+      "stream_id": "ce9da422-9c0c-4afa-9d48-53b1faee2e8f"
+    },
+    "reference_delay_config": {
+      "search_start_s": -0.1,
+      "search_stop_s": 1.0
+    },
+    "source_array_bytes": 235520464,
+    "source_bundle_id": "346b8869-c65a-41f8-82d9-053f56a7aedf",
+    "source_graph": {
+      "array_ids": [
+        "a_000001",
+        "a_000002",
+        "a_000003",
+        "a_000004",
+        "a_000005",
+        "a_000006",
+        "a_000007",
+        "a_000008",
+        "a_000009",
+        "a_000010",
+        "a_000011",
+        "a_000012",
+        "a_000013",
+        "a_000014",
+        "a_000015",
+        "a_000016",
+        "a_000017",
+        "a_000018",
+        "a_000019",
+        "a_000020",
+        "a_000021",
+        "a_000022",
+        "a_000023",
+        "a_000024",
+        "a_000025",
+        "a_000026",
+        "a_000027",
+        "a_000028",
+        "a_000029",
+        "a_000030"
+      ],
+      "record_ids": [
+        "r_000001",
+        "r_000002",
+        "r_000003",
+        "r_000004",
+        "r_000005",
+        "r_000006",
+        "r_000007",
+        "r_000008",
+        "r_000009",
+        "r_000010",
+        "r_000011",
+        "r_000012",
+        "r_000013",
+        "r_000014",
+        "r_000015",
+        "r_000016",
+        "r_000017",
+        "r_000018",
+        "r_000019",
+        "r_000020",
+        "r_000021",
+        "r_000022",
+        "r_000023",
+        "r_000024",
+        "r_000025",
+        "r_000026",
+        "r_000027",
+        "r_000028",
+        "r_000029",
+        "r_000030",
+        "r_000031",
+        "r_000032",
+        "r_000033",
+        "r_000034",
+        "r_000035"
+      ],
+      "roots": [
+        "r_000001",
+        "r_000029",
+        "r_000030",
+        "r_000007",
+        "r_000031",
+        "r_000004",
+        "r_000003",
+        "r_000002",
+        "r_000032",
+        "r_000011",
+        "r_000010",
+        "r_000009",
+        "r_000033",
+        "r_000016",
+        "r_000015",
+        "r_000014",
+        "r_000034",
+        "r_000021",
+        "r_000020",
+        "r_000019",
+        "r_000035",
+        "r_000026",
+        "r_000025",
+        "r_000024"
+      ],
+      "sha256": "759b4b5b29b236977ccc5eaf599e8767b9c3e3d09a78b1b3db7e5d02916e7ea7"
+    }
+  },
+  "delay_analysis": {
+    "bundle": {
+      "bundle_id": "fd52e69a-bfb3-42f1-b00e-c7de6b444b6a",
+      "path": "delay-analysis"
+    },
+    "compatibility": {
+      "can_apply": true,
+      "notices": [
+        "provisional_pre_only",
+        "acoustic_start_unverified",
+        "caller_declared_context",
+        "restart_unverified",
+        "path_difference_reference_only"
+      ],
+      "path_difference": true,
+      "reasons": []
+    },
+    "estimate": {
+      "config": {
+        "search_start_s": -0.1,
+        "search_stop_s": 1.0
+      },
+      "delay_s": 0.03501711965332263,
+      "lag_samples": 1680.8217433594864,
+      "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+      "search_start_lag_samples": -4800.0,
+      "search_stop_lag_samples": 48000.0,
+      "status": "success"
+    },
+    "failure": null,
+    "record_ids": {
+      "calibration": "r_000001",
+      "correction": "r_000042",
+      "estimate": "r_000036",
+      "failure": null,
+      "response": "r_000037"
+    },
+    "reference": {
+      "calibration_id": "82f60a26-8315-451d-a907-7af016d236ac",
+      "delay_s": 0.03382267323410993,
+      "exclusions": [],
+      "included_trial_ids": [
+        "trial-001",
+        "trial-002",
+        "trial-003",
+        "trial-004",
+        "trial-005"
+      ],
+      "mad_samples": 1.0953378932754276e-06,
+      "median_samples": 1623.4883152372768,
+      "notices": [
+        "provisional_pre_only",
+        "acoustic_start_unverified",
+        "caller_declared_context",
+        "restart_unverified"
+      ],
+      "provisional": true,
+      "range_samples": 5.636668220176944e-06,
+      "reasons": [],
+      "sample_std_samples": 2.549077599486139e-06,
+      "status": "stable_provisional",
+      "version": 1
+    },
+    "residual_delay_s": 0.0011944464192127006,
+    "residual_delay_samples": 57.333428122209625,
+    "status": "applied"
+  },
+  "failure": null,
+  "reasons": [],
+  "warnings": [],
+  "format": "pyrir-measurement-session",
+  "schema_version": "1.2.0",
+  "created_at": "2026-11-19T09:56:10.062550Z",
+  "updated_at": "2026-11-19T09:56:33.869373Z",
+  "phase": "finished",
+  "setup": {
+    "driver": "Yamaha Steinberg USB Driver",
+    "driver_version": "2.1.11",
+    "driver_buffer": "ASIO Standard / 512 Samples",
+    "input_mode": "Shure SM58 \u2192 URX44V INPUT 1 XLR; 48V OFF; \u30b9\u30d4\u30fc\u30ab\u30fc\u524d\u9762\u304b\u3089\u7d0427 cm",
+    "input_gain": "CH1 HA\u8868\u793a +35",
+    "output_gain": "CH3 D.Gain\u8868\u793a 0; STEREO\u30d5\u30a7\u30fc\u30c0\u30fc\u8868\u793a 0; LINE OUT\u30d5\u30a7\u30fc\u30c0\u30fc\u8868\u793a 0; LINE OUT L \u2192 TS\u2013TS \u2192 ORANGE CRUSH MINI\u306eINPUT; GAIN 9\u6642\u3001SHAPE \u5de6\u7aef\u3001VOLUME 4\u6642",
+    "dsp": "CH1\u306e\u5168SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; CH1\u30fbCH3\u30fbSTEREO\u30fbLINE\u306eEQ\u30fb\u30b2\u30fc\u30c8\u30fb\u30b3\u30f3\u30d7\u30ec\u30c3\u30b5\u30fc\u30fbClip Safe\u30fbAuto Gain\u306f\u5168\u3066OFF",
+    "connection_id": "school-urx44v-d044-3-20261119-01"
+  },
+  "excitation_provenance": {
+    "origin": "computed",
+    "processed_at": "2026-11-17T23:19:35.856107Z",
+    "software": null,
+    "source_bundle_id": "000f2791-08c4-455e-b9b0-5e8f84a41022",
+    "source_record_id": "r_000002"
+  },
+  "planned_retained_array_bytes": 419200928,
+  "settings": {
+    "measurement": {
+      "sample_rate_hz": 48000.0,
+      "start_frequency_hz": 20.0,
+      "stop_frequency_hz": 20000.0,
+      "passband_start_hz": 25.0,
+      "passband_stop_hz": 18000.0,
+      "sweep_duration_s": 10.0,
+      "pre_silence_s": 1.0,
+      "post_silence_s": 4.0,
+      "output_level_dbfs": -30.0,
+      "fade_in_s": 0.01,
+      "fade_out_s": 0.01
+    },
+    "acquisition": {
+      "blocksize": 0,
+      "latency": "high",
+      "timeout_s": null,
+      "max_callback_records": 10000,
+      "memory_budget_bytes": 268435456
+    },
+    "inverse": {
+      "regularization_alpha": 1e-08,
+      "memory_budget_bytes": 4294967296
+    },
+    "delay": {
+      "search_start_s": -0.1,
+      "search_stop_s": 1.0
+    },
+    "selection": {
+      "host_api": 2,
+      "input_device": 28,
+      "output_device": 28,
+      "input_channel": 1,
+      "output_channel": 1,
+      "sample_rate_hz": 48000.0,
+      "wasapi_mode": null,
+      "input_stream_channels": null,
+      "output_stream_channels": null,
+      "clock_evidence": "1\u53f0\u306eURX44V\u306eASIO\u5165\u529b\u3068\u51fa\u529b\u3092\u4f7f\u7528"
+    },
+    "wav": true,
+    "ir_wav_format": "full"
+  },
+  "result_verified": true,
+  "bundle_warnings": []
+}

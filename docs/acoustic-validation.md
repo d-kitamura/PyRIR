@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で初回の音響IRを取得し、学校PCでの読込みと原録音のレビューを終えた。校正02のI/O参照を差し引いた主ピークは1.1942 ms。末尾レベルが上がった主な帯域は80–160 Hz。次は配置・ゲイン・無音長を保って[同条件で2回測定する](#5-同条件で2回追加し3回を個別に比較する)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。
+更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。ORANGE CRUSH MINIとSM58で予定の3回を取得し、学校PCで保存物を読み戻した。補正後の主ピークは1.19417〜1.19445 ms、末尾レベル上昇の警告は01だけだった。[3回の比較](research/p5-4-school-acoustic-ir-repeats.md)。実機録再はここで終了し、次は保存した波形を使って01の未補正・補正後の結果を再計算する。
 
 D044-3で[上限付き校正の取得](bounded-calibration.md)を追加し、選択時だけ初回5回＋必要時の追加5回を同じ取得計画で扱う。学校の校正03と04は別々の5試行で、いずれも全体判定は不安定。新たな10試行として合算しない。新機能のソフトウェア確認とWindows 11実機確認を分け、現在の一覧・接続条件を確認してから録再手順を一段階ずつ案内する。
 
@@ -426,7 +426,23 @@ foreach ($run in 'school-acoustic-ir-02','school-acoustic-ir-03') { $report = .\
 
 ## 6. 保存値から未補正／補正後を再解析し、図を残す
 
-ここからは録再不要で、受領した正本をクラウドでも解析できる。sessionルートは`audio measurement-info`、子bundleは`inspect`／`load_bundle`で扱う。record IDは索引とmanifestから明示選択する。実データの確認後に、対象ID・出力先・比較条件を固定した解析スクリプトを用意する。
+### 音響IR01のオフライン再解析
+
+01〜03の取得と読み戻しは完了した。ここからは録再不要。まず01の保存正本がある学校PCで、次の2行を1行ずつ実行する。いずれも新しい出力フォルダーに派生結果を保存し、比較結果のJSONをPyRIRフォルダー直下に書く。エラーが出たらそこで止め、表示と作成済みのフォルダーを残す。
+
+1. 保存した録音に音響測定時と同じ逆フィルタをもう一度適用し、元の全長IRと比較する。
+
+```powershell
+$r = .\.venv\Scripts\python.exe -m pyrir reanalyze .\school-acoustic-ir-01\result .\school-acoustic-ir-01-replay-ir --record r_000001 --inverse-mode reuse_inverse --no-wav; if ($LASTEXITCODE -ne 0) { $r; throw "全長IRの再解析でエラーが出ました。" }; $r | Out-File -FilePath .\school-acoustic-ir-01-replay-ir.json -Encoding ascii -NoClobber -ErrorAction Stop
+```
+
+2. 同じ音響記録と保存済み校正を指定し、主ピークと補正後の時間座標を再計算する。
+
+```powershell
+$r = .\.venv\Scripts\python.exe -m pyrir reanalyze .\school-acoustic-ir-01\delay-analysis .\school-acoustic-ir-01-replay-delay --record r_000042 --calibration-record r_000001 --inverse-mode reuse_inverse --no-wav; if ($LASTEXITCODE -ne 0) { $r; throw "遅延補正の再解析でエラーが出ました。" }; $r | Out-File -FilePath .\school-acoustic-ir-01-replay-delay.json -Encoding ascii -NoClobber -ErrorAction Stop
+```
+
+共有するのは `school-acoustic-ir-01-replay-ir.json` と `school-acoustic-ir-01-replay-delay.json` の2点。元の測定と新しい派生フォルダーはPCに保持する。`--no-wav` は再解析時の交換用WAVの書き出しを省く。比較結果の数値を確認した後、回間の波形・周波数特性の図と再解析の記録をまとめる。
 
 - 未補正の`result`から`ImpulseResponse`を選び、保存実y・qを使う`reuse_inverse`で全長IRを再計算する。元結果との比較と処理履歴を新しい派生bundleへ保存する。
 - `delay-analysis`から今回の`DelayCorrection`を選び、同じ保存q・校正・探索設定で再解析する。元の校正5回を黙って再設計・再集計しない。元graph、原録音、全長IR、適合性と暫定状態を維持する。
