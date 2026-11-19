@@ -1,6 +1,6 @@
 # P5.4 — 音響測定の反復・保存・再解析を実機で確認する
 
-更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。**通常一括校正04では1回目が約1標本早い差を原録音・再解析で確認し、unstableのまま保持する。D044-3の次の実機段階は、§1の最新版ヘルプと現在の一覧を音なしで確認するところまで。新しい録再・音響配線への復帰はまだ行わない。** [校正04の結果](research/p5-4-school-calibration-04.md)を参照。以下の取得コマンドは実施済み手順の記録で、再実行しない。 NUX01／ORANGE02は原波形まで検査・比較済み。P5.3までのソフトウェア検証と今回のWindows 11実機確認を区別し、[status](status.md)へ記録する。
+更新: 2026-11-19（Asia/Tokyo）。[D041](decisions.md)に基づく手順。学校PCでD044-3校正02が初回5回で終了し、原録音と校正結果の読込検査を完了した。**次はORANGE CRUSH MINIとSM58の音響配線に戻す。** [現在の操作](#4-音響測定をまず1回取得し結果をレビューする)。以前の[通常一括校正04](research/p5-4-school-calibration-04.md)では1回目が約1標本早く、同ブロックの判定はunstable。低出力で取得したNUX01／ORANGE02は原波形まで検査・比較済み。
 
 D044-3で[上限付き校正の取得](bounded-calibration.md)を追加し、選択時だけ初回5回＋必要時の追加5回を同じ取得計画で扱う。学校の校正03と04は別々の5試行で、いずれも全体判定は不安定。新たな10試行として合算しない。新機能のソフトウェア確認とWindows 11実機確認を分け、現在の一覧・接続条件を確認してから録再手順を一段階ずつ案内する。
 
@@ -142,7 +142,7 @@ Expand-Archive -LiteralPath .\school-acoustic-level-01-raw.zip -DestinationPath 
 $report = .\.venv\Scripts\python.exe -m pyrir audio calibration-info .\school-calibration-d044-3-02; if ($LASTEXITCODE -eq 0) { $report | Out-File -FilePath .\school-calibration-d044-3-02-info.json -Encoding ascii -NoClobber -ErrorAction Stop }
 ```
 
-`calibration_verified` と `bounded_assessment_verified`、および `bundle_warnings` を確認する。今回の `bounded.initial_bundle` はnull。追加回に進む際の中間保存を要しなかったので、`initial_assessment_verified` はfalseが期待値となる。索引から再計算したばらつきは、この5回における観測値である。
+[学校PCの読込検査結果](research/p5-4-school-calibration-d044-3-02-info.json)は、先に受領した索引の全項目と一致した。`calibration_verified=true`、`bounded_assessment_verified=true`、`bundle_warnings=[]`。初回5回で終了し、追加回の前に作る中間保存は発生しなかったため、`initial_assessment_verified=false` は想定どおり。中央値33.822673 msは、この構成の事前ループバックで求めた暫定のI/O遅延である。音響測定での参照には `school-calibration-d044-3-02/result` の通常校正 `r_000001` を明示する。
 
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
@@ -337,6 +337,14 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 不安定・無効・未確定の回を削除したり、0.1標本の基準を緩めたりしない。不成立の場合は全記録を残して原因・次の操作を検討する。「安定するまで取り直した最後の群だけ」を採用する手順にはしない。事後5回は今回の通常手順に追加しない。
 
 ## 4. 音響測定をまず1回取得し、結果をレビューする
+
+**今回の操作は音を出さずに配線を戻すところまで。** D044-3校正02を取得したURX44Vの電源・USB接続、48 kHz／ASIO Standard／512 Samplesを維持する。
+
+1. PCの再生を止めてORANGEのVOLUMEを最小にし、LINE OUT LとINPUT 1を直結していたケーブルを外す。
+2. URX44VのLINE OUT LからTS–TSケーブルでORANGEの通常の楽器入力（INPUT）へ接続する。SM58をXLRケーブルでURX44VのINPUT 1へつなぎ、スピーカー前面から約27 cmの元の位置・向きに戻す。
+3. CH1は48V OFF、全SEND TO OFF、PC側の入力モニターOFF。接続後にCH1のHA表示を−8から＋35へ戻す。CH3 D.Gain／STEREO／LINE OUTは各0。ORANGEはGAIN 9時、SHAPE左端、接続が落ち着いた後にVOLUMEをゆっくり4時へ戻す。
+
+利用者の配線完了報告と変更点があればそれを記録し、実際の音響条件で次の1回分の測定を準備する。
 
 機器の起動・接続と静的な取得構成を継続したまま、予定したアンプ／マイクの音響経路へ戻す。電気接続時の入力mode・gainと、音響側のmic mode・gain等を無理に一致させない。現在値を申告し、差は`path_difference_reference_only`として記録する。共通部分の遅延だけを完全に除去できたという意味にはしない。
 
