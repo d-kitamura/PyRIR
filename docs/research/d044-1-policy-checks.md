@@ -17,9 +17,9 @@
 - Linux x64／CPython 3.12.14。依存・lock・CI定義は無変更。
 - Ruff check／formatで全src/testsを確認。sdistを作り、そのsdistからwheelをビルドした。
 - `.venv`へwheelを導入し、`pyrir.calibration_policy.__file__`が`site-packages`配下であることを確認して全試験を実施。**1,868 passed、1 skipped、88.80秒**。対象外はWindows junctionの試験1件。テストには今回の74件を含む。
-- `pip check`成功。検証後は通常開発用editable導入へ戻す。パッケージimportがsounddevice／取得層を初期化しないことも試験した。
+- `pip check`成功。検証後は通常開発用editable導入へ戻し、import元とpip checkを再確認した。パッケージimportがsounddevice／取得層を初期化しないことも試験した。
 - 文書の相対リンク、差分の空白、wheel内の新moduleと作業ソースのバイト一致を確認。
-- GitHubのLinux／Windows実行結果は[現在地](../status.md)へ追記する。クラウドLinuxの成功をWindows 11実機の追加録再成功へ読み替えない。
+- [GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/44465579081)は実装`150f33a84c81bf5d2e21ce5fcfa5eb7bb6315ba8`で両OS成功。Ubuntu 24.04/CPython 3.12.14: 1,868 passed、1 skipped、105.48秒。Windows Server 2025/CPython 3.12.10: 1,868 passed、1 skipped、139.84秒。Windowsの対象外1件はPOSIX named pipe。runログZIPの各テストstepから件数を確認した。JST14:30:07〜14:32:43がLinux job、14:30:06〜14:33:23がWindows job。音声検査は列挙のみで、Windows 11実機の追加録再成功へ読み替えない。
 
 | 対象 | SHA-256 |
 | --- | --- |
@@ -28,3 +28,5 @@
 | ローカルwheel | `99b3893d160ea9fefb0e7b557b643ec0b42febb533d4db2b3c9fd3cc41aaa222` |
 
 実行ログ・ビルド物は`/workspace/analysis/d044-1-*`へ保持し、Gitへ依存wheelや大きな測定配列は追加しない。物理的な開始原点・将来の変動率・絶対精度は今回検証していない。
+
+CIログZIP SHA-256: `34a46e42b32705392e414d1e4cfd10d630eb2decbcfc0e10e51ec9b8d3e9e667`。`gh run view --log`では本文が空だったため、run logs APIのZIPを取得してstep本文を確認した。

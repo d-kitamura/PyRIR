@@ -6,7 +6,7 @@
 
 **D044をユーザーが採用。最初の小工程D044-1として、上限付き代表候補の判定仕様とオフラインAPIを実装した。** [仕様と段階分け](bounded-calibration.md)／[P54](parameter-guide.md)。5/10回の全試行を再検査し、一意な主群・幅・必要数・群外差・連続群外の規則を固定した。代表候補と全体のunstableを別に保持する。保存/補正接続と追加取得はD044-2/3で扱い、現校正03/04と現行CLIの適用条件は不変。追加の方針回答・実機操作は不要。
 
-- [D044-1検証記録](research/d044-1-policy-checks.md): 新規74試験、独立した全部分集合との照合、Ruff、sdist→wheelを確認。導入wheelで全1,868成功・Windows専用1件対象外（88.80秒）。依存・lockは不変。GitHubのLinux/Windows CIはpush後に確認する。
+- [D044-1検証記録](research/d044-1-policy-checks.md): 新規74試験、独立した全部分集合との照合、Ruff、sdist→wheelを確認。導入wheelで全1,868成功・Windows専用1件対象外（88.80秒）。依存・lockは不変。[GitHub CI](https://github.com/d-kitamura/PyRIR/actions/runs/44465579081)（実装`150f33a`）も両OS成功。Ubuntu 24.04/Python 3.12.14は1,868成功・OS専用1件対象外（105.48秒）、Windows Server 2025/Python 3.12.10も1,868成功・OS専用1件対象外（139.84秒）。Windows 11実機録再の検証とは別。
 
 **通常一括校正04を検査し、今回は1回目が約1標本早い差を確認。全5遅延は原録音からの再計算と一致した。固定2回目の問題や直前試行のIR解析だけでは説明できない。校正はunstableで適用しない。予定した限定比較を終え、追加録再は停止。原因の層は未特定、音響本測定は保留でP5.4は未完了。**
 
