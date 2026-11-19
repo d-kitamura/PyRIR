@@ -1,0 +1,237 @@
+{
+  "experiment": "P6.1 synthetic delayed memoryless polynomial driven by ordinary ESS",
+  "software": {
+    "python": "3.12.14",
+    "pyrir": "0.1.0.dev0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "reference_measurement_config": {
+    "sample_rate_hz": 48000.0,
+    "start_frequency_hz": 20.0,
+    "stop_frequency_hz": 6000.0,
+    "passband_start_hz": 25.0,
+    "passband_stop_hz": 5400.0,
+    "sweep_duration_s": 10.0,
+    "pre_silence_s": 1.0,
+    "post_silence_s": 4.0,
+    "output_level_dbfs": -30.0,
+    "fade_in_s": 0.01,
+    "fade_out_s": 0.01
+  },
+  "inverse_config": {
+    "regularization_alpha": 1e-08,
+    "memory_budget_bytes": 4294967296
+  },
+  "delay_samples": 48,
+  "polynomial_coefficients": {
+    "linear": 0.6,
+    "quadratic": 2.0,
+    "cubic": 10.0
+  },
+  "location_tolerance_samples": 20,
+  "relative_l2_tolerance": 1e-10,
+  "change_tolerance_db": 0.01,
+  "levels": [
+    {
+      "level_dbfs": -30.0,
+      "excitation_peak_fs": 0.03162277489900589,
+      "actual_excitation_f32le_sha256": "20b6383ee2586b3a51ea583382625cc6a37385c671c44f0fdfb5d3710b063d11",
+      "inverse_f64le_sha256": "4ccfdebf005b933083db66080e2a86c5472b57fda70d90454183ad281bcb1d38",
+      "recording_samples": 720000,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "ir_samples": 2817151,
+      "linear_ir_l2_norm": 0.28987604915413745,
+      "linear_peak_lag_samples": 48,
+      "linear_at_linear_lag": 0.1419374990351139,
+      "linear_reference_relative_l2_residual": 6.149114563082216e-16,
+      "models": {
+        "linear": {
+          "ir_relative_l2_deviation": 0.0
+        },
+        "quadratic": {
+          "ir_relative_l2_deviation": 0.05262583028171247
+        },
+        "cubic": {
+          "ir_relative_l2_deviation": 0.013171821855368695
+        },
+        "combined": {
+          "ir_relative_l2_deviation": 0.05424934009047908
+        }
+      },
+      "harmonic_windows": {
+        "quadratic": {
+          "order": 2,
+          "predicted_lag_samples": -58283.58051645861,
+          "peak_lag_samples": -58286,
+          "peak_signed": -0.0062832859325783865,
+          "linear_background_abs_peak": 2.0952276342699743e-08,
+          "combined_abs_peak": 0.00628327139518536,
+          "combined_peak_lag_samples": -58286,
+          "window_half_width_samples": 96,
+          "passed": true
+        },
+        "cubic": {
+          "order": 3,
+          "predicted_lag_samples": -92405.36772638372,
+          "peak_lag_samples": -92404,
+          "peak_signed": -0.0005386077341865283,
+          "linear_background_abs_peak": 1.9982741721524023e-09,
+          "combined_abs_peak": 0.0005387987799633506,
+          "combined_peak_lag_samples": -92404,
+          "window_half_width_samples": 96,
+          "passed": true
+        }
+      },
+      "cubic_at_linear_lag": 0.0017742110653062582,
+      "superposition_relative_l2_residual": 8.408132284489153e-16,
+      "passed": true
+    },
+    {
+      "level_dbfs": -36.0,
+      "excitation_peak_fs": 0.015848932787775993,
+      "actual_excitation_f32le_sha256": "067ca6eb1958fe084ff436c8496a786734c08d20aac900487ab4524a4fda5049",
+      "inverse_f64le_sha256": "c312bc2a607aa3db2310fad45adf24d7c7be4ca746cba0f20c0011179e593c2b",
+      "recording_samples": 720000,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "ir_samples": 2817151,
+      "linear_ir_l2_norm": 0.28987604915413745,
+      "linear_peak_lag_samples": 48,
+      "linear_at_linear_lag": 0.1419374990351139,
+      "linear_reference_relative_l2_residual": 6.22716127552443e-16,
+      "models": {
+        "linear": {
+          "ir_relative_l2_deviation": 0.0
+        },
+        "quadratic": {
+          "ir_relative_l2_deviation": 0.026375394307351082
+        },
+        "cubic": {
+          "ir_relative_l2_deviation": 0.00330861206090554
+        },
+        "combined": {
+          "ir_relative_l2_deviation": 0.026582143487233492
+        }
+      },
+      "harmonic_windows": {
+        "quadratic": {
+          "order": 2,
+          "predicted_lag_samples": -58283.58051645861,
+          "peak_lag_samples": -58286,
+          "peak_signed": -0.0031491026962258187,
+          "linear_background_abs_peak": 2.0952276342809126e-08,
+          "combined_abs_peak": 0.0031490855644531637,
+          "combined_peak_lag_samples": -58286,
+          "window_half_width_samples": 96,
+          "passed": true
+        },
+        "cubic": {
+          "order": 3,
+          "predicted_lag_samples": -92405.36772638372,
+          "peak_lag_samples": -92404,
+          "peak_signed": -0.00013529214611512886,
+          "linear_background_abs_peak": 1.9982741724149043e-09,
+          "combined_abs_peak": 0.00013538694648330344,
+          "combined_peak_lag_samples": -92404,
+          "window_half_width_samples": 96,
+          "passed": true
+        }
+      },
+      "cubic_at_linear_lag": 0.0004456616702856464,
+      "superposition_relative_l2_residual": 8.261712422544144e-16,
+      "passed": true
+    },
+    {
+      "level_dbfs": -42.0,
+      "excitation_peak_fs": 0.007943281903862953,
+      "actual_excitation_f32le_sha256": "f4fc706f6102cf368e25e4ca236cd0d7a794e4b01c8e131f205c83e58e5e3676",
+      "inverse_f64le_sha256": "a8e424e9b2e9de84147e0b35006de1c644e019c3c00c9f20a1020b3a2d3b2e5e",
+      "recording_samples": 720000,
+      "inverse_samples": 2097152,
+      "offset_samples": 1048576,
+      "ir_samples": 2817151,
+      "linear_ir_l2_norm": 0.28987604915413745,
+      "linear_peak_lag_samples": 48,
+      "linear_at_linear_lag": 0.1419374990351139,
+      "linear_reference_relative_l2_residual": 5.920581436126198e-16,
+      "models": {
+        "linear": {
+          "ir_relative_l2_deviation": 0.0
+        },
+        "quadratic": {
+          "ir_relative_l2_deviation": 0.013219010910784012
+        },
+        "cubic": {
+          "ir_relative_l2_deviation": 0.0008310857740038237
+        },
+        "combined": {
+          "ir_relative_l2_deviation": 0.013245120102930996
+        }
+      },
+      "harmonic_windows": {
+        "quadratic": {
+          "order": 2,
+          "predicted_lag_samples": -58283.58051645861,
+          "peak_lag_samples": -58286,
+          "peak_signed": -0.0015782900688182501,
+          "linear_background_abs_peak": 2.0952276342729482e-08,
+          "combined_abs_peak": 0.001578272285581105,
+          "combined_peak_lag_samples": -58286,
+          "window_half_width_samples": 96,
+          "passed": true
+        },
+        "cubic": {
+          "order": 3,
+          "predicted_lag_samples": -92405.36772638372,
+          "peak_lag_samples": -92404,
+          "peak_signed": -3.3983850598980556e-05,
+          "linear_background_abs_peak": 1.9982741725295304e-09,
+          "combined_abs_peak": 3.403041476693312e-05,
+          "combined_peak_lag_samples": -92404,
+          "window_half_width_samples": 96,
+          "passed": true
+        }
+      },
+      "cubic_at_linear_lag": 0.00011194515022283635,
+      "superposition_relative_l2_residual": 8.222501570049326e-16,
+      "passed": true
+    }
+  ],
+  "comparisons": [
+    {
+      "model": "quadratic",
+      "high_level_dbfs": -30.0,
+      "low_level_dbfs": -36.0,
+      "expected_change_db": -5.999999059271042,
+      "observed_change_db": -5.999999996337566,
+      "passed": true
+    },
+    {
+      "model": "cubic",
+      "high_level_dbfs": -30.0,
+      "low_level_dbfs": -36.0,
+      "expected_change_db": -11.999998118542084,
+      "observed_change_db": -11.999999996772683,
+      "passed": true
+    },
+    {
+      "model": "quadratic",
+      "high_level_dbfs": -36.0,
+      "low_level_dbfs": -42.0,
+      "expected_change_db": -6.000000957881978,
+      "observed_change_db": -5.999999998650223,
+      "passed": true
+    },
+    {
+      "model": "cubic",
+      "high_level_dbfs": -36.0,
+      "low_level_dbfs": -42.0,
+      "expected_change_db": -12.000001915763956,
+      "observed_change_db": -12.00000000300927,
+      "passed": true
+    }
+  ],
+  "passed": true
+}
