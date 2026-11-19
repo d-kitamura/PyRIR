@@ -48,7 +48,9 @@
 
 Pythonソースを再確認し、取得結果が閉じたStreamを保持して再使用する経路や、逆設計・IR・ピークの作業配列が次の励振／入力バッファを移動する経路は見つからなかった。解析用x/yやピーク正規化workは独立コピー。校正は途中の解析・配列保持・索引保存を行い、その状態は単発取得と異なる。校正の共有AcquisitionControlはstop/cancel Eventのみを持ち、通常完了ではsetされず、setなら後続取得を止める。これらを原因と認定して変更する根拠はまだない。
 
-## 次の対照：通常の一括校正04を1群だけ
+## 実施済みの対照：通常の一括校正04を1群だけ
+
+**以下は実施済みの操作記録であり、再実行しない。** [校正04の結果](p5-4-school-calibration-04.md)で初回だけ約1標本早い差を確認した。校正はunstable、追加録再は予定どおり停止。以下の「次」は結果受領前の案内を保持したもの。
 
 現在の実機側・電気配線・48 kHz／Standard／512 Samples・gain／DSP・保存実xを維持し、通常の`audio calibrate`へ戻した固定5回を取得する。前日の03と今日の解析なし群の差を、現在の条件で確認するための対照である。**04の結果にかかわらず追加録再はいったん止め、全データをレビューする。** 安定するまでの取り直し、03の置換、外れ値除去、基準緩和は行わない。安定でも「今回再現せず」であり、原因解消や音響への自動移行にはしない。
 
@@ -64,4 +66,4 @@ Pythonソースを再確認し、取得結果が閉じたStreamを保持して�
 .\.venv\Scripts\python.exe -c "from pathlib import Path; from zipfile import ZipFile, ZIP_DEFLATED; root=Path('school-calibration-04'); trials=[root/('trial-%03d' % i) for i in range(1,6)]; assert all(len(list((d/'arrays').glob('*.npy')))==2 for d in trials), 'Expected 5 raw bundles with 2 NPY files each'; files=[root/'session.json',root/'result'/'manifest.json']+[p for d in trials for p in [d/'manifest.json',*sorted((d/'arrays').glob('*.npy'))]]; assert len(files)==17 and all(p.is_file() for p in files), 'Required file missing'; name='school-calibration-04-review.zip'; z=ZipFile(name,'x',compression=ZIP_DEFLATED); [z.write(p,p.as_posix()) for p in files]; z.close(); print(name, round(Path(name).stat().st_size/2**20,2), 'MiB')"
 ```
 
-`school-calibration-04-review.zip`を共有する。現時点で04は未実施・未受領。録再を伴わないparser／設定照合とZIP処理の確認だけを行い、製品・診断補助・数値基準は変更していない。
+`school-calibration-04-review.zip`を共有する。以上の準備時点では04は未実施・未受領だった。録再を伴わないparser／設定照合とZIP処理の確認だけを行い、製品・診断補助・数値基準は変更していない。
