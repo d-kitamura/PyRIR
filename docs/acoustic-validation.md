@@ -132,6 +132,18 @@ Expand-Archive -LiteralPath .\school-acoustic-level-01-raw.zip -DestinationPath 
 
 終了後は `school-calibration-d044-3-02/session.json` を共有する。途中でエラーが出た場合はその表示を共有する。
 
+#### 校正02の実機結果と保存物の確認
+
+[受領した索引](research/p5-4-school-calibration-d044-3-02-session.json)は `completed`。初回5回すべてで720,000標本を取得し、遅延推定に成功した。採用5回・除外0回。中央値は1,623.488315標本（48 kHzで33.822673 ms）、最大と最小の差は約0.00000564標本だった。初回の範囲が基準の0.1標本以内なので、上限付き判定も `stable_provisional` で終了し、追加回数は0。今回の学校PCでは5回で終了する分岐を観測した。
+
+次は、同じPyRIRフォルダーのPowerShellで以下の1行を実行し、学校PC上の全5試行の原録音と最終結果を索引と照合する。読み込みに成功すると `school-calibration-d044-3-02-info.json` が作られるので、このファイルを共有する。読み込みエラーの場合は表示を共有する。
+
+```powershell
+$report = .\.venv\Scripts\python.exe -m pyrir audio calibration-info .\school-calibration-d044-3-02; if ($LASTEXITCODE -eq 0) { $report | Out-File -FilePath .\school-calibration-d044-3-02-info.json -Encoding ascii -NoClobber -ErrorAction Stop }
+```
+
+`calibration_verified` と `bounded_assessment_verified`、および `bundle_warnings` を確認する。今回の `bounded.initial_bundle` はnull。追加回に進む際の中間保存を要しなかったので、`initial_assessment_verified` はfalseが期待値となる。索引から再計算したばらつきは、この5回における観測値である。
+
 ## 2. 選択を確定し、低出力で1回だけレベル確認する
 
 ### 実施済み：形式照会（2026-11-18）
