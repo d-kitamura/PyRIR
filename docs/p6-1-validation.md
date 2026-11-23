@@ -214,5 +214,5 @@ python docs/research/p6_1_plot_time_variation.py time-variation.json time-variat
 
 ## 後続の小工程
 
-- **次は実機でレベルを比較する**　11月24日以降に新しい起動・配置を記録し、機器一覧と入出力・レベルの確認から段階的に再開する。6回の取得がそろったら予行済みの手順で集計する。[2水準の比較手順](p6-1-level-comparison.md)
+- **固定配置での2水準比較は完了**　11月24日に学校で−36／−30 dBFS各3回を取得し、未補正の全長IRを全15組で比較した。[集計結果と図](p6-1-level-comparison.md#学校での固定配置の実測結果2026-11-24)
 - **配置の再現性**　実機で配置を一度戻した際の差を、固定配置の群と分けて調べる。同一環境でのMATLAB Impulse Response Measurerとの独立比較はP6.2で条件をそろえる。[検証計画](validation-plan.md)／[ロードマップ](roadmap.md)
