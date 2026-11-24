@@ -265,6 +265,16 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 `school-p63-devices-02.json` を共有し、一覧01との差分と、Windows WASAPIのA入力・A出力の現在の番号を確認する。確認した番号と一覧02を使って手順11を再試行する。排他モードの成否は未判定。
 
+**一覧02の照合結果（11月25日 08:43、日本時間）**　一覧01・02はいずれも5つのhost API、55件のデバイスを含む。機器一覧の差はWindows WDM-KSの8端点（ID 47〜54）の並び替えと、それに伴う同APIの既定入力・出力の番号変更（47→53、48→54）だった。既定の機器名はどちらも従来どおりで、WASAPIの全項目も一致した。再起動が並び替えの原因かは特定できない。一覧02で `Windows WASAPI`（ID 3）の `A (Yamaha URX44V)` を選び直した。入力38・出力29は各2チャンネル、報告既定レートは48 kHz。[一覧01](research/school-p63-devices-01.json)／[一覧02](research/school-p63-devices-02.json)
+
+一覧02を使い、学校PCのPyRIRフォルダーで排他モードの個別形式照会を1回行う。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --output school-p63-exclusive-check-02.json
+```
+
+結果の `school-p63-exclusive-check-02.json` を共有する。ファイルが作成されない場合は画面のエラー文を共有する。ここでは形式照会のみを行う。
+
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 
 ユーザーはWindows 11へUSB接続する候補としてYAMAHA URX44V、AG-03、ZOOM Live track L-8を挙げた。各機器の標準ドライバを使用し、その同じ機器の出力へスピーカー、マイク入力へマイクを接続する計画。全機種で試すかは未定であり、3機種すべての試験を必須にしない。原文は[履歴](history/2026-11-11.md)に保持する。表記は公開製品名のAG03、LiveTrak L-8へ対応付け、AG03は初代として調査した。実物の正確な型番・版はP4.1で確認する。
