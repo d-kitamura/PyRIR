@@ -255,6 +255,16 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 出力の `school-p63-exclusive-check-01.json` を共有する。形式照会に失敗した場合も結果を残す。ファイルが作成されなければ、表示されたエラー文を共有する。ここでは全二重ストリームの開始や実録再は行わない。
 
+**手順11の経過（2026-11-25）**　画面に `AudioConfigurationError: audio catalog changed; enumerate again and explicitly reselect devices` が表示された。一覧01と今回列挙したhost API・機器の記述が一致せず、入出力の形式照会前に停止した。利用者はPCとインターフェースの再起動が原因と推測している。変化した項目は未確認。[利用者の報告](history/2026-11-25.md)
+
+次は同じ学校PCのPyRIRフォルダーで、現在の一覧を別名で保存する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-p63-devices-02.json
+```
+
+`school-p63-devices-02.json` を共有し、一覧01との差分と、Windows WASAPIのA入力・A出力の現在の番号を確認する。確認した番号と一覧02を使って手順11を再試行する。排他モードの成否は未判定。
+
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 
 ユーザーはWindows 11へUSB接続する候補としてYAMAHA URX44V、AG-03、ZOOM Live track L-8を挙げた。各機器の標準ドライバを使用し、その同じ機器の出力へスピーカー、マイク入力へマイクを接続する計画。全機種で試すかは未定であり、3機種すべての試験を必須にしない。原文は[履歴](history/2026-11-11.md)に保持する。表記は公開製品名のAG03、LiveTrak L-8へ対応付け、AG03は初代として調査した。実物の正確な型番・版はP4.1で確認する。
