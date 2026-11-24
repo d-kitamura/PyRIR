@@ -1,0 +1,451 @@
+{
+  "sources": {
+    "matlab_mat": {
+      "name": "school-p62-matlab-03.mat",
+      "sha256": "52f2725a48cd04cdf841758c9cf34686b7b473c4e4abad78f37a5630980f0694"
+    },
+    "d052": {
+      "name": "school-p62-same-record-01.json",
+      "sha256": "4807ede08d3881ee5bd7ac758ae204e53a1660e4c36a77d4fc58a74a924d9309"
+    }
+  },
+  "software": {
+    "pyrir": "0.1.0.dev0",
+    "mat-io": "1.0.2",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "grid": {
+    "sample_rate_hz": 48000.0,
+    "fft_length": 2834352,
+    "first_band_bin": 1477,
+    "last_band_bin": 1062882,
+    "total_bins": 1061406
+  },
+  "passband_hz": [
+    25,
+    18000
+  ],
+  "comparison": {
+    "phase_difference": "principal MATLAB minus PyRIR, degrees in [-180, 180)",
+    "minimum_magnitude": 0,
+    "lag_start_stop_exclusive": [
+      0,
+      192000
+    ],
+    "pyrir_inverse_offset_samples": 1048576
+  },
+  "origin": {
+    "prediction": "linear convolution of the saved float64 excitation with each 4 s IR",
+    "residual": "norm(y[n] - predicted[n-shift]) / norm(y[n])",
+    "observed_start_stop_exclusive": [
+      1024,
+      670976
+    ],
+    "shift_search_inclusive": [
+      -1024,
+      1024
+    ]
+  },
+  "native_phase_grid": {
+    "fft_length": 196608,
+    "first_bin": 0,
+    "bin_step": 6,
+    "spacing_hz": 1.46484375,
+    "last_frequency_hz": 23998.53515625
+  },
+  "one_sample_control": {
+    "known_shift_samples": 1,
+    "best_shift_samples": 1,
+    "max_phase_error_deg": 2.842170943040401e-14
+  },
+  "rows": [
+    {
+      "row": "ir_20261124_121321",
+      "phase": {
+        "valid_bins": 1061406,
+        "excluded_bins": 0,
+        "nonfinite_bins": 0,
+        "finite_zero_bins": 0,
+        "signed_principal_median_deg": 6.1609744141619705e-09,
+        "absolute_median_deg": 4.61889530814558e-05,
+        "absolute_p95_deg": 0.013807606497641692,
+        "worst": {
+          "fft_bin": 2412,
+          "frequency_hz": 40.84743179393385,
+          "signed_deg": -130.0494893466722,
+          "matlab_db": -93.0438467857602,
+          "pyrir_db": -94.85084281417545
+        }
+      },
+      "exploratory_bands": [
+        {
+          "lower_hz": 25,
+          "upper_hz": 100,
+          "upper_inclusive": false,
+          "first_bin": 1477,
+          "last_bin": 5904,
+          "valid_bins": 4428,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 0.001224061768208838,
+          "absolute_median_deg": 0.5100993854584351,
+          "absolute_p95_deg": 7.53107929579239,
+          "worst": {
+            "fft_bin": 2412,
+            "frequency_hz": 40.84743179393385,
+            "signed_deg": -130.0494893466722,
+            "matlab_db": -93.0438467857602,
+            "pyrir_db": -94.85084281417545
+          }
+        },
+        {
+          "lower_hz": 100,
+          "upper_hz": 1000,
+          "upper_inclusive": false,
+          "first_bin": 5905,
+          "last_bin": 59048,
+          "valid_bins": 53144,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 1.026528952193446e-06,
+          "absolute_median_deg": 0.0001096911687149997,
+          "absolute_p95_deg": 0.015691327241294607,
+          "worst": {
+            "fft_bin": 5921,
+            "frequency_hz": 100.27265491371573,
+            "signed_deg": 3.2166014099343805,
+            "matlab_db": -74.40665503937099,
+            "pyrir_db": -74.68325306966018
+          }
+        },
+        {
+          "lower_hz": 1000,
+          "upper_hz": 10000,
+          "upper_inclusive": false,
+          "first_bin": 59049,
+          "last_bin": 590489,
+          "valid_bins": 531441,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": -4.598132184236934e-09,
+          "absolute_median_deg": 1.3465601386970786e-05,
+          "absolute_p95_deg": 9.822781415936327e-05,
+          "worst": {
+            "fft_bin": 411321,
+            "frequency_hz": 6965.757252451354,
+            "signed_deg": -0.0006491480498678339,
+            "matlab_db": -32.21173558745791,
+            "pyrir_db": -32.174156141211725
+          }
+        },
+        {
+          "lower_hz": 10000,
+          "upper_hz": 18000,
+          "upper_inclusive": true,
+          "first_bin": 590490,
+          "last_bin": 1062882,
+          "valid_bins": 472393,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": -5.320857973503009e-08,
+          "absolute_median_deg": 0.0005246700791700146,
+          "absolute_p95_deg": 0.027141019410976408,
+          "worst": {
+            "fft_bin": 1055959,
+            "frequency_hz": 17882.758387102236,
+            "signed_deg": 12.892957479444533,
+            "matlab_db": -102.77866104417717,
+            "pyrir_db": -101.39228395222871
+          }
+        }
+      ],
+      "forward": {
+        "matlab": {
+          "best_shift_samples": 0,
+          "runner_up_shift_samples": -1,
+          "relative_l2_at_shift": {
+            "-1": 0.46765817089986655,
+            "0": 0.026422215249930592,
+            "1": 0.4676581711725974
+          }
+        },
+        "pyrir": {
+          "best_shift_samples": 0,
+          "runner_up_shift_samples": -1,
+          "relative_l2_at_shift": {
+            "-1": 0.4684588221895492,
+            "0": 0.026325286822335384,
+            "1": 0.4684588224931172
+          }
+        }
+      },
+      "matlab_saved_phase": {
+        "finite_points": 16384,
+        "maximum_absolute_difference_rad": 1.1755219020415097e-09
+      }
+    },
+    {
+      "row": "ir_20261124_122136",
+      "phase": {
+        "valid_bins": 1061406,
+        "excluded_bins": 0,
+        "nonfinite_bins": 0,
+        "finite_zero_bins": 0,
+        "signed_principal_median_deg": -3.6317763003484265e-08,
+        "absolute_median_deg": 0.00015266048732298746,
+        "absolute_p95_deg": 0.028128916069721767,
+        "worst": {
+          "fft_bin": 1904,
+          "frequency_hz": 32.24440718725127,
+          "signed_deg": -179.3305119986107,
+          "matlab_db": -87.47852730270317,
+          "pyrir_db": -85.38834248225683
+        }
+      },
+      "exploratory_bands": [
+        {
+          "lower_hz": 25,
+          "upper_hz": 100,
+          "upper_inclusive": false,
+          "first_bin": 1477,
+          "last_bin": 5904,
+          "valid_bins": 4428,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 0.33694188313516693,
+          "absolute_median_deg": 2.140282725810717,
+          "absolute_p95_deg": 14.372041568792921,
+          "worst": {
+            "fft_bin": 1904,
+            "frequency_hz": 32.24440718725127,
+            "signed_deg": -179.3305119986107,
+            "matlab_db": -87.47852730270317,
+            "pyrir_db": -85.38834248225683
+          }
+        },
+        {
+          "lower_hz": 100,
+          "upper_hz": 1000,
+          "upper_inclusive": false,
+          "first_bin": 5905,
+          "last_bin": 59048,
+          "valid_bins": 53144,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 6.0626240137501315e-06,
+          "absolute_median_deg": 0.00039688850451774103,
+          "absolute_p95_deg": 0.06403349005480316,
+          "worst": {
+            "fft_bin": 5979,
+            "frequency_hz": 101.25489000660468,
+            "signed_deg": 14.490222259328531,
+            "matlab_db": -82.36094977488841,
+            "pyrir_db": -84.23172085705049
+          }
+        },
+        {
+          "lower_hz": 1000,
+          "upper_hz": 10000,
+          "upper_inclusive": false,
+          "first_bin": 59049,
+          "last_bin": 590489,
+          "valid_bins": 531441,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": -3.0316412850176534e-07,
+          "absolute_median_deg": 4.545778423480344e-05,
+          "absolute_p95_deg": 0.00030855540518483947,
+          "worst": {
+            "fft_bin": 411264,
+            "frequency_hz": 6964.791952446273,
+            "signed_deg": -0.0011133996609989129,
+            "matlab_db": -27.771830507316082,
+            "pyrir_db": -27.734246244737896
+          }
+        },
+        {
+          "lower_hz": 10000,
+          "upper_hz": 18000,
+          "upper_inclusive": true,
+          "first_bin": 590490,
+          "last_bin": 1062882,
+          "valid_bins": 472393,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 1.0796045033694581e-06,
+          "absolute_median_deg": 0.0014290416569247516,
+          "absolute_p95_deg": 0.04683318481903811,
+          "worst": {
+            "fft_bin": 1061169,
+            "frequency_hz": 17970.99019458416,
+            "signed_deg": -24.276813561677432,
+            "matlab_db": -102.65322744528399,
+            "pyrir_db": -102.01937871059748
+          }
+        }
+      ],
+      "forward": {
+        "matlab": {
+          "best_shift_samples": 0,
+          "runner_up_shift_samples": -1,
+          "relative_l2_at_shift": {
+            "-1": 0.4661282397847848,
+            "0": 0.026571864026381897,
+            "1": 0.46612824150815735
+          }
+        },
+        "pyrir": {
+          "best_shift_samples": 0,
+          "runner_up_shift_samples": -1,
+          "relative_l2_at_shift": {
+            "-1": 0.46692367612547747,
+            "0": 0.02647925952785169,
+            "1": 0.46692367719730965
+          }
+        }
+      },
+      "matlab_saved_phase": {
+        "finite_points": 16384,
+        "maximum_absolute_difference_rad": 3.128661774098873e-10
+      }
+    },
+    {
+      "row": "ir_20261124_122641",
+      "phase": {
+        "valid_bins": 1061406,
+        "excluded_bins": 0,
+        "nonfinite_bins": 0,
+        "finite_zero_bins": 0,
+        "signed_principal_median_deg": -1.949101729016201e-08,
+        "absolute_median_deg": 7.171931822280318e-05,
+        "absolute_p95_deg": 0.026263531454107234,
+        "worst": {
+          "fft_bin": 1488,
+          "frequency_hz": 25.199410658944267,
+          "signed_deg": 160.5724177714163,
+          "matlab_db": -91.57461581835877,
+          "pyrir_db": -86.82462942577243
+        }
+      },
+      "exploratory_bands": [
+        {
+          "lower_hz": 25,
+          "upper_hz": 100,
+          "upper_inclusive": false,
+          "first_bin": 1477,
+          "last_bin": 5904,
+          "valid_bins": 4428,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": -0.0745160231199505,
+          "absolute_median_deg": 0.5680616547599252,
+          "absolute_p95_deg": 4.655279824940489,
+          "worst": {
+            "fft_bin": 1488,
+            "frequency_hz": 25.199410658944267,
+            "signed_deg": 160.57241777141633,
+            "matlab_db": -91.57461581835877,
+            "pyrir_db": -86.82462942577243
+          }
+        },
+        {
+          "lower_hz": 100,
+          "upper_hz": 1000,
+          "upper_inclusive": false,
+          "first_bin": 5905,
+          "last_bin": 59048,
+          "valid_bins": 53144,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 2.710601269285508e-07,
+          "absolute_median_deg": 9.719510850101485e-05,
+          "absolute_p95_deg": 0.013872873895242374,
+          "worst": {
+            "fft_bin": 7414,
+            "frequency_hz": 125.55674101170214,
+            "signed_deg": 0.607445651388257,
+            "matlab_db": -67.80577989696665,
+            "pyrir_db": -67.84265892640235
+          }
+        },
+        {
+          "lower_hz": 1000,
+          "upper_hz": 10000,
+          "upper_inclusive": false,
+          "first_bin": 59049,
+          "last_bin": 590489,
+          "valid_bins": 531441,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 5.684291195686265e-10,
+          "absolute_median_deg": 2.141268109701139e-05,
+          "absolute_p95_deg": 0.00014494839804688887,
+          "worst": {
+            "fft_bin": 411242,
+            "frequency_hz": 6964.419380514488,
+            "signed_deg": 0.000744686796372927,
+            "matlab_db": -31.518124093722065,
+            "pyrir_db": -31.480538447453853
+          }
+        },
+        {
+          "lower_hz": 10000,
+          "upper_hz": 18000,
+          "upper_inclusive": true,
+          "first_bin": 590490,
+          "last_bin": 1062882,
+          "valid_bins": 472393,
+          "excluded_bins": 0,
+          "nonfinite_bins": 0,
+          "finite_zero_bins": 0,
+          "signed_principal_median_deg": 1.5540221823569494e-07,
+          "absolute_median_deg": 0.001137101934075537,
+          "absolute_p95_deg": 0.04840136488261683,
+          "worst": {
+            "fft_bin": 1062307,
+            "frequency_hz": 17990.262324510153,
+            "signed_deg": -8.8508102130788,
+            "matlab_db": -93.91089623074544,
+            "pyrir_db": -94.4929299175661
+          }
+        }
+      ],
+      "forward": {
+        "matlab": {
+          "best_shift_samples": 0,
+          "runner_up_shift_samples": -1,
+          "relative_l2_at_shift": {
+            "-1": 0.46593888695094465,
+            "0": 0.026086668188199626,
+            "1": 0.46593888700602354
+          }
+        },
+        "pyrir": {
+          "best_shift_samples": 0,
+          "runner_up_shift_samples": -1,
+          "relative_l2_at_shift": {
+            "-1": 0.46673335860596304,
+            "0": 0.025989111300633524,
+            "1": 0.46673335868553933
+          }
+        }
+      },
+      "matlab_saved_phase": {
+        "finite_points": 16384,
+        "maximum_absolute_difference_rad": 2.0395418687257916e-09
+      }
+    }
+  ]
+}
