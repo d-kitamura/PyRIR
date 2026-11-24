@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-計画版 0.37。進捗更新 2026-11-24（Asia/Tokyo）。**P6.2の学校の1構成でのMATLAB比較を完了した。** 独立した録再の振幅、同一録音での保存区間の影響・振幅・位相、配列の時間原点を確認した。P6.3では同じURX44VのWASAPI共有で15秒のレベル確認が正常完了し、入力1からの有効な録音を確認した。次は保存済みの励振と録音を照合する。[WASAPI共有の実機記録](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)。[時間原点と位相](research/p6-2-same-record-phase.md)／[同一録音の振幅](research/p6-2-same-record.md)／[独立録再の振幅](research/p6-2-school-method-comparison.md)
+計画版 0.37。進捗更新 2026-11-24（Asia/Tokyo）。**P6.2の学校の1構成でのMATLAB比較を完了した。** 独立した録再の振幅、同一録音での保存区間の影響・振幅・位相、配列の時間原点を確認した。P6.3では同じURX44VのWASAPI共有で15秒のレベル確認が正常完了し、入力1からの有効な録音を確認した。保存励振・録音からのIR推定まで完了した。[WASAPIの結果と図](research/p6-3-school-wasapi-ir.md)／[時間原点と位相](research/p6-2-same-record-phase.md)／[同一録音の振幅](research/p6-2-same-record.md)／[独立録再の振幅](research/p6-2-school-method-comparison.md)
 
 P5.3の明示校正選択・派生時間軸、配布wheelとLinux／Windows CIの検証は完了。P5.2の品質診断とソフトウェア検証は完了。P5.1の単発録再・全長IR統合とソフトウェア検証は完了。[音響測定ガイド](acoustic-measurement.md)とD038を参照。NUX/ORANGEの単発レベル確認は実施済み。音響本測定では新しい事前5回校正の中央値を参照し、3回の反復結果を同じ時間・周波数格子で比較した。前工程では今回のURX44V／Windows 11／ASIO48 kHz／driver v2.1.11・Standard512標本の構成で、P4.4の取得→解析→校正→保存→読込みの機能フローを実機確認した。[校正ガイド](loopback-calibration.md)とD037に機能の境界を記録。[01](research/p4-4-school-calibration-01.md)の2回目には原録音にも約1標本差があり原因未解決だが、不安定判定・原データ保持を確認した。[02](research/p4-4-school-calibration-02.md)はstable_provisionalで、ユーザーPCの完全保存物の読込み結果はcalibration_verified=true・警告なし。01を置換せず、独立streamの開始原点・校正再利用・絶対精度・他構成の保証はしない。P4.3の[15秒×5回](research/p4-3-school-loopback-repeats.md)、[60秒取得](research/p4-3-school-loopback-long-01.md)、[中断・新規取得](research/p4-3-school-loopback-cancel-reopen-01.md)と確認範囲を区別する。このP4.4結果確認時点では追加操作不要とした。その後、ユーザーの依頼でP5.1を実装し、配布wheelとLinux／Windows CIを検証した。D031/P33の②は引き続き別小工程とする。
 初期範囲（室内の総合応答、対数スイープ、1入力1出力、API＋CLI、Windows 11）はユーザー回答を反映済み。
@@ -159,6 +159,6 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 
 ## 次に着手する作業
 
-P6.3の学校のURX44VでのWASAPI共有は、列挙・個別形式照会・未開始の全二重開閉を経て、03で警告なしの有効な録再を1回確認した。未補正IRの解析は03の原データ受領後に進める。[P6.2の到達点と制約](research/p6-2-same-record-phase.md)／[対応表](audio-support-matrix.md)
+P6.3の学校のURX44VでのWASAPI共有は、列挙・個別形式照会・未開始の全二重開閉を経て、03で警告なしの有効な録再を1回確認した。03の保存データによる未補正IRを解析済み。次は同じ条件で測定CLIの録再からIR保存までを1回確認する。[P6.2の到達点と制約](research/p6-2-same-record-phase.md)／[対応表](audio-support-matrix.md)
 
 [照会記録](research/p4-1-volt4-checks.md)に受領した一覧・設定診断の結果を保持する。メーカーdriver実版と物理端子対応の未確認項目は後続の実機条件で記録する。P4.2の取得層を実機で検証する際にも、個別形式・未開始open・実ストリーム・物理同期を分ける。D031/P33の②は別小工程で分数標本移動・端点・誤差を具体化するまで実装しない。

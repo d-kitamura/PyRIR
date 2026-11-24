@@ -1,0 +1,66 @@
+{
+  "session_id": "44c843b1-0d6b-47e1-836a-85ce533b91e8",
+  "stream_id": "722acfc1-0033-4704-b242-7bab724318d4",
+  "session_json_sha256": "f29e0ed4c7f1caa93edc759aa38402ee2c0b24da789a8bb3e50f17cf35e881b0",
+  "raw_bundle_id": "21a5a45c-947a-4735-b09c-49a8ecef81a1",
+  "raw_record_id": "r_000001",
+  "raw_manifest_sha256": "42f5f838326c7821deb01b0f16b36375aadc2d6b6ddeb743e271b26fe14c7fc1",
+  "software": {
+    "pyrir": "0.1.0.dev0",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "sample_rate_hz": 48000.0,
+  "excitation_sha256": "ce089e88e5bc6f4ff363d21050b25fbcf2fef592ee8b9d7280bb416f6ab00f19",
+  "recording_sha256": "35e588853856b15280abd56a81f3e0e71774581674289929c06387b7a69d7d54",
+  "ir_sha256": "8f391d4990f2f31df6c7023b0b48855c24b587b50252b90acc30157653ee5028",
+  "excitation_samples": 720000,
+  "recording_samples": 720000,
+  "ir_samples": 2817151,
+  "first_lag_samples": -1048576,
+  "stop_lag_samples_exclusive": 1768575,
+  "ir_zero_index": 1048576,
+  "fft_length": 2834352,
+  "passband_hz": [
+    25.0,
+    18000.0
+  ],
+  "first_band_bin": 1477,
+  "last_band_bin": 1062882,
+  "passband_bins": 1061406,
+  "finite_magnitude_bins_in_passband": 1061406,
+  "delay_correction_applied": false,
+  "inverse": {
+    "filter_length_samples": 2097152,
+    "sha256_f64le": "d54c657738a63a80647b3cc0076b8770f65600e9bb8e8b588b35e4fd29250917",
+    "regularization_alpha": 1e-08,
+    "lambda": 6.023152604565998e-07,
+    "accepted": true,
+    "candidate_lengths": [
+      2097152
+    ],
+    "fine_validation_grid_fft_length": 33554432,
+    "fine_validation_grid_errors": {
+      "total_complex_error": 2.699766669013402e-06,
+      "regularization_bias": 5.182712392581834e-08,
+      "finite_fir_error": 2.699766669013402e-06
+    },
+    "passband_max_abs_complex_error_from_unity": 1.2383609459399143e-06,
+    "passband_max_abs_gain_error_db": 1.040349105190499e-05
+  },
+  "peak_delay": {
+    "method_version": "finite-sinc-main-peak-v1",
+    "search": {
+      "search_start_s": -0.1,
+      "search_stop_s": 1.0
+    },
+    "status": "success",
+    "reason": "finite-sinc local peak resolved; no physical arrival or SNR certification",
+    "integer_lag_samples": 4128,
+    "integer_peak_value": 0.19381096606205367,
+    "fractional_offset_samples": -0.21413403879185047,
+    "lag_samples": 4127.785865961208,
+    "delay_s": 0.08599553887419184,
+    "peak_value": 0.19646095330297983
+  }
+}

@@ -23,7 +23,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
 | WASAPI 排他 | 検証候補 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 未検証 |
-| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。録音元は本体でCH 1/2を確認。01・02は終了時エラー、03の原録音からのIR推定は次の工程。[P6.3の実機記録](#p63-学校pcでのwasapi共有の検証) |
+| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。保存した音響録音から全長IRを推定し、未補正主ピーク85.996 msを確認。反復性・電気的な往復遅延は未評価。[解析結果と図](research/p6-3-school-wasapi-ir.md) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | 独立クロックの別デバイス、例: USBマイク＋別サウンドカード出力 | D011により対象外 | 同期・ドリフト補償を初期版や将来工程へ自動追加しない | 非対応 |
@@ -218,7 +218,15 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 Compress-Archive -LiteralPath .\school-p63-level-03\raw -DestinationPath .\school-p63-level-03-raw.zip -ErrorAction Stop
 ```
 
-このZIPには取得診断を持つmanifestと、原録音・励振のNPYが含まれる。受領後はrawのbundle ID・録音IDを03の索引と照合し、コールバックの標本数・時刻報告と原波形を確認する。保存励振と録音からASIO校正を適用せずに全長IRを推定する。WASAPI共有での反復性、Windows内部の処理、電気的な往復遅延はこの1回のレベル確認からは未確定。
+**手順7の結果**　ZIPの原録音と励振を検証した。コールバック1,500回で計720,000標本を取得・提出した。PortAudioの状態フラグは0件だったが、両方向のAPI時刻には各1,498回の不連続診断があった。保存配列から未補正の全長IRを推定し、−0.1〜1秒での主ピークは85.996 msだった。電気的なI/O基準値は今回の経路では未測定。[結果・周波数応答・再現手順](research/p6-3-school-wasapi-ir.md)
+
+**手順8　同じ条件で音響IRを1回測定する**　03は保存済みのレベル確認からクラウドでIRを計算した。次は学校PCで既存の `audio measure` を使い、別のストリームで録再してIRを計算・保存する。マイク位置、アンプ、ゲイン、USB MAIN Aの割り当てを保ち、同じPyRIRフォルダーで次の1行を1回実行する。ASIO用校正は指定しない。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio measure --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-ir-01
+```
+
+録再15秒に逆設計・IR計算・保存の時間が加わる。終了後は `school-p63-ir-01/session.json` を共有する。エラーで索引が生成されなかった場合は、PowerShellのエラー文を確認する。
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 

@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P6.3で学校PCのWASAPI共有による15秒のレベル確認が初めて正常完了した。** D055修正後の03は48 kHzで720,000標本、取得は有効、入力ピーク−31.48 dBFS、警告0件。利用者は録音元のUSB MAIN AがCH 1/2のままだったと確認した。終了時エラーは03では再現しなかった。次はこの録音で取得診断と未補正IRを調べる。[03の索引](research/school-p63-level-03-session.json)／[実機記録](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+**P6.3で学校PCのWASAPI共有の原録音から全長IRを推定した。** D055修正後のレベル確認03の720,000標本と実励振を照合し、未補正主ピーク85.996 msを確認した。前回のASIO校正は使用していない。次は同じ設定で、別の録再からIRの保存までを学校PCの測定CLIで試す。[結果と図](research/p6-3-school-wasapi-ir.md)／[実機記録](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 **P6.2で予定した学校の1構成でのMATLAB比較を完了した。** 同じ3録音・同じ0〜4秒のIRで、25 Hz〜18 kHzの位相差の絶対値の95パーセンタイルは0.014〜0.028°だった。両方式とも、保存励振とIRから原録音を予測したときの残差は3回すべて0標本シフトで最小だった。低域の谷での最大差は179.33°。次はP6.3の接続構成の検証に進む。[位相・時間原点の検証結果](research/p6-2-same-record-phase.md)
 
@@ -298,7 +298,7 @@
 
 ## 次の一歩
 
-学校PCの `school-p63-level-03/raw` をZIPで共有する。既に保存した励振と録音を使うので、追加の音出しは不要。原波形とコールバック、IRはZIP受領後に確認する。[P6.3の手順7](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+学校PCで同じ音響経路・−36 dBFSのまま未校正の `audio measure` を1回実行し、`school-p63-ir-01/session.json` を共有する。[P6.3の手順8](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 ### 引き継ぐ実機条件と未解決事項
 

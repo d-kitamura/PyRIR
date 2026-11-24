@@ -1,0 +1,135 @@
+{
+  "check": "P6.3 school WASAPI shared level check 03, raw bundle verification",
+  "sources": {
+    "archive": {
+      "name": "school-p63-level-03-raw.zip",
+      "bytes": 6917402,
+      "sha256": "23d5738d973f7dec2b9bb5991a7bff2ed8fdfb4606d72619b90ea61ea71c85e0"
+    },
+    "session": {
+      "name": "school-p63-level-03-session.json",
+      "sha256": "f29e0ed4c7f1caa93edc759aa38402ee2c0b24da789a8bb3e50f17cf35e881b0"
+    },
+    "manifest": {
+      "bytes": 613436,
+      "sha256": "42f5f838326c7821deb01b0f16b36375aadc2d6b6ddeb743e271b26fe14c7fc1"
+    },
+    "bundle_members": {
+      "arrays/a_000001.npy": {
+        "bytes": 2880128,
+        "sha256": "163c6fe4bcd285a23bab18f13303f4040d9167eeb6771274632c8ff8654c3633"
+      },
+      "arrays/a_000002.npy": {
+        "bytes": 2880128,
+        "sha256": "a517cf421523cf2f515d88d1adbde43b7d2eab88ea51bd51e1f2abcc6c1404d0"
+      },
+      "exports/e_excitation_000001.wav": {
+        "bytes": 2880058,
+        "sha256": "4642367bb4966f464b4ca3ba5e30a56af96bc0643c7eda361726f4f22c959401"
+      },
+      "exports/e_recording_000002.wav": {
+        "bytes": 2880058,
+        "sha256": "0f303f6b708a3ca2ec1e5edcaea7e6fd5ad6a19fa9a599b81384217ca0e33ac1"
+      }
+    }
+  },
+  "identity": {
+    "session_id": "44c843b1-0d6b-47e1-836a-85ce533b91e8",
+    "stream_id": "722acfc1-0033-4704-b242-7bab724318d4",
+    "raw_bundle_id": "21a5a45c-947a-4735-b09c-49a8ecef81a1",
+    "root_record": "r_000001",
+    "source_excitation": "r_000002"
+  },
+  "verified": {
+    "zip_crc_verified_members": 5,
+    "raw_bundle_loaded_without_warnings": true,
+    "identity_and_settings_match_session": true,
+    "npy_and_wav_file_hashes_and_sizes_match_manifest": true,
+    "npy_shapes_and_dtypes_verified": true,
+    "wav_mono_float32_48000hz_matches_npy_bit_for_bit": [
+      "recording",
+      "excitation"
+    ],
+    "source_excitation_matches_generated_samples_bit_for_bit": true
+  },
+  "acquisition": {
+    "mode": "level_check",
+    "status": "valid",
+    "completion": "complete",
+    "playback_completed": true,
+    "finished_callback_received": true,
+    "stream_started": true,
+    "errors": [],
+    "reasons": [],
+    "sample_rate_hz_reported": 48000.0,
+    "reported_latency_s_input_output": [
+      0.022,
+      0.032
+    ],
+    "physical_clock_verified": false,
+    "callback_count": 1500,
+    "frames_per_callback_histogram": {
+      "480": 1500
+    },
+    "expected_samples": 720000,
+    "captured_samples": 720000,
+    "submitted_samples": 720000,
+    "sequences_and_application_offsets_contiguous": true,
+    "callbacks_with_status_flags": 0,
+    "callback_status_flag_counts": {},
+    "callbacks_with_timing_issues": 1498,
+    "timing_issue_counts": {
+      "inputBufferAdcTime:discontinuous": 1498,
+      "outputBufferDacTime:discontinuous": 1498
+    }
+  },
+  "quality_recomputed": {
+    "methods": "float64 peak and direct RMS on stored float32 samples; 20 log10 relative to FS; 0.5 s pre/tail windows; clipping test on float32 samples at inclusive -0.1 dBFS, strict |y| > 1 for over-range",
+    "recording": {
+      "peak_fs": 0.026659011840820312,
+      "rms_fs": 0.004609113946402086,
+      "peak_dbfs": -31.483119048955185,
+      "rms_dbfs": -46.72765110250437
+    },
+    "excitation": {
+      "peak_fs": 0.015848932787775993,
+      "rms_fs": 0.009146305116583249,
+      "peak_dbfs": -35.99999952694891,
+      "rms_dbfs": -40.775086296941474
+    },
+    "nonfinite_input_samples": 0,
+    "leading_zero_samples": 0,
+    "clipping_samples": 0,
+    "over_range_samples": 0,
+    "windows": {
+      "pre": {
+        "start_stop_exclusive": [
+          0,
+          24000
+        ],
+        "mean_fs": -1.928086082140605e-06,
+        "rms_fs": 6.451679629108283e-05,
+        "rms_dbfs": -83.80654412995443
+      },
+      "tail": {
+        "start_stop_exclusive": [
+          696000,
+          720000
+        ],
+        "mean_fs": -8.522768815358479e-07,
+        "rms_fs": 5.7432991486368926e-05,
+        "rms_dbfs": -84.81677124457096
+      }
+    },
+    "tail_minus_pre_rms_db": -1.0102271146165247,
+    "dc_candidate": false,
+    "tail_elevated": false,
+    "session_warnings": []
+  },
+  "limits": [
+    "Archive covers the raw bundle; result bundle is outside this archive.",
+    "Application counters describe submitted and captured samples; host-reported clock discontinuities do not establish lost or duplicated physical samples.",
+    "API latencies are not an electrical loopback calibration. The recording alone cannot verify the physical clock, mixer patch, resampling or absolute transfer gain.",
+    "Completion confirms this run; native DLL revision, exact transition to inactivity and polling iterations are not recorded."
+  ]
+}
