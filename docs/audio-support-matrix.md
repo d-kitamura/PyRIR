@@ -23,7 +23,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
 | WASAPI 排他 | 検証候補 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 未検証 |
-| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルの個別形式照会に入力・出力とも成功。未開始の全二重openは結果待ち。[P6.3の手順](#p63-学校pcでのwasapi共有の検証) |
+| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルの個別形式照会と、未開始の全二重ストリームの開閉に成功。実録再は次のレベル確認で検証する。[P6.3の手順](#p63-学校pcでのwasapi共有の検証) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | 独立クロックの別デバイス、例: USBマイク＋別サウンドカード出力 | D011により対象外 | 同期・ドリフト補償を初期版や将来工程へ自動追加しない | 非対応 |
@@ -153,11 +153,21 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
    `school-p63-duplex-01.json` を共有する。ファイルが作成されなかった場合は画面のエラー文を残す。
 
+4. 初めて実際に音を出す。前回の音響配線（URX44V LINE OUT L → ORANGE CRUSH MINIのINPUT、SM58 → URX44V入力1）と、CH1の全SEND TOがOFFであることを確認する。同じ学校PCで次の1行を1回実行する。P6.1で使用した−36 dBFSの設定で、前無音1秒、20 Hz〜20 kHzのスイープ10秒、後無音4秒を録再する。
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-level-01
+   ```
+
+   `school-p63-level-01/session.json` と、アンプからスイープが聞こえたかを共有する。CH1のメーターも観察できた場合は動きを添える。無音の場合もゲインをそのままにし、保存結果と配線から確認する。
+
 実録再では経路と選択チャンネルの対応、欠損、遅延を別に確認する。ASIOで得た校正値はこの新しい経路へ引き継がない。共有モードの形式照会やopenの成功だけでは、Windowsの処理・再サンプリングの有無は判定できない。
 
 手順1は完了。学校PCで2026-11-24 14:38（日本時間）に取得した一覧は5つのhost API・55件のデバイスを含み、P6.1の一覧と取得日時以外の内容が一致した。Aの入力・出力とも報告既定値は48 kHz。手順2のIDはこの一覧に基づく。[受領したP6.3一覧](research/school-p63-devices-01.json)
 
-手順2も完了。14:41（日本時間）の照会で、入力・出力とも `passed`、全二重は `not_requested` だった。照会時の機器一覧の指紋は手順1と一致した。手順3で未開始の全二重open／closeを確認する。[受領した個別形式照会結果](research/school-p63-check-01.json)
+手順2も完了。14:41（日本時間）の照会で、入力・出力とも `passed`、全二重は `not_requested` だった。照会時の機器一覧の指紋は手順1と一致した。[受領した個別形式照会結果](research/school-p63-check-01.json)
+
+手順3は14:43（日本時間）に完了。手順2と同じ機器一覧・形式で全二重ストリームを開閉し、`stream_started=false`、`active=false`、終了時エラーなし。APIの報告値は48 kHz、入力22 ms、出力32 msだった。電気的な往復遅延は未測定。手順4で選択した第1チャンネルから実際にスイープが出て、マイク入力を取得できるかを調べる。[受領した全二重診断結果](research/school-p63-duplex-01.json)
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 

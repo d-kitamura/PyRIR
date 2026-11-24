@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P6.3のWASAPI共有の個別形式照会に成功した。** 学校PCのURX44Vで入力A（38）と出力A（29）がそれぞれ48 kHz・float32・2チャンネルを受け付けた。次は同一設定で未開始の全二重ストリームを開閉する。実録再は後続の検証で扱う。[形式照会結果](research/school-p63-check-01.json)／[手順3](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+**P6.3でWASAPI共有の全二重ストリームの開閉に成功した。** 学校PCのURX44Vで入力A（38）と出力A（29）を48 kHz・float32・各2チャンネルで同時に開き、録再開始前に正常に閉じた。次は同じ入出力の第1チャンネルで−36 dBFSの音響レベル確認を1回行う。[全二重診断結果](research/school-p63-duplex-01.json)／[手順4](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 **P6.2で予定した学校の1構成でのMATLAB比較を完了した。** 同じ3録音・同じ0〜4秒のIRで、25 Hz〜18 kHzの位相差の絶対値の95パーセンタイルは0.014〜0.028°だった。両方式とも、保存励振とIRから原録音を予測したときの残差は3回すべて0標本シフトで最小だった。低域の谷での最大差は179.33°。次はP6.3の接続構成の検証に進む。[位相・時間原点の検証結果](research/p6-2-same-record-phase.md)
 
@@ -298,7 +298,7 @@
 
 ## 次の一歩
 
-学校PCで手順3の未開始の全二重open／closeを実行し、`school-p63-duplex-01.json` を共有する。[P6.3の手順](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+学校PCの音響配線で手順4のレベル確認を1回実行し、`school-p63-level-01/session.json` とアンプからスイープが聞こえたかを共有する。[P6.3の手順](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 ### 引き継ぐ実機条件と未解決事項
 
