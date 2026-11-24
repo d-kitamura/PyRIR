@@ -1,4 +1,4 @@
-"""2水準の反復比較JSONから、全15組の周波数別振幅差と通過帯域内の分位点を描く。
+"""励振2水準またはマイク再配置前後の比較JSONから、全15組の振幅差と分位点を描く。
 
 実行例: python docs/research/p6_1_plot_level_repeats.py comparison.json comparison.png
 """
@@ -34,16 +34,33 @@ def comparison_figure(report: dict) -> Figure:
         (bins[-1] + 0.5) * spacing,
     ]
 
-    low, high = report["levels"]
-    names = (
-        ("within_low", f"Within {low:g} dBFS", 3),
-        ("within_high", f"Within {high:g} dBFS", 3),
-        ("between", "Between levels", 9),
-    )
+    # D049の旧JSONにはmodeがない。比較の種類は測定数や出力レベルから推測しない。
+    mode = report.get("mode", "level")
+    if mode == "placement":
+        (level,) = report["levels"]
+        names = (
+            ("within_before", "Before repositioning", 3),
+            ("within_after", "After repositioning", 3),
+            ("between", "Across placements", 9),
+        )
+        caption = (
+            f"{level:g} dBFS   |   Later minus earlier within each placement"
+            "   |   After minus before across placements"
+        )
+    elif mode == "level":
+        low, high = report["levels"]
+        names = (
+            ("within_low", f"Within {low:g} dBFS", 3),
+            ("within_high", f"Within {high:g} dBFS", 3),
+            ("between", "Between levels", 9),
+        )
+        caption = "Later minus earlier within each level   |   Higher minus lower between levels"
+    else:
+        raise ValueError(f"Unknown comparison mode: {mode}")
     pairs = []
     labels = []
     for key, group, count in names:
-        # 水準間では同じ高水準の回を続けて置き、3つの低水準の回と順に比較できる。
+        # 条件間では、差の左辺が同じ回をまとめて右辺の3回と順に比較する。
         subset = sorted(
             (pair for pair in report["pairs"] if pair["group"] == key),
             key=itemgetter("minuend_run", "subtrahend_run"),
@@ -112,17 +129,13 @@ def comparison_figure(report: dict) -> Figure:
         axis.spines[["top", "right"]].set_visible(False)
         for boundary in (2.5, 5.5):
             axis.axhline(boundary, color="#404449", linewidth=0.9)
-    figure.suptitle(
-        fill(str(report["block"]), width=83)
-        + "\nLater minus earlier within each level   |   Higher minus lower between levels",
-        fontsize=12,
-    )
+    figure.suptitle(fill(str(report["block"]), width=83) + "\n" + caption, fontsize=12)
     return figure
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("report", type=Path, help="保存した2水準の比較JSON")
+    parser.add_argument("report", type=Path, help="励振2水準またはマイク再配置前後の比較JSON")
     parser.add_argument("output", type=Path, help="新しく作成するPNG")
     args = parser.parse_args()
     figure = comparison_figure(json.loads(args.report.read_bytes()))

@@ -1,4 +1,4 @@
-"""P6.1の2水準×3回を保存済みsessionから読み、同水準と水準間のIR振幅差を比較する。
+"""P6.1の保存済み6測定で、2水準間または同一水準でのマイク再配置前後のIRを比較する。
 
 6つのフォルダーを録音順に指定する。各回の水準は検査済みの保存設定から読む。
 実行例は docs/p6-1-validation.md を参照。
@@ -8,7 +8,8 @@ import argparse
 import json
 import os
 from collections import Counter
-from itertools import combinations
+from datetime import datetime
+from itertools import combinations, pairwise
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -19,7 +20,45 @@ GRID_FIELDS = ("sample_rate_hz", "fft_length", "first_band_bin", "last_band_bin"
 GROUPS = ("within_low", "within_high", "between")
 
 
-def check_block(rows: list[dict]) -> list[dict]:
+def check_placement(rows: list[dict]) -> list[dict]:
+    """再配置前3回、再配置後3回を1回の置き直しとして比較できるか照合する。"""
+    reasons = []
+    if len({row["level_dbfs"] for row in rows}) != 1:
+        reasons.append({"code": "expected_one_level_for_placement"})
+    # 目標位置へ戻したときは前後で同じ配置説明になり得る。群は明示した取得順で区別する。
+    labels = {}
+    for row in rows:
+        phase = row["placement_phase"]
+        label = row["placement_label"]
+        if not isinstance(label, str) or not label.strip():
+            reasons.append({"code": "missing_placement_label", "run": row["run"]})
+            continue
+        label = label.strip()
+        if labels.setdefault(phase, label) != label:
+            reasons.append({"code": "different_placement_within_phase", "run": row["run"]})
+
+    # 製品readerが検査したUTCのsession作成時刻を用いる。前後を丸ごと逆に指定しても
+    # ラベル・励振・取得条件だけでは気付けないため、同じPCの6回の順序を照合する。
+    for earlier, later in pairwise(rows):
+        if datetime.fromisoformat(earlier["created_at"]) >= datetime.fromisoformat(
+            later["created_at"]
+        ):
+            reasons.append(
+                {"code": "sessions_out_of_order", "runs": [earlier["run"], later["run"]]}
+            )
+    return reasons
+
+
+def fixed_settings(row: dict, placement: bool) -> dict:
+    """設定の原記録を保ったまま、意図的に変更した位置の申告だけを群間比較から外す。"""
+    settings = row["comparison_settings"]
+    if placement:
+        setup = {key: value for key, value in settings["setup"].items() if key != "placement"}
+        return {**settings, "setup": setup}
+    return settings
+
+
+def check_block(rows: list[dict], *, placement: bool = False) -> list[dict]:
     """全試行を追跡し、識別情報・取得条件の取り違えを比較前に見つける。"""
     reasons = []
     for row in rows:
@@ -43,17 +82,19 @@ def check_block(rows: list[dict]) -> list[dict]:
         return reasons
 
     counts = Counter(row["level_dbfs"] for row in rows)
-    if sorted(counts.values()) != [3, 3]:
+    if placement:
+        reasons.extend(check_placement(rows))
+    elif sorted(counts.values()) != [3, 3]:
         reasons.append({"code": "expected_two_levels_with_three_runs_each"})
 
     first = rows[0]
+    baseline = fixed_settings(first, placement)
     first_at_level = {}
     for row in rows:
         for field in (*GRID_FIELDS, "ir_samples", "first_lag_samples"):
             if row[field] != first[field]:
                 reasons.append({"code": "different_grid", "field": field, "runs": [1, row["run"]]})
-        settings = row["comparison_settings"]
-        baseline = first["comparison_settings"]
+        settings = fixed_settings(row, placement)
         for field in sorted(baseline.keys() | settings.keys()):
             if settings.get(field) != baseline.get(field):
                 reasons.append(
@@ -118,7 +159,7 @@ def pair_metrics(a: np.ndarray, b: np.ndarray, display_indices: np.ndarray) -> d
     return metrics
 
 
-def compare_block(block: str, paths: list[Path]) -> dict:
+def compare_block(block: str, paths: list[Path], *, placement: bool = False) -> dict:
     """取得順・警告を保持し、比較条件を満たす全6回がそろった場合に15組を集計する。"""
     if not block.strip() or len(paths) != 6:
         raise ValueError(
@@ -138,12 +179,15 @@ def compare_block(block: str, paths: list[Path]) -> dict:
             }
             spectrum = None
         excitation = row.pop("_excitation", None)
-        if excitation is not None:
+        if not placement and excitation is not None:
             excitations.setdefault(row["level_dbfs"], excitation)
+        if placement:
+            row["placement_phase"] = "before" if ordinal <= 3 else "after"
+            row["placement_label"] = (row.get("setup") or {}).get("placement")
         rows.append({**row, "run": ordinal, "folder": path.name})
         spectra.append(spectrum)
 
-    reasons = check_block(rows)
+    reasons = check_block(rows, placement=placement)
     report = {
         "status": "blocked",
         "block": block,
@@ -155,17 +199,20 @@ def compare_block(block: str, paths: list[Path]) -> dict:
         "grid": None,
         "excitation_scale_check": None,
     }
+    if placement:
+        report["mode"] = "placement"
     if reasons:
         return report
 
-    low_level, high_level = report["levels"]
-    scale_check = excitation_scale_check(
-        excitations[low_level], excitations[high_level], low_level - high_level
-    )
-    report["excitation_scale_check"] = scale_check
-    if not scale_check["passed"]:
-        reasons.append({"code": "different_excitation_shape_across_levels"})
-        return report
+    if not placement:
+        low_level, high_level = report["levels"]
+        scale_check = excitation_scale_check(
+            excitations[low_level], excitations[high_level], low_level - high_level
+        )
+        report["excitation_scale_check"] = scale_check
+        if not scale_check["passed"]:
+            reasons.append({"code": "different_excitation_shape_across_levels"})
+            return report
 
     first = rows[0]
     first_bin, last_bin = first["first_band_bin"], first["last_band_bin"]
@@ -183,16 +230,23 @@ def compare_block(block: str, paths: list[Path]) -> dict:
     if reasons:
         return report
 
+    # 群0→1を正方向とする。水準間は高−低、配置間は再配置後−前。
+    # 群内はどちらの比較でも取得順に「後の回−先の回」とする。
+    if placement:
+        names = ("within_before", "within_after", "between")
+        second_group = [row["placement_phase"] == "after" for row in rows]
+    else:
+        names = GROUPS
+        second_group = [row["level_dbfs"] == report["levels"][1] for row in rows]
     pairs = []
     for i, j in combinations(range(len(rows)), 2):
-        # 同水準は「後の取得−先の取得」、水準間は取得順にかかわらず「高水準−低水準」。
         a, b = j, i
-        if rows[i]["level_dbfs"] == rows[j]["level_dbfs"]:
-            group = "within_low" if rows[i]["level_dbfs"] == report["levels"][0] else "within_high"
+        if second_group[i] == second_group[j]:
+            group = names[1] if second_group[i] else names[0]
         else:
             group = "between"
-            if rows[a]["level_dbfs"] < rows[b]["level_dbfs"]:
-                a, b = b, a
+            if second_group[i]:
+                a, b = i, j
         # 校正の有無によらず、同一探索窓で求めた未補正の総主ピークを比べる。
         # 推定不能の理由は元の行のpeak_delayに残し、振幅差の評価は独立に行う。
         peak_a = rows[a]["peak_delay"]["lag_samples"]
@@ -214,7 +268,7 @@ def compare_block(block: str, paths: list[Path]) -> dict:
 
     # 同じ取得を複数の組が共有する。組ごとの分位点の範囲を示し、独立な試行数とは扱わない。
     groups = {}
-    for group in GROUPS:
+    for group in names:
         members = [pair for pair in pairs if pair["group"] == group]
         groups[group] = {"pair_count": len(members)}
         for field in ("signed_median_db", "absolute_median_db", "absolute_p95_db"):
@@ -226,13 +280,18 @@ def compare_block(block: str, paths: list[Path]) -> dict:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--block", required=True, help="同じ起動・物理配置で測定したブロックの名前")
+    parser.add_argument("--block", required=True, help="同じ起動中に測定した6回のブロックの名前")
+    parser.add_argument(
+        "--placement",
+        action="store_true",
+        help="同じ励振レベルで再配置前3回・後3回を取得順に比較する。各群のsetup.placementを要する",
+    )
     parser.add_argument("--output", required=True, type=Path, help="新しく作る比較結果JSON")
     parser.add_argument("sessions", nargs=6, type=Path, help="実際の取得順に並べた測定フォルダー")
     args = parser.parse_args()
     if os.path.lexists(args.output):
         parser.error(f"出力先が既にあります: {args.output}")
-    report = compare_block(args.block, args.sessions)
+    report = compare_block(args.block, args.sessions, placement=args.placement)
     # 失敗も全6回と理由を記録する。書き込みが終わってから公開し、既存の出力を保持する。
     with TemporaryDirectory(dir=args.output.parent) as folder:
         staged = Path(folder) / "summary.json"
