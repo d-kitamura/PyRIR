@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P6.3で学校PCのWASAPI共有の初回レベル確認を実施し、無音と終了時エラーを記録した。** URX44VのAの未開始開閉は成功したが、実録再ではアンプからスイープが聞こえず、入力720,000標本はすべてゼロ。終了通知後にストリームの停止を確認できず取得は無効だった。本体のUSB MAIN Aの割り当てと保存済みの取得診断を調べる。[実録再の索引](research/school-p63-level-01-session.json)／[検証手順](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+**P6.3で学校PCのWASAPI共有の初回録再を照合した。** URX44VのUSB MAIN AがPCへ送っていたのはSTEREOで、マイクのCH1からこのバスへの送りはOFFだった。ソフトは1,500回×480標本を取得・提出したが、入力は全てゼロで、アンプからスイープは聞こえなかった。終了通知後にストリームの停止を確認できず取得は無効。次は機器内の録音・再生経路を設定して、同じ励振を1回試す。[rawのmanifest](research/school-p63-level-01-raw-manifest.json)／[手順5](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 **P6.2で予定した学校の1構成でのMATLAB比較を完了した。** 同じ3録音・同じ0〜4秒のIRで、25 Hz〜18 kHzの位相差の絶対値の95パーセンタイルは0.014〜0.028°だった。両方式とも、保存励振とIRから原録音を予測したときの残差は3回すべて0標本シフトで最小だった。低域の谷での最大差は179.33°。次はP6.3の接続構成の検証に進む。[位相・時間原点の検証結果](research/p6-2-same-record-phase.md)
 
@@ -298,7 +298,7 @@
 
 ## 次の一歩
 
-追加録再の前に、本体の出力パッチでUSB MAIN AからPCに送る信号名を読み取り、既存の `school-p63-level-01/raw/manifest.json` とともに確認する。[P6.3の切り分け](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+学校PCで手順5のUSB MAIN Aの録音・再生経路を設定し、−36 dBFSで1回レベル確認する。`school-p63-level-02/session.json` と聴取結果を確認し、経路の動作と終了時エラーの再現を別々に評価する。[P6.3の手順5](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 ### 引き継ぐ実機条件と未解決事項
 

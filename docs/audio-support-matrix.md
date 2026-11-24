@@ -171,7 +171,21 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 手順4を14:49（日本時間）に実施。利用者はアンプからスイープが聞こえず、機器設定と配線に変更はなかったと報告した。励振配列のピークは−36.00 dBFS。入力は予定した720,000標本すべてがゼロだった。同じ励振条件でP6.1のASIO測定では入力ピークが−31.60 dBFSだった。今回のセッションは終了通知後にストリームの非アクティブ状態を確認できず、`stream_active_after_finished` で失敗した。入力全ゼロの警告との因果関係は未確定。[今回のセッション](research/school-p63-level-01-session.json)／[ASIOでのレベル確認](research/school-p61-level-minus36-01-session.json)
 
-**次の切り分け（再生なし）**　ヤマハのWindows向け信号名対照表では、WASAPIのAは再生・録音とも本体のUSB MAIN Aに対応する。ASIOで使った再生のUSB DAW 1、録音のCH1 Rec Outとは機器内の経路が異なる。まず本体の **SETUP → Output Patch → USB** で **USB MAIN A** の下の信号名を読み取る。これは本体からPCに送る録音側の割り当てである。再生側ではUSB MAIN AからLINE OUT Lへ音が届く設定かが未確認。設定・ゲインを保持し、学校PCに保存済みの `school-p63-level-01/raw/manifest.json` でコールバックと終了処理の記録も照合する。[公式ガイドの信号名対照表 p.205](https://jp.yamaha.com/download/files/2926941#page=205)／[USB出力パッチ p.64](https://jp.yamaha.com/download/files/2926941#page=64)
+**初回の信号経路**　利用者が確認した本体の **SETUP → Output Patch → USB** は、USB MAIN A/B/CとUSB SUBの全てでSTEREOだった。WASAPI入力Aで録音したのはSTEREOバスの左で、CH1のマイクは従来の設定ではこのバスに送っていない。再生側のWASAPI出力Aは本体のUSB MAIN Aに届く。ASIO用のCH3/4の入力元はUSB DAW 1/2だったため、同じ割り当てのままならAからCH3→STEREO→LINE Lには届かない。入力がゼロでアンプからも聞こえなかったという観察と整合する。[公式ガイドの信号名対照表 p.205](https://jp.yamaha.com/download/files/2926941#page=205)
+
+**初回の録再記録**　rawのmanifestのbundle・録音・streamの各IDはsessionの参照と一致。全1,500回のコールバックで各480標本を取得・提出し、オフセットはいずれも0から719,520まで480ずつ連続した。ストリームは開始し、終了通知も受信したが、`playback_completed=false` で終了理由は `stream_active_after_finished`。PortAudioの入出力過不足フラグは0件。2回目以降の1,499回でADC・DAC両方の報告時刻に不連続の診断があり、これだけで物理的な標本欠損は判定できない。48 kHz・720,000標本のゼロ配列と、設定から再生成した励振を個別にNPY化すると、両方のSHA-256がmanifestの対応する値に一致した。今回受領したのはmanifestで、学校PCの原NPY自体は未読。録再経路を変更した後も終了状態を検査する。[rawのmanifest](research/school-p63-level-01-raw-manifest.json)／[セッション索引](research/school-p63-level-01-session.json)
+
+**手順5　音響経路を割り当てて1回確認する**
+
+1. 本体の **SETUP → Output Patch → USB → USB MAIN A** の `STEREO` をタッチし、`CH 1/2` を選ぶ。これでUSB MAIN Aの左にマイクのCH1が戻る。CH1はMIC/LINE 1のマイク入力、全SEND TOはOFFを維持する。USB MAIN B/C・USB SUBは変更不要。[USB出力パッチ p.64](https://jp.yamaha.com/download/files/2926941#page=64)
+2. 再生はHOMEで **CH3 → チャンネルビュー → 左端の入力エリア → INPUT → Input Source** を開き、現在の値を控えてから、CH3/4のペアに `USB MAIN A` を選ぶ。WASAPIの左から既存のCH3→STEREO→LINE OUT Lへ送る。CH1/2の入力元、マイクのゲイン、アンプの設定はそのまま使う。後でASIOに戻すときはCH3/4の入力元を元の設定に戻せる。[入力元の選択 p.111](https://jp.yamaha.com/download/files/2926941#page=111)
+3. 学校PCのPyRIRフォルダーで、同じ−36 dBFS・15秒のレベル確認を次の1行で1回実行する。初回の結果を保持するため、新しい保存先を指定する。
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-level-02
+   ```
+
+   `school-p63-level-02/session.json` とアンプからスイープが聞こえたかを共有する。失敗表示でも保存済みの索引を確認し、索引が生成されなかった場合はPowerShellのエラー文を使う。
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 
