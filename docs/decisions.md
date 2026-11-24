@@ -81,6 +81,8 @@ D010–D012、D015-A/B、D016-A/B、D029は回答済み。D030/D031は全長NPY�
 - **根拠**　P6.3のWASAPI共有で、無音だった初回とアンプの発音を確認した2回目のいずれでも、終了通知直後の稼働状態の照会で取得が無効になった。PortAudio v19.7.0のWASAPI実装では終了通知を呼び出した後に非稼働を設定する。学校PCでロードされたDLLのリビジョンは未確定。[学校での検証記録](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)／[上流の通知処理](https://github.com/PortAudio/portaudio/blob/v19.7.0/src/hostapi/wasapi/pa_win_wasapi.c#L5781-L5784)／[上流の停止処理](https://github.com/PortAudio/portaudio/blob/v19.7.0/src/hostapi/wasapi/pa_win_wasapi.c#L6488-L6502)
 - **実装**　D035の「終了通知と非稼働の両方を確認」の手順を具体化した。通知直後に稼働中なら、取得開始時に設定した期限内で非稼働を再照会する。再照会中のキャンセルを受け付け、期限内に停止を確認できなければ取得済み列を保持して無効とする。正常な終了で既に停止済みならcloseへ進み、停止操作が必要なバックエンドではstopの成功も検査する。既存の校正や測定の有効判定は書き換えない。[取得API](acquisition.md)／[上流のstopped・active判定](https://github.com/PortAudio/portaudio/blob/v19.7.0/src/hostapi/wasapi/pa_win_wasapi.c#L4587-L4597)
 
+- **実機確認**　修正後の学校PCのWASAPI共有で、03の15秒のレベル確認は有効な取得として正常終了した。索引で確認できたのは1回の正常終了であり、再照会の有無と待ち時間は未記録。[03のセッション索引](research/school-p63-level-03-session.json)
+
 ### D054 — P6.3の最初の接続構成
 
 - **状態と根拠**　2026-11-24のP6.3着手依頼に基づく技術選定。学校のWindows 11とURX44Vを使い、ASIOで検証した機器を保ちながらWASAPI共有を最初の追加構成として調べる。先に共有モードを選んだ理由は、同じ機器でWindowsのミキサーを経由する利用条件を評価でき、前回の一覧にも入出力候補があるため。
