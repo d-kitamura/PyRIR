@@ -41,3 +41,49 @@ Windows 11・WASAPI共有の `A (Yamaha URX44V)` のステレオ入出力を開�
 ```powershell
 .\.venv\Scripts\python.exe docs\research\p6_3_plot_level_ir.py school-p63-level-03-ir-local-01\wasapi-full-ir.npy school-p63-level-03-ir-local-01\school-p63-level-03-ir.json --output school-p63-level-03-ir-local-01\response.png
 ```
+
+## WASAPI共有で独立に録音した2回の比較
+
+同じ経路・48 kHz・−36 dBFSの設定で、レベル確認03に続いて学校PCの測定CLIで `school-p63-ir-01` を取得した。**2回とも未補正の離散主ピークは+4,128標本だった。** 03には上記の再解析で得た全長IRを、01にはWindowsで保存した全長IRを使った。セッションとストリームはそれぞれ別で、I/O遅延の校正は適用していない。[03の解析記録](school-p63-level-03-ir.json)／[01の測定索引](school-p63-ir-01-session.json)／[今回の数値・指紋](school-p63-wasapi-ir-pair.json)
+
+![位置合わせをしていない主ピーク付近の波形、両IRの周波数応答と周波数別の振幅差](school-p63-wasapi-ir-pair.png)
+
+測定01のZIPには結果マニフェストとIRのNPYが入っていた。セッションの結果バンドルID・ストリームID、IRレコード `r_000001` が参照するNPYのSHA-256・サイズを照合した。各IRはラグ0の添字が1,048,576のfloat64配列で、長さは2,817,151標本。01で計算に使われた励振のfloat32 NPYの指紋はマニフェスト上で03と一致する。01の原録音とWAVの実体は今回のZIPには含まれない。
+
+| 未補正の主ピーク（探索範囲 −0.1〜1.0秒） | レベル確認03 | 測定01 |
+| --- | ---: | ---: |
+| 離散ピークのラグ（標本） | 4,128 | 4,128 |
+| 有限sinc補間後のラグ（標本） | 4,127.78587 | 4,127.75773 |
+| 同じラグの時間（ms） | 85.995539 | 85.994953 |
+| 補間したピークの符号付き振幅 | +0.196461 | +0.195515 |
+
+補間位置の差（01−03）は−0.02814標本（−0.586 µs）、ピーク振幅差は−0.042 dB。0〜4秒の波形でシフトを0標本とした正規化内積は0.99723だった。この補間位置の差は今回の2回で観測した値であり、絶対的な時刻精度や、校正時の電気的な往復遅延はこの比較から求められない。
+
+### 周波数による違い
+
+両IRのラグ0以上4秒未満を切り出し、192,000点の矩形窓でFFTした。時間移動・個別のゲイン調整は行わない。下表では0.25 Hz間隔の各ビンに同じ重みを与え、振幅レベル差の絶対値を集計した。帯域の両端を含む。表は平滑化していない数値で、図では傾向を読みやすくするため96個の対数間隔の帯域に集約した。
+
+| 周波数帯 | 振幅差の絶対値の中央値 | 95パーセンタイル |
+| --- | ---: | ---: |
+| 25 Hz〜18 kHz（全71,901ビン） | 0.412 dB | 4.106 dB |
+| 25〜100 Hz | 5.979 dB | 18.957 dB |
+| 100 Hz〜10 kHz | 0.347 dB | 1.543 dB |
+| 10〜18 kHz | 0.538 dB | 6.448 dB |
+
+100 Hz〜10 kHzでは95%のビンで振幅差が約1.54 dB以内だった。両端、とくにアンプ・マイクを通した応答の弱い低域では差が大きい。01の録音には03より大きい無音部RMSも観測されているが、2回だけでは差を背景雑音・設置・共有経路の処理のいずれかに特定できない。参考に、双方の負ラグを含む全長IRで同じFFT長2,834,352を使うと、25 Hz〜18 kHzの中央値は0.468 dB、95パーセンタイルは5.969 dBだった。評価区間を長くすると振幅差の分布も変わる。
+
+01の取得診断では1,500回のコールバックで計720,000標本を取得・提出し、PortAudioの状態フラグは0件。一方、APIのADC・DAC時刻には各1,499回の不連続診断が残った（03は各1,498回）。比較の時間軸は配列の標本番号と設定レートから求めた。共有モードで実際に行われたレート変換の有無は未確認である。
+
+### 比較の再現
+
+上記の03の再生成手順で得たNPYと同じ計算のJSON、および学校PCから共有した比較用ZIPを使う。以下はPyRIRのルートから実行する。集計結果を標準出力に表示する。[比較のスクリプト](p6_3_compare_ir_pair.py)／[全帯域と各区間の結果](school-p63-wasapi-ir-pair.json)
+
+```powershell
+.\.venv\Scripts\python.exe docs\research\p6_3_compare_ir_pair.py school-p63-level-03-ir-local-01\wasapi-full-ir.npy school-p63-level-03-ir-local-01\school-p63-level-03-ir.json school-p63-ir-01-comparison.zip
+```
+
+図を再生成するときは、上の03のNPY・解析JSONと、測定01の結果フォルダーに保存された全長IRを指定する。プロット用依存を使う。[図のスクリプト](p6_3_plot_ir_pair.py)
+
+```powershell
+.\.venv\Scripts\python.exe docs\research\p6_3_plot_ir_pair.py school-p63-level-03-ir-local-01\wasapi-full-ir.npy school-p63-ir-01\result\arrays\a_000001.npy --level-report school-p63-level-03-ir-local-01\school-p63-level-03-ir.json --output school-p63-wasapi-ir-pair.png
+```
