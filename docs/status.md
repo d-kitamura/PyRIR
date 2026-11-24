@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P6.3に着手した。** 初回の追加構成は学校のWindows 11・URX44V・WASAPI共有。前回の一覧でAの入力・出力候補を照合した。新しい一覧を受領してから現在のIDで形式を確認する。WASAPIでの全二重open・実録再は未検証。[実機での最初の1行](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+**P6.3の学校PCでの再列挙を確認した。** Windows WASAPI（ID 3）にURX44VのA入力（ID 38）・A出力（ID 29）があり、各2チャンネル、報告既定値は48 kHz。次は共有モードでの個別形式照会。未開始の全二重openと実録再は後続の確認項目である。[受領一覧](research/school-p63-devices-01.json)／[今回の手順](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 **P6.2で予定した学校の1構成でのMATLAB比較を完了した。** 同じ3録音・同じ0〜4秒のIRで、25 Hz〜18 kHzの位相差の絶対値の95パーセンタイルは0.014〜0.028°だった。両方式とも、保存励振とIRから原録音を予測したときの残差は3回すべて0標本シフトで最小だった。低域の谷での最大差は179.33°。次はP6.3の接続構成の検証に進む。[位相・時間原点の検証結果](research/p6-2-same-record-phase.md)
 
@@ -298,7 +298,7 @@
 
 ## 次の一歩
 
-学校PCでデバイスを再列挙し、`school-p63-devices-01.json` を共有する。受領後にWindows WASAPIでURX44Vの入出力Aがそれぞれ提示されているかを確認し、次の照会を案内する。[P6.3の手順](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+学校PCで手順2の個別形式照会を実行し、`school-p63-check-01.json` を共有する。入力と出力の結果を確認してから、未開始の全二重openへ進む。[P6.3の手順](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 ### 引き継ぐ実機条件と未解決事項
 
