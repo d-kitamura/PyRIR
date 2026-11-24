@@ -23,7 +23,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
 | WASAPI 排他 | 検証候補 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 未検証 |
-| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。保存した音響録音から全長IRを推定し、未補正主ピーク85.996 msを確認。反復性・電気的な往復遅延は未評価。[解析結果と図](research/p6-3-school-wasapi-ir.md) |
+| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。03の原録音から全長IRを推定し、未補正主ピーク85.996 msを確認。同条件の別測定01では学校PCの測定CLIで有効な録再・IR保存を確認。両IRの比較と電気的な往復遅延は未評価。[解析結果と図](research/p6-3-school-wasapi-ir.md) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | 独立クロックの別デバイス、例: USBマイク＋別サウンドカード出力 | D011により対象外 | 同期・ドリフト補償を初期版や将来工程へ自動追加しない | 非対応 |
@@ -227,6 +227,19 @@ Compress-Archive -LiteralPath .\school-p63-level-03\raw -DestinationPath .\schoo
 ```
 
 録再15秒に逆設計・IR計算・保存の時間が加わる。終了後は `school-p63-ir-01/session.json` を共有する。エラーで索引が生成されなかった場合は、PowerShellのエラー文を確認する。
+
+**手順8の結果（16:02開始、日本時間）**　測定01の索引は `mode=measure`、`completed`、`acquisition_status=valid`。予定した720,000標本をすべて取得した。I/O遅延校正の指定はなく、`response_computed=true` で結果バンドルにIRレコード `r_000001` を保存した。録音全体のピークは−31.75 dBFS、RMSは−46.75 dBFSで、レベル確認03との差（01−03）はそれぞれ−0.27 dB、−0.025 dBだった。クリッピング候補と警告は0件。冒頭・末尾各0.5秒のRMSは−79.41、−76.50 dBFSで、差の+2.91 dBは末尾上昇警告のしきい値（+3.01 dB）を下回った。01の主ピーク位置は索引に含まれない。[測定01の索引](research/school-p63-ir-01-session.json)
+
+**手順9　保存した全長IRを共有する**　学校PCのPyRIRフォルダーで、次の4行を上から順に同じPowerShellで実行し、できた `school-p63-ir-01-comparison.zip` を共有する。各録音の違いを見るために必要な、結果マニフェストと測定01の全長IRのNPYだけを取り出す。
+
+```powershell
+$dir = '.\school-p63-ir-01\result'
+$m = Get-Content -LiteralPath (Join-Path $dir 'manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json
+$ir = $m.arrays | Where-Object role -eq 'ir'
+Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $ir.path) -DestinationPath '.\school-p63-ir-01-comparison.zip' -ErrorAction Stop
+```
+
+受領後、結果バンドルID・IRレコードが参照するNPY・SHA-256を照合する。保存時の時間原点を保って03と01の主ピーク位置・振幅を求め、共通の時間窓・周波数軸で振幅応答を比較する。
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 

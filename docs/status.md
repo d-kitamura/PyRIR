@@ -4,7 +4,7 @@
 
 ## 今回の到達点
 
-**P6.3で学校PCのWASAPI共有の原録音から全長IRを推定した。** D055修正後のレベル確認03の720,000標本と実励振を照合し、未補正主ピーク85.996 msを確認した。前回のASIO校正は使用していない。次は同じ設定で、別の録再からIRの保存までを学校PCの測定CLIで試す。[結果と図](research/p6-3-school-wasapi-ir.md)／[実機記録](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+**P6.3で学校PCのWASAPI共有による音響IR測定が完了した。** `school-p63-ir-01` の索引で、15秒の有効な録再、I/O遅延未補正のIR計算・保存、警告0件を確認した。別録音のレベル確認03から求めた主ピークは85.996 ms。次に学校PCが保存した01の全長IRを使い、両者の主ピークと周波数応答を比較する。[今回の索引](research/school-p63-ir-01-session.json)／[03の結果と図](research/p6-3-school-wasapi-ir.md)／[実機記録](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 **P6.2で予定した学校の1構成でのMATLAB比較を完了した。** 同じ3録音・同じ0〜4秒のIRで、25 Hz〜18 kHzの位相差の絶対値の95パーセンタイルは0.014〜0.028°だった。両方式とも、保存励振とIRから原録音を予測したときの残差は3回すべて0標本シフトで最小だった。低域の谷での最大差は179.33°。次はP6.3の接続構成の検証に進む。[位相・時間原点の検証結果](research/p6-2-same-record-phase.md)
 
@@ -298,7 +298,7 @@
 
 ## 次の一歩
 
-学校PCで同じ音響経路・−36 dBFSのまま未校正の `audio measure` を1回実行し、`school-p63-ir-01/session.json` を共有する。[P6.3の手順8](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+学校PCの `school-p63-ir-01/result` からマニフェストと全長IRのNPYを共有し、レベル確認03から推定したIRと比較する。追加の録再は不要。[P6.3の手順9](audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
 
 ### 引き継ぐ実機条件と未解決事項
 
