@@ -1,0 +1,778 @@
+{
+  "sources": {
+    "matlab_mat": {
+      "name": "school-p62-matlab-03.mat",
+      "sha256": "52f2725a48cd04cdf841758c9cf34686b7b473c4e4abad78f37a5630980f0694"
+    },
+    "d051": {
+      "name": "school-p62-method-comparison-01.json",
+      "sha256": "9d51aa06c5a7ece8d577966506541a94d1ad1bb7355ebdd149206005fa687a8c"
+    }
+  },
+  "software": {
+    "pyrir": "0.1.0.dev0",
+    "mat-io": "1.0.2",
+    "numpy": "2.3.5",
+    "scipy": "1.17.0"
+  },
+  "grid": {
+    "sample_rate_hz": 48000.0,
+    "fft_length": 2834352,
+    "first_band_bin": 1477,
+    "last_band_bin": 1062882,
+    "total_bins": 1061406
+  },
+  "magnitude": "20*log10(abs(rFFT)), unscaled, equal weight per finite linear-frequency bin",
+  "passband_hz": [
+    25,
+    18000
+  ],
+  "paired_input": {
+    "excitation_samples": 672000,
+    "recording_samples": 672000,
+    "excitation_first_and_last_nonzero_index": [
+      1,
+      479998
+    ],
+    "excitation_sha256_f64le": "2c13f240e934e500ac35529959c3326602f70a5a78b192ce43e31d46ed2c9fd1",
+    "excitation_for_product_sha256_f32le": "c848fef734383b16df7dcc74c895a256120ce86c47d9438ee6b204fa2c121af3",
+    "excitation_rounding_max_abs_fs": 1.8626418393785649e-09,
+    "excitation_rounding_relative_l2": 2.4194055305285788e-08,
+    "recording_dtype": "float64",
+    "samples_dropped_underruns_overruns": [
+      0,
+      0,
+      0
+    ]
+  },
+  "inverse": {
+    "sweep_hz": [
+      20.0,
+      20000.0
+    ],
+    "pre_silence_sweep_end_silence_seconds": [
+      0.0,
+      10.0,
+      4.0
+    ],
+    "nominal_excitation_dbfs": -30.0,
+    "regularization_alpha": 1e-08,
+    "memory_budget_bytes": 4294967296,
+    "lambda_product_x32": 2.389785387491873e-06,
+    "lambda_fixed_length_control_x64": 2.3897853877647145e-06,
+    "attempts": [
+      {
+        "fft_length": 2097152,
+        "passed": true,
+        "failure_reasons": []
+      }
+    ],
+    "filter_length_samples": 2097152,
+    "offset_samples": 1048576
+  },
+  "ir_support": {
+    "full_samples": 2769151,
+    "full_lag_start_stop_exclusive": [
+      -1048576,
+      1720575
+    ],
+    "crop_lag_start_stop_exclusive": [
+      0,
+      192000
+    ],
+    "matlab_samples": 192000,
+    "matlab_time_seconds": "sample index / sample rate; first index zero"
+  },
+  "rows": [
+    {
+      "row": "ir_20261124_121321",
+      "recording_sha256_f64le": "c180034f8d955e8021c4c63c32af478ac564f8a8377493fcb922469d54947735",
+      "recording_float32_roundtrip_exact": true,
+      "recording_peak_abs_fs": 0.04962158203125,
+      "recording_abs_at_least_one_samples": 0,
+      "matlab_ir_sha256_f64le": "d344925a16aa02c05da3c176f82b2c27c1b2ad8a3eb9f1eecde5a9cd7ed2569c",
+      "matlab_abs_peak_index_zero_based": 1168,
+      "pyrir_full_abs_peak_lag_samples": 1168,
+      "pyrir_crop_abs_peak_lag_samples": 1168,
+      "pairs": [
+        {
+          "group": "matlab_minus_full",
+          "minuend": "matlab",
+          "subtrahend": "full",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.052162354019639645,
+          "absolute_median_db": 0.19109411632000237,
+          "absolute_p95_db": 3.510461131126023
+        },
+        {
+          "group": "matlab_minus_crop",
+          "minuend": "matlab",
+          "subtrahend": "crop",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.048712704149397545,
+          "absolute_median_db": 0.048841284842756405,
+          "absolute_p95_db": 0.09110853823803922
+        },
+        {
+          "group": "crop_minus_full",
+          "minuend": "crop",
+          "subtrahend": "full",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.013461415894723938,
+          "absolute_median_db": 0.18963650832521495,
+          "absolute_p95_db": 3.483272355925598
+        }
+      ],
+      "exploratory_bands": [
+        {
+          "lower_hz": 25,
+          "upper_hz": 100,
+          "upper_inclusive": false,
+          "first_bin": 1477,
+          "last_bin": 5904,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -4.120873288211207,
+              "absolute_median_db": 5.509191314984637,
+              "absolute_p95_db": 16.810244635409255
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": 0.002486195379379552,
+              "absolute_median_db": 0.08171818224801086,
+              "absolute_p95_db": 1.0876486402189045
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -4.12611048308284,
+              "absolute_median_db": 5.524703375047016,
+              "absolute_p95_db": 16.609930529363734
+            }
+          ]
+        },
+        {
+          "lower_hz": 100,
+          "upper_hz": 1000,
+          "upper_inclusive": false,
+          "first_bin": 5905,
+          "last_bin": 59048,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.0074509741986181766,
+              "absolute_median_db": 0.14831253039871806,
+              "absolute_p95_db": 2.163525486035118
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.003070009258570483,
+              "absolute_median_db": 0.0031854380047606767,
+              "absolute_p95_db": 0.005270124299736834
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.004256933640348848,
+              "absolute_median_db": 0.148614438538885,
+              "absolute_p95_db": 2.164461081042774
+            }
+          ]
+        },
+        {
+          "lower_hz": 1000,
+          "upper_hz": 10000,
+          "upper_inclusive": false,
+          "first_bin": 59049,
+          "last_bin": 590489,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": -0.023875824892416797,
+              "absolute_median_db": 0.14799138543290447,
+              "absolute_p95_db": 0.343170028055491
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": -0.029696336299432247,
+              "absolute_median_db": 0.029696336299432247,
+              "absolute_p95_db": 0.051501231666243985
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": 0.005845505776819859,
+              "absolute_median_db": 0.15097905457683325,
+              "absolute_p95_db": 0.32662193570926057
+            }
+          ]
+        },
+        {
+          "lower_hz": 10000,
+          "upper_hz": 18000,
+          "upper_inclusive": true,
+          "first_bin": 590490,
+          "last_bin": 1062882,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.1232029225687441,
+              "absolute_median_db": 0.37961058973247574,
+              "absolute_p95_db": 5.669974079066569
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.07528066875828188,
+              "absolute_median_db": 0.07528319834536035,
+              "absolute_p95_db": 0.0948555080070534
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.05627413257524161,
+              "absolute_median_db": 0.366767005396369,
+              "absolute_p95_db": 5.63390411926574
+            }
+          ]
+        }
+      ],
+      "matlab_minus_crop_maximum_absolute_in_passband": {
+        "fft_bin": 1642,
+        "frequency_hz": 27.80741418144253,
+        "matlab_db": -89.68397990576287,
+        "crop_db": -78.87439311232163,
+        "absolute_difference_db": 10.809586793441241
+      },
+      "rounding_control_pairs": [
+        {
+          "group": "full_x32_minus_x64",
+          "minuend": "full",
+          "subtrahend": "full_x64",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": 9.239755627277191e-10,
+          "absolute_median_db": 1.371602511568426e-07,
+          "absolute_p95_db": 4.948093135226372e-07
+        },
+        {
+          "group": "crop_x32_minus_x64",
+          "minuend": "crop",
+          "subtrahend": "crop_x64",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": 8.427606720123881e-10,
+          "absolute_median_db": 5.046360862515087e-08,
+          "absolute_p95_db": 1.5948505383001077e-07
+        }
+      ]
+    },
+    {
+      "row": "ir_20261124_122136",
+      "recording_sha256_f64le": "a660a15339000a4afaa8685a25499cd3e01cb2ae64083ecc3c36c84c3ea782b0",
+      "recording_float32_roundtrip_exact": true,
+      "recording_peak_abs_fs": 0.051849365234375,
+      "recording_abs_at_least_one_samples": 0,
+      "matlab_ir_sha256_f64le": "d7db6c20a23c082031022fb01fab1162d9d0f1d5c5917fb9f7975d61d99636b1",
+      "matlab_abs_peak_index_zero_based": 1168,
+      "pyrir_full_abs_peak_lag_samples": 1168,
+      "pyrir_crop_abs_peak_lag_samples": 1168,
+      "pairs": [
+        {
+          "group": "matlab_minus_full",
+          "minuend": "matlab",
+          "subtrahend": "full",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.05286684388381424,
+          "absolute_median_db": 0.19133035583715863,
+          "absolute_p95_db": 3.6067241867027313
+        },
+        {
+          "group": "matlab_minus_crop",
+          "minuend": "matlab",
+          "subtrahend": "crop",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.04877757135475358,
+          "absolute_median_db": 0.04898679793457239,
+          "absolute_p95_db": 0.0911883188300493
+        },
+        {
+          "group": "crop_minus_full",
+          "minuend": "crop",
+          "subtrahend": "full",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.014129438837413133,
+          "absolute_median_db": 0.19014211488621524,
+          "absolute_p95_db": 3.5791733234244063
+        }
+      ],
+      "exploratory_bands": [
+        {
+          "lower_hz": 25,
+          "upper_hz": 100,
+          "upper_inclusive": false,
+          "first_bin": 1477,
+          "last_bin": 5904,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -10.063965574399894,
+              "absolute_median_db": 10.295389696457956,
+              "absolute_p95_db": 23.059451366629276
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -0.020620724384826872,
+              "absolute_median_db": 0.3281052677128713,
+              "absolute_p95_db": 2.1817492777950043
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -10.098453663384042,
+              "absolute_median_db": 10.355699806001429,
+              "absolute_p95_db": 23.30849286078794
+            }
+          ]
+        },
+        {
+          "lower_hz": 100,
+          "upper_hz": 1000,
+          "upper_inclusive": false,
+          "first_bin": 5905,
+          "last_bin": 59048,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.012292692493436341,
+              "absolute_median_db": 0.14799952825523155,
+              "absolute_p95_db": 2.2043635775929338
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.0032628705902633115,
+              "absolute_median_db": 0.003465115632486082,
+              "absolute_p95_db": 0.008345686096627955
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.00901171832082337,
+              "absolute_median_db": 0.14798226293642447,
+              "absolute_p95_db": 2.2030194758614376
+            }
+          ]
+        },
+        {
+          "lower_hz": 1000,
+          "upper_hz": 10000,
+          "upper_inclusive": false,
+          "first_bin": 59049,
+          "last_bin": 590489,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": -0.023473311521716056,
+              "absolute_median_db": 0.14767255577196403,
+              "absolute_p95_db": 0.3465891233498155
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": -0.02968961328423969,
+              "absolute_median_db": 0.02968961328423969,
+              "absolute_p95_db": 0.051495249329732484
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": 0.006500537359600322,
+              "absolute_median_db": 0.15062045317254302,
+              "absolute_p95_db": 0.33019824403688824
+            }
+          ]
+        },
+        {
+          "lower_hz": 10000,
+          "upper_hz": 18000,
+          "upper_inclusive": true,
+          "first_bin": 590490,
+          "last_bin": 1062882,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.12361409834202775,
+              "absolute_median_db": 0.38236370955872445,
+              "absolute_p95_db": 5.710692238710757
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.07505696757036873,
+              "absolute_median_db": 0.07506050761858774,
+              "absolute_p95_db": 0.09637580979309916
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.0569646067017473,
+              "absolute_median_db": 0.36956681240411626,
+              "absolute_p95_db": 5.67434459979677
+            }
+          ]
+        }
+      ],
+      "matlab_minus_crop_maximum_absolute_in_passband": {
+        "fft_bin": 1648,
+        "frequency_hz": 27.909024708293114,
+        "matlab_db": -76.05863567838874,
+        "crop_db": -100.71406446021606,
+        "absolute_difference_db": 24.655428781827325
+      },
+      "rounding_control_pairs": [
+        {
+          "group": "full_x32_minus_x64",
+          "minuend": "full",
+          "subtrahend": "full_x64",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": 9.236682529945028e-10,
+          "absolute_median_db": 1.37160368396394e-07,
+          "absolute_p95_db": 4.948092717782515e-07
+        },
+        {
+          "group": "crop_x32_minus_x64",
+          "minuend": "crop",
+          "subtrahend": "crop_x64",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": 8.007869922721511e-10,
+          "absolute_median_db": 5.043508335966784e-08,
+          "absolute_p95_db": 1.6016738491053673e-07
+        }
+      ]
+    },
+    {
+      "row": "ir_20261124_122641",
+      "recording_sha256_f64le": "a204a4e608c3b73ab928a9401cb8642686088622dc089bcd70fdc2b6cd53021d",
+      "recording_float32_roundtrip_exact": true,
+      "recording_peak_abs_fs": 0.050994873046875,
+      "recording_abs_at_least_one_samples": 0,
+      "matlab_ir_sha256_f64le": "f4cd596899b1c298fb5449663cf8ff5d73f29509799f3c5c2c6e3d6b2e605af9",
+      "matlab_abs_peak_index_zero_based": 1168,
+      "pyrir_full_abs_peak_lag_samples": 1168,
+      "pyrir_crop_abs_peak_lag_samples": 1168,
+      "pairs": [
+        {
+          "group": "matlab_minus_full",
+          "minuend": "matlab",
+          "subtrahend": "full",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.05191383882422085,
+          "absolute_median_db": 0.19141893046390202,
+          "absolute_p95_db": 3.541622027682495
+        },
+        {
+          "group": "matlab_minus_crop",
+          "minuend": "matlab",
+          "subtrahend": "crop",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.04867624956746752,
+          "absolute_median_db": 0.0488150793657991,
+          "absolute_p95_db": 0.09079776496381342
+        },
+        {
+          "group": "crop_minus_full",
+          "minuend": "crop",
+          "subtrahend": "full",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": -0.012963107381366301,
+          "absolute_median_db": 0.18999464407579397,
+          "absolute_p95_db": 3.516283083852679
+        }
+      ],
+      "exploratory_bands": [
+        {
+          "lower_hz": 25,
+          "upper_hz": 100,
+          "upper_inclusive": false,
+          "first_bin": 1477,
+          "last_bin": 5904,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -4.052378126831403,
+              "absolute_median_db": 5.388017270989035,
+              "absolute_p95_db": 16.829378695788886
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": 0.00448234153452276,
+              "absolute_median_db": 0.07646893749051031,
+              "absolute_p95_db": 0.6280984805061938
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 4428,
+              "excluded_bins": 0,
+              "signed_median_db": -4.04593409389674,
+              "absolute_median_db": 5.43501063735885,
+              "absolute_p95_db": 16.97785817388853
+            }
+          ]
+        },
+        {
+          "lower_hz": 100,
+          "upper_hz": 1000,
+          "upper_inclusive": false,
+          "first_bin": 5905,
+          "last_bin": 59048,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.009791715542238677,
+              "absolute_median_db": 0.149072523286776,
+              "absolute_p95_db": 2.0143007389975547
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.0030838714595038397,
+              "absolute_median_db": 0.0031551712047792613,
+              "absolute_p95_db": 0.005274562104759739
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 53144,
+              "excluded_bins": 0,
+              "signed_median_db": -0.006585600613392195,
+              "absolute_median_db": 0.14916795716577536,
+              "absolute_p95_db": 2.0137426687964517
+            }
+          ]
+        },
+        {
+          "lower_hz": 1000,
+          "upper_hz": 10000,
+          "upper_inclusive": false,
+          "first_bin": 59049,
+          "last_bin": 590489,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": -0.022989967717355064,
+              "absolute_median_db": 0.1480081943503473,
+              "absolute_p95_db": 0.34741071689797565
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": -0.029698371125018497,
+              "absolute_median_db": 0.029698371125018497,
+              "absolute_p95_db": 0.051502713264773625
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 531441,
+              "excluded_bins": 0,
+              "signed_median_db": 0.0068327941000561054,
+              "absolute_median_db": 0.1510582181675364,
+              "absolute_p95_db": 0.3313621561794893
+            }
+          ]
+        },
+        {
+          "lower_hz": 10000,
+          "upper_hz": 18000,
+          "upper_inclusive": true,
+          "first_bin": 590490,
+          "last_bin": 1062882,
+          "pairs": [
+            {
+              "group": "matlab_minus_full",
+              "minuend": "matlab",
+              "subtrahend": "full",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.12267204973006685,
+              "absolute_median_db": 0.38206158369947474,
+              "absolute_p95_db": 5.7412811426923085
+            },
+            {
+              "group": "matlab_minus_crop",
+              "minuend": "matlab",
+              "subtrahend": "crop",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.07508498164136768,
+              "absolute_median_db": 0.07508939320845798,
+              "absolute_p95_db": 0.09642395053063522
+            },
+            {
+              "group": "crop_minus_full",
+              "minuend": "crop",
+              "subtrahend": "full",
+              "valid_bins": 472393,
+              "excluded_bins": 0,
+              "signed_median_db": -0.05556419946357849,
+              "absolute_median_db": 0.3691014117133449,
+              "absolute_p95_db": 5.711686472880648
+            }
+          ]
+        }
+      ],
+      "matlab_minus_crop_maximum_absolute_in_passband": {
+        "fft_bin": 2349,
+        "frequency_hz": 39.78052126200274,
+        "matlab_db": -94.4987566957356,
+        "crop_db": -106.56760578486819,
+        "absolute_difference_db": 12.068849089132598
+      },
+      "rounding_control_pairs": [
+        {
+          "group": "full_x32_minus_x64",
+          "minuend": "full",
+          "subtrahend": "full_x64",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": 9.234652209588745e-10,
+          "absolute_median_db": 1.371603453037551e-07,
+          "absolute_p95_db": 4.948093392798114e-07
+        },
+        {
+          "group": "crop_x32_minus_x64",
+          "minuend": "crop",
+          "subtrahend": "crop_x64",
+          "valid_bins": 1061406,
+          "excluded_bins": 0,
+          "signed_median_db": 8.333000955929037e-10,
+          "absolute_median_db": 5.046066320346654e-08,
+          "absolute_p95_db": 1.6018528459227355e-07
+        }
+      ]
+    }
+  ]
+}

@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-計画版 0.37。進捗更新 2026-11-24（Asia/Tokyo）。**P6.2の学校実測でMATLABとPyRIRの振幅応答を比較した。** P6.1で評価した反復・励振レベル・再配置の影響を踏まえ、P6.2では同じ機材・配置の各3回から方式間9組と各ソフト内の反復差を求めた。次の検証対象は差の原因と時間原点である。[P6.2の実測比較](research/p6-2-school-method-comparison.md)／[P6.1の評価](p6-1-validation.md)
+計画版 0.37。進捗更新 2026-11-24（Asia/Tokyo）。**P6.2で、学校での独立した録再の比較と、同一録音を使った振幅応答の比較を完了した。** 同一録音の比較はPyRIRの全長・0〜4秒を用い、保存区間が振幅差に及ぼす影響を確認した。次の検証対象は時間原点と位相である。[同一録音での再解析](research/p6-2-same-record.md)／[独立した録再の比較](research/p6-2-school-method-comparison.md)
 
 P5.3の明示校正選択・派生時間軸、配布wheelとLinux／Windows CIの検証は完了。P5.2の品質診断とソフトウェア検証は完了。P5.1の単発録再・全長IR統合とソフトウェア検証は完了。[音響測定ガイド](acoustic-measurement.md)とD038を参照。NUX/ORANGEの単発レベル確認は実施済み。音響本測定では新しい事前5回校正の中央値を参照し、3回の反復結果を同じ時間・周波数格子で比較した。前工程では今回のURX44V／Windows 11／ASIO48 kHz／driver v2.1.11・Standard512標本の構成で、P4.4の取得→解析→校正→保存→読込みの機能フローを実機確認した。[校正ガイド](loopback-calibration.md)とD037に機能の境界を記録。[01](research/p4-4-school-calibration-01.md)の2回目には原録音にも約1標本差があり原因未解決だが、不安定判定・原データ保持を確認した。[02](research/p4-4-school-calibration-02.md)はstable_provisionalで、ユーザーPCの完全保存物の読込み結果はcalibration_verified=true・警告なし。01を置換せず、独立streamの開始原点・校正再利用・絶対精度・他構成の保証はしない。P4.3の[15秒×5回](research/p4-3-school-loopback-repeats.md)、[60秒取得](research/p4-3-school-loopback-long-01.md)、[中断・新規取得](research/p4-3-school-loopback-cancel-reopen-01.md)と確認範囲を区別する。このP4.4結果確認時点では追加操作不要とした。その後、ユーザーの依頼でP5.1を実装し、配布wheelとLinux／Windows CIを検証した。D031/P33の②は引き続き別小工程とする。
 初期範囲（室内の総合応答、対数スイープ、1入力1出力、API＋CLI、Windows 11）はユーザー回答を反映済み。
@@ -159,6 +159,6 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 
 ## 次に着手する作業
 
-P6.2の次の作業は既存の録音を共通入力にしたオフラインでの切り分けである。振幅について全9組の比較結果を得た。保存IRの長さと推定方法の影響、ラグ0の意味と位相の比較可能性を調べる。機種・host APIの拡充はP6.3で扱う。[学校実測の結果と制約](research/p6-2-school-method-comparison.md)／[検証計画](validation-plan.md)
+振幅について独立した録再の9組と同一録音の3回を比較した。P6.2の次の作業は、既存の録音による配列上のラグ0の検算と、位相を比較できる条件の評価である。機種・host APIの拡充はP6.3で扱う。[同一録音での結果と制約](research/p6-2-same-record.md)／[検証計画](validation-plan.md)
 
 [照会記録](research/p4-1-volt4-checks.md)に受領した一覧・設定診断の結果を保持する。メーカーdriver実版と物理端子対応の未確認項目は後続の実機条件で記録する。P4.2の取得層を実機で検証する際にも、個別形式・未開始open・実ストリーム・物理同期を分ける。D031/P33の②は別小工程で分数標本移動・端点・誤差を具体化するまで実装しない。
