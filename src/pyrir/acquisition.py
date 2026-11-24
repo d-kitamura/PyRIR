@@ -244,6 +244,7 @@ class _AcquisitionRun:
     def wait(self, stream, deadline):
         """callback待ちとdrain待ちだけを制限する。native APIの中断保証ではない。"""
         state = self.state
+        waiting_for_inactive = False
         while True:
             if self.control.cancel_requested:
                 self.outcome = "cancelled"
@@ -259,9 +260,19 @@ class _AcquisitionRun:
                     self.reasons.append("unexpected_stream_finish")
                     return
                 active = stream.active
-                if type(active) is not bool or active:
+                if type(active) is not bool:
+                    raise AudioBackendError("stream.active must report a bool")
+                # WASAPI等では終了通知が先に届き、その後でactiveが下がる。
+                # 通知済みのEvent.wait()は即座に戻るので、再照会は間隔を空ける。
+                now = time.monotonic()
+                if (active or waiting_for_inactive) and now >= deadline:
+                    self.outcome = "timed_out"
                     self.reasons.append("stream_active_after_finished")
                     return
+                if active:
+                    waiting_for_inactive = True
+                    time.sleep(min(_POLL_INTERVAL_S, deadline - now))
+                    continue
                 self.outcome = "stopped" if self.control.stop_requested else state.termination
                 self.playback_completed = True
                 return
@@ -395,7 +406,13 @@ def acquire(
                         control.cancel()
                     try:
                         if normal:
-                            stream.stop(ignore_errors=False)
+                            # 自然終了後のinactiveとstoppedの関係はhost APIによる。
+                            # WASAPIで停止済みのstreamを再度stopするとエラーになる。
+                            stopped = stream.stopped
+                            if type(stopped) is not bool:
+                                raise AudioBackendError("stream.stopped must report a bool")
+                            if not stopped:
+                                stream.stop(ignore_errors=False)
                         else:
                             stream.abort(ignore_errors=False)
                     except (Exception, KeyboardInterrupt) as exc:

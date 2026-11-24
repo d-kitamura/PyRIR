@@ -500,6 +500,95 @@ def test_cancel_after_last_callback_before_finished_is_not_normal_completion(set
     assert backend.events[-1] == "close"
 
 
+@pytest.fixture
+def drain_clock(setup, monkeypatch):
+    """終了通知のあともactiveなドライバと、実時間を待たない時計を組み合わせる。"""
+    backend = setup[0]
+    clock = SimpleNamespace(now=0.0, sleeps=[], after_sleep=None)
+
+    def sleep(seconds):
+        assert 0 < seconds <= 0.01
+        clock.sleeps.append(seconds)
+        clock.now += seconds
+        if clock.after_sleep is not None:
+            clock.after_sleep()
+
+    monkeypatch.setattr(
+        acquisition, "time", SimpleNamespace(monotonic=lambda: clock.now, sleep=sleep)
+    )
+    backend.before_finish = lambda: setattr(backend.streams[0], "running", True)
+    return clock
+
+
+def test_finished_notification_can_precede_stream_becoming_inactive(setup, drain_clock):
+    backend = setup[0]
+
+    def finish_drain():
+        backend.streams[0].running = len(drain_clock.sleeps) < 2
+
+    drain_clock.after_sleep = finish_drain
+    result = _run(setup, config=AcquisitionConfig(timeout_s=0.1))
+    assert len(drain_clock.sleeps) == 2
+    assert result.outcome == "completed" and result.status == "valid"
+    assert result.finished_callback_received and result.playback_completed
+    np.testing.assert_array_equal(result.samples, np.arange(10, dtype=np.float32) / 64)
+    assert result.submitted_samples == 10 and result.callback_frames == 15
+    assert not result.reasons and not result.errors
+    assert backend.events == ["open", "start", "finished", "stop", "close"]
+
+
+def test_stream_still_active_after_finished_uses_original_timeout(setup, drain_clock):
+    backend = setup[0]
+    # 開始時点からの25 msのうち、通知の直前までに既に16 ms経過した条件。
+    backend.before_callback = lambda index, stream: setattr(drain_clock, "now", 0.016)
+    result = _run(setup, config=AcquisitionConfig(timeout_s=0.025))
+    assert drain_clock.sleeps and drain_clock.now == pytest.approx(0.025)
+    assert result.outcome == "timed_out" and result.status == "invalid"
+    assert "stream_active_after_finished" in result.reasons
+    assert result.finished_callback_received and not result.playback_completed
+    assert result.samples.size == result.submitted_samples == 10
+    assert backend.events == ["open", "start", "finished", "abort", "close"]
+
+
+def test_inactive_first_observed_after_deadline_is_not_completed(setup, drain_clock):
+    backend = setup[0]
+
+    def wake_after_deadline():
+        # OSが待機を延ばした間にnative側がinactiveになった時刻は確定できない。
+        drain_clock.now += 0.1
+        backend.streams[0].running = False
+
+    drain_clock.after_sleep = wake_after_deadline
+    result = _run(setup, config=AcquisitionConfig(timeout_s=0.025))
+    assert result.outcome == "timed_out" and result.status == "invalid"
+    assert result.finished_callback_received and not result.playback_completed
+    assert len(drain_clock.sleeps) == 1
+    assert backend.events[-2:] == ["abort", "close"]
+
+
+def test_cancel_while_waiting_for_inactive_after_finished(setup, drain_clock):
+    backend = setup[0]
+    control = AcquisitionControl()
+    drain_clock.after_sleep = control.cancel
+    result = _run(setup, control=control, config=AcquisitionConfig(timeout_s=0.1))
+    assert result.outcome == "cancelled" and result.status == "invalid"
+    assert result.finished_callback_received and not result.playback_completed
+    assert result.samples.size == result.submitted_samples == 10
+    assert len(drain_clock.sleeps) == 1
+    assert backend.events[-2:] == ["abort", "close"]
+
+
+def test_already_stopped_native_stream_is_closed_without_second_stop(setup, monkeypatch):
+    backend = setup[0]
+    monkeypatch.setattr(_Stream, "stopped", property(lambda stream: True))
+    backend.stop_failure = True
+    result = _run(setup)
+    assert result.outcome == "completed" and result.status == "valid"
+    assert result.finished_callback_received and result.playback_completed
+    assert not result.errors
+    assert backend.events == ["open", "start", "finished", "close"]
+
+
 @pytest.mark.parametrize("mode", ["no_callbacks", "no_finished", "drain_never_finishes"])
 def test_wait_timeout_does_not_turn_submitted_audio_into_success(setup, monkeypatch, mode):
     backend, _, _, _ = setup

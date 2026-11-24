@@ -23,7 +23,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
 | WASAPI 排他 | 検証候補 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 未検証 |
-| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルの形式照会と未開始の全二重開閉に成功。初回の実録再はアンプからの発音を確認できず、入力は全標本ゼロ、ストリームの終了確認で失敗。[P6.3の実機記録](#p63-学校pcでのwasapi共有の検証) |
+| WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルの形式照会と未開始の全二重開閉に成功。2回目はアンプからのスイープと非ゼロの入力を確認。録音元のパッチの確認が残り、両回とも終了時の状態確認で取得は無効。[P6.3の実機記録](#p63-学校pcでのwasapi共有の検証) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | 独立クロックの別デバイス、例: USBマイク＋別サウンドカード出力 | D011により対象外 | 同期・ドリフト補償を初期版や将来工程へ自動追加しない | 非対応 |
@@ -186,6 +186,27 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
    ```
 
    `school-p63-level-02/session.json` とアンプからスイープが聞こえたかを共有する。失敗表示でも保存済みの索引を確認し、索引が生成されなかった場合はPowerShellのエラー文を使う。
+
+**2回目の結果（15:02、日本時間）**　利用者はCH3の入力元をUSB MAIN A、D.Gainを0、STEREOへのSENDをON、パンをL63とし、アンプからスイープを確認した。01と同じPyRIR設定で、WASAPI入力Aの第1チャンネルに48 kHz・15秒分の有限な720,000標本が保存されたと索引にある。先頭からの連続ゼロは0標本、入力ピーク−31.90 dBFS、全15秒のRMS −46.74 dBFS、デジタルクリッピング候補0件。P6.1の−36 dBFSでのASIOレベル確認（−31.60／−46.27 dBFS）に近い値だった。録音元がマイクCH1か、再生音を含むSTEREOバスかはレベル値だけでは識別できない。[02のセッション索引](research/school-p63-level-02-session.json)／[ASIOの比較元](research/school-p61-level-minus36-01-session.json)
+
+02も `stream_active_after_finished` で取得は無効となり、先頭・末尾各0.5秒の診断は評価されていない。IR・遅延の結果もない。次は再生を繰り返す前に、**SETUP → Output Patch → USB → USB MAIN A** の現在の録音元の表示を読み取り、02の経路を記録する。終了時のストリーム状態は録音元と独立に調べる。
+
+**手順6　録音元を確認し、更新後の終了判定で一度だけレベル確認する**
+
+1. **SETUP → Output Patch → USB → USB MAIN A** の現在の表示を、変更する前に控える。これが02でPCへ送った録音元の確認に使える。02以降にここを変更した場合はその旨も添える。今回の録音には `CH 1/2` を選ぶ。既にその表示なら変更は不要。CH1の全SEND TOはOFFを維持し、アンプの発音を確認したCH3の入力元USB MAIN A・D.Gain 0・STEREOへのSEND ON・パンL63とゲイン、配線はそのままにする。
+2. 学校PCで、前回と同じPyRIRのクローンと編集可能インストール済みの `.venv` を使う。そのフォルダーでPowerShellから次の1行を実行する。
+
+   ```powershell
+   git pull --ff-only origin main
+   ```
+
+3. 更新に成功したら、以下の1行を**1回**実行する。条件は02と同じ−36 dBFS、保存先は新しい `school-p63-level-03`。01と02の取得記録は無効のまま保持する。
+
+   ```powershell
+   .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-level-03
+   ```
+
+4. `school-p63-level-03/session.json` と手順1で控えた表示を共有する。エラーが出た場合はその文面と、索引が生成されていればそのファイルを共有する。終了通知と実際に非アクティブになる時点の前後関係を扱うように終了判定を更新した。今回のWindows実機で完了するかは03の結果で確認する。
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 

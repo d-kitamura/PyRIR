@@ -1,0 +1,234 @@
+{
+  "status": "failed",
+  "mode": "level_check",
+  "session_id": "e6409989-0214-443d-880c-024c979a3f9e",
+  "attempted": true,
+  "outcome": "failed",
+  "acquisition_status": "invalid",
+  "stream_id": "9a1d4024-cd5b-4478-8705-5a90bc596ed5",
+  "captured_samples": 720000,
+  "response_computed": false,
+  "response_record_id": null,
+  "raw_bundle": {
+    "path": "raw",
+    "bundle_id": "3a45c7e8-239d-44e0-a36c-847744a07294",
+    "record_id": "r_000001"
+  },
+  "result_bundle": {
+    "path": "result",
+    "bundle_id": "54c09e08-4f1e-491d-a803-ba6d23b0b363",
+    "response_record_id": null
+  },
+  "levels": {
+    "output": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.015848932787775993,
+      "rms_fs": 0.00914630511658325,
+      "peak_dbfs": -35.99999952694891,
+      "rms_dbfs": -40.77508629694148,
+      "rms_underflow": false
+    },
+    "input": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.02540004253387451,
+      "rms_fs": 0.004604863945309974,
+      "peak_dbfs": -31.903311122552793,
+      "rms_dbfs": -46.735663937677096,
+      "rms_underflow": false
+    }
+  },
+  "quality": [],
+  "quality_diagnostics": {
+    "format": "pyrir-measurement-quality",
+    "schema_version": "1.0.0",
+    "definitions": {
+      "sample_rate_hz": 48000.0,
+      "window_duration_s": 0.5,
+      "window_samples": 24000,
+      "clipping_threshold_dbfs": -0.1,
+      "clipping_threshold_fs": 0.9885530946569389,
+      "dc_threshold_fs": 0.001,
+      "tail_rms_ratio_threshold": 1.4142135623730951,
+      "tail_power_ratio_threshold": 2.0,
+      "tail_level_difference_db": 3.010299956639812
+    },
+    "source": {
+      "field": "samples",
+      "dtype": "float32"
+    },
+    "acquisition": {
+      "status": "invalid",
+      "completion": "complete",
+      "expected_samples": 720000,
+      "captured_samples": 720000
+    },
+    "input_levels": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.02540004253387451,
+      "rms_fs": 0.004604863945309974,
+      "peak_dbfs": -31.903311122552793,
+      "rms_dbfs": -46.735663937677096,
+      "rms_underflow": false
+    },
+    "output_levels": {
+      "state": "finite",
+      "sample_count": 720000,
+      "finite_count": 720000,
+      "nonfinite_count": 0,
+      "peak_fs": 0.015848932787775993,
+      "rms_fs": 0.00914630511658325,
+      "peak_dbfs": -35.99999952694891,
+      "rms_dbfs": -40.77508629694148,
+      "rms_underflow": false
+    },
+    "leading_zero_samples": 0,
+    "clipping": {
+      "state": "available",
+      "threshold_fs": 0.9885531067848206,
+      "comparison_dtype": "float32",
+      "inclusive": true,
+      "count": 0,
+      "longest_run": 0,
+      "first_index": null,
+      "first_sign": null
+    },
+    "over_range": {
+      "state": "available",
+      "threshold_fs": 1.0,
+      "comparison_dtype": "float32",
+      "inclusive": false,
+      "count": 0,
+      "longest_run": 0,
+      "first_index": null,
+      "first_sign": null
+    },
+    "windows": {
+      "pre": {
+        "state": "unavailable",
+        "reasons": [
+          "acquisition_not_valid_complete"
+        ],
+        "start_sample": 0,
+        "stop_sample": 24000,
+        "mean_fs": null,
+        "levels": null
+      },
+      "tail": {
+        "state": "unavailable",
+        "reasons": [
+          "acquisition_not_valid_complete"
+        ],
+        "start_sample": 696000,
+        "stop_sample": 720000,
+        "mean_fs": null,
+        "levels": null
+      }
+    },
+    "dc": {
+      "state": "unavailable",
+      "candidate": null
+    },
+    "tail": {
+      "state": "unavailable",
+      "elevated": null,
+      "rms_ratio": null,
+      "ratio_state": "unavailable",
+      "level_difference_db": null
+    },
+    "warnings": [
+      {
+        "code": "pre_window_unavailable",
+        "severity": "info",
+        "message": "先頭0.5秒の診断を評価できません: acquisition_not_valid_complete"
+      },
+      {
+        "code": "tail_window_unavailable",
+        "severity": "info",
+        "message": "末尾0.5秒の診断を評価できません: acquisition_not_valid_complete"
+      }
+    ]
+  },
+  "calibration_selection": null,
+  "delay_analysis": null,
+  "failure": {
+    "operation": "validate_acquisition",
+    "error_type": "ValueError",
+    "message": "invalid acquisition: stream_active_after_finished"
+  },
+  "reasons": [
+    "validate_acquisition: ValueError: invalid acquisition: stream_active_after_finished"
+  ],
+  "warnings": [
+    {
+      "code": "pre_window_unavailable",
+      "severity": "info",
+      "message": "先頭0.5秒の診断を評価できません: acquisition_not_valid_complete"
+    },
+    {
+      "code": "tail_window_unavailable",
+      "severity": "info",
+      "message": "末尾0.5秒の診断を評価できません: acquisition_not_valid_complete"
+    }
+  ],
+  "format": "pyrir-measurement-session",
+  "schema_version": "1.2.0",
+  "created_at": "2026-11-24T06:02:41.370311Z",
+  "updated_at": "2026-11-24T06:02:57.914297Z",
+  "phase": "finished",
+  "setup": null,
+  "excitation_provenance": {
+    "origin": "computed",
+    "processed_at": "2026-11-24T06:02:41.365310Z",
+    "software": null,
+    "source_bundle_id": null,
+    "source_record_id": null
+  },
+  "planned_retained_array_bytes": 11520000,
+  "settings": {
+    "measurement": {
+      "sample_rate_hz": 48000.0,
+      "start_frequency_hz": 20.0,
+      "stop_frequency_hz": 20000.0,
+      "passband_start_hz": 25.0,
+      "passband_stop_hz": 18000.0,
+      "sweep_duration_s": 10.0,
+      "pre_silence_s": 1.0,
+      "post_silence_s": 4.0,
+      "output_level_dbfs": -36.0,
+      "fade_in_s": 0.01,
+      "fade_out_s": 0.01
+    },
+    "acquisition": {
+      "blocksize": 0,
+      "latency": "high",
+      "timeout_s": null,
+      "max_callback_records": 10000,
+      "memory_budget_bytes": 268435456
+    },
+    "inverse": null,
+    "delay": null,
+    "selection": {
+      "host_api": 3,
+      "input_device": 38,
+      "output_device": 29,
+      "input_channel": 1,
+      "output_channel": 1,
+      "sample_rate_hz": 48000.0,
+      "wasapi_mode": "shared",
+      "input_stream_channels": 2,
+      "output_stream_channels": 2,
+      "clock_evidence": "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用"
+    },
+    "wav": true,
+    "ir_wav_format": "full"
+  }
+}
