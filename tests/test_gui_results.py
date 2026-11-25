@@ -30,7 +30,7 @@ def page(qapp):
 
 def test_only_numeric_cells_switch_fonts_when_gui_digits_have_different_widths(qapp):
     from PySide6.QtCore import Qt
-    from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
+    from PySide6.QtGui import QFont, QFontDatabase, QFontInfo, QFontMetricsF
     from PySide6.QtWidgets import QWidget
 
     from pyrir.gui.common import _BUNDLED_FONT
@@ -46,6 +46,7 @@ def test_only_numeric_cells_switch_fonts_when_gui_digits_have_different_widths(q
         points.set_series("phase", {"x": [1.0], "y": [None]})
         role = Qt.ItemDataRole.FontRole
         numeric_font = points.data(points.index(0, 0), role)
+        assert QFontInfo(numeric_font).family() == "DejaVu Sans Mono"
         assert numeric_font.pointSizeF() == proportional.pointSizeF()
         metrics = QFontMetricsF(numeric_font)
         assert len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) == 1

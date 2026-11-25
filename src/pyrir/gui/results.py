@@ -1,12 +1,16 @@
 """読込検査済みの測定・校正を表示する。図と数値表は同じ表示点を使う。"""
 
+from pathlib import Path
+
+from matplotlib import get_data_path
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties
 from matplotlib.ticker import NullFormatter, StrMethodFormatter
 from PySide6.QtCore import QAbstractTableModel, Qt, Signal
-from PySide6.QtGui import QFontDatabase, QFontMetricsF
+from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
 from PySide6.QtWidgets import (
+    QApplication,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
@@ -194,6 +198,20 @@ def _calibration_details(doc):
     return lines
 
 
+def _numeric_font_family() -> str:
+    """Matplotlibに同梱された等幅書体を、現在のQtアプリケーションへ一度だけ登録する。"""
+    app = QApplication.instance()
+    family = app.property("pyrirNumericFontFamily")
+    if family is None:
+        path = Path(get_data_path()) / "fonts" / "ttf" / "DejaVuSansMono.ttf"
+        font_id = QFontDatabase.addApplicationFont(str(path))
+        if font_id < 0:
+            raise RuntimeError("Matplotlibの数値表用フォントを読み込めません。")
+        family = QFontDatabase.applicationFontFamilies(font_id)[0]
+        app.setProperty("pyrirNumericFontFamily", family)
+    return family
+
+
 class _Points(QAbstractTableModel):
     """選択中の表示点だけを、読み上げ・キーボードで参照できる表にする。"""
 
@@ -201,12 +219,12 @@ class _Points(QAbstractTableModel):
         super().__init__(parent)
         self.kind = "raw"
         self.series = {"x": [], "y": []}
-        # 桁ごとに字幅が異なる書体では、数値セルだけOSの等幅書体で表示する。
+        # 桁ごとに字幅が異なる書体では、数値セルだけ等幅書体で表示する。
         gui_font = parent.font()
         metrics = QFontMetricsF(gui_font)
         self._numeric_font = None
         if len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) > 1:
-            self._numeric_font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+            self._numeric_font = QFont(_numeric_font_family())
             self._numeric_font.setPointSizeF(gui_font.pointSizeF())
 
     def set_series(self, kind, series):
