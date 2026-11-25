@@ -1,4 +1,4 @@
-"""P6.3の排他レベル確認01と共有レベル確認03で短い広帯域成分を比較する。"""
+"""P6.3の排他・共有モードのマイク録音で、短い広帯域成分を比較する。"""
 
 import argparse
 import json
@@ -73,7 +73,7 @@ def summarize(y, meta):
 
 
 def relative_lags(exclusive, shared, rate):
-    """2録音間の時間ずれを、突発成分の群の間に取った複数の窓で点検する。"""
+    """排他01で選んだ固定窓を使用する。他の試行では窓内の突発音にも影響される。"""
     # マイク録音は固定ゲインのまま比較する。正規化は相互相関の評価量のみに使う。
     # 探索は±100 ms。正のラグは、共有の同じ形の波形が後に現れることを表す。
     span = round(0.1 * rate)
@@ -102,10 +102,9 @@ def relative_lags(exclusive, shared, rate):
     return rows
 
 
-def analyze(exclusive_raw, shared_raw, *, shared_after_restart=False):
-    y_ex, x_ex, ex = load_capture(
-        exclusive_raw, HERE / "school-p63-exclusive-level-01-session.json"
-    )
+def analyze(exclusive_raw, shared_raw, *, shared_after_restart=False, exclusive_run="01"):
+    exclusive_session = HERE / f"school-p63-exclusive-level-{exclusive_run}-session.json"
+    y_ex, x_ex, ex = load_capture(exclusive_raw, exclusive_session)
     # 対照となる共有録音を索引で指定し、前日と同日のデータを取り違えないようにする。
     shared_session = (
         SHARED_RESTART_SESSION
@@ -140,10 +139,16 @@ if __name__ == "__main__":
     parser.add_argument("exclusive_raw", type=Path)
     parser.add_argument("shared_raw", type=Path)
     parser.add_argument(
+        "--exclusive-run", choices=("01", "02"), default="01", help="照合する排他録音の試行番号"
+    )
+    parser.add_argument(
         "--shared-after-restart", action="store_true", help="同日・再起動後の共有01を対照にする"
     )
     args = parser.parse_args()
     report = analyze(
-        args.exclusive_raw, args.shared_raw, shared_after_restart=args.shared_after_restart
+        args.exclusive_raw,
+        args.shared_raw,
+        shared_after_restart=args.shared_after_restart,
+        exclusive_run=args.exclusive_run,
     )
     print(json.dumps(report, indent=2, allow_nan=False))
