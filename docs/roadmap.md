@@ -1,6 +1,8 @@
 # 開発ロードマップ
 
-計画版 0.38。進捗更新 2026-11-25（Asia/Tokyo）。**P6.4で研究室内向けのソース版候補をまとめた。** 検証済みの実装をコミットで特定し、数値と実機の検証結果、各条件での制約、再現手順をそろえた。[検証報告](source-validation-report.md)／[Windows測定手順](source-measurement-guide.md)
+計画版 0.39。進捗更新 2026-11-25（Asia/Tokyo）。P7.1でGUIの画面案と操作見本を作成した。D017では「接続・測定・結果」の構成とPySide6を推奨し、利用者のレビューを受ける。[画面設計](gui-design.md)／[D017の判断事項](decisions.md#d017-gui)
+
+**P6.4で研究室内向けのソース版候補をまとめた。** 検証済みの実装をコミットで特定し、数値と実機の検証結果、各条件での制約、再現手順をそろえた。[検証報告](source-validation-report.md)／[Windows測定手順](source-measurement-guide.md)
 
 P6.2の学校の1構成でのMATLAB比較と、P6.3の同じWindows 11・URX44V・48 kHzでの初回評価を完了した。ASIO校正を適用できた範囲、WASAPI共有での未補正IR、排他でクリックが聞こえた設定を記録した。[校正再利用の確認範囲](research/p6-3-calibration-reuse.md)／[WASAPI共有](research/p6-3-school-wasapi-ir.md)／[排他の反復](research/p6-3-exclusive-clicks.md)／[MATLABとの比較](research/p6-2-same-record-phase.md)
 
@@ -161,6 +163,6 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 
 ## 次に着手する作業
 
-次はP7.1。P6.4の測定手順をもとに、設定・レベル確認・測定・保存結果の読み方・ヘルプをどの画面に置くかを整理し、GUIライブラリ候補と操作案をD017で比較する。別の機種やレートでの実測は、その構成を追加評価するときに行う。[ソース版の検証報告](source-validation-report.md)／[設定パラメータガイド](parameter-guide.md)
+P7.1は設計案を提示済み。D017のレビュー結果を反映する。次の実装はP7.1aで、校正時のゲイン申告を任意にし、既存の校正記録・読み戻し・互換性を検証する。GUI依存の追加と録再への接続はP7.2に分ける。[設計案と操作課題](gui-design.md)／[決定事項](decisions.md#d017-gui)
 
 初代Volt 4で確認した範囲は[機器照会・開閉の記録](research/p4-1-volt4-checks.md)に残す。入出力遅延を除いたWAVの保存（D031/P33の②）は、分数標本・端点・誤差を定義する別工程で扱う。

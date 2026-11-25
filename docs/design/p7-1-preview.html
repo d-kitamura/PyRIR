@@ -1,0 +1,1534 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light" />
+    <title>PyRIR | 画面設計案</title>
+    <style>
+      :root {
+        --ink: #142c38;
+        --muted: #506572;
+        --line: #cbd7db;
+        --teal: #006b61;
+        --pale: #e0f4ed;
+        --bg: #f3f6f6;
+        --side: #152f38;
+        --mono: "IBM Plex Mono", "Cascadia Mono", Consolas, "Liberation Mono", monospace;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        color: var(--ink);
+        background: var(--bg);
+        font:
+          15px/1.55 Inter,
+          "Yu Gothic UI",
+          "Noto Sans CJK JP",
+          sans-serif;
+      }
+      h1,
+      h2,
+      h3,
+      p {
+        margin: 0;
+      }
+      h1 {
+        font-size: 32px;
+        line-height: 1.2;
+        letter-spacing: 0.02em;
+      }
+      h2 {
+        font-size: 18px;
+      }
+      h3 {
+        font-size: 15px;
+      }
+      button,
+      input,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      button,
+      select,
+      summary {
+        cursor: pointer;
+      }
+      button {
+        font-weight: 600;
+      }
+      button:disabled {
+        cursor: not-allowed;
+        opacity: 0.65;
+      }
+      :focus-visible {
+        outline: 3px solid #cf651b;
+        outline-offset: 3px;
+      }
+      a {
+        color: var(--teal);
+        text-underline-offset: 0.18em;
+      }
+      button {
+        border: 0;
+        background: none;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      .skip {
+        position: absolute;
+        left: -9999px;
+      }
+      .skip:focus {
+        z-index: 10;
+        left: 8px;
+        top: 8px;
+        background: white;
+        padding: 10px;
+      }
+      .shell {
+        min-height: 100vh;
+        display: grid;
+        grid-template-columns: 203px minmax(0, 1fr);
+      }
+      .side {
+        background: var(--side);
+        color: #ddeded;
+        padding: 27px 14px;
+        display: flex;
+        flex-direction: column;
+        gap: 46px;
+        position: sticky;
+        top: 0;
+        height: 100vh;
+        min-height: 460px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        padding: 0 12px;
+        color: white;
+        font: 700 29px/1 var(--mono);
+        letter-spacing: -0.09em;
+      }
+      .logo {
+        width: 37px;
+        height: 37px;
+        border-radius: 9px;
+        background: #93e4c3;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+      }
+      .logo i {
+        background: #143c39;
+        width: 3px;
+        border-radius: 1px;
+        height: 10px;
+      }
+      .logo i:nth-child(2) {
+        height: 21px;
+      }
+      .logo i:nth-child(3) {
+        height: 27px;
+      }
+      .logo i:nth-child(4) {
+        height: 16px;
+      }
+      nav {
+        display: grid;
+        gap: 5px;
+      }
+      nav button {
+        display: flex;
+        align-items: center;
+        text-align: left;
+        gap: 12px;
+        color: #d3e3e3;
+        border-radius: 6px;
+        padding: 10px 13px;
+        min-height: 43px;
+        letter-spacing: 0.05em;
+      }
+      nav button:hover {
+        background: #21424a;
+      }
+      nav [aria-current="page"] {
+        color: #f6fffa;
+        background: #29524f;
+        box-shadow: inset 3px 0 #87debb;
+      }
+      .glyph {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 22px;
+        font: 21px/1 var(--mono);
+      }
+      .proof {
+        margin-top: auto;
+        border-top: 1px solid #3e565c;
+        padding: 16px 12px 0;
+        color: #e2eeee;
+        font-size: 13px;
+      }
+      .proof b {
+        display: block;
+        margin-bottom: 3px;
+      }
+      .proof span {
+        color: #bed0d0;
+        font-size: 12px;
+      }
+      main {
+        width: 100%;
+        max-width: 1510px;
+        margin: 0 auto;
+        min-width: 0;
+        padding: 27px clamp(18px, 3vw, 42px) 28px;
+      }
+      .header {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 14px;
+        margin-bottom: 21px;
+      }
+      .page-sub {
+        color: var(--muted);
+        margin-top: 5px;
+        font-size: 14px;
+      }
+      .context {
+        font-size: 13px;
+        color: var(--muted);
+        border: 1px solid var(--line);
+        border-radius: 30px;
+        background: #fff;
+        padding: 7px 13px;
+        display: flex;
+        align-items: center;
+        gap: 9px;
+      }
+      .dot {
+        display: inline-block;
+        width: 8px;
+        height: 8px;
+        background: var(--teal);
+        border-radius: 50%;
+      }
+      .layout {
+        display: grid;
+        grid-template-columns: minmax(0, 1.65fr) minmax(260px, 1fr);
+        align-items: start;
+        gap: 16px;
+      }
+      .stack {
+        display: grid;
+        gap: 15px;
+      }
+      .card {
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: white;
+        min-width: 0;
+        padding: 19px 21px;
+      }
+      .card-head {
+        display: flex;
+        justify-content: space-between;
+        gap: 8px;
+        align-items: center;
+        margin-bottom: 15px;
+      }
+      .title-group {
+        display: flex;
+        gap: 8px;
+        align-items: center;
+        flex-wrap: wrap;
+      }
+      .card-head .sub {
+        font-size: 12px;
+        color: var(--muted);
+        font-weight: 500;
+      }
+      .eyebrow {
+        color: var(--teal);
+        font-size: 12px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        margin-bottom: 6px;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      .small {
+        font-size: 13px;
+      }
+      .mono {
+        font-family: var(--mono);
+        font-variant-numeric: tabular-nums;
+      }
+      .tag {
+        font-size: 12px;
+        color: #175c52;
+        background: #e6f4ee;
+        border: 1px solid #cae4d7;
+        padding: 2px 8px;
+        border-radius: 20px;
+        white-space: nowrap;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 7px;
+        padding: 7px 12px;
+        min-height: 35px;
+        background: #fff;
+        border: 1px solid #afc2c7;
+        border-radius: 6px;
+        font-size: 13px;
+        color: #254a54;
+        line-height: 1.4;
+      }
+      .btn:hover:enabled {
+        background: #edf5f3;
+        border-color: #6d9790;
+      }
+      .primary {
+        background: var(--teal);
+        border-color: var(--teal);
+        color: white;
+        font-size: 15px;
+        padding: 10px 20px;
+      }
+      .primary:hover:enabled {
+        background: #00564f;
+        color: white;
+      }
+      .link {
+        padding: 3px 0;
+        color: var(--teal);
+        font-size: 13px;
+        text-decoration: underline;
+        text-underline-offset: 3px;
+      }
+      .chartbox {
+        background: #f3f8f6;
+        border: 1px solid #d9e6e1;
+        border-radius: 7px;
+        padding: 9px 10px 4px;
+        margin: 0 0 12px;
+      }
+      .chart-title {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 8px;
+        color: #365e56;
+        font-size: 12px;
+        font-weight: 600;
+      }
+      canvas {
+        width: 100%;
+        height: 125px;
+        display: block;
+      }
+      .values {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 25px;
+      }
+      .metric {
+        border-bottom: 1px solid #dfe8e8;
+        padding: 8px 0 7px;
+      }
+      .metric .label {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        color: #435b65;
+        font-size: 12px;
+      }
+      .value {
+        font: 600 20px/1.4 var(--mono);
+        letter-spacing: -0.04em;
+      }
+      .unit {
+        font: 500 12px/1.4 var(--mono);
+        color: var(--muted);
+        margin-left: 5px;
+      }
+      .help {
+        display: inline-grid;
+        place-items: center;
+        min-width: 22px;
+        min-height: 22px;
+        padding: 0;
+        color: #2a6263;
+        font: 600 12px/1 var(--mono);
+        border: 1px solid #bacdd0;
+        border-radius: 50%;
+      }
+      .help:hover {
+        background: var(--pale);
+      }
+      details {
+        margin-top: 13px;
+      }
+      summary {
+        font-size: 13px;
+        font-weight: 600;
+        color: #2c555d;
+      }
+      details p {
+        font-size: 13px;
+        color: var(--muted);
+        margin-top: 5px;
+      }
+      .level-number {
+        font: 600 34px/1.25 var(--mono);
+        letter-spacing: -0.07em;
+      }
+      .level-number .unit {
+        font-size: 14px;
+        letter-spacing: 0;
+      }
+      .meter {
+        height: 8px;
+        border-radius: 4px;
+        overflow: hidden;
+        background: #dce6e4;
+        margin-top: 8px;
+      }
+      .meter div {
+        height: 100%;
+        width: 67%;
+        background: #3b927b;
+      }
+      .meter-scale,
+      .line {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 10px;
+      }
+      .meter-scale {
+        font: 11px/1.4 var(--mono);
+        color: var(--muted);
+        margin: 4px 0 11px;
+      }
+      .sep {
+        border-top: 1px solid #dfe6e6;
+        margin-top: 12px;
+        padding-top: 12px;
+      }
+      .foot {
+        margin-top: 16px;
+        display: grid;
+        gap: 14px;
+      }
+      .save {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        flex-wrap: wrap;
+      }
+      .save .path {
+        font: 14px/1.5 var(--mono);
+        color: #234656;
+        word-break: break-all;
+      }
+      .save .btn {
+        margin-left: auto;
+      }
+      .action {
+        border-top: 1px solid var(--line);
+        padding-top: 15px;
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 15px;
+      }
+      .action p {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .row {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 0;
+        border-bottom: 1px solid #e0e7e7;
+      }
+      .row:last-child {
+        border-bottom: 0;
+      }
+      .row label,
+      .row span:first-child {
+        color: #38535e;
+      }
+      select,
+      input[type="text"] {
+        border-radius: 5px;
+        border: 1px solid #aebfc5;
+        background: white;
+        padding: 6px 9px;
+        max-width: 100%;
+      }
+      .states {
+        display: flex;
+        gap: 7px;
+        flex-wrap: wrap;
+      }
+      .states button[aria-pressed="true"] {
+        background: var(--pale);
+        border-color: #509784;
+        color: #174f45;
+      }
+      .result-canvas {
+        height: 220px;
+      }
+      .note {
+        background: #f0f5f6;
+        border-left: 3px solid #80a1a7;
+        color: #344e59;
+        padding: 8px 11px;
+        border-radius: 2px;
+        font-size: 13px;
+      }
+      dialog {
+        color: var(--ink);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 22px;
+        width: min(510px, calc(100% - 32px));
+        max-height: 85vh;
+        overflow: auto;
+        box-shadow: 0 20px 65px #132e3840;
+      }
+      dialog::backdrop {
+        background: #132c3766;
+      }
+      .dialog-body {
+        display: grid;
+        gap: 13px;
+      }
+      dialog h2 {
+        line-height: 1.45;
+      }
+      dialog p {
+        font-size: 14px;
+      }
+      .dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 9px;
+        align-items: center;
+        margin-top: 20px;
+      }
+      .checks {
+        padding-left: 22px;
+        margin: 0;
+      }
+      .checks li {
+        margin: 5px 0;
+      }
+      @media (max-width: 1080px) {
+        .shell {
+          grid-template-columns: 166px minmax(0, 1fr);
+        }
+        main {
+          padding: 20px 18px;
+        }
+        .layout {
+          grid-template-columns: minmax(0, 1.4fr) minmax(245px, 1fr);
+        }
+        .card {
+          padding: 16px;
+        }
+        .side {
+          padding: 23px 9px;
+        }
+      }
+      @media (max-width: 850px) {
+        .shell {
+          display: block;
+        }
+        .side {
+          position: static;
+          height: auto;
+          min-height: 0;
+          flex-direction: row;
+          align-items: center;
+          flex-wrap: wrap;
+          gap: 12px;
+          padding: 10px 16px;
+        }
+        .brand {
+          padding: 0;
+          font-size: 22px;
+        }
+        .logo {
+          width: 29px;
+          height: 29px;
+        }
+        nav {
+          display: flex;
+        }
+        nav button {
+          min-height: 35px;
+          padding: 6px 10px;
+        }
+        .glyph {
+          display: none;
+        }
+        .proof {
+          margin: 0 0 0 auto;
+          padding: 0;
+          border: 0;
+        }
+        .proof b {
+          margin: 0;
+        }
+        .proof span {
+          font-size: 11px;
+        }
+        .layout {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .right.stack {
+          grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+        }
+      }
+      @media (max-width: 520px) {
+        main {
+          padding: 17px 12px;
+        }
+        .side {
+          gap: 7px;
+        }
+        .proof {
+          display: none;
+        }
+        .side::after {
+          content: "画面設計案／図・数値は架空の表示例";
+          font-size: 11px;
+          color: #d1e1df;
+        }
+        .header {
+          align-items: flex-start;
+          flex-wrap: wrap;
+        }
+        .card {
+          padding: 15px;
+        }
+        .action {
+          align-items: stretch;
+          flex-direction: column;
+        }
+        .context {
+          padding: 4px 9px;
+        }
+        .values {
+          column-gap: 10px;
+        }
+        .row {
+          flex-wrap: wrap;
+        }
+        .meter-scale {
+          font-size: 10px;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <a class="skip" href="#content">本文へ移動</a>
+    <div class="shell">
+      <aside class="side">
+        <div class="brand">
+          <span class="logo" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>PyRIR
+        </div>
+        <nav aria-label="主画面">
+          <button data-go="connection"><span class="glyph" aria-hidden="true">⇄</span>接続</button
+          ><button data-go="measurement" aria-current="page">
+            <span class="glyph" aria-hidden="true">∿</span>測定</button
+          ><button data-go="results"><span class="glyph" aria-hidden="true">▥</span>結果</button>
+        </nav>
+        <div class="proof"><b>画面設計案</b><span>図・数値は架空の表示例</span></div>
+      </aside>
+      <main id="content" tabindex="-1">
+        <header class="header">
+          <div>
+            <h1 id="heading">測定</h1>
+            <p id="subtitle" class="page-sub">励振条件と入力レベルを確認して、測定を開始します。</p>
+          </div>
+          <button class="context" data-go="connection">
+            <span class="dot" aria-hidden="true"></span
+            ><span id="routeInfo">ASIO · 48 kHz · 入力1／出力1</span>
+          </button>
+        </header>
+        <section id="measurement" aria-label="測定画面">
+          <div class="layout">
+            <div class="card">
+              <div class="card-head">
+                <div>
+                  <p class="eyebrow">励振信号</p>
+                  <h2>対数サインスイープ</h2>
+                </div>
+                <button class="btn" id="editStim">条件を変更</button>
+              </div>
+              <div class="chartbox">
+                <div class="chart-title">
+                  <span>スイープの周波数</span><span id="total" class="mono"></span>
+                </div>
+                <canvas
+                  id="sweep"
+                  role="img"
+                  aria-label="上昇スイープの瞬時周波数と前後の無音区間"
+                ></canvas>
+              </div>
+              <div id="metrics" class="values"></div>
+              <details>
+                <summary>無音区間・フェード・解析帯域</summary>
+                <div id="moremetrics" class="values"></div>
+              </details>
+            </div>
+            <div class="right stack">
+              <div class="card">
+                <div class="card-head">
+                  <div class="title-group">
+                    <h2>レベル確認</h2>
+                    <button class="help" data-help="level">?</button>
+                  </div>
+                  <span class="sub">単発・録再後</span>
+                </div>
+                <div class="small muted">入力ピーク</div>
+                <div id="peak" class="level-number"></div>
+                <div class="meter" aria-hidden="true"><div id="fill"></div></div>
+                <div class="meter-scale" aria-hidden="true">
+                  <span>−60</span><span>−40</span><span>−20</span><span>0 dBFS</span>
+                </div>
+                <div class="line small">
+                  <span>クリッピング候補</span><strong id="clip"></strong>
+                </div>
+                <div class="sep line">
+                  <span class="small muted" id="levelState"></span
+                  ><button class="btn" id="check">確認例を表示</button>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head">
+                  <div class="title-group">
+                    <h2>I/O遅延校正</h2>
+                    <button class="help" data-help="cal">?</button>
+                  </div>
+                  <span class="sub">任意</span>
+                </div>
+                <div class="line">
+                  <strong id="calState"></strong
+                  ><button class="btn" id="calBtn">校正例を選ぶ</button>
+                </div>
+                <p class="note sep" id="calReason" hidden></p>
+                <button class="link sep" id="applyRef" hidden>参照を適用する例へ</button>
+                <p class="muted small sep">
+                  ループバックで測った入出力の遅延を、主ピークの時間表示に適用できます。
+                </p>
+              </div>
+            </div>
+          </div>
+          <div class="card foot">
+            <div class="save">
+              <strong>保存先</strong><button class="help" data-help="save">?</button
+              ><span id="path" class="path"></span
+              ><button id="changeDir" class="btn">指定例を変更</button>
+            </div>
+            <div class="action">
+              <div>
+                <b>インパルス応答を測定</b>
+                <p>原録音と全長IRを保存する画面の例です。</p>
+              </div>
+              <button class="btn primary" id="start">
+                測定開始の確認へ <span aria-hidden="true">→</span>
+              </button>
+            </div>
+          </div>
+        </section>
+        <section id="connection" aria-label="接続画面" hidden>
+          <div class="layout">
+            <div class="card">
+              <div class="card-head">
+                <h2>入出力の組み合わせ</h2>
+                <span class="tag">接続設定例</span>
+              </div>
+              <div class="row">
+                <span
+                  ><label for="api">ホストAPI</label>
+                  <button class="help" data-help="api" type="button">?</button></span
+                ><select id="api">
+                  <option>ASIO</option>
+                  <option>WASAPI（共有）</option>
+                  <option>WASAPI（排他）</option>
+                </select>
+              </div>
+              <div class="row">
+                <span>機器 <button class="help" data-help="route">?</button></span
+                ><b>USBオーディオインターフェース</b>
+              </div>
+              <div class="row">
+                <span>マイク入力 <button class="help" data-help="channel">?</button></span
+                ><b>入力 1</b>
+              </div>
+              <div class="row">
+                <span>スピーカー出力 <button class="help" data-help="channel">?</button></span
+                ><b>出力 1</b>
+              </div>
+              <div class="row">
+                <span>サンプルレート <button class="help" data-help="rate">?</button></span
+                ><b>48 kHz</b>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>同期の確認</h2></div>
+              <p>
+                1台のインターフェースに入力と出力を接続し、同じクロックで録再する構成を選びます。
+              </p>
+              <p class="note sep">申告の表示例<br />同じUSB機器の入出力を使用</p>
+              <button class="btn sep" data-go="measurement">測定画面へ</button>
+            </div>
+          </div>
+        </section>
+        <section id="results" aria-label="結果画面" hidden>
+          <div class="layout">
+            <div class="card">
+              <div class="card-head">
+                <h2>計測結果の表示例</h2>
+                <span class="sub">図示用の波形</span>
+              </div>
+              <div class="states" id="view">
+                <button class="btn" data-view="raw">原録音</button
+                ><button class="btn" data-view="ir">全長IR</button>
+              </div>
+              <div class="chartbox sep">
+                <div class="chart-title"><span id="chartLabel"></span></div>
+                <canvas
+                  id="wave"
+                  class="result-canvas"
+                  role="img"
+                  aria-label="架空のマイク録音または相対IRの波形"
+                ></canvas>
+              </div>
+              <div id="coords">
+                <div class="card-head">
+                  <h3>時間座標</h3>
+                  <button class="help" data-help="coords">?</button>
+                </div>
+                <div class="states">
+                  <button class="btn" id="baseAxis">未補正</button
+                  ><button class="btn" id="correctAxis">暫定補正</button>
+                </div>
+                <p class="small muted sep" id="coordNote"></p>
+              </div>
+              <p id="rawNote" class="small muted">
+                横軸の0秒は録音開始です。保存したマイク録音の区間ごとの振幅範囲を図示しています。
+              </p>
+            </div>
+            <div class="card">
+              <div class="card-head">
+                <h2>保存形式</h2>
+                <button class="help" data-help="wav">?</button>
+              </div>
+              <p class="small"><b>正本</b>　JSON＋NPY<br />全長IRの配列を保持します。</p>
+              <div class="sep">
+                <label for="wav"
+                  ><b>次回保存するIRのWAV</b>　<span class="small">1種類・float32</span></label
+                ><br /><select id="wav" style="width: 100%; margin-top: 8px">
+                  <option value="full">全長IR（既定）</option>
+                  <option value="zero">① 計算遅延を除去</option>
+                  <option value="io" disabled>② 計算遅延＋I/O遅延を除去</option>
+                  <option value="off">WAVを保存しない</option>
+                </select>
+                <p id="wavNote" class="small muted sep"></p>
+                <p id="wavBlocked" class="small note sep"></p>
+              </div>
+              <button class="link sep" id="calResults">校正の状態例を選ぶ</button><br /><button
+                class="link"
+                id="applyResultRef"
+                hidden
+              >
+                参照を適用した測定例へ
+              </button>
+            </div>
+          </div>
+        </section>
+        <p id="status" role="status" class="small muted" style="margin-top: 10px"></p>
+      </main>
+    </div>
+    <dialog id="modal" aria-labelledby="modalHeading">
+      <div class="card-head">
+        <h2 id="modalHeading"></h2>
+        <button class="btn" aria-label="閉じる" id="close">閉じる</button>
+      </div>
+      <div id="modalBody" class="dialog-body"></div>
+      <div class="dialog-actions" id="modalActions"></div>
+    </dialog>
+    <script>
+      "use strict";
+      // 画面内の状態だけを切り替える。初期値は架空の接続・録再・保存先の記入例。
+      const byId = (id) => document.getElementById(id);
+      const state = {
+        page: "measurement",
+        level: "ok",
+        cal: "none",
+        changedConditions: new Set(),
+        nominal: -20,
+        view: "ir",
+        corrected: false,
+        path: "C:\\Measurements\\room-01",
+        api: "ASIO",
+      };
+      const pages = {
+        measurement: ["測定", "励振条件と入力レベルを確認して、測定を開始します。"],
+        connection: ["接続", "入出力の経路とサンプルレートを確認します。"],
+        results: ["結果", "原録音・全長IRの表示と、WAVの保存条件を確認します。"],
+      };
+      // 設定の目安と極端な値の影響は、設定の隣から1操作で読める。
+      const help = {
+        start: [
+          "開始周波数",
+          "必要な解析下端より低く取り、遷移帯域を確保します。低すぎると機器が十分に放射できず、高すぎると必要な低域を励振できません。",
+        ],
+        stop: [
+          "終了周波数",
+          "解析上端より高く、サンプルレートの半分より低く設定します。低すぎると高域が不足し、高すぎると機器の帯域端や折り返しの影響を受けやすくなります。",
+        ],
+        duration: [
+          "有音スイープ時間",
+          "まず10秒を目安にします。短すぎると励振エネルギーや低域の周期数が不足し、長すぎると測定時間が延び、測定中の環境変化の影響を受けやすくなります。",
+        ],
+        output: [
+          "出力レベル",
+          "生成する励振の公称ピーク上限です。既定は−20 dBFSです。初回は機器の音量を下げ、たとえば−36 dBFSからレベルを確認します。安全な音量は機器のゲインにも依存します。高すぎると歪みや飽和、低すぎると録音時の雑音の影響が増えます。",
+        ],
+        pre: [
+          "前無音",
+          "再生の開始から励振の立ち上がりまで出力を0とする時間です。短すぎると初期過渡と背景雑音を見分けにくく、長すぎると収録時間が延びます。",
+        ],
+        post: [
+          "後無音",
+          "励振終了後に応答の減衰を収録します。短いと応答尾部を切り、長いと雑音だけの区間やデータ量が増えます。残響と録音末尾を確認して決めます。",
+        ],
+        inFade: [
+          "フェードイン",
+          "先頭を滑らかに立ち上げる時間です。10 msを目安にします。短すぎると端点の急変が残り、長すぎると上昇スイープの低域成分を弱めます。",
+        ],
+        outFade: [
+          "フェードアウト",
+          "末尾を滑らかに下げる時間です。10 msを目安にします。短すぎると末尾の急変が残り、長すぎると上昇スイープの高域成分を弱めます。",
+        ],
+        lowBand: [
+          "解析評価帯域・下端",
+          "励振の開始周波数より上に設けます。低すぎると逆フィルタの遷移帯域が狭くなり、高すぎると低域の評価範囲が減ります。",
+        ],
+        highBand: [
+          "解析評価帯域・上端",
+          "励振の終了周波数より下に設けます。高すぎると端に近い弱い励振まで平坦化を求めることになり、低すぎると高域の評価範囲が減ります。",
+        ],
+        level: [
+          "レベル確認",
+          "有限長のスイープを1回録再した後に、原録音のピークやクリッピング候補を確認します。dBFSはデジタルのフルスケールを基準とする振幅レベルです。候補が出たら、該当波形や機器のレベルを確認します。",
+        ],
+        cal: [
+          "I/O遅延校正",
+          "同じインターフェースのライン出力と入力をケーブルで直結し、入力への送り返しを切って測ります。条件の合う参照を明示して選ぶと、I/Oの時間遅延だけを暫定的に差し引けます。自動適用はしません。入出力の周波数特性・音圧は校正されません。",
+        ],
+        save: [
+          "保存先",
+          "レベル確認・校正・本測定の音出し前に、各試行を新規保存できる場所を決めます。原録音や設定を後から確認できるよう、既存のセッションの上書きは避けます。",
+        ],
+        api: [
+          "ホストAPI",
+          "同じクロックで録再できる機器の入力と出力を選びます。対応するAPIと動作モードは機器・ドライバによります。設定変更後は録再条件と校正参照の適合を再確認します。",
+        ],
+        route: [
+          "入出力機器",
+          "同じクロックで駆動する入出力を使います。デバイス名だけでは共通クロックの証拠にならないため、配線と機器の設定を確認します。",
+        ],
+        channel: [
+          "チャンネル",
+          "画面の番号は1から始まります。目的のスピーカーへつながる出力とマイクへつながる入力を選びます。",
+        ],
+        rate: [
+          "サンプルレート",
+          "まず48 kHzを目安とし、機器の設定と必要帯域に合わせます。低すぎると必要な帯域を満たせず、高いほど録音・計算量が増えます。変更後は以前の遅延参照をそのまま使えません。",
+        ],
+        coords: [
+          "時間座標",
+          "未補正のIRは逆フィルタの計算上のオフセットを時間軸の基準にします。暫定補正では未補正ラグから適合するループバック遅延を引きます。主ピークは指定範囲内の最大絶対値に基づく値で、直接音の到来と異なる場合があります。表示変更で全長配列は変わりません。",
+        ],
+        wav: [
+          "WAVの保存形式",
+          "正本のJSONと全長NPYを保持し、1つのIRにつき選んだ内容のfloat32 WAVを最大1種類保存します。全長には計算基準より前の応答も含まれます。WAVの始点の選択は画面の時間座標の切り替えとは独立です。",
+        ],
+      };
+      const helpIds = {
+        rate: "P01",
+        start: "P02",
+        stop: "P03",
+        duration: "P04",
+        output: "P05",
+        pre: "P06",
+        post: "P07",
+        inFade: "P08",
+        outFade: "P09",
+        lowBand: "P10",
+        highBand: "P11",
+        api: "P12",
+        route: "P13",
+        channel: "P14",
+        cal: "P17",
+        coords: "P22",
+        save: "P29",
+        wav: "P33",
+        level: "P51",
+      };
+      const metrics = [
+        ["start", "開始周波数", "20", "Hz"],
+        ["stop", "終了周波数", "20,000", "Hz"],
+        ["duration", "有音スイープ時間", "10", "s"],
+        ["output", "出力レベル", "", "dBFS peak"],
+        ["pre", "前無音", "1", "s"],
+        ["post", "後無音", "4", "s"],
+        ["inFade", "フェードイン", "10", "ms"],
+        ["outFade", "フェードアウト", "10", "ms"],
+        ["lowBand", "解析評価帯域・下端", "25", "Hz"],
+        ["highBand", "解析評価帯域・上端", "18,000", "Hz"],
+      ];
+      for (const [i, [key, label, value, unit]] of metrics.entries()) {
+        const row = document.createElement("div");
+        row.className = "metric";
+        row.innerHTML =
+          '<div class="label">' +
+          label +
+          ' <button class="help" data-help="' +
+          key +
+          '">?</button></div><div><span class="value" id="value-' +
+          key +
+          '">' +
+          value +
+          '</span><span class="unit">' +
+          unit +
+          "</span></div>";
+        byId(i < 4 ? "metrics" : "moremetrics").append(row);
+      }
+      for (const button of document.querySelectorAll("[data-help]")) {
+        button.setAttribute("aria-label", help[button.dataset.help][0] + "のヘルプ");
+      }
+      const modal = byId("modal");
+      function show(title, body, actions = []) {
+        byId("modalHeading").textContent = title;
+        byId("modalBody").innerHTML = body;
+        byId("modalActions").replaceChildren();
+        for (const [label, callback] of actions) {
+          const b = document.createElement("button");
+          b.textContent = label;
+          b.className = "btn";
+          b.onclick = () => {
+            modal.close();
+            callback();
+          };
+          byId("modalActions").append(b);
+        }
+        modal.showModal();
+      }
+      byId("close").onclick = () => modal.close();
+      document.addEventListener("click", (event) => {
+        const button = event.target.closest("[data-help],[data-go],[data-view]");
+        if (!button) return;
+        if (button.dataset.help) {
+          const key = button.dataset.help,
+            id = helpIds[key];
+          const [title, body] = help[key];
+          show(
+            title + "（" + id + "）",
+            "<p>" +
+              body +
+              "</p><p class='muted small'>詳しい目安はリポジトリの「設定パラメータガイド」で " +
+              id +
+              " を参照してください。</p>",
+          );
+          return;
+        }
+        if (button.dataset.go) {
+          navigate(button.dataset.go);
+          return;
+        }
+        state.view = button.dataset.view;
+        render();
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key !== "F1" || modal.open) return;
+        const item = document.activeElement;
+        const button =
+          item.closest("[data-help]") ||
+          item.closest(".row,.metric,.save")?.querySelector("[data-help]");
+        if (button) {
+          event.preventDefault();
+          button.click();
+        }
+      });
+      function navigate(page) {
+        state.page = page;
+        for (const key of Object.keys(pages)) byId(key).hidden = page !== key;
+        for (const b of document.querySelectorAll("nav [data-go]")) {
+          if (b.dataset.go === page) b.setAttribute("aria-current", "page");
+          else b.removeAttribute("aria-current");
+        }
+        [byId("heading").textContent, byId("subtitle").textContent] = pages[page];
+        byId("status").textContent = "";
+        render();
+        byId("content").focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      function chooseCal() {
+        show(
+          ["mismatch", "earlier"].includes(state.cal)
+            ? "新しい条件でのI/O遅延の校正例"
+            : "I/O遅延の参照例",
+          "<p>ループバックを事前に5回測った例を選択できます。測定済みの参照を使うかは別に選びます。未校正のままでも測定できます。</p><p>全試行の結果とばらつきを保持します。ここでの不安定例には利用できる代表値がありません。</p>",
+          [
+            ["未計測", () => setCal("none")],
+            ["不安定の例", () => setCal("unstable")],
+            ["安定・測定済み", () => setCal("available")],
+          ],
+        );
+      }
+      function setCal(value) {
+        state.cal = value;
+        state.changedConditions.clear();
+        state.corrected = false;
+        render();
+      }
+      byId("calBtn").onclick = byId("calResults").onclick = chooseCal;
+      // 適用を選んでいた参照は条件変更後も保持し、利用者の明示操作を待つ。
+      // 未選択の校正記録が古くなっても、未補正の本測定は妨げない。
+      function conditionsChanged(label) {
+        state.level = "none";
+        state.corrected = false;
+        if (state.cal === "stable" || state.cal === "mismatch") {
+          state.cal = "mismatch";
+          state.changedConditions.add(label);
+        } else if (state.cal === "available" || state.cal === "earlier") {
+          state.cal = "earlier";
+          state.changedConditions.add(label);
+        } else {
+          state.cal = "none";
+        }
+      }
+      function chooseReference() {
+        if (state.cal === "mismatch") {
+          state.cal = "earlier";
+          render();
+          return;
+        }
+        if (state.cal === "stable") {
+          setCal("available");
+          return;
+        }
+        show(
+          "適合する参照を適用する測定例",
+          "<p>条件が一致した電気ループバックの参照例です。事前5回の遅延中央値は32.0 msです。</p><p>この参照を明示的に適用した場合の結果表示へ切り替えます。主ピークの未補正ラグと暫定補正後のラグを比較できます。</p>",
+          [["この参照を適用する例へ", () => setCal("stable")]],
+        );
+      }
+      byId("applyRef").onclick = byId("applyResultRef").onclick = chooseReference;
+      byId("editStim").onclick = () => {
+        show(
+          "励振条件の表示例",
+          "<p>今回の設計見本では、公称出力レベルの例を切り替えられます。他の各設定の目安は測定画面の「?」から確認できます。</p>",
+          [-36, -20].map((n) => [
+            "−" + Math.abs(n) + " dBFS",
+            () => {
+              if (state.nominal !== n) {
+                state.nominal = n;
+                conditionsChanged("公称出力レベル");
+              }
+              render();
+            },
+          ]),
+        );
+      };
+      byId("changeDir").onclick = () => {
+        show(
+          "保存先の指定例",
+          '<p>見本に表示する新規セッションのパスを入力してください。</p><label for="samplePath">保存先の表示例</label><input id="samplePath" type="text" autocomplete="off">',
+          [
+            [
+              "未指定に戻す",
+              () => {
+                state.path = "";
+                render();
+              },
+            ],
+            [
+              "表示に反映",
+              () => {
+                state.path = byId("samplePath").value.trim();
+                render();
+              },
+            ],
+          ],
+        );
+        byId("samplePath").value = state.path;
+      };
+      byId("check").onclick = () => {
+        show(
+          "単発レベル確認の表示例",
+          "<p>1回の録再が終わった時点の表示を選んでください。この設計見本の操作で音は出ません。</p>",
+          [
+            ["未確認", () => setLevel("none")],
+            ["候補あり", () => setLevel("clip")],
+            ["候補なし", () => setLevel("ok")],
+          ],
+        );
+      };
+      function setLevel(value) {
+        state.level = value;
+        render();
+      }
+      byId("api").onchange = () => {
+        const api = byId("api").value;
+        if (state.api !== api) {
+          state.api = api;
+          conditionsChanged("接続モード（ホストAPI）");
+          render();
+        }
+      };
+      byId("start").onclick = () => {
+        show(
+          "測定開始前の確認",
+          "<ul class='checks'><li>スピーカー出力・マイク入力と音量を確認</li><li>スイープと無音区間の合計 15 秒</li><li>原録音と結果の保存先を指定済み</li></ul><p>この見本では結果画面の表示例を開きます。</p>",
+          [["結果の表示例へ", () => navigate("results")]],
+        );
+      };
+      byId("baseAxis").onclick = () => {
+        state.corrected = false;
+        render();
+      };
+      byId("correctAxis").onclick = () => {
+        if (state.cal === "stable") state.corrected = true;
+        render();
+      };
+      byId("wav").onchange = () => render();
+      function render() {
+        byId("value-output").textContent = "−" + Math.abs(state.nominal);
+        byId("path").textContent = state.path || "未指定";
+        byId("routeInfo").textContent = state.api + " · 48 kHz · 入力1／出力1";
+        byId("total").textContent = "合計 15 s";
+        const mismatch = state.cal === "mismatch";
+        const reason =
+          Array.from(state.changedConditions).join("、") + "が校正時から変更されています。";
+        const nextAction = "参照を外して未補正で続けるか、新しい条件の校正例を選んでください。";
+        const saveMessage = state.path ? "" : "音出しの前に保存先を指定してください。";
+        byId("check").disabled = !state.path;
+        byId("check").title = saveMessage;
+        byId("start").disabled = !state.path || mismatch;
+        byId("start").title = [saveMessage, mismatch ? nextAction : ""].filter(Boolean).join(" ");
+        byId("status").textContent = [
+          state.page === "measurement" ? saveMessage : "",
+          mismatch ? "参照は条件不一致です。" + reason + nextAction : "",
+        ]
+          .filter(Boolean)
+          .join(" ");
+        byId("calReason").hidden = !mismatch && state.cal !== "earlier";
+        byId("calReason").textContent = reason;
+        byId("calBtn").textContent =
+          mismatch || state.cal === "earlier" ? "新条件の校正例を選ぶ" : "校正例を選ぶ";
+        byId("calResults").textContent =
+          mismatch || state.cal === "earlier" ? "新条件の校正例を選ぶ" : "校正の状態例を選ぶ";
+        byId("peak").innerHTML =
+          { none: "—", clip: "0.0", ok: "−18.4" }[state.level] + '<span class="unit">dBFS</span>';
+        byId("fill").style.width = { none: "0%", clip: "100%", ok: "69.3%" }[state.level];
+        byId("fill").style.background = state.level === "clip" ? "#a75323" : "";
+        byId("clip").textContent = { none: "未確認", clip: "4 標本", ok: "0 標本" }[state.level];
+        byId("levelState").textContent = {
+          none: "未確認",
+          clip: "候補の位置を要確認",
+          ok: "確認済みの表示例",
+        }[state.level];
+        byId("calState").textContent = {
+          none: "未計測",
+          unstable: "不安定・参照なし",
+          available: "測定済み・未選択",
+          stable: "暫定参照あり",
+          mismatch: "参照は条件不一致",
+          earlier: "旧条件で測定済み・未選択",
+        }[state.cal];
+        for (const id of ["applyRef", "applyResultRef"]) {
+          byId(id).hidden = !["available", "stable", "mismatch"].includes(state.cal);
+          byId(id).textContent = mismatch
+            ? "参照を外して未補正で続ける"
+            : state.cal === "stable"
+              ? "参照を外す"
+              : "この参照を適用した測定例へ";
+        }
+        const isIR = state.view === "ir";
+        byId("coords").hidden = !isIR;
+        byId("rawNote").hidden = isIR;
+        for (const b of document.querySelectorAll("[data-view]"))
+          b.setAttribute("aria-pressed", String(b.dataset.view === state.view));
+        byId("chartLabel").textContent = isIR
+          ? "相対IR係数　｜　全長IRの一部を拡大"
+          : "原録音の振幅範囲 [FS]　｜　区間ごとの模式図";
+        byId("baseAxis").setAttribute("aria-pressed", String(!state.corrected));
+        byId("correctAxis").setAttribute("aria-pressed", String(state.corrected));
+        byId("correctAxis").disabled = state.cal !== "stable";
+        let coordText = "計算オフセットの時刻がラグ0です。";
+        if (state.cal === "available") coordText += " I/O遅延は測定済み・未選択です。";
+        else if (mismatch) coordText += " 参照は条件不一致です。" + reason;
+        else if (state.cal === "stable")
+          coordText = state.corrected
+            ? "参照を適用した測定例。主ピーク 35.0 ms − 選択したI/O遅延 32.0 ms ＝ 暫定補正後 3.0 ms。伝搬とスピーカー・マイクの遅延を含みます。"
+            : "参照を適用した測定例。計算オフセットの時刻がラグ0です。未補正主ピーク 35.0 ms、選択したI/O遅延 32.0 ms。";
+        else coordText += " 暫定補正には適合するI/O遅延の参照を選んでください。";
+        byId("coordNote").textContent = coordText;
+        byId("wavNote").textContent = {
+          full: "計算上の基準より前の応答も含め、全長IRをWAVへ保存します。",
+          zero: "インパルス応答の計算で発生する遅延を除去してwavファイルを保存します。このオプションを選択しても、入出力システムのループバック遅延は残ります。",
+          off: "この選択では全長の数値正本を保存します。",
+        }[byId("wav").value];
+        byId("wavBlocked").textContent =
+          (["available", "stable"].includes(state.cal)
+            ? "②の参照例は測定済みです。"
+            : state.cal === "none"
+              ? "② このオプション選択はI/O遅延の事前測定が必要です。"
+              : "②の選択には利用可能なI/O遅延の参照が必要です。") +
+          "②のWAV書き出しは現行版では未実装です。";
+        if (state.page === "results") drawResult();
+        else if (state.page === "measurement") drawSweep();
+      }
+      // 以下の図は設計説明専用の概形。録音・信号生成・IR解析の処理を行わない。
+      function canvasContext(id) {
+        const c = byId(id),
+          w = c.clientWidth,
+          h = c.clientHeight;
+        if (!w || !h) return null;
+        const scale = window.devicePixelRatio || 1;
+        c.width = Math.round(w * scale);
+        c.height = Math.round(h * scale);
+        const g = c.getContext("2d");
+        g.scale(scale, scale);
+        g.font = '11px "Noto Sans CJK JP", sans-serif';
+        g.lineJoin = "round";
+        g.lineCap = "round";
+        g.fillStyle = "#41625d";
+        return { g, w, h };
+      }
+      function stroke(g, points, color, width = 1) {
+        g.beginPath();
+        g.strokeStyle = color;
+        g.lineWidth = width;
+        points.forEach(([x, y], i) => {
+          if (i === 0) g.moveTo(x, y);
+          else g.lineTo(x, y);
+        });
+        g.stroke();
+      }
+      function drawSweep() {
+        const plot = canvasContext("sweep");
+        if (!plot) return;
+        const { g, w, h } = plot,
+          l = 34,
+          r = w - 16,
+          t = 14,
+          b = h - 24;
+        const x = (s) => l + ((r - l) * s) / 15,
+          y = (f) => b - ((b - t) * Math.log10(f / 20)) / 3;
+        g.fillStyle = "#dceddf";
+        g.fillRect(x(1), t, x(11) - x(1), b - t);
+        for (const [f, label] of [
+          [20, "20"],
+          [200, "200"],
+          [2000, "2k"],
+          [20000, "20k"],
+        ]) {
+          const py = y(f);
+          stroke(
+            g,
+            [
+              [l, py],
+              [r, py],
+            ],
+            "#ccdad4",
+          );
+          g.fillStyle = "#405d57";
+          g.textAlign = "right";
+          g.fillText(label, l - 6, py + 4);
+        }
+        const ticks = w < 370 ? [0, 5, 10, 15] : [0, 1, 5, 10, 11, 15];
+        for (const s of ticks) {
+          stroke(
+            g,
+            [
+              [x(s), t],
+              [x(s), b],
+            ],
+            "#d2e0d9",
+          );
+          g.textAlign = "center";
+          g.fillStyle = "#405d57";
+          g.fillText(s === 15 ? "15 s" : String(s), x(s), b + 16);
+        }
+        const pts = [
+          [x(1), y(20)],
+          [x(11), y(20000)],
+        ];
+        stroke(g, pts, "#00715f", 3);
+        for (const [px, py] of pts) {
+          g.fillStyle = "#00715f";
+          g.beginPath();
+          g.arc(px, py, 3, 0, 2 * Math.PI);
+          g.fill();
+        }
+        g.fillStyle = "#3a6758";
+        g.textAlign = "left";
+        g.fillText("Hz", 1, 11);
+        if (w > 310) {
+          g.fillText("スイープ", x(2.4), t + 22);
+          g.textAlign = "center";
+          g.fillText("後無音", x(13), t + 22);
+        }
+      }
+      function drawResult() {
+        const plot = canvasContext("wave");
+        if (!plot) return;
+        const { g, w, h } = plot,
+          l = 43,
+          r = w - 12,
+          t = 19,
+          b = h - 33,
+          ir = state.view === "ir";
+        const ymin = ir ? -0.3 : -0.25,
+          ymax = ir ? 0.6 : 0.25,
+          xmin = ir ? -15 : 0,
+          xmax = ir ? 75 : 15;
+        const X = (v) => l + ((r - l) * (v - xmin)) / (xmax - xmin),
+          Y = (v) => b - ((b - t) * (v - ymin)) / (ymax - ymin);
+        for (const n of ir ? [-0.3, 0, 0.3, 0.6] : [-0.25, 0, 0.25]) {
+          stroke(
+            g,
+            [
+              [l, Y(n)],
+              [r, Y(n)],
+            ],
+            "#ccdcd6",
+          );
+          g.fillStyle = "#35534e";
+          g.textAlign = "right";
+          g.fillText(String(n), l - 6, Y(n) + 4);
+        }
+        const shift = ir && state.corrected ? 32 : 0;
+        const ticks = ir ? (shift ? [-40, -20, 0, 20, 40] : [-10, 0, 20, 40, 60]) : [0, 5, 10, 15];
+        for (const n of ticks) {
+          const px = X(n + shift);
+          stroke(
+            g,
+            [
+              [px, t],
+              [px, b],
+            ],
+            n === 0 ? "#86a49b" : "#d9e4df",
+          );
+          g.fillStyle = "#35534e";
+          g.textAlign = "center";
+          g.fillText(String(n), px, b + 14);
+        }
+        let points;
+        if (ir) {
+          // 線の各頂点は固定した模式値。補正では目盛りだけを移す。
+          points = [
+            [-15, 0],
+            [-7, 0],
+            [-6, 0.02],
+            [-5, -0.01],
+            [0, 0],
+            [24, 0],
+            [31, 0.01],
+            [34, -0.11],
+            [35, 0.5],
+            [36, -0.18],
+            [38, 0.12],
+            [40, -0.05],
+            [43, 0.06],
+            [45, -0.02],
+            [50, 0.08],
+            [52, -0.03],
+            [55, 0.02],
+            [57, 0],
+            [63, 0.015],
+            [65, 0],
+            [75, 0],
+          ];
+        } else {
+          // 実波形の高周波を偽の低周波として描かず、時間区間ごとの振幅範囲を示す。
+          points = [
+            [0, 0.004],
+            [1, 0.004],
+            [1.4, 0.03],
+            [2, 0.06],
+            [3, 0.05],
+            [4, 0.12],
+            [5, 0.1],
+            [6, 0.04],
+            [7, 0.07],
+            [8, 0.065],
+            [9, 0.035],
+            [10, 0.05],
+            [11, 0.02],
+            [11.4, 0.01],
+            [12, 0.005],
+            [15, 0.004],
+          ];
+          g.fillStyle = "#73bca4";
+          g.beginPath();
+          for (const [s, v] of points) g.lineTo(X(s), Y(v));
+          for (const [s, v] of [...points].reverse()) g.lineTo(X(s), Y(-v));
+          g.closePath();
+          g.fill();
+        }
+        stroke(
+          g,
+          points.map(([s, v]) => [X(s), Y(v)]),
+          "#006958",
+          ir ? 2 : 1.5,
+        );
+        g.fillStyle = "#34574e";
+        g.textAlign = "center";
+        g.fillText(
+          ir ? (shift ? "暫定補正ラグ [ms]" : "未補正ラグ [ms]") : "経過時間 [s]",
+          (l + r) / 2,
+          h - 2,
+        );
+      }
+      const resize = new ResizeObserver(() => {
+        if (state.page === "measurement") drawSweep();
+        if (state.page === "results") drawResult();
+      });
+      resize.observe(byId("sweep"));
+      resize.observe(byId("wave"));
+      render();
+      document.fonts.ready.then(() => {
+        drawSweep();
+        drawResult();
+      });
+    </script>
+  </body>
+</html>
