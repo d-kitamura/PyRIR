@@ -1,0 +1,205 @@
+"""録再を呼ばず、実際の画面から科学設定・音を出す前の状態を検査する。"""
+
+from dataclasses import asdict, replace
+from pathlib import Path
+
+import pytest
+
+from pyrir.config import MeasurementConfig
+from pyrir.gui.measurement import MeasurementPage
+
+
+@pytest.fixture
+def page(qapp, tmp_path):
+    widget = MeasurementPage()
+    widget.directory.setText(str(tmp_path))
+    yield widget
+    widget.close()
+
+
+def declare_setup(page):
+    for key in ("driver", "driver_version", "driver_buffer", "input_mode", "dsp", "connection_id"):
+        page.setup_fields[key].setText("記録 " + key)
+
+
+def test_default_measurement_without_reference_or_level_check(page):
+    report = page.parameters("measure", 48_000)
+    assert report["measurement"] == asdict(MeasurementConfig())
+    assert report["reference"] is report["setup"] is None
+    assert report["wav"] and report["ir_wav_format"] == "full"
+    assert not Path(report["destination"]).exists()
+    assert report["destination"] in page.path_label.text()
+    assert "15 秒" in page.duration.text()
+    assert not page.method.model().item(1).isEnabled()
+    assert not page.wav_mode.model().item(2).isEnabled()
+    assert "事前測定が必要" in page.wav_description.text()
+
+
+def test_new_destination_and_separate_actions(page):
+    kinds = []
+    page.start_requested.connect(kinds.append)
+    page.level.click()
+    page.measure.click()
+    page.calibrate.click()
+    assert kinds == ["level_check", "measure", "calibrate"]
+    page.wav_mode.setCurrentIndex(1)
+    assert page.parameters("level_check", 48000)["ir_wav_format"] == "full"
+    report = page.parameters("measure", 48000)
+    assert report["ir_wav_format"] == "lag_zero"
+    path = Path(report["destination"])
+    path.mkdir()
+    page.set_busy(True)
+    assert not page.level.isEnabled() and not page.name.isEnabled()
+    page.set_busy(False)
+    assert page.level.isEnabled()
+    assert Path(page.parameters("measure", 48000)["destination"]) != path
+    page.name.setText("../unrelated")
+    with pytest.raises(ValueError, match="名前"):
+        page.parameters("measure", 48000)
+
+
+def test_bounded_default_and_optional_gain(page):
+    with pytest.raises(ValueError, match="ドライバ名"):
+        page.parameters("calibrate", 48000)
+    declare_setup(page)
+    page.repetitions.setText("3")
+    first = page.parameters("calibrate", 48000)
+    assert not first["bounded"] and first["repetitions"] == 3
+    assert "output_gain" not in first["setup"] and "input_gain" not in first["setup"]
+    page.setup_fields["input_gain"].setText("−8（表示値）")
+    page.bounded.setChecked(True)
+    assert not page.repetitions.isEnabled() and page.repetitions.text() == "5"
+    bounded = page.parameters("calibrate", 48000)
+    assert bounded["bounded"] and bounded["repetitions"] == 5
+    assert bounded["setup"]["input_gain"] == "−8（表示値）"
+    page.bounded.setChecked(False)
+    assert page.parameters("calibrate", 48000)["repetitions"] == 3
+
+
+@pytest.mark.parametrize(
+    ("status", "candidate", "eligible"),
+    [
+        ("stable_provisional", False, "r_000001"),
+        ("insufficient_count", False, "r_000001"),
+        ("unstable", True, "r_000002"),
+        ("unstable", False, None),
+    ],
+)
+def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
+    page, status, candidate, eligible
+):
+    assessment = {
+        "status": "representative_candidate" if candidate else "rejected",
+        "representative_trial_ids": list(range(9)) if candidate else [],
+    }
+    page.set_calibration(
+        {
+            "calibration": {"status": status, "range_samples": 1.01},
+            "calibration_bundle_path": "cal/result",
+            "attempted_trials": 10,
+            "calibration_record_id": "r_000001",
+            "block_id": "block01",
+            "bounded": {"assessment": assessment, "assessment_record_id": "r_000002"},
+        }
+    )
+    assert page.parameters("measure", 48000)["reference"] is None
+    assert page.ref_id.text() == (eligible or "")
+    assert status in page.calibration_status.text()
+    if candidate:
+        assert "9/10" in page.calibration_status.text() and "1.01" in page.calibration_status.text()
+    if eligible:
+        declare_setup(page)
+        page.use_reference.setChecked(True)
+        assert page.parameters("measure", 48000)["reference"] == {
+            "bundle": "cal/result",
+            "record_id": eligible,
+            "continue_block_id": "block01",
+        }
+        assert page.parameters("level_check", 48000)["reference"] is None
+        assert not page.wav_mode.model().item(2).isEnabled()
+        page.invalidate_connection()
+        assert not page.use_reference.isChecked() and not page.block.text()
+        assert page.parameters("measure", 48000)["reference"] is None
+
+
+def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
+    page.sweep["output_level_dbfs"].setText("-24")
+    page.source_mode.setCurrentIndex(1)
+    assert (
+        page.sweep["output_level_dbfs"].isReadOnly() and not page.sweep["output_level_dbfs"].text()
+    )
+    page.source_id.setText("r_000002")
+    page.source_bundle.setText(str(tmp_path))
+    with pytest.raises(ValueError, match="保存済み励振"):
+        page.parameters("measure", 48000)
+    inspected = []
+    page.inspect_excitation_requested.connect(inspected.append)
+    page.inspect.click()
+    assert inspected == [{"bundle": str(tmp_path), "record_id": "r_000002"}]
+    config = replace(MeasurementConfig(), output_level_dbfs=-36)
+    report = {
+        **inspected[0],
+        "measurement": asdict(config),
+        "bundle_id": "b",
+        "sample_sha256": "abc",
+        "output_peak_dbfs": -37.25,
+    }
+    page.set_excitation(report)
+    assert "−37.25" in page.source_summary.text().replace("-", "−")
+    assert float(page.sweep["output_level_dbfs"].text()) == -36
+    result = page.parameters("measure", 48000)
+    assert result["measurement"] == asdict(config)
+    assert result["excitation_source"] == {**inspected[0], "bundle_id": "b", "sample_sha256": "abc"}
+    with pytest.raises(ValueError, match="接続設定"):
+        page.parameters("measure", 44100)
+    page.source_id.setText("r_000003")
+    page.set_excitation(report)
+    with pytest.raises(ValueError, match="保存済み励振"):
+        page.parameters("measure", 48000)
+    page.source_mode.setCurrentIndex(0)
+    assert page.sweep["output_level_dbfs"].text() == "-24"
+
+
+def test_invalid_duration_and_low_sample_rate_are_visible(page):
+    page.sweep["post_silence_s"].setText("-1")
+    assert page.sweep["post_silence_s"].text() == "-1"
+    with pytest.raises(ValueError, match="post_silence_s"):
+        page.parameters("level_check", 48000)
+    page.sweep["post_silence_s"].setText("2.5")
+    assert "13.5 秒" in page.duration.text()
+    page.set_sample_rate(32000)
+    assert "平坦帯域" in page.duration.text()
+    with pytest.raises(ValueError, match="平坦帯域"):
+        page.parameters("level_check", 32000)
+
+
+def test_levels_distinguish_digital_silence_missing_and_clips(page):
+    page.set_level(
+        {
+            "levels": {
+                "input": {"state": "zero"},
+                "output": {"state": "finite", "peak_dbfs": -20, "rms_dbfs": -25},
+            },
+            "quality_diagnostics": {"clipping": {"count": 0}},
+            "acquisition_status": "valid",
+        }
+    )
+    summary = page.level_report.text()
+    assert "計画出力" in summary and "-20.00 / -25.00" in summary
+    assert "全ゼロ" in summary and "0 標本" in summary
+    page.set_level({"levels": {"input": None, "output": None}, "quality_diagnostics": None})
+    assert "未取得" in page.level_report.text() and "未評価" in page.level_report.text()
+
+
+def test_placement_note_is_saved_for_acoustic_measurement_and_level_check(page):
+    page.placement.setText("マイクはスピーカー正面から25 cm")
+    for kind in ("level_check", "measure"):
+        assert page.parameters(kind, 48000)["setup"] == {"placement": page.placement.text()}
+    declare_setup(page)
+    assert "placement" not in page.parameters("calibrate", 48000)["setup"]
+    page.ref_bundle.setText("cal/result")
+    page.ref_id.setText("r_000001")
+    page.block.setText("block")
+    page.use_reference.setChecked(True)
+    assert "placement" not in page.parameters("measure", 48000)["setup"]
+    assert page.parameters("level_check", 48000)["setup"]["placement"] == page.placement.text()

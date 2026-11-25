@@ -2,9 +2,6 @@
 
 import argparse
 import json
-from copy import deepcopy
-from dataclasses import asdict
-from datetime import UTC, datetime
 from pathlib import Path
 
 _MAX_SETTINGS_BYTES = 64 * 2**10
@@ -137,9 +134,8 @@ def _read_settings(path: str) -> dict:
 
 
 def _excitation(arguments, sample_rate):
+    from pyrir._capture_excitation import generated_excitation, saved_excitation
     from pyrir.config import MeasurementConfig
-    from pyrir.excitation import generate_excitation
-    from pyrir.storage import StoredExcitation, load_bundle
 
     has_bundle = arguments.excitation_bundle is not None
     has_record = arguments.excitation_record is not None
@@ -148,16 +144,9 @@ def _excitation(arguments, sample_rate):
     if has_bundle and arguments.measurement_config is not None:
         raise ValueError("measurement-config cannot be combined with a stored excitation")
     if has_bundle:
-        bundle = load_bundle(arguments.excitation_bundle)
-        excitation = bundle.records.get(arguments.excitation_record)
-        if not isinstance(excitation, StoredExcitation):
-            raise ValueError("excitation-record must identify a stored excitation")
-        record = next(
-            r for r in bundle.manifest["records"] if r["id"] == arguments.excitation_record
+        excitation, provenance, warnings = saved_excitation(
+            arguments.excitation_bundle, arguments.excitation_record
         )
-        provenance = deepcopy(record["provenance"])
-        provenance.update(source_bundle_id=bundle.bundle_id, source_record_id=record["id"])
-        warnings = [asdict(warning) for warning in bundle.warnings]
     else:
         settings = (
             {}
@@ -167,25 +156,11 @@ def _excitation(arguments, sample_rate):
         config = MeasurementConfig(**({"sample_rate_hz": sample_rate} | settings))
         if config.sample_rate_hz != sample_rate:
             raise ValueError("measurement and selected sample rates must match")
-        # 取得層と同じ16N+4096Cの見積りを、巨大な励振を生成する前にも確認する。
-        # 配列を作ってから予算超過を知ることを避ける。取得層でも再検査する。
-        required_bytes = (
-            16 * config.sample_counts().total_samples + 4096 * arguments.max_callback_records
+        excitation, provenance, warnings = generated_excitation(
+            config,
+            max_callback_records=arguments.max_callback_records,
+            memory_budget_bytes=arguments.memory_budget_bytes,
         )
-        if required_bytes > arguments.memory_budget_bytes:
-            raise MemoryError(
-                f"planned acquisition requires an estimated {required_bytes} managed bytes; "
-                f"budget is {arguments.memory_budget_bytes}"
-            )
-        excitation = StoredExcitation(generate_excitation(config), config)
-        provenance = {
-            "origin": "computed",
-            "processed_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
-            "software": None,
-            "source_bundle_id": None,
-            "source_record_id": None,
-        }
-        warnings = []
     if excitation.measurement_config.sample_rate_hz != sample_rate:
         raise ValueError("stored excitation and selected sample rates must match")
     return excitation, provenance, warnings

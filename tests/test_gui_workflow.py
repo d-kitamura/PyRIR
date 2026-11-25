@@ -1,0 +1,143 @@
+"""実際の画面の入力から正本を作成して開く。音声デバイスのみ測定用の模擬系を使用する。"""
+
+import json
+import os
+import subprocess
+import sys
+
+from PySide6.QtCore import QObject, Signal
+from PySide6.QtWidgets import QMessageBox
+
+from pyrir.acquisition import AcquisitionControl
+from pyrir.gui import worker
+from pyrir.gui.window import MainWindow
+from tests.test_measurement import _install_capture
+from tests.test_measurement import apparatus as apparatus
+
+
+class QueuedJob(QObject):
+    """子プロセスへ渡るのと同じJSONを保存し、試験が選ぶ時点で完了を通知する。"""
+
+    progress = Signal(dict)
+    succeeded = Signal(str, dict)
+    failed = Signal(str, str)
+
+    def __init__(self):
+        super().__init__()
+        self.requests = []
+        self.control = AcquisitionControl()
+
+    def start(self, kind, payload):
+        self.requests.append((kind, json.loads(json.dumps(payload, allow_nan=False))))
+        self.control = AcquisitionControl()
+
+    def complete(self):
+        kind, payload = self.requests[-1]
+        report = worker.run_job(kind, payload, self.control, self.progress.emit)
+        self.succeeded.emit(kind, report)
+        return report
+
+    def cancel(self):
+        self.control.cancel()
+
+
+def test_gui_routes_level_measure_offline_result_and_spectrum(
+    qapp, apparatus, monkeypatch, tmp_path
+):
+    excitation, inventory, _ = apparatus
+    captures = _install_capture(monkeypatch)
+    monkeypatch.setattr(worker, "discover_audio_devices", lambda **kwargs: inventory)
+    jobs = QueuedJob()
+    window = MainWindow(jobs)
+    window.show()
+    assert window.pages.currentIndex() == 0 and jobs.requests == []
+    page = window.measurement
+    window.navigation.button(1).click()
+    page.measure.click()
+    assert not jobs.requests and "デバイス" in window.notice.text()
+
+    con = window.connection
+    con.refresh.click()
+    jobs.complete()
+    con.host.setCurrentIndex(0)
+    for endpoint in (con.input, con.output):
+        endpoint.device.setCurrentIndex(0)
+        endpoint.channel.setValue(1)
+    config = excitation.measurement_config
+    con.rate.setText(str(config.sample_rate_hz))
+    con.clock.setText("模擬系の共通クロック")
+    for name, field in page.sweep.items():
+        field.setText(str(getattr(config, name)))
+    page.directory.setText(str(tmp_path))
+    page.name.setText("level")
+    page.level.click()
+    assert jobs.requests[-1][0] == "level_check" and window.stop.isEnabled()
+    assert not con.refresh.isEnabled()
+    jobs.complete()
+    assert jobs.requests[-1][0] == "open"
+    jobs.complete()
+    assert "dBFS" in page.level_report.text() and window.pages.currentIndex() == 1
+    assert not window.stop.isEnabled() and con.refresh.isEnabled()
+    assert page.name.text() != "level"
+
+    page.name.setText("measurement")
+    page.measure.click()
+    measured = jobs.complete()
+    assert measured["status"] == "completed" and measured["response_computed"]
+    assert window.pages.currentIndex() == 2
+    opened = jobs.complete()
+    assert opened["plots"]["ir"]["x"][0] < 0
+    assert opened["plots"]["raw"]["count"] == excitation.samples.size
+    window.results.spectrum_requested.emit(opened["path"])
+    spectrum = jobs.complete()
+    assert {"magnitude", "phase"} == set(spectrum["plots"])
+    # 同じパスが別のセッションへ交換されても、以前の結果に異なるFFTを重ねない。
+    jobs.succeeded.emit("spectrum", {**spectrum, "session_id": "other"})
+    assert "開き直して" in window.notice.text()
+    assert len(captures) == 2
+    window.close()
+
+    offline_jobs = QueuedJob()
+    offline = MainWindow(offline_jobs)
+    offline.navigation.button(2).click()
+    offline.results.open_requested.emit(opened["path"])
+    assert offline_jobs.complete()["document"]["session_id"] == measured["session_id"]
+    assert [kind for kind, _ in offline_jobs.requests] == ["open"]
+    offline.close()
+
+
+def test_stop_on_other_page_and_wait_for_save_before_closing(qapp, monkeypatch):
+    jobs = QueuedJob()
+    window = MainWindow(jobs)
+    window.show()
+    window._start("measure", {})
+    window.navigation.button(2).click()
+    jobs.progress.emit({"phase": "acquire", "trial": 1, "planned_trials": 5})
+    assert "1 / 5" in window.notice.text()
+    window.stop.click()
+    assert jobs.control.cancel_requested and not window.stop.isEnabled()
+    jobs.progress.emit({"phase": "quality_diagnostics"})
+    assert "停止を要求" in window.notice.text()
+    monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
+    window.close()
+    assert window.isVisible()
+    jobs.succeeded.emit("measure", {"status": "cancelled"})
+    qapp.processEvents()
+    assert not window.isVisible() and len(jobs.requests) == 1
+
+
+def test_cli_help_and_missing_gui_extra_do_not_load_audio(tmp_path):
+    # コアのみを入れた環境を新しいPythonで再現し、音声バックエンド非依存を検査する。
+    code = """import sys
+from pyrir.cli import main
+assert 'PySide6' not in sys.modules and 'sounddevice' not in sys.modules
+sys.modules['PySide6'] = None
+assert main(['gui']) == 2
+assert 'sounddevice' not in sys.modules
+"""
+    env = {**os.environ, "PYTHONIOENCODING": "utf-8"}
+    result = subprocess.run(
+        [sys.executable, "-c", code], cwd=tmp_path, capture_output=True, encoding="utf-8", env=env
+    )
+    assert result.returncode == 0, result.stderr
+    assert "requirements-gui.lock" in result.stderr

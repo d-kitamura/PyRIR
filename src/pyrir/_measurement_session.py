@@ -564,6 +564,13 @@ def load_measurement_session(path) -> dict:
 
     旧形式へ新しい診断・補正を後付けしない。品質診断は保存原録音から照合する。
     """
+    return _inspect_measurement_session(path)[0]
+
+
+def _inspect_measurement_session(
+    path,
+) -> tuple[dict, Recording | None, ImpulseResponse | None, dict]:
+    """同じ検査で復元した原録音・全長IRと子のmanifestをオフライン表示にも渡す。"""
     path = Path(os.path.abspath(os.fspath(path)))
     _directory_chain(path)
     with _open_member(path, "session.json") as stream:
@@ -572,6 +579,7 @@ def load_measurement_session(path) -> dict:
         raise StorageResourceError("measurement session index exceeds 16 MiB")
     document = _json(payload)
     _structure(document)
+    manifests = {}
     raw = None
     response = None
     fingerprint = None
@@ -579,6 +587,7 @@ def load_measurement_session(path) -> dict:
     reference = document["raw_bundle"]
     if reference is not None:
         bundle = _read_bundle(path, reference)
+        manifests[reference["path"]] = bundle.manifest
         raw = bundle.records.get(reference["record_id"])
         if type(raw) is not Recording or reference["record_id"] not in bundle.manifest["roots"]:
             raise StorageError("referenced raw recording is missing")
@@ -589,6 +598,7 @@ def load_measurement_session(path) -> dict:
     reference = document["result_bundle"]
     if reference is not None:
         bundle = _read_bundle(path, reference)
+        manifests[reference["path"]] = bundle.manifest
         originals = [obj for obj in bundle.roots if type(obj) is Recording]
         if len(originals) > 1 or raw is not None and len(originals) != 1:
             raise StorageError("result must retain exactly one original recording")
@@ -734,4 +744,4 @@ def load_measurement_session(path) -> dict:
                 raise StorageError(f"measurement delay analysis mismatch: {error}") from error
     document["result_verified"] = reference is not None
     document["bundle_warnings"] = warnings
-    return document
+    return document, raw, response, manifests

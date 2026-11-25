@@ -1,6 +1,6 @@
-# Python環境・依存関係と更新方法（P2.1〜P2.5）
+# Python環境・依存関係と更新方法
 
-更新: 2026-11-10。対象はオフライン数値コアと任意の静的グラフ描画。
+2026-11-25 更新。数値コア・描画・音声・GUIのソース版を対象とする。
 標準の`pyproject.toml`、venv、pipを使い、依存版・配布ファイルのハッシュを保存する。
 現時点の採用・比較理由はD013、実施した確認の結果は[現在地](status.md)を参照する。
 本プロジェクトをPyPIへ公開する設定や、公開配布用LICENSEの選定は行わない。
@@ -32,6 +32,7 @@ P2.5の遅延推定・校正・補正は既存のNumPy/SciPyと標準ライブ�
 | 実行 | SciPy 1.17.0 | 後続工程のFFT・畳み込み・信号処理・最適化。P1の確認環境と揃える | BSD-3-Clause / [PyPI](https://pypi.org/pypi/scipy/1.17.0/json) |
 | 任意の音声照会・取得 | sounddevice 0.5.6 | NumPy配列とPortAudioを接続する`audio` extra。P4.1は列挙・設定照会・未開始open確認まで | MIT / [PyPI](https://pypi.org/pypi/sounddevice/0.5.6/json) |
 | 任意の描画 | Matplotlib 3.10.8 | 科学技術分野で広く使われる時間・周波数グラフ。`plot` extraとして採用 | PSFライセンスを基にしたMatplotlibライセンス / [PyPI](https://pypi.org/pypi/matplotlib/3.10.8/json) |
+| 任意のGUI | PySide6-Essentials 6.12.0 | Qt Widgetsによる画面・キーボード操作とMatplotlibのQtキャンバス | LGPL-3.0-only OR GPL-2.0-only OR GPL-3.0-only / [PyPI](https://pypi.org/pypi/PySide6-Essentials/6.12.0/json) |
 | 開発 | pytest 9.2.0 | 仕様の境界条件・独立した期待値・失敗経路を検証 | MIT / [PyPI](https://pypi.org/pypi/pytest/9.2.0/json) |
 | 開発 | Ruff 0.17.4 | 静的検査と整形。既存開発環境の版を維持 | MIT / [PyPI](https://pypi.org/pypi/ruff/0.17.4/json) |
 | 開発 | build 1.6.1 | 標準のビルドフロントエンド | MIT / [PyPI](https://pypi.org/pypi/build/1.6.1/json) |
@@ -44,11 +45,13 @@ Matplotlib 3.10.8のNumPy依存は`>=1.23`で、数値コアのNumPy/SciPyを更
 
 P2.4では保存・共有できる静的な科学技術グラフが目的なので、Matplotlibを選ぶ。
 Plotlyのブラウザ上の対話機能や、Qt等のGUIフレームワークはこの工程では必要としない。
-P7.1でGUIにはPySide6 Widgetsを採用した。現在のロックはソース版向け。GUI用の任意依存はP7.2でCPython 3.12／Windows x64との対応を確認して固定する。[D017](decisions.md#d017-gui)
+P7.1で選んだPySide6 Widgetsを、P7.2で任意の`gui`依存に加えた。[D017](decisions.md#d017-gui)
 
-P7.1のオフライン画面見本にはNoto Sans CJK JP 2.004のRegular／Boldを、見本に使う文字を収録したWOFF2として埋め込んだ。HTMLの `font-license` に著作権表示、SIL Open Font License 1.1の全文と、表示文言を変更したときの再生成手順がある。P7.2の製品GUIでは任意の日本語の機器名や保存先を表示できるフォントを用意し、P8で配布物と同梱ライセンスを確認する。[見本の原本](design/p7-1-preview.html)／[Noto Sans CJK 2.004](https://github.com/notofonts/noto-cjk/tree/Sans2.004/Sans)／[利用条件](https://github.com/notofonts/noto-cjk/blob/Sans2.004/LICENSE)
+P7.1のオフライン画面見本にはNoto Sans CJK JP 2.004のRegular／Boldを、見本に使う文字を収録したWOFF2として埋め込んだ。HTMLの `font-license` に著作権表示、SIL Open Font License 1.1の全文と再生成手順がある。[見本の原本](design/p7-1-preview.html)
 
-数値解析のみの利用では`plot`・`audio` extraを省略できる。
+P7.2のGUIにはNoto Sans JP 2.004-H2のRegular（400）を同梱する。上流フォントの収録文字を保持しており、初めて見る機器名や保存先の日本語・数字にも同じ書体を使える。wheelには出典・生成手順・ハッシュとSIL Open Font License 1.1の全文を収録する。[フォントの出典と生成手順](../src/pyrir/gui/assets/NotoSansJP-source.txt)／[利用条件](../src/pyrir/gui/assets/NotoSansJP-OFL.txt)
+
+数値解析のみの利用では`plot`・`audio`・`gui` extraを省略できる。
 
 P3.1/D028の保存正本は標準ライブラリのJSONと、既存NumPyのNPYで定義した。
 2026-11-11のD028改訂で、交換用WAVは既定onのfloat32（offも可）とした。書出しは既存SciPyを第一候補とする。[形式・丸めの限定確認](research/p3-1-format-notes.md)を実施したが、製品の保存・読込・Windows試験はP3.2で行う。
@@ -121,6 +124,17 @@ Linuxの汎用wheelにはPortAudio本体が含まれず、Debian/Ubuntuでは`li
 
 公開資料・DLLの版／由来・形式照会の限界は[音声バックエンド調査](research/p4-1-audio-sources.md)を参照する。ソフトウェアと実機の確認結果は[現在地](status.md)へ分けて記録する。
 
+### 2.2 P7.2のGUI
+
+Qt Core・Gui・WidgetsとMatplotlibのQtキャンバスを使うため、`PySide6-Essentials`を採用した。`gui`には測定時に使うsounddeviceと、結果表示に使うMatplotlibを既存の固定版で含める。新しい推移依存はPythonとQtを接続する`shiboken6==6.12.0`だけ。両パッケージのPython条件は`>=3.10,<3.16`で、CPython 3.12に対応する。ライセンスの表記は両wheelのMETADATAで確認した。P8で配布する場合は同梱するQtライブラリ・プラグインごとに通知と利用条件も確認する。[shiboken6](https://pypi.org/pypi/shiboken6/6.12.0/json)／[Qt for Pythonの利用条件](https://doc.qt.io/qtforpython-6/licenses.html)
+
+Windows x64向けのGUI依存一式をCPython 3.12指定で取得し、lockのハッシュを照合した。Qtのwheelは安定ABIを使うため、ファイル名に`cp310-abi3`と付く。Linux x64ではGUI lockから導入したQtで標準ウィジェットを表示できた。CIのGUI試験は2つのOSで`offscreen`を使う。実機のモニター拡大率・ナレーター・録再経路の確認結果は[現在地](status.md)に記録する。
+
+| Windows x64 wheel | 確認したSHA-256 |
+| --- | --- |
+| `pyside6_essentials-6.12.0-cp310-abi3-win_amd64.whl` | `c9a95102aa23c1f86516a30d5a9be37552d324eee7e567eb7508973f1218cb42` |
+| `shiboken6-6.12.0-cp310-abi3-win_amd64.whl` | `a1906cb8116869178c64b6bab52623bbc8b4ceed7b30bfc3c9aa0f6e67f6438e` |
+
 ## 3. 管理方法の比較と採用
 
 | 選択肢 | 利点 | 今回の判断 |
@@ -135,11 +149,12 @@ universal lockの生成は、全OS・全アーキテクチャでPyRIRを試験�
 
 | ファイル | 役割 |
 | --- | --- |
-| [pyproject.toml](../pyproject.toml) | パッケージ情報、Python範囲、直接依存・任意の描画／音声依存・開発依存、ビルド方式、検査設定 |
+| [pyproject.toml](../pyproject.toml) | パッケージ情報、Python範囲、直接依存・任意の描画／音声／GUI依存・開発依存、ビルド方式、検査設定 |
 | [requirements.lock](../requirements.lock) | 数値コアの実行依存とその推移依存の版・ハッシュ。P2.4では変更なし |
 | [requirements-plot.lock](../requirements-plot.lock) | 数値コアと任意の描画依存、その推移依存の版・ハッシュ |
 | [requirements-audio.lock](../requirements-audio.lock) | 数値コアと任意の音声依存、その推移依存の版・ハッシュ |
-| [requirements-dev.lock](../requirements-dev.lock) | 数値コア・描画・音声を含む開発・ビルド依存とその推移依存の版・ハッシュ |
+| [requirements-gui.lock](../requirements-gui.lock) | GUIの起動・結果表示・録再に使う外部依存一式の版・ハッシュ |
+| [requirements-dev.lock](../requirements-dev.lock) | 数値コア・描画・音声・GUIを含む開発・ビルド依存とその推移依存の版・ハッシュ |
 
 lockは外部依存の記録で、PyRIR自身のソースをPyPIから取得する指定ではない。
 第三者依存はwheelだけから導入し、利用できるwheelがない構成では黙ってソースビルドへ切り替えない。
@@ -178,6 +193,10 @@ editableはソースの変更をそのまま読み込む開発方式。配布物
 いずれも`pip install --require-hashes --only-binary=:all: -r <lockファイル>`で外部依存を導入した後、ローカルでビルドしたPyRIRのwheelを`pip install --no-deps <wheelファイル>`で導入する。
 開発lockは描画・音声依存も含むため、開発者やCIは別途これらのlockを追加導入する必要がない。Python依存の導入と、PortAudio本体・メーカー製ドライバの導入は区別する。
 
+Windowsで既存の開発用`.venv`をP7.2へ更新する場合は、上のPowerShell手順の2〜4行目を実行する。GUIは `.\.venv\Scripts\python.exe -m pyrir gui` または `.\.venv\Scripts\pyrir-gui.exe` で起動できる。ビルド済みのwheelを実行するだけの環境なら、外部依存に `requirements-gui.lock` を選ぶ。
+
+LinuxのGUI試験では `QT_QPA_PLATFORM=offscreen` を使う。UbuntuのCIには `libgl1`・`libegl1`・`libxkbcommon0` を導入する。LinuxデスクトップのX11で実際にウィンドウを表示する場合は、Qtのxcbプラグインが使う `libxcb-cursor0` なども必要になる。[QtのX11要件](https://doc.qt.io/qt-6/linux-requirements.html)
+
 ホームディレクトリへ書き込めないクラウド環境では、導入・描画の前に書き込み可能なキャッシュ先を設定する。
 以下は今回の`/workspace`環境用の例で、一般のWindows利用者にこのパスを要求するものではない。
 
@@ -193,17 +212,18 @@ export XDG_CACHE_HOME=/workspace/.cache
 ## 5. lockの更新と確認
 
 更新は必要な依存を明示して行い、通常の導入時に最新へ自動更新しない。
-直接依存の変更を`pyproject.toml`へ記録し、uv **0.13.5**で4つのlockを生成する。
+直接依存の変更を`pyproject.toml`へ記録し、uv **0.13.5**でlockを生成する。
 `uv --version`で版を確認した上で、リポジトリルートから実行する。
 
 ```sh
 uv pip compile pyproject.toml --universal --python-version 3.12 --generate-hashes --no-strip-markers --index-url https://pypi.org/simple --output-file requirements.lock
-uv pip compile pyproject.toml --extra dev --extra plot --extra audio --universal --python-version 3.12 --generate-hashes --no-strip-markers --index-url https://pypi.org/simple --output-file requirements-dev.lock
+uv pip compile pyproject.toml --extra dev --extra plot --extra audio --extra gui --universal --python-version 3.12 --generate-hashes --no-strip-markers --index-url https://pypi.org/simple --output-file requirements-dev.lock
 uv pip compile pyproject.toml --extra plot --constraint requirements-dev.lock --universal --python-version 3.12 --generate-hashes --no-strip-markers --index-url https://pypi.org/simple --output-file requirements-plot.lock
 uv pip compile pyproject.toml --extra audio --constraint requirements-dev.lock --universal --python-version 3.12 --generate-hashes --no-strip-markers --index-url https://pypi.org/simple --output-file requirements-audio.lock
+uv pip compile pyproject.toml --extra gui --constraint requirements-dev.lock --universal --python-version 3.12 --generate-hashes --no-strip-markers --index-url https://pypi.org/simple --output-file requirements-gui.lock
 ```
 
-描画・音声lockは開発lockの後に生成し、それを制約にして共有する依存版を揃える。
+描画・音声・GUIのlockは開発lockの後に生成し、それを制約にして共有する依存版を揃える。
 既存lockがあると、その版を維持して解決する。特定の推移依存を更新する場合は`--upgrade-package PACKAGE`等を明示し、変更理由と差分をレビューする。無関係な全依存の更新を通常の変更へ混ぜない。
 生成後はLinux/Windowsでハッシュ付き導入、`pip check`、テスト、静的検査、パッケージビルド・wheel導入を確認する。
 lockの版と`pyproject.toml`の直接依存、Windows専用markerが一致することも確認し、成功したOS・Python版を残す。
@@ -214,7 +234,7 @@ lockの版と`pyproject.toml`の直接依存、Windows専用markerが一致す�
 ライセンス表は各プロジェクト本体の宣言を示す。NumPy/SciPyの配布メタデータには、OpenBLAS（BSD-3-Clause）、LAPACK（BSD-3-Clause-Open-MPI）、GCC runtime（GPL-3.0-or-later WITH GCC-exception-3.1）、libquadmath（LGPL-2.1-or-later）等の別通知も含まれる。
 全ファイルを本体のBSDライセンス一種類だけで説明せず、実際に配布するOS別バイナリの通知を保持する。
 Matplotlibの通知には同梱フォント等の別ライセンスも含まれる。fonttoolsにも外部フォントの通知があるため、本体ライセンス欄だけを配布時の通知一覧に転用しない。
-今回は通常の依存導入と数値コア・描画・音声バックエンドの選定まで。exeへの同梱ファイル・通知・配布条件の確認はP8で行う。
+exeへの同梱ファイル・通知・配布条件の確認はP8で行う。
 
-MatplotlibはP2.4で任意の描画依存に追加し、sounddevice/PortAudioはP4.1で音声バックエンドに選定した。soundfile/libsndfile、GUI、PyInstallerは必要になる後続工程で選定する。音声本体と同梱PortAudio/ASIO関連の通知は別に確認し、PythonパッケージのMIT宣言だけで配布バイナリ全体を説明しない。
+MatplotlibはP2.4で任意の描画依存に追加し、sounddevice/PortAudioはP4.1で音声バックエンドに選定した。GUIにはP7.2でPySide6を導入した。音声本体と同梱PortAudio/ASIO関連の通知は別に確認し、PythonパッケージのMIT宣言だけで配布バイナリ全体を説明しない。
 各導入工程で採用版・wheel・利用条件・Windowsでの動作を確認し、[パラメータガイド](parameter-guide.md)や対応表への影響も記録する。

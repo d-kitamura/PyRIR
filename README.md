@@ -1,7 +1,9 @@
 # PyRIR
 
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
-Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
+Pythonの数値処理・測定API、CLIと、Windows 11向けのPySide6 GUIを開発しています。
+
+**GUIを起動するには**、開発環境を更新して `.\.venv\Scripts\python.exe -m pyrir gui` を実行します。音声機器を用意する前に、保存した音響測定・校正を「結果」から開けます。[WindowsでGUIを起動し、最初の測定を行う](docs/gui-quickstart.md)
 
 **研究室内で使う最初のソース版候補をまとめました。** Windows 11で相対インパルス応答を録音し、全長IRの保存・再解析まで進められます。検証報告には、どの条件でどの程度の反復差が観測されたか、MATLABとの比較、使用上の制約をまとめています。[Windowsで初めて測定する](docs/source-measurement-guide.md)／[ソース版の検証報告（P6.4）](docs/source-validation-report.md)／[機器・モード別の確認範囲](docs/audio-support-matrix.md)
 

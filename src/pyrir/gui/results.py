@@ -1,0 +1,450 @@
+"""読込検査済みの測定・校正を表示する。図と数値表は同じ表示点を使う。"""
+
+from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
+from matplotlib.figure import Figure
+from matplotlib.font_manager import FontProperties
+from matplotlib.ticker import NullFormatter, StrMethodFormatter
+from PySide6.QtCore import QAbstractTableModel, Qt, Signal
+from PySide6.QtWidgets import (
+    QComboBox,
+    QFileDialog,
+    QHBoxLayout,
+    QHeaderView,
+    QLabel,
+    QPlainTextEdit,
+    QPushButton,
+    QTableView,
+    QTabWidget,
+    QVBoxLayout,
+    QWidget,
+)
+
+from .common import attach_help, font_path
+
+_PLOTS = {
+    "raw": ("原録音", "録音開始からの時間 [s]", "録音入力 [FS]"),
+    "ir": ("全長インパルス応答", "未補正ラグ [s]", "相対IR係数"),
+    "magnitude": ("振幅応答", "周波数 [Hz]", "振幅 [dB re 1]"),
+    "phase": ("位相応答（未補正）", "周波数 [Hz]", "位相 [°]"),
+}
+_OPERATIONS = {"measure": "音響測定", "level_check": "単発レベル確認", "calibrate": "I/O遅延の校正"}
+_STATES = {
+    "completed": "完了",
+    "cancelled": "中断",
+    "failed": "失敗",
+    "running": "途中状態",
+    "valid": "有効",
+    "invalid": "無効",
+    "unknown": "不明",
+    "empty": "0標本",
+    "nonfinite": "非有限標本あり",
+    "missing": "未取得",
+    "stable_provisional": "暫定安定",
+    "unstable": "不安定",
+    "insufficient_count": "回数不足",
+}
+
+
+def _state(value):
+    return "記録なし" if value is None else _STATES.get(value, value)
+
+
+def _delay(samples, seconds):
+    if samples is None or seconds is None:
+        return "未確定"
+    return f"{samples:.6f} 標本 ／ {seconds * 1000:.6f} ms"
+
+
+def _level(levels):
+    if not levels:
+        return "記録なし"
+    if levels["state"] == "zero":
+        return "−∞ dBFS（全ゼロ）"
+    if levels["state"] == "finite":
+        return f"peak {levels['peak_dbfs']:.3f} dBFS ／ RMS {levels['rms_dbfs']:.3f} dBFS"
+    return _state(levels["state"])
+
+
+def _message(item):
+    if isinstance(item, str):
+        return item
+    return "　".join(
+        str(item[key]) for key in ("bundle_path", "artifact_id", "code", "message") if item.get(key)
+    ) or str(item)
+
+
+def _measurement_details(report):
+    doc = report["document"]
+    lines = [
+        f"原録音　{doc['captured_samples']} 標本",
+        f"録音入力　{_level(doc['levels']['input'])}",
+        f"計画出力　{_level(doc['levels']['output'])}",
+    ]
+    if report["offset_samples"] is not None:
+        lines.append(f"全長IRのラグ0　配列添字 {report['offset_samples']}（0始まり）")
+    quality = doc.get("quality_diagnostics")
+    if quality:
+        clip = quality["clipping"]
+        if clip["state"] == "available":
+            text = f"クリップ候補　{clip['count']} 標本"
+            if clip["count"]:
+                text += f"（最初の添字 {clip['first_index']}、最長連続 {clip['longest_run']} 標本）"
+            lines.append(text)
+        else:
+            lines.append("クリップ候補　評価できません")
+        for key, name in (("pre", "先頭の無音区間"), ("tail", "末尾の無音区間")):
+            win = quality["windows"][key]
+            if win["state"] == "available":
+                lines.append(
+                    f"{name} [{win['start_sample']}, {win['stop_sample']}) 標本　"
+                    + _level(win["levels"])
+                )
+            else:
+                lines.append(f"{name}　評価できません　" + ", ".join(win["reasons"]))
+    else:
+        lines.append("品質診断　記録なし")
+
+    selected = doc.get("calibration_selection")
+    delay = doc.get("delay_analysis")
+    selection_text = "未選択" if "calibration_selection" in doc else "記録なし"
+    lines.append("I/O遅延参照　" + (selected["record_id"] if selected else selection_text))
+    if delay:
+        estimate = delay["estimate"]
+        if estimate:
+            lines.append(
+                "指定範囲の主ピーク　" + _delay(estimate["lag_samples"], estimate["delay_s"])
+            )
+            lines.append(
+                "主ピーク探索範囲　"
+                f"{estimate['search_start_lag_samples']} ～ {estimate['search_stop_lag_samples']} 標本"
+            )
+        reference = delay["reference"]
+        lines.append(
+            "I/O遅延参照値　"
+            + _delay(
+                delay.get("reference_delay_samples", reference["median_samples"]),
+                delay.get("reference_delay_s", reference["delay_s"]),
+            )
+        )
+        if delay.get("assessment"):
+            a = delay["assessment"]
+            lines.append(
+                f"代表候補　{len(a['representative_trial_ids'])} / "
+                f"{len(reference['included_trial_ids'])} 有効試行（全体は{_state(reference['status'])}）"
+            )
+        if delay["status"] == "applied":
+            lines.append(
+                "総主ピーク − I/O参照（暫定）　"
+                + _delay(delay["residual_delay_samples"], delay["residual_delay_s"])
+            )
+            lines.append("この差には音響伝搬とアンプ・スピーカー・マイク等の遅延が含まれます。")
+        else:
+            lines.append("I/O遅延補正を適用できません")
+        if delay["compatibility"]:
+            comp = delay["compatibility"]
+            lines.extend(comp["reasons"] + comp["notices"])
+    for file in report["files"]:
+        lines.append(f"{file['kind']}　{file['status']}　{file['path']}")
+    return lines
+
+
+def _calibration_details(doc):
+    lines = [
+        f"取得を試みた回数　{doc['attempted_trials']} / {doc['planned_trials']}",
+        f"継続確認用ブロックID　{doc['block_id']}",
+    ]
+    calibration = doc["calibration"]
+    if doc["calibration_verified"]:
+        lines.append(f"校正の保存先　{doc['result_bundle']['path']}")
+        lines.extend(
+            [
+                f"全体の判定　{_state(calibration['status'])}",
+                "全有効試行の中央値　"
+                + _delay(calibration["median_samples"], calibration["delay_s"]),
+                f"全有効試行の範囲　{calibration['range_samples']} 標本"
+                if calibration["range_samples"] is not None
+                else "全有効試行の範囲　未確定",
+                f"校正record ID　{doc['calibration_record_id']}",
+                *calibration["reasons"],
+                *calibration["notices"],
+            ]
+        )
+    bounded = doc.get("bounded")
+    if doc["calibration_verified"] and bounded and bounded["assessment"]:
+        assessment = bounded["assessment"]
+        lines.append(f"上限付き判定　{assessment['status']}")
+        if assessment["representative_samples"] is not None:
+            lines.append(
+                f"代表候補 {len(assessment['representative_trial_ids'])} / {doc['attempted_trials']} 回　"
+                + _delay(assessment["representative_samples"], assessment["representative_delay_s"])
+            )
+            lines.append(f"代表候補record ID　{bounded['assessment_record_id']}")
+        lines.extend(assessment["reasons"] + assessment["notices"])
+    for attempt in doc["attempts"]:
+        raw = attempt["raw_bundle"]
+        lag = attempt["lag_samples"]
+        lines.append(
+            f"{attempt['trial_id']}　{_state(attempt['acquisition_status'])}　"
+            + (f"{lag:.6f} 標本" if lag is not None else "遅延未確定")
+            + (f"　原録音 {raw['path']}" if raw else "　原録音の保存なし")
+        )
+        if attempt["failure"]:
+            lines.append(attempt["failure"]["message"])
+    return lines
+
+
+class _Points(QAbstractTableModel):
+    """選択中の表示点だけを、読み上げ・キーボードで参照できる表にする。"""
+
+    def __init__(self, parent):
+        super().__init__(parent)
+        self.kind = "raw"
+        self.series = {"x": [], "y": []}
+
+    def set_series(self, kind, series):
+        self.beginResetModel()
+        self.kind = kind
+        self.series = series
+        self.endResetModel()
+
+    def rowCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else len(self.series["x"])
+
+    def columnCount(self, parent=None):
+        return 0 if parent is not None and parent.isValid() else 2
+
+    def data(self, index, role=Qt.ItemDataRole.DisplayRole):
+        if role != Qt.ItemDataRole.DisplayRole or not index.isValid():
+            return None
+        value = self.series["x" if index.column() == 0 else "y"][index.row()]
+        if value is None:
+            return "−∞" if self.kind == "magnitude" else "未定義"
+        return f"{value:.12g}"
+
+    def headerData(self, section, orientation, role=Qt.ItemDataRole.DisplayRole):
+        if role == Qt.ItemDataRole.DisplayRole and orientation == Qt.Orientation.Horizontal:
+            return _PLOTS[self.kind][section + 1]
+        return super().headerData(section, orientation, role)
+
+
+class ResultsPage(QWidget):
+    open_requested = Signal(str)
+    spectrum_requested = Signal(str)
+    calibration_requested = Signal(dict)
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self._report = {}
+        self._plots = {}
+        self.open_button = QPushButton("セッションフォルダーを開く")
+        self.open_button.clicked.connect(self._choose)
+        self.summary = QLabel("セッションを選ぶと、取得状態と保存できたデータを確認できます。")
+        self.summary.setTextFormat(Qt.TextFormat.PlainText)
+        self.summary.setWordWrap(True)
+        self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        self.plot_choice = QComboBox()
+        self.plot_choice.setAccessibleName("表示する測定量")
+        attach_help(self.plot_choice, "P23")
+        self.spectrum_button = QPushButton("全長IRの振幅・位相を表示")
+        attach_help(self.spectrum_button, "P26")
+        self.spectrum_button.clicked.connect(
+            lambda: self.spectrum_requested.emit(self._report["path"])
+        )
+        self.calibration_button = QPushButton("この校正を測定画面で確認")
+        attach_help(self.calibration_button, "P21")
+        self.calibration_button.clicked.connect(
+            lambda: self.calibration_requested.emit(self._report)
+        )
+        choices = QHBoxLayout()
+        choices.addWidget(self.plot_choice)
+        choices.addWidget(self.spectrum_button)
+        choices.addWidget(self.calibration_button)
+        choices.addStretch()
+
+        self.figure = Figure(figsize=(6, 3), layout="constrained")
+        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas.setMinimumHeight(220)
+        self.canvas.setAccessibleName("選択した測定量のグラフ")
+        self.points = _Points(self)
+        self.table = QTableView()
+        self.table.setAccessibleName("グラフと同じ点の数値表")
+        self.table.setModel(self.points)
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.details = QPlainTextEdit()
+        self.details.setReadOnly(True)
+        self.details.setAccessibleName("取得・品質・保存の詳細")
+        self.tabs = QTabWidget()
+        self.tabs.addTab(self.canvas, "グラフ")
+        self.tabs.addTab(self.table, "数値表")
+        self.tabs.addTab(self.details, "取得・品質・保存の詳細")
+        self.plot_note = QLabel()
+        self.plot_note.setWordWrap(True)
+        box = QVBoxLayout(self)
+        box.addWidget(self.open_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        box.addWidget(self.summary)
+        box.addLayout(choices)
+        box.addWidget(self.tabs, 1)
+        box.addWidget(self.plot_note)
+        self.empty_space = QWidget()
+        box.addWidget(self.empty_space, 1)
+        self.plot_choice.currentIndexChanged.connect(self._draw)
+        self._refresh_choices()
+
+    def _choose(self):
+        path = QFileDialog.getExistingDirectory(self, "session.json のあるフォルダーを選択")
+        if path:
+            self.open_requested.emit(path)
+
+    def set_busy(self, busy: bool):
+        self.calibration_button.setEnabled(not busy)
+        self.open_button.setEnabled(not busy)
+        self.spectrum_button.setEnabled(not busy)
+
+    def open_failed(self, path: str, message: str):
+        self._report = {}
+        self._plots = {}
+        self._refresh_choices()
+        self.details.clear()
+        self.summary.setText(f"読込検査に失敗しました　{path}\n{message}")
+
+    def show_result(self, report: dict):
+        self._report = report
+        self._plots = dict(report["plots"])
+        doc = report["document"]
+        loopback = report["kind"] == "calibrate"
+        if loopback:
+            calibration = doc["calibration"]
+            state = "全試行の判定 " + (
+                _state(calibration["status"]) if doc["calibration_verified"] else "校正正本なし"
+            )
+            lines = _calibration_details(doc)
+        else:
+            quality = doc.get("quality_diagnostics")
+            state = f"録音 {_state(doc['acquisition_status'])}　"
+            if quality and quality["clipping"]["state"] == "available":
+                state += f"クリップ候補 {quality['clipping']['count']} 標本"
+            else:
+                state += "クリップ候補は評価できません" if quality else "品質診断の記録なし"
+            state += "　全長IR " + ("保存済み" if "ir" in self._plots else "保存なし")
+            lines = _measurement_details(report)
+        warnings = list(
+            dict.fromkeys(_message(w) for w in doc["warnings"] + doc["bundle_warnings"])
+        )
+        # 励振元bundleの通知は、この取得の直前に読み込んだ時点のもの。
+        # 取得済みセッションの読戻しで後から発生した通知とは出所を区別する。
+        warnings.extend(
+            "今回読み込んだ保存励振　" + _message(w) for w in report.get("source_warnings", [])
+        )
+        reasons = [_message(reason) for reason in doc["reasons"]]
+        if doc.get("failure"):
+            reasons.append(doc["failure"]["message"])
+        state += "　結果正本 " + ("検査済み" if doc["result_bundle"] else "未保存")
+        if warnings:
+            state += f"　通知 {len(warnings)} 件（詳細を参照）"
+        if doc["bundle_warnings"]:
+            state += f"　交換用ファイルの通知 {len(doc['bundle_warnings'])} 件"
+        if not doc["settings"]["wav"]:
+            state += "　WAV 出力OFF"
+        elif loopback:
+            state += "　WAV 出力設定ON"
+        if doc.get("raw_bundle") and not doc["result_bundle"]:
+            state += "　原録音は検査済み"
+        if doc.get("delay_analysis"):
+            state += "　I/O遅延の暫定補正 " + (
+                "適用済み" if doc["delay_analysis"]["status"] == "applied" else "不成立"
+            )
+        self.summary.setText(
+            f"{_OPERATIONS[report['kind']]}　{_state(doc['status'])}　{report['path']}\n{state}"
+        )
+        setup = [f"{key}　{value}" for key, value in (doc["setup"] or {}).items() if value]
+        config = doc["settings"]["measurement"]
+        route = doc["settings"]["selection"]
+        acquisition = [
+            f"サンプルレート　{config['sample_rate_hz']:g} Hz",
+            f"対数サインスイープ　{config['start_frequency_hz']:g} ～ {config['stop_frequency_hz']:g} Hz",
+            f"出力前無音 {config['pre_silence_s']:g} 秒 ／ スイープ {config['sweep_duration_s']:g} 秒 ／ 後無音 {config['post_silence_s']:g} 秒",
+            f"host API {route['host_api']} ／ 入力デバイス {route['input_device']} ch {route['input_channel']} ／ 出力デバイス {route['output_device']} ch {route['output_channel']}",
+        ]
+        self.details.setPlainText("\n".join([*reasons, *warnings, *lines, *acquisition, *setup]))
+        self._refresh_choices("ir" if "ir" in self._plots else "raw")
+        self.tabs.setCurrentIndex(0 if self._plots else 2)
+
+    def show_spectrum(self, report: dict):
+        if report["path"] != self._report.get("path") or report["session_id"] != self._report.get(
+            "document", {}
+        ).get("session_id"):
+            raise ValueError("表示中のセッションと周波数応答の取得元が異なります")
+        self._plots.update(report["plots"])
+        self.details.appendPlainText(
+            f"全長・矩形のFFT　{report['fft_length']} 点、格子間隔 {report['spacing_hz']:.9g} Hz"
+        )
+        self._refresh_choices("magnitude")
+        self.tabs.setCurrentIndex(0)
+
+    def _refresh_choices(self, preferred=None):
+        self.plot_choice.blockSignals(True)
+        self.plot_choice.clear()
+        for key in _PLOTS:
+            if key in self._plots:
+                self.plot_choice.addItem(_PLOTS[key][0], key)
+        if preferred in self._plots:
+            self.plot_choice.setCurrentIndex(self.plot_choice.findData(preferred))
+        self.plot_choice.blockSignals(False)
+        self.plot_choice.setVisible(bool(self._plots))
+        self.spectrum_button.setVisible("ir" in self._plots and "magnitude" not in self._plots)
+        self.tabs.setVisible(bool(self._report))
+        self.empty_space.setVisible(not self._report)
+        self.plot_note.setVisible(bool(self._plots))
+        self.calibration_button.setVisible(
+            self._report.get("kind") == "calibrate"
+            and self._report["document"]["calibration_verified"]
+        )
+        for i in (0, 1):
+            self.tabs.setTabEnabled(i, bool(self._plots))
+        self._draw()
+
+    def _draw(self):
+        self.figure.clear()
+        kind = self.plot_choice.currentData()
+        if kind is None:
+            self.points.set_series("raw", {"x": [], "y": []})
+            self.plot_note.clear()
+            self.canvas.draw_idle()
+            return
+        series = self._plots[kind]
+        self.points.set_series(kind, series)
+        x, y = series["x"], series["y"]
+        note = f"表示点 {len(x):,} ／ 全 {series['count']:,} 点。"
+        if len(x) < series["count"]:
+            note += "区間ごとの極値を実際の座標で示しています。"
+        axes = self.figure.subplots()
+        if kind in ("magnitude", "phase"):
+            axes.set_xscale("log")
+            # 周波数の目盛を通常の数字で読み、Qt本文と同じNotoで表示する。
+            axes.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
+            axes.xaxis.set_minor_formatter(NullFormatter())
+            note += " 評価帯域内。全長・矩形、ラグ0基準、I/O遅延は未補正。"
+        if kind == "magnitude":
+            # 解析値の−∞も含め、グラフにだけ下限を適用する。
+            y = [max(value, -120) if value is not None else -120 for value in y]
+            note += " 図の下限は −120 dB re 1。"
+        if kind == "phase" or (kind == "raw" and None in y) or len(x) == 1:
+            # wrapped位相の折返しや非有限録音の欠測区間を線で結ばない。
+            axes.plot(x, y, ".", markersize=2.5, color="#08648f")
+        else:
+            axes.plot(x, y, linewidth=0.9, color="#08648f")
+        axes.set_xlabel(_PLOTS[kind][1])
+        axes.set_ylabel(_PLOTS[kind][2])
+        axes.grid(True, alpha=0.6, color="#c5d7e3")
+        font = FontProperties(fname=str(font_path()), size=9)
+        for label in (
+            axes.xaxis.label,
+            axes.yaxis.label,
+            axes.xaxis.get_offset_text(),
+            axes.yaxis.get_offset_text(),
+            *axes.get_xticklabels(),
+            *axes.get_yticklabels(),
+        ):
+            label.set_fontproperties(font)
+        self.plot_note.setText(note)
+        self.canvas.draw_idle()

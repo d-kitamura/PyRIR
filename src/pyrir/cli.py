@@ -26,6 +26,7 @@ def _parser() -> argparse.ArgumentParser:
     from pyrir._audio_cli import install_parser
 
     install_parser(commands)
+    commands.add_parser("gui", help="PyRIRのデスクトップ測定画面を開く（GUI依存が必要）")
     inspect = commands.add_parser("inspect", help="正本を検査し、結果IDと種類をJSONで表示")
     inspect.add_argument("input", help="保存済み正本フォルダー")
     assess = commands.add_parser(
@@ -227,6 +228,10 @@ def _assess_loopback(arguments, bundle) -> int:
 def main(argv: Sequence[str] | None = None) -> int:
     """コマンド終了コードを返す。KeyboardInterruptや内部実装エラーを成功へ変換しない。"""
     arguments = _parser().parse_args(argv)
+    if arguments.command == "gui":
+        from pyrir.gui import main as gui_main
+
+        return gui_main()
     if arguments.command == "audio":
         from pyrir._audio_cli import dispatch
 
