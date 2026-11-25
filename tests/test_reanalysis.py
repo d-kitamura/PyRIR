@@ -18,11 +18,14 @@ from scipy.io import wavfile
 from pyrir._reanalysis_comparison import compare_results
 from pyrir.analysis import FrequencyResponse, frequency_response
 from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LEGACY_PATH_POLICY,
     REQUIRED_CONFIGURATION_KEYS,
     REQUIRED_PATH_KEYS,
     AcquisitionContext,
     LoopbackCalibration,
     LoopbackTrial,
+    check_calibration_compatibility,
     summarize_loopback,
 )
 from pyrir.config import DelayConfig, IRWindowConfig, MeasurementConfig, SpectrumConfig
@@ -154,6 +157,65 @@ def _files(path):
         for file in path.rglob("*")
         if file.is_file()
     }
+
+
+def test_replay_preserves_old_gain_diagnostic_and_creates_current_correction(saved, tmp_path):
+    # P7.1a前の校正・音響側ともに実際のゲイン申告があり、旧規則では経路差になった例。
+    electrical_path = (
+        ("input_mode", "line"),
+        ("dsp", "off"),
+        ("input_gain", "-8"),
+        ("output_gain", "0"),
+    )
+    acoustic_path = (
+        ("input_mode", "line"),
+        ("dsp", "off"),
+        ("input_gain", "+35"),
+        ("output_gain", "0"),
+    )
+    trials = tuple(
+        replace(trial, context=replace(trial.context, path=electrical_path))
+        for trial in saved.calibration.trials
+    )
+    calibration = summarize_loopback(
+        trials, calibration_id="prior", version=1, path_policy_version=LEGACY_PATH_POLICY
+    )
+    context = replace(saved.correction.context, path=acoustic_path)
+    correction = apply_delay_correction(saved.view, saved.delay, calibration, context)
+    # 時間軸・残差の式は共通。旧規則で計算した診断を持つ当時の形式を保存する。
+    historical = replace(
+        correction,
+        path_policy_version=LEGACY_PATH_POLICY,
+        compatibility=check_calibration_compatibility(
+            calibration, saved.delay, context, path_policy_version=LEGACY_PATH_POLICY
+        ),
+    )
+    old = load_bundle(save_bundle(tmp_path / "old-correction", [historical], wav=False).path)
+    old_id = old.manifest["roots"][0]
+    assert old.manifest["schema_version"] == "1.0.0"
+    old_files = _files(old.path)
+
+    result = reanalyze(old, old_id)
+    assert result.run.status == "success"
+    assert result.run.settings["method_versions"]["delay_path"] == DELAY_PATH_POLICY
+    copied = load_bundle(result.save(tmp_path / "current-replay", wav=False).path)
+    original = copied.records[old_id]
+    replay = next(value for value in copied.roots if isinstance(value, AnalysisRun)).outputs[-1]
+    assert (
+        original.path_policy_version
+        == original.calibration.path_policy_version
+        == LEGACY_PATH_POLICY
+    )
+    assert original.compatibility.path_difference
+    assert "path_difference_reference_only" in original.compatibility.notices
+    assert replay.calibration is original.calibration
+    assert replay.path_policy_version == DELAY_PATH_POLICY
+    assert not replay.compatibility.path_difference
+    assert "path_difference_reference_only" not in replay.compatibility.notices
+    assert original.context == replay.context == context
+    assert replay.residual_delay_samples == pytest.approx(original.residual_delay_samples)
+    np.testing.assert_array_equal(original.times_s, replay.times_s)
+    assert _files(old.path) == old_files
 
 
 def _direct_convolution(first, second):

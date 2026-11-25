@@ -25,9 +25,12 @@ from pyrir._storage_validation import validate_objects
 from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioInventory, AudioSelection, _transport
 from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LEGACY_PATH_POLICY,
     AcquisitionContext,
     LoopbackCalibration,
     _array_digest,
+    _require_legacy_gains,
     check_calibration_compatibility,
 )
 from pyrir.calibration_policy import (
@@ -504,7 +507,7 @@ def _finite(value, label, *, nonnegative=False, nullable=False):
         raise StorageError(f"invalid {label}")
 
 
-def validate_measurement_selection(summary: dict) -> None:
+def validate_measurement_selection(summary: dict, *, require_legacy_gains: bool = False) -> None:
     """未取得sessionでも選択情報を検査する。外部sourceは再読込しない。"""
     bounded = type(summary) is dict and "assessment" in summary
     _keys(
@@ -561,6 +564,8 @@ def validate_measurement_selection(summary: dict) -> None:
                 path=tuple(tuple(v) for v in context["path"]),
             )
         )
+        if require_legacy_gains:
+            _require_legacy_gains(restored.path)
         _keys(
             summary["reference_delay_config"],
             {f.name for f in fields(DelayConfig)},
@@ -806,14 +811,17 @@ def validate_measurement_delay(
     settings: dict,
     *,
     allow_missing_context: bool = False,
+    path_policy_version: str = DELAY_PATH_POLICY,
 ) -> list[dict]:
     """childの保存graph・原取得・要約を検査する。FFTやsinc推定は再実行しない。"""
-    validate_measurement_selection(selection_summary)
+    legacy_session = path_policy_version == LEGACY_PATH_POLICY
+    validate_measurement_selection(selection_summary, require_legacy_gains=legacy_session)
     _validate_current_signature(selection_summary, settings, raw, response)
     if raw is not None and not allow_missing_context:
         try:
             setup = LoopbackSetup.from_dict(
-                json.loads(raw.acquisition["flags"]["pyrir_measurement_setup_v1"])
+                json.loads(raw.acquisition["flags"]["pyrir_measurement_setup_v1"]),
+                require_gains=legacy_session,
             )
             validate_recording_context(raw, setup, block_id=selection_summary["continue_block_id"])
         except (KeyError, TypeError, ValueError) as error:
@@ -893,6 +901,8 @@ def validate_measurement_delay(
     calibration = bundle.records.get(ids["calibration"])
     if type(calibration) is not LoopbackCalibration:
         raise StorageError("selected calibration is absent from child")
+    if legacy_session and calibration.path_policy_version != LEGACY_PATH_POLICY:
+        raise StorageError("legacy measurement cannot reference a later calibration policy")
     assessment = None
     if bounded:
         if ids["assessment"] != selection_summary["record_id"]:
@@ -955,9 +965,13 @@ def validate_measurement_delay(
         None
         if estimate is None
         else (
-            check_calibration_compatibility(calibration, estimate, context)
+            check_calibration_compatibility(
+                calibration, estimate, context, path_policy_version=path_policy_version
+            )
             if assessment is None
-            else check_bounded_compatibility(assessment, estimate, context)
+            else check_bounded_compatibility(
+                assessment, estimate, context, path_policy_version=path_policy_version
+            )
         )
     )
     if correction is not None and (
@@ -966,6 +980,7 @@ def validate_measurement_delay(
         or correction.calibration is not calibration
         or correction.assessment is not assessment
         or correction.context != context
+        or correction.path_policy_version != path_policy_version
     ):
         raise StorageError("delay correction reference differs")
     if failure is not None and type(failure) is not OperationFailure:

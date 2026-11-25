@@ -10,10 +10,10 @@
 
 ## 固定した数値・順序の規則
 
-方式版は`bounded-representative-v1`。[P54](parameter-guide.md)に固定値の意味・変更の影響、P55に上限付き取得のon/offを記録した。閾値を変更する利用者設定は追加しない。
+候補の数値判定は`bounded-representative-v1`。経路の照合は親の校正に記録した規則を使う。旧校正のassessmentを読む場合にも元の判定を保持する。[P54](parameter-guide.md)に固定値の意味・変更の影響、P55に上限付き取得のon/offを記録した。閾値を変更する利用者設定は追加しない。
 
 1. **5回または10回の完全な群を評価する。** 6〜9回を部分成功とせず、11回以上を先頭10回へ切り詰めない。11個目までの読込みで件数違反を検出する。取得順は入力tuple／iterableの順であり、時刻・完全な取得履歴をAPIが自動認証するわけではない。呼出し前に試行を消して渡す行為を検出できる保証もない。D044-2の保存は参照校正の全試行と結び付け、同じ校正の保存値と整合するか再検査する。取得群が実際に欠けなく記録されたことの保証とは区別する。
-2. **1回でも取得・推定不成立、クリップ候補等があれば救済しない。** 有効試行間のblock・構成・経路・実x/q・探索条件の不一致、streamの重複も拒否する。計画回数と有効数は別であり、失敗回を除いて8/8にしない。
+2. **1回でも取得・推定不成立、クリップ候補等があれば救済しない。** 有効試行間のblock・構成・経路・実x/q・探索条件の不一致、streamの重複も拒否する。P7.1aの新規校正では、経路比較から入力・出力ゲインのメモを除く。計画回数と有効数は別であり、失敗回を除いて8/8にしない。
 3. **正常な5回**の全範囲≤0.1標本なら`stable_provisional`。範囲超過だけなら`additional_trials_required`と追加数5を返す。この時点で少数回を外した代表値は返さない。これは取得を始める処理ではない。
 4. **正常な10回**では、初回5回の範囲が>0.1でなければ`initial_group_already_stable`で拒否する。先の5回を取り替えず、承認された5＋5の手順に対応する。初回5回を含む全10回の範囲は当然小さくならない。
 5. 遅延を数値順に並べ、**最大−最小≤0.1標本に収まる最大個数の集合**を求める。所属試行IDの異なる同数最大集合が複数なら拒否する。中央値から±0.1の範囲や、隣接差だけによる連結ではない。一意な集合が**8回以上**必要。
@@ -66,7 +66,7 @@ saved = save_derived_bundle(
 print(assessment.status, assessment.calibration.status)
 ```
 
-IDは入力bundleのrecord一覧で確認し、出力は存在しないフォルダーを指定する。派生保存では元の全record・配列・取得履歴を保ち、参照校正と全試行をassessmentの親として含める。元フォルダーを更新しない。保存するkindは`bounded_calibration_assessment`、通常bundleのschemaは必要な保存物だけ1.2.0とする。旧1.0.0／1.1.0も読めるが、旧readerへ新recordの互換読込みを約束しない。
+IDは入力bundleのrecord一覧で確認し、出力は存在しないフォルダーを指定する。派生保存では元の全record・配列・取得履歴を保ち、参照校正と全試行をassessmentの親として含める。元フォルダーを更新しない。保存するkindは`bounded_calibration_assessment`、候補recordは1.2.0から対応する。P7.1aのゲインを照合から除く新規校正・補正を含む数値bundleは1.3.0となる。旧1.0.0〜1.2.0も当時の規則に従って読み込む。[版の選択条件](storage.md)
 
 CLIでは次のように明示する。
 
@@ -90,7 +90,7 @@ APIは`run_loopback(..., bounded=True)`、CLIは`audio calibrate --bounded`で�
 
 15秒の既定プロファイルでは初回の録再75秒、追加するとさらに75秒、最大150秒になる。開始停止・逆設計・解析・保存は別で、これを総終了時間の上限とはしない。初回で終わる場合も、音出し前の保持配列見積もりは最大10回分で行う。checkpointと最終bundleに原データが重複し得るため、5回分の保存容量だけを用意する運用にはしない。予算超過時に履歴や試行を削って続けない。
 
-上限付き校正sessionは1.1.0、通常校正sessionは1.0.0。`planned_trials`は5から追加決定時に10へ変わり、`settings.calibration.repetitions=5`は初回の指定値として残る。`bounded.initial_bundle`は追加を決めたときだけ作る初回保存の参照、`bounded.assessment_record_id`／`bounded.assessment`は最終評価のID／要約である。進捗はAPIの`progress`、CLIの標準エラーへ出し、開始した回・予定回数・処理段階を区別する。
+P7.1aの新規校正sessionは1.2.0。通常と上限付きは `settings.bounded` で区別する。旧sessionは通常1.0.0・上限付き1.1.0として読む。`planned_trials`は5から追加決定時に10へ変わり、`settings.calibration.repetitions=5`は初回の指定値として残る。`bounded.initial_bundle`は追加を決めたときだけ作る初回保存の参照、`bounded.assessment_record_id`／`bounded.assessment`は最終評価のID／要約である。進捗はAPIの`progress`、CLIの標準エラーへ出し、開始した回・予定回数・処理段階を区別する。
 
 `audio calibration-info SESSION`は原保存と索引を照合する。`initial_assessment_verified`と`bounded_assessment_verified`はそれぞれの保存参照の検査結果で、物理精度の合格判定ではない。最終保存に失敗した場合は評価要約があっても最終IDがnullとなり得る。候補の文字列だけを見て、保存済み・利用可能と判断しない。
 
@@ -116,7 +116,7 @@ corrected_response = correct_frequency_response(response, correction)
 
 候補を用いた静的な時間・周波数診断図にも、例えば`8/10 trials, observed start variation`と表示し、代表値の算出対象数と開始位置のばらつきを残す。図の補正座標を、全試行が安定していた結果や将来の開始位置まで保証された結果として読まない。
 
-音響測定への接続では、[適用ガイド](calibration-application.md)の既存選択引数を使い、`--calibration-bundle calibration-assessed --calibration-record ASSESSMENT_RECORD_ID`と明示する。校正recordを指定する従来経路と区別し、最新assessmentを自動採用しない。現在の機器申告・継続block・同じ実x/q等の条件は引き続き必要である。
+音響測定への接続では、[適用ガイド](calibration-application.md)の既存選択引数を使い、`--calibration-bundle calibration-assessed --calibration-record ASSESSMENT_RECORD_ID`と明示する。校正recordを指定する従来経路と区別し、最新assessmentを自動採用しない。現在の機器申告・継続block・同じ実x/q等の条件を照合する。適合する旧候補を新しく音響測定へ適用するときは、親と候補の当時の判定を保ち、今回の経路比較からは入出力ゲインを除く。
 
 ## 検証の範囲と限界
 

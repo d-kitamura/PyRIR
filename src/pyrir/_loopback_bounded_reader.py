@@ -164,7 +164,9 @@ def _check_trials(bundle, trials, attempts, document, raw_fingerprints) -> None:
             raise StorageError("bounded trial differs from its indexed acquisition/analysis")
 
 
-def verify_bounded_checkpoints(path, document, raw_fingerprints, final_bundle) -> list[dict]:
+def verify_bounded_checkpoints(
+    path, document, raw_fingerprints, final_bundle, path_policy
+) -> list[dict]:
     from pyrir.loopback import _assessment_summary, _bundle_warnings, _capture_fingerprint
 
     bounded = document["bounded"]
@@ -182,6 +184,7 @@ def verify_bounded_checkpoints(path, document, raw_fingerprints, final_bundle) -
             raise StorageError("saved initial assessment reference mismatch")
         if (
             initial.status != "additional_trials_required"
+            or initial.calibration.path_policy_version != path_policy
             or initial.additional_trials != MAXIMUM_TRIALS - INITIAL_TRIALS
             or initial.calibration.config.repetitions != INITIAL_TRIALS
             or initial.calibration.version != 1

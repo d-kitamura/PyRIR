@@ -427,7 +427,7 @@ def test_delay_bounds_without_calibration_do_not_select_a_calibration(
 
 
 @pytest.mark.parametrize("case", ["absent", "missing", "extra", "empty"])
-def test_selected_calibration_requires_current_eight_field_setup(
+def test_selected_calibration_requires_current_six_field_setup(
     source, runner, calibration_source, capsys, case
 ):
     options = _calibration_arguments(calibration_source)
@@ -435,7 +435,7 @@ def test_selected_calibration_requires_current_eight_field_setup(
     if case == "absent":
         options = options[:-2]
     elif case == "missing":
-        del setup["input_gain"]
+        del setup["input_mode"]
     elif case == "extra":
         setup["unrecognized"] = "not copied or ignored"
     else:
@@ -445,6 +445,15 @@ def test_selected_calibration_requires_current_eight_field_setup(
     _input_error(capsys)
     assert calibration_source.calls == []
     assert runner.calls == []
+
+
+def test_measurement_accepts_unreported_gain_notes(source, runner, calibration_source, capsys):
+    setup = dict(calibration_source.setup, output_gain=None)
+    del setup["input_gain"]
+    calibration_source.setup_path.write_text(json.dumps(setup), encoding="utf-8")
+    assert main(_arguments(source, "measure", *_calibration_arguments(calibration_source))) == 0
+    assert runner.calls[0][1]["setup"] == setup
+    assert json.loads(capsys.readouterr().out)["status"] == "completed"
 
 
 @pytest.mark.parametrize(
@@ -915,7 +924,7 @@ def test_real_level_check_quality_survives_cli_save_and_info(source, monkeypatch
     for warning in expected["warnings"]:
         assert report["warnings"].count(warning) == 1
     session = json.loads((source.output / "session.json").read_text(encoding="utf-8"))
-    assert session["schema_version"] == "1.2.0"
+    assert session["schema_version"] == "1.4.0"
     assert session["quality_diagnostics"] == expected
     assert main(["audio", "measurement-info", str(source.output)]) == 0
     restored = json.loads(capsys.readouterr().out)

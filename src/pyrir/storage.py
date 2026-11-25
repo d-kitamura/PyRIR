@@ -41,7 +41,7 @@ from pyrir._storage_models import (
 )
 from pyrir._storage_validation import validate_objects
 from pyrir._storage_wav import build_wav_requests, export_wavs, validate_artifacts
-from pyrir.calibration import LoopbackCalibration
+from pyrir.calibration import OPTIONAL_GAIN_KEYS, LoopbackCalibration
 from pyrir.inverse import ImpulseResponse
 
 __all__ = [
@@ -67,6 +67,7 @@ __all__ = [
 _SCHEMA = "1.0.0"
 _ANALYSIS_SCHEMA = "1.1.0"
 _BOUNDED_SCHEMA = "1.2.0"
+_OPTIONAL_GAIN_SCHEMA = "1.3.0"
 _FORMAT = "pyrir-bundle"
 _PENDING_PREFIX = ".pyrir-pending-"
 _MANIFEST_KEYS = {
@@ -198,6 +199,17 @@ def _provenance(value: object) -> None:
             raise StorageError("invalid provenance.source_record_id")
 
 
+def _requires_optional_gain_schema(record: dict) -> bool:
+    """型検査済みrecordが旧版で表現できるか、取得コンテキストも含めて調べる。"""
+    if "path_policy_version" in record:
+        return True
+    # 生録音・単独試行だけを保存する場合にも、旧版の必須項目を偽装しない。
+    context = record.get("context")
+    if record["kind"] == "recording":
+        context = record["acquisition"]["context"]
+    return context is not None and not set(OPTIONAL_GAIN_KEYS).issubset(context["path"])
+
+
 def _manifest_structure(manifest: dict) -> dict[str, str]:
     """配列確保前に形式・版・参照閉包を検査し、必要な配列roleを返す。"""
     _keys(manifest, _MANIFEST_KEYS, "manifest")
@@ -205,10 +217,12 @@ def _manifest_structure(manifest: dict) -> dict[str, str]:
         _SCHEMA,
         _ANALYSIS_SCHEMA,
         _BOUNDED_SCHEMA,
+        _OPTIONAL_GAIN_SCHEMA,
     ):
         raise StorageError(
             f"unsupported format/schema: {manifest['format']!r}/{manifest['schema_version']!r}; "
-            f"supported {_FORMAT}/{_SCHEMA}, {_ANALYSIS_SCHEMA}, {_BOUNDED_SCHEMA}"
+            f"supported {_FORMAT}/{_SCHEMA}, {_ANALYSIS_SCHEMA}, {_BOUNDED_SCHEMA}, "
+            f"{_OPTIONAL_GAIN_SCHEMA}"
         )
     _uuid(manifest["bundle_id"], "bundle_id")
     _timestamp(manifest["created_at"], "created_at")
@@ -226,12 +240,18 @@ def _manifest_structure(manifest: dict) -> dict[str, str]:
         _provenance(record["provenance"])
         if manifest["schema_version"] == _SCHEMA and record.get("kind") == "analysis_run":
             raise StorageError("analysis_run requires schema version 1.1.0")
-        if manifest["schema_version"] != _BOUNDED_SCHEMA and (
+        if manifest["schema_version"] in (_SCHEMA, _ANALYSIS_SCHEMA) and (
             record.get("kind") == "bounded_calibration_assessment"
             or (record.get("kind") == "delay_correction" and "assessment_id" in record)
         ):
             raise StorageError("bounded calibration assessment requires schema version 1.2.0")
     roles = validate_graph_structure(manifest["records"], manifest["roots"])
+    if manifest["schema_version"] != _OPTIONAL_GAIN_SCHEMA and any(
+        _requires_optional_gain_schema(record) for record in manifest["records"]
+    ):
+        raise StorageError(
+            "gain-independent path policy or omitted gain requires schema version 1.3.0"
+        )
     actual_roles: dict[str, str] = {}
     for array in manifest["arrays"]:
         if not isinstance(array, dict):
@@ -463,7 +483,9 @@ def _save_encoded(
     # 使用したrecord種別を表せる最も古い形式で書き、通常校正の互換性を保つ。
     kinds = {record["kind"] for record in records}
     schema_version = _SCHEMA
-    if "bounded_calibration_assessment" in kinds:
+    if any(_requires_optional_gain_schema(record) for record in records):
+        schema_version = _OPTIONAL_GAIN_SCHEMA
+    elif "bounded_calibration_assessment" in kinds:
         schema_version = _BOUNDED_SCHEMA
     elif "analysis_run" in kinds:
         schema_version = _ANALYSIS_SCHEMA

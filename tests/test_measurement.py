@@ -198,7 +198,7 @@ def test_measurement_keeps_full_raw_ir_and_explicit_acquisition_binding(
     )
     index = load_measurement_session(result.path)
     assert index["format"] == "pyrir-measurement-session"
-    assert index["schema_version"] == "1.2.0"
+    assert index["schema_version"] == "1.4.0"
     assert index["status"] == "completed"
     assert index["setup"] == setup
     assert index["levels"]["input"]["sample_count"] == raw.samples.size
@@ -1299,6 +1299,41 @@ def test_postcapture_incompatibility_keeps_raw_and_ir_without_correction(
     assert result.delay_analysis["record_ids"]["correction"] is None
     assert result.delay_analysis["failure"] is not None
     assert load_measurement_session(result.path)["status"] == "failed"
+
+
+@pytest.mark.parametrize(
+    "gain_notes",
+    [{}, {"input_gain": None}, {"output_gain": "0 dB"}, {"input_gain": "+35", "output_gain": "−6"}],
+)
+def test_measure_with_optional_gain_notes_preserves_delay_and_actual_setup(
+    monkeypatch, tmp_path, apparatus, saved_calibration, gain_notes
+):
+    _, selected, setup = saved_calibration
+    declared = setup.to_dict()
+    del declared["input_gain"], declared["output_gain"]
+    declared.update(gain_notes)
+    _capture_delayed(monkeypatch, 8)
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=declared,
+        calibration_selection=selected,
+        wav=False,
+    )
+    loaded = load_measurement_session(result.path)
+    assert loaded["status"] == "completed"
+    assert loaded["setup"] == declared
+    delay = loaded["delay_analysis"]
+    assert delay["residual_delay_samples"] == pytest.approx(5, abs=1e-8)
+    assert delay["compatibility"]["path_difference"] is False
+    assert "path_difference_reference_only" not in delay["compatibility"]["notices"]
+    raw = _raw(result.path)
+    assert json.loads(raw.acquisition["flags"]["pyrir_measurement_setup_v1"]) == declared
+    assert dict(raw.acquisition["context"].path) == {
+        "input_mode": setup.input_mode,
+        "dsp": setup.dsp,
+        **{k: v for k, v in gain_notes.items() if v is not None},
+    }
 
 
 def test_path_and_acoustic_search_differences_are_notices_not_silent_rejection(

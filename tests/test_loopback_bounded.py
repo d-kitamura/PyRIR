@@ -88,7 +88,8 @@ def test_fixed_group_finishes_once_with_full_policy_result(
         assert assessment.calibration.status == "unstable"
         assert not assessment.calibration.can_reference
     index = load_loopback_session(result.path)
-    assert index["schema_version"] == "1.1.0"
+    assert index["schema_version"] == "1.2.0"
+    assert index["settings"]["bounded"] is True
     assert index["planned_trials"] == expected_count
     assert index["attempted_trials"] == index["analyzed_trials"] == expected_count
     assert index["not_run_trials"] == 0
@@ -437,7 +438,8 @@ def test_mode_reserves_ten_trials_even_when_initial_five_finish_stably(
     )
     assert _document(bounded)["planned_retained_array_bytes"] == 10 * per + base
     assert _document(ordinary)["planned_retained_array_bytes"] == 5 * per + base
-    assert _document(ordinary)["schema_version"] == "1.0.0"
+    assert _document(ordinary)["schema_version"] == "1.2.0"
+    assert _document(ordinary)["settings"]["bounded"] is False
     assert "bounded" not in ordinary.to_dict()
     assert "bounded" not in _document(ordinary)
 

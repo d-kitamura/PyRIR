@@ -14,6 +14,8 @@ import numpy as np
 import pytest
 
 from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LEGACY_PATH_POLICY,
     AcquisitionContext,
     LoopbackTrial,
     check_calibration_compatibility,
@@ -198,7 +200,7 @@ def test_changed_block_prevents_reuse_of_previous_calibration(base_estimate):
     assert compatibility.reasons
 
 
-@pytest.mark.parametrize("key", [name for name, _ in _PATH])
+@pytest.mark.parametrize("key", ["input_mode", "dsp"])
 def test_changed_route_setting_is_explicit_reference_difference(base_estimate, key):
     result = _summarize(_trials(base_estimate, (12.0,) * 5))
     context = _context()
@@ -206,7 +208,80 @@ def test_changed_route_setting_is_explicit_reference_difference(base_estimate, k
     compatibility = check_calibration_compatibility(result, _estimate(base_estimate, 20), changed)
     assert compatibility.can_apply is True
     assert compatibility.path_difference is True
-    assert compatibility.notices
+    assert "path_difference_reference_only" in compatibility.notices
+
+
+@pytest.mark.parametrize("gain_key", ["input_gain", "output_gain"])
+@pytest.mark.parametrize("changed_value", ["+35 dB", None])
+def test_gain_only_change_does_not_affect_reference_or_all_trial_statistics(
+    base_estimate, gain_key, changed_value
+):
+    trials = list(_trials(base_estimate, (12.00, 12.01, 12.02, 12.03, 12.04)))
+    expected = _summarize(trials)
+    # 校正群の先頭（参照試行）だけが別ゲイン、またはそのゲインが未申告。
+    first = trials[0]
+    memo = dict(first.context.path)
+    if changed_value is None:
+        del memo[gain_key]
+    else:
+        memo[gain_key] = changed_value
+    trials[0] = replace(first, context=replace(first.context, path=tuple(memo.items())))
+
+    calibration = _summarize(trials)
+    assert calibration.path_policy_version == DELAY_PATH_POLICY
+    assert calibration.status == "stable_provisional"
+    assert calibration.median_samples == expected.median_samples
+    assert calibration.range_samples == expected.range_samples
+    assert calibration.included_trial_ids == expected.included_trial_ids
+    assert dict(calibration.context.path) == memo
+    assert calibration.trials[-1].context.path == first.context.path
+    compatibility = check_calibration_compatibility(calibration, base_estimate, _context())
+    assert compatibility.can_apply and not compatibility.path_difference
+    assert "path_difference_reference_only" not in compatibility.notices
+
+
+def test_legacy_path_rule_reconstructs_original_decision_without_changing_new_policy(base_estimate):
+    trials = list(_trials(base_estimate, (12.0,) * 5))
+    original = _summarize(trials, path_policy_version=LEGACY_PATH_POLICY)
+    context = _context()
+    changed = replace(context, path=_change_snapshot(context.path, "input_gain", "35 dB"))
+    old_check = check_calibration_compatibility(
+        original, base_estimate, changed, path_policy_version=LEGACY_PATH_POLICY
+    )
+    assert old_check.can_apply and old_check.path_difference
+    assert "path_difference_reference_only" in old_check.notices
+    assert not check_calibration_compatibility(original, base_estimate, changed).path_difference
+
+    last = trials[-1]
+    trials[-1] = replace(last, context=replace(last.context, path=changed.path))
+    old = _summarize(trials, path_policy_version=LEGACY_PATH_POLICY)
+    assert not old.can_reference and old.reasons == ("loopback_path_mismatch",)
+    assert not check_calibration_compatibility(old, base_estimate, changed).can_apply
+    assert _summarize(trials).stable
+
+
+def test_optional_gain_rule_keeps_other_and_unknown_path_conditions(base_estimate):
+    trial = _trial(base_estimate, 1, 12.0)
+    new_path = (("input_mode", "line"), ("dsp", "none"), ("monitor_gain", "routed"))
+    next_trial = _trial(base_estimate, 2, 12.0)
+    next_trial = replace(next_trial, context=replace(next_trial.context, path=new_path))
+    assert _summarize((trial, next_trial)).reasons == ("loopback_path_mismatch",)
+    changed = replace(_context(), path=new_path)
+    assert check_calibration_compatibility(
+        _summarize((trial,)), base_estimate, changed
+    ).path_difference
+
+
+def test_legacy_rejects_missing_gains_even_on_excluded_trials_and_unknown_version_is_invalid(
+    base_estimate,
+):
+    trial = _trial(base_estimate, 1, 12.0)
+    unknown = replace(trial.context, path=(("input_mode", "line"), ("dsp", "none")))
+    excluded = replace(trial, context=unknown, acquisition_status="invalid")
+    with pytest.raises(ValueError, match="legacy path"):
+        _summarize((excluded,), path_policy_version=LEGACY_PATH_POLICY)
+    with pytest.raises(ValueError, match="unsupported path_policy_version"):
+        _summarize((), path_policy_version="unknown")
 
 
 def test_acoustic_search_range_may_differ_without_invalidating_hardware_reference(base_estimate):
@@ -418,7 +493,7 @@ def test_mixed_valid_group_is_incompatible_without_silent_outlier_exclusion(base
         last = replace(
             last,
             context=replace(
-                last.context, path=_change_snapshot(last.context.path, "input_gain", "6 dB")
+                last.context, path=_change_snapshot(last.context.path, "dsp", "filter")
             ),
         )
     else:

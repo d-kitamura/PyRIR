@@ -5,6 +5,8 @@ Python の数値処理・測定 API と CLI を先に検証し、その後 Windo
 
 **研究室内で使う最初のソース版候補をまとめました。** Windows 11で相対インパルス応答を録音し、全長IRの保存・再解析まで進められます。検証報告には、どの条件でどの程度の反復差が観測されたか、MATLABとの比較、使用上の制約をまとめています。[Windowsで初めて測定する](docs/source-measurement-guide.md)／[ソース版の検証報告（P6.4）](docs/source-validation-report.md)／[機器・モード別の確認範囲](docs/audio-support-matrix.md)
 
+P7.1a以降のmainでは、電気ループバック校正と音響測定の入力・出力ゲインを任意で記録できます。マイクとケーブルで適切なレベルが異なる場合も、ゲインだけの違いで遅延校正を取り直す必要はありません。[ゲインを省略した校正設定例](docs/loopback-calibration.md)／[校正を音響測定に使う手順](docs/calibration-application.md)
+
 P5.4では、Windows 11で録再・校正適用・保存・再解析・3回の音響IR比較までを確認しました。[実測結果と比較図](docs/research/p5-4-school-acoustic-ir-repeats.md)
 
 MATLABのImpulse Response Measurerと、同じ測定系での振幅応答および同一録音の解析結果を比較しました。3回の同一録音では、0〜4秒のIR同士の絶対差の95パーセンタイルは25 Hz〜18 kHzで振幅約0.091 dB、位相0.014〜0.028°でした。低域の深い谷での差も記録しています。[振幅の検証](docs/research/p6-2-same-record.md)／[時間原点と位相の検証](docs/research/p6-2-same-record-phase.md)

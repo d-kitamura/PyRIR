@@ -15,7 +15,12 @@ from typing import Any
 
 from pyrir._reanalysis_comparison import compare_results
 from pyrir.analysis import FrequencyResponse, frequency_response
-from pyrir.calibration import LoopbackCalibration, LoopbackTrial, summarize_loopback
+from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LoopbackCalibration,
+    LoopbackTrial,
+    summarize_loopback,
+)
 from pyrir.calibration_policy import (
     BOUNDED_METHOD_VERSION,
     BoundedCalibrationAssessment,
@@ -378,6 +383,9 @@ def reanalyze(
             "inverse_acceptance": "inverse-acceptance-v1",
         },
     }
+    if any(isinstance(node, (LoopbackCalibration, DelayCorrection)) for node in nodes):
+        # 元の記録はそのまま保持し、今回の再集計・補正に適用した経路規則を残す。
+        settings["method_versions"]["delay_path"] = DELAY_PATH_POLICY
     if isinstance(calibration, BoundedCalibrationAssessment) or any(
         isinstance(node, BoundedCalibrationAssessment)
         or isinstance(node, DelayCorrection)

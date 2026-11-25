@@ -143,7 +143,7 @@ def test_explicit_candidate_uses_representative_and_preserves_strict_parent_and_
     # 外部の選択元が無くても、childの全graphだけで選択・補正を検査できる。
     shutil.rmtree(selected.source.path)
     restored = load_measurement_session(result.path)
-    assert restored["schema_version"] == "1.3.0"
+    assert restored["schema_version"] == "1.4.0"
     assert restored["calibration_selection"] == selected.to_dict()
     assert restored["delay_analysis"] == summary
 
@@ -198,7 +198,7 @@ def test_failed_candidate_application_preserves_selected_assessment_identity(
     assert failure.inputs[1] is child.records[ids["calibration"]]
     assert failure.inputs[2] is child.records[ids["assessment"]]
     restored = load_measurement_session(result.path)
-    assert restored["schema_version"] == "1.3.0"
+    assert restored["schema_version"] == "1.4.0"
     assert restored["delay_analysis"] == result.delay_analysis
     # 同値の別容器でも、選択したassessmentを参照しない失敗記録は受け付けない。
     object.__setattr__(failure, "inputs", (*failure.inputs[:2], replace(failure.inputs[2])))
@@ -364,6 +364,6 @@ def test_cli_selects_saved_candidate_id_and_info_preserves_the_new_session(
     assert report["delay_analysis"]["assessment"]["status"] == "representative_candidate"
     assert main(["audio", "measurement-info", str(output)]) == 0
     restored = json.loads(capsys.readouterr().out)
-    assert restored["schema_version"] == "1.3.0"
+    assert restored["schema_version"] == "1.4.0"
     assert restored["delay_analysis"] == report["delay_analysis"]
     assert len(captures) == 1

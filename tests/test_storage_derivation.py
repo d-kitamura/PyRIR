@@ -301,7 +301,7 @@ def test_loader_rejects_corrupted_analysis_record(tmp_path, field, value):
         load_bundle(saved.path)
 
 
-@pytest.mark.parametrize("schema", ["1.0.0", "1.3.0", "2.0.0"])
+@pytest.mark.parametrize("schema", ["1.0.0", "1.4.0", "2.0.0"])
 def test_analysis_records_require_supported_schema(tmp_path, schema):
     recording = Recording(np.array([0.0]), 48000)
     run = AnalysisRun("reuse_inverse", (recording,), (recording,), None, {}, {})

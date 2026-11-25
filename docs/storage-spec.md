@@ -31,8 +31,8 @@ measurement-001/                 # 利用者指定の新しい保存先
 
 ## 2. 形式・版・識別子
 
-- `format`は`"pyrir-bundle"`。D044-2の`bounded_calibration_assessment`を参照閉包に含む保存は`schema_version="1.2.0"`。それがなく`analysis_run`を含む保存は`"1.1.0"`、どちらもない通常保存は`"1.0.0"`を維持する。schemaはNPYの版・PyRIRの版・算法の版・校正の版・measurement sessionの版とは独立。
-- 現readerは**1.0.0／1.1.0／1.2.0**を受け入れる。未知版・未知kind・規定外のキーを黙って無視せず、1.0.0に`analysis_run`、1.0.0／1.1.0に`bounded_calibration_assessment`を混在させた場合も拒否する。旧readerが新recordや新しい補正参照を読めるという意味ではない。互換性のある追加はminor、意味・必須項目・尺度の変更はmajor、意味を変えない文書訂正はpatchとし、対応版は明示的に増やす。
+- `format`は`"pyrir-bundle"`。P7.1aの新規の経路照合規則、またはゲインを省略した取得contextを含む保存は `schema_version="1.3.0"`。それ以外でD044-2の `bounded_calibration_assessment` を参照閉包に含む保存は `"1.2.0"`。これらの拡張が不要な場合、`analysis_run` があれば `"1.1.0"`、なければ `"1.0.0"` を使う。schemaはNPYの版・PyRIRの版・算法の版・校正の版・measurement sessionの版とは独立。
+- 現readerは**1.0.0／1.1.0／1.2.0／1.3.0**を受け入れる。未知版・未知kind・規定外のキーを黙って無視せず、1.0.0に`analysis_run`、1.0.0／1.1.0に`bounded_calibration_assessment`を混在させた場合も拒否する。旧readerが新recordや新しい補正参照を読めるという意味ではない。互換性のある追加はminor、意味・必須項目・尺度の変更はmajor、意味を変えない文書訂正はpatchとし、対応版は明示的に増やす。
 - `bundle_id`は新しいUUID文字列。各record/array/artifactの`id`はbundle内でそれぞれ一意の`[a-z][a-z0-9_]{0,63}`。ファイル名になるarray IDは`a_`、artifact IDは`e_`を必須prefixとし、Windowsの予約名（CON/NUL等）を生成しない。IDは値の等価性や測定の成功を表さない。APIの`trial_id`や`calibration_id`と別の参照用IDである。
 - 親への参照は`*_id`、配列への参照は`*_array_id`。循環・欠けた参照・異なるkindへの参照を拒否する。参照解決は必ずbundle内で完結する。
 - 校正はAPIの`calibration_id`と正整数`version`も保持する。同じ組に異なる内容を割り当てない。再集計・条件変更は新しい版を作り、古い補正結果の参照先は変えない。
@@ -366,6 +366,6 @@ S01–S08はP3.2、S09はP3.3の受入れ要件であり、この表は試験結
 
 ## 音響測定sessionからの参照（P5.3）
 
-P5.3のmeasurement session 1.2.0は、既存の数値bundleを`raw`・`result`・選択時の`delay-analysis`として参照する。これは上記`pyrir-bundle`のschemaとは別の索引形式であり、数値bundleの対応版を増やした意味ではない。旧measurement session 1.0.0／1.1.0も専用readerで読む。
+P5.3のmeasurement session 1.2.0は、既存の数値bundleを`raw`・`result`・選択時の`delay-analysis`として参照する。これは上記`pyrir-bundle`のschemaとは別の索引形式であり、数値bundleの対応版を増やした意味ではない。新規のmeasurement sessionはP7.1aで1.4.0に更新した。旧1.0.0〜1.3.0も専用readerで読む。
 
 派生遅延bundleは選択した校正の元graph・取得来歴を保持し、現在の原録音と未補正IRへの関係を検査する。元フォルダーへの外部参照だけに頼らず数値正本を保存し、WAVは追加生成しない。通常result保存後の適合・推定・派生保存失敗でもraw/resultを保持する。詳細な選択・版・失敗状態は[校正適用ガイド](calibration-application.md)を参照する。session rootは通常の`load_bundle`ではなく`load_measurement_session`／`audio measurement-info`で検査する。

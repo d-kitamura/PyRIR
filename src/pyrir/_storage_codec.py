@@ -28,6 +28,8 @@ from pyrir._inverse_validation import (
 from pyrir._storage_models import AnalysisRun, OperationFailure, Recording, StoredExcitation
 from pyrir.analysis import FrequencyResponse
 from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LEGACY_PATH_POLICY,
     AcquisitionContext,
     AnalysisSignature,
     CalibrationCompatibility,
@@ -592,7 +594,8 @@ def _quality(value: object, location: str) -> tuple[dict, ...]:
     return tuple(result)
 
 
-def _schema_keys(kind: str, *, with_assessment: bool = False) -> set[str]:
+def _schema_keys(record: dict) -> set[str]:
+    kind = record["kind"]
     if kind in _SPECIAL_KEYS:
         return _COMMON | _SPECIAL_KEYS[kind]
     schema = _BY_KIND[kind]
@@ -608,10 +611,13 @@ def _schema_keys(kind: str, *, with_assessment: bool = False) -> set[str]:
     elif kind == "impulse_response":
         names.remove("recording")
         names.add("recording_id")
-    elif kind == "delay_correction" and not with_assessment:
+    elif kind == "delay_correction" and "assessment_id" not in record:
         # 通常校正の旧grammarにはnullの新fieldも加えない。新fieldがある場合は
         # 必ず実在assessmentへの参照を要求し、曖昧な第三の状態を作らない。
         names.remove("assessment_id")
+    if kind in ("loopback_calibration", "delay_correction") and "path_policy_version" not in record:
+        # 旧記録の省略形は常に旧規則。派生bundleは旧記録と新規則の記録を併せ持てる。
+        names.remove("path_policy_version")
     return _COMMON | names
 
 
@@ -682,6 +688,11 @@ def _record_scalars(record: dict) -> dict:
             result[name] = _json_decode(record[name], f"{identifier}.{name}", diagnostic=False)
         return result
     schema = _BY_KIND[kind]
+    if kind in ("loopback_calibration", "delay_correction"):
+        if "path_policy_version" not in record:
+            record = {**record, "path_policy_version": LEGACY_PATH_POLICY}
+        elif record["path_policy_version"] != DELAY_PATH_POLICY:
+            raise ValueError(f"{identifier}: unsupported path_policy_version")
     return {
         field.name: _inline_decode(
             record[field.name], _HINTS[schema.cls][field.name], f"{identifier}.{field.name}"
@@ -750,7 +761,7 @@ def _topological(records: list[dict], roots: list[str]) -> tuple[dict[str, dict]
         kind = _text(record.get("kind"), f"{identifier}.kind")
         if kind not in _BY_KIND and kind not in _SPECIAL_KEYS:
             raise ValueError(f"{identifier}: unsupported record kind {kind!r}")
-        _keys(record, _schema_keys(kind, with_assessment="assessment_id" in record), identifier)
+        _keys(record, _schema_keys(record), identifier)
         validate_provenance(record["provenance"], f"{identifier}.provenance")
         if identifier in by_id:
             raise ValueError(f"duplicate record ID {identifier}")
@@ -1039,6 +1050,9 @@ def encode_graph(
                         )
                         recordings[id(value)] = recording
                     record["recording_id"] = visit(recording)
+                elif attr == "path_policy_version" and value == LEGACY_PATH_POLICY:
+                    # 旧recordの再保存時にも元のキー集合を保ち、参照元の指紋と一致させる。
+                    continue
                 else:
                     record[attr] = _inline_encode(value, _HINTS[cls][attr], f"{identifier}.{attr}")
             if cls is InverseDesign:

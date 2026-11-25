@@ -22,7 +22,6 @@ from pyrir._measurement_calibration import (
     save_measurement_delay,
 )
 from pyrir._measurement_session import (
-    BOUNDED_SCHEMA_VERSION,
     FORMAT,
     SCHEMA_VERSION,
     SETUP_FLAG,
@@ -166,7 +165,7 @@ def run_measurement(
     selection: AudioSelection,
     *,
     mode: str = "measure",
-    setup: dict[str, str] | None = None,
+    setup: dict[str, str | None] | None = None,
     acquisition_config: AcquisitionConfig | None = None,
     inverse_config: InverseConfig | None = None,
     enable_asio: bool = False,
@@ -187,6 +186,7 @@ def run_measurement(
     品質診断は原録音を変更せず、末尾応答の収束・SNR・取得の有効性を認定しない。
     校正を明示選択した場合だけ、保存qを再使用して主ピークと派生時間軸を
     別bundleへ保存する。波形を移動せず、未選択時は従来の処理を維持する。
+    入出力ゲインはそれぞれ任意のメモで、省略・Noneのどちらも未申告を表す。
 
     新規sessionを予約した後の運用失敗は失敗正本と索引に残す。索引自体の
     I/O失敗や2度目の割込みは例外となり得る。予算はRSS全体の保証ではない。
@@ -296,11 +296,7 @@ def run_measurement(
         document.pop("path")
         document.update(
             format=FORMAT,
-            schema_version=(
-                BOUNDED_SCHEMA_VERSION
-                if calibration_summary is not None and "assessment" in calibration_summary
-                else SCHEMA_VERSION
-            ),
+            schema_version=SCHEMA_VERSION,
             created_at=created_at,
             updated_at=_now(),
             phase=phase,

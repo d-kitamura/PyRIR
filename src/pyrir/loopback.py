@@ -24,7 +24,14 @@ from pyrir._loopback_context import LoopbackSetup, build_loopback_context
 from pyrir._storage_io import _directory_chain, _open_member
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl, _validate_request, acquire
 from pyrir.audio_devices import AudioInventory, AudioSelection
-from pyrir.calibration import LoopbackCalibration, LoopbackTrial, summarize_loopback
+from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LEGACY_PATH_POLICY,
+    OPTIONAL_GAIN_KEYS,
+    LoopbackCalibration,
+    LoopbackTrial,
+    summarize_loopback,
+)
 from pyrir.calibration_policy import (
     INITIAL_TRIALS,
     MAXIMUM_TRIALS,
@@ -51,8 +58,8 @@ from pyrir.storage import (
 
 _SESSION_LIMIT = 16 * 2**20
 _FORMAT = "pyrir-loopback-session"
-_VERSION = "1.0.0"
-_BOUNDED_VERSION = "1.1.0"
+_VERSION = "1.2.0"
+_LEGACY_VERSIONS = ("1.0.0", "1.1.0")
 
 
 def _now() -> str:
@@ -352,11 +359,12 @@ def run_loopback(
         document.pop("calibration_bundle_path")
         document.update(
             format=_FORMAT,
-            schema_version=_BOUNDED_VERSION if bounded else _VERSION,
+            schema_version=_VERSION,
             created_at=created_at,
             updated_at=_now(),
-            setup=asdict(setup),
+            setup=setup.to_dict(),
             settings={
+                "bounded": bounded,
                 "measurement": asdict(excitation.measurement_config),
                 "calibration": asdict(calibration_config),
                 "acquisition": asdict(acquisition_config),
@@ -702,8 +710,9 @@ def _check_raw_settings(raw: Recording, document: dict) -> None:
         for name in ("driver", "driver_version", "connection_id"):
             if configuration[name] != setup[name]:
                 raise StorageError("raw setup declaration mismatch")
-        for name in ("input_mode", "input_gain", "output_gain", "dsp"):
-            if signal_path[name] != setup[name]:
+        # 校正間の適合判定とは独立に、この取得で実際に申告したゲインも照合する。
+        for name in ("input_mode", "dsp", *OPTIONAL_GAIN_KEYS):
+            if signal_path.get(name) != setup.get(name):
                 raise StorageError("raw loopback path mismatch")
         if json.loads(configuration["buffer"])["driver_setting_declared"] != setup["driver_buffer"]:
             raise StorageError("raw driver buffer declaration mismatch")
@@ -737,8 +746,18 @@ def _capture_fingerprint(recording: Recording, *, acquired: bool = False) -> str
     return digest.hexdigest()
 
 
-def _session_structure(document: dict) -> None:
-    bounded = document["schema_version"] == _BOUNDED_VERSION
+def _session_structure(document: dict) -> bool:
+    """旧版は版番号、新版は明示設定から取得方式を検査し、その方式を返す。"""
+    legacy = document["schema_version"] in _LEGACY_VERSIONS
+    settings = _keys(
+        document.get("settings"),
+        {"measurement", "calibration", "acquisition", "inverse", "delay", "selection", "wav"}
+        | (set() if legacy else {"bounded"}),
+        "settings",
+    )
+    bounded = document["schema_version"] == "1.1.0" if legacy else settings["bounded"]
+    if type(bounded) is not bool:
+        raise StorageError("invalid bounded protocol setting")
     _keys(
         document,
         {
@@ -801,13 +820,8 @@ def _session_structure(document: dict) -> None:
     retained = document["planned_retained_array_bytes"]
     if retained is not None and (type(retained) is not int or retained < 1):
         raise StorageError("invalid planned retained array budget")
-    settings = _keys(
-        document["settings"],
-        {"measurement", "calibration", "acquisition", "inverse", "delay", "selection", "wav"},
-        "settings",
-    )
     try:
-        LoopbackSetup.from_dict(document["setup"])
+        LoopbackSetup.from_dict(document["setup"], require_gains=legacy)
         for name, cls in (
             ("measurement", MeasurementConfig),
             ("calibration", CalibrationConfig),
@@ -915,6 +929,7 @@ def _session_structure(document: dict) -> None:
         from pyrir._loopback_bounded_reader import validate_bounded_structure
 
         validate_bounded_structure(document)
+    return bounded
 
 
 def load_loopback_session(path) -> dict:
@@ -938,11 +953,14 @@ def load_loopback_session(path) -> dict:
     if (
         type(document) is not dict
         or document.get("format") != _FORMAT
-        or document.get("schema_version") not in (_VERSION, _BOUNDED_VERSION)
+        or document.get("schema_version") not in (*_LEGACY_VERSIONS, _VERSION)
     ):
         raise StorageError("unsupported loopback session format/version")
     _finite_json(document)
-    _session_structure(document)
+    bounded = _session_structure(document)
+    path_policy = (
+        DELAY_PATH_POLICY if document["schema_version"] == _VERSION else LEGACY_PATH_POLICY
+    )
     attempts = document["attempts"]
     warnings = []
     raw_contexts = {}
@@ -980,10 +998,10 @@ def load_loopback_session(path) -> dict:
         final_bundle = bundle
         if bundle.bundle_id != reference["bundle_id"]:
             raise StorageError("referenced loopback bundle ID mismatch")
-        if document["schema_version"] == _VERSION and any(
+        if not bounded and any(
             isinstance(value, BoundedCalibrationAssessment) for value in bundle.records.values()
         ):
-            raise StorageError("legacy session cannot discard bounded assessment history")
+            raise StorageError("ordinary session cannot discard bounded assessment history")
         for value in bundle.records.values():
             if (
                 isinstance(value, InverseDesign)
@@ -1008,16 +1026,15 @@ def load_loopback_session(path) -> dict:
         ):
             raise StorageError("referenced calibration is missing")
         if record_id is not None:
+            if calibration.path_policy_version != path_policy:
+                raise StorageError("calibration path policy differs from session version")
             if (
                 _calibration_summary(calibration) != document["calibration"]
                 or calibration.valid_count != document["included_trials"]
             ):
                 raise StorageError("calibration summary mismatch")
             if (
-                (
-                    document["schema_version"] == _VERSION
-                    and asdict(calibration.config) != document["settings"]["calibration"]
-                )
+                (not bounded and asdict(calibration.config) != document["settings"]["calibration"])
                 or calibration.config.repetitions != document["planned_trials"]
                 or len(calibration.trials) != len(attempts)
             ):
@@ -1032,10 +1049,12 @@ def load_loopback_session(path) -> dict:
                 ):
                     raise StorageError("calibration trial summary mismatch")
         warnings.extend(_bundle_warnings(bundle))
-    if document["schema_version"] == _BOUNDED_VERSION:
+    if bounded:
         from pyrir._loopback_bounded_reader import verify_bounded_checkpoints
 
-        warnings.extend(verify_bounded_checkpoints(path, document, raw_by_trial, final_bundle))
+        warnings.extend(
+            verify_bounded_checkpoints(path, document, raw_by_trial, final_bundle, path_policy)
+        )
     document["bundle_warnings"] = warnings
     document["calibration_verified"] = (
         reference is not None and document["calibration_record_id"] is not None

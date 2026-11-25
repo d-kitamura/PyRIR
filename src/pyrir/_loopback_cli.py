@@ -9,6 +9,11 @@ from pathlib import Path
 
 _MAX_SETTINGS_BYTES = 64 * 2**10
 
+_DELAY_CALIBRATION_HELP = (
+    "ループバック測定で校正できるのは、入出力システムの時間遅延のみです。"
+    "入出力システムの周波数特性や増幅量を測定して補正する機能ではありません。"
+)
+
 
 def install_parser(actions: argparse._SubParsersAction) -> None:
     """helpと保存済みsessionの確認では音声backendを初期化しない。"""
@@ -23,7 +28,8 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "入力を出力へ戻すモニター経路を無効にしてください。"
             "各回の原録音を先に保存し、既定5回のIR主ピーク遅延を集計します。"
             "中断・取得無効・クリップ候補・処理失敗の後に次回を自動開始しません。"
-        ),
+        )
+        + _DELAY_CALIBRATION_HELP,
         epilog=(
             "追加5回の可否は初回5回の全試行で判定します。校正は暫定です。別設定・再接続後へ自動適用しません。"
             "Ctrl+Cは一度だけ押し、部分保存と終了を待ってください。"
@@ -36,7 +42,10 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--setup-json",
         required=True,
-        help="driver/版/buffer・入力モード/ゲイン・出力ゲイン・DSP・connection_idの明示申告JSON",
+        help=(
+            "driver/driver_version/driver_buffer/input_mode/dsp/connection_idを申告するJSON。"
+            "input_gain・output_gainは任意の記録（省略・null可）"
+        ),
     )
     parser.add_argument(
         "--measurement-config",

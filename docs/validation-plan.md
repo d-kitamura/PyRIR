@@ -95,7 +95,7 @@ Windows 11＋URX44V、Yamaha Steinberg USB Driver v2.1.11／Standard／512標本
 - 正常な5回から全長IR・主ピーク・暫定集計を得て、全試行・取得時float32原録音・float64解析録音・構成を保存し復元する。有効な外れ値も集計に含める。
 - 途中キャンセル・無効取得・クリップ候補・逆設計／IR／推定の失敗で以後の取得を停止する。推定がない回もセッションの試行として残し、空の推定値を作らない。開始前の資源拒否、保存失敗や進行通知失敗も確認する。
 - 原録音の各回保存と最終集計保存を分け、後段の失敗時にも保存済み原録音を保持する。JSON＋NPYの正本とWAV単独警告、セッション索引と子bundle、予定・実施・推定・採用の各回数を区別する。
-- 自動取得情報と8項目の利用者申告を照合用contextへ記録し、設定差・異なる接続状態を同じ校正として扱わない。申告値の一致から物理的な同一性や再開始保証を導かず、`restart_verified=False`を維持する。
+- P4.4当時は自動取得情報と8項目の利用者申告を照合用contextへ記録し、設定差・異なる接続状態を同じ校正として扱わない。申告値の一致から物理的な同一性や再開始保証を導かず、`restart_verified=False`を維持する。
 - CLIの引数・設定JSON・終了値、保存後の読込検査と、音声backendを起動しないヘルプ／読込経路を確認する。
 
 その後、Windows 11＋URX44V／ASIO／48 kHz／driver v2.1.11・Standard・512標本で、[school-calibration-02](research/p4-4-school-calibration-02.md)の取得→IR解析→校正→保存→読込みを確認した。受領したinfoは先のsessionの全フィールドと一致し、`completed`／5回採用／`stable_provisional`、`calibration_verified=true`、`bundle_warnings=[]`を報告した。ユーザーPCのloaderが保存正本を検査した報告であり、クラウドで02を再取得・配列再解析した結果ではない。

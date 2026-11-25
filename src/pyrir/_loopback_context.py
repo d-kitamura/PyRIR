@@ -1,6 +1,6 @@
 """録再の観測値と利用者申告を、校正の比較用contextへ接続する。
 
-機器一覧から取得できないドライバ設定・ゲイン・DSPは明示的に受け取る。
+機器一覧から取得できないドライバ設定・DSPは明示的に受け取り、ゲインは任意の記録とする。
 文字列の一致は物理構成の証明ではなく、同名機器の再接続も検出できない。
 このモジュールは音声backendを初期化せず、録再の状態や波形を変更しない。
 """
@@ -18,7 +18,7 @@ from pyrir._storage_io import (
     _json_float,
     _pairs,
 )
-from pyrir.calibration import AcquisitionContext
+from pyrir.calibration import OPTIONAL_GAIN_KEYS, AcquisitionContext
 from pyrir.storage import Recording
 
 __all__ = [
@@ -31,9 +31,10 @@ __all__ = [
 
 @dataclass(frozen=True, slots=True, kw_only=True)
 class LoopbackSetup:
-    """自動照会できない設定の申告。省略・推測・自動的な既定値補完はしない。
+    """自動照会できない設定の申告。入出力ゲインは独立に省略できる。
 
-    ゲインは単位も含む文字列とし、機器固有の表示をソフトが変換しない。
+    ゲインを残す場合は単位を含めた機器の表示をそのまま記録する。
+    省略・Noneは未申告であり、0 dBや以前と同じ設定を意味しない。
     driver_bufferはドライバ画面の設定で、callbackの実frame数とは別である。
     connection_idは一つの接続状態を利用者が識別する名前。機器再接続・
     再起動後は新しい値を使う。ソフトが接続継続を確認した意味ではない。
@@ -43,31 +44,39 @@ class LoopbackSetup:
     driver_version: str
     driver_buffer: str
     input_mode: str
-    input_gain: str
-    output_gain: str
+    input_gain: str | None = None
+    output_gain: str | None = None
     dsp: str
     connection_id: str
 
     def __post_init__(self) -> None:
         for item in fields(self):
             value = getattr(self, item.name)
+            if value is None and item.name in OPTIONAL_GAIN_KEYS:
+                continue
             if type(value) is not str:
                 raise TypeError(f"{item.name} must be a string")
             if not value.strip():
                 raise ValueError(f"{item.name} must not be empty")
 
     def to_dict(self) -> dict[str, str]:
-        """申告をそのままコピーする。単位・大小文字・空白を正規化しない。"""
-        return asdict(self)
+        """未申告のゲインを省き、申告済みの文字列を正確に保存する。"""
+        return {key: value for key, value in asdict(self).items() if value is not None}
 
     @classmethod
-    def from_dict(cls, data: dict) -> "LoopbackSetup":
-        """既知の全フィールドだけを受理する。JSONの重複キーは読込側で拒否する。"""
-        expected = {item.name for item in fields(cls)}
+    def from_dict(cls, data: dict, *, require_gains: bool = False) -> "LoopbackSetup":
+        """旧索引の読込時は、当時必須だったゲインの欠落・nullも検出する。"""
         if type(data) is not dict:
             raise TypeError("loopback setup must be a dictionary")
-        if set(data) != expected:
-            raise ValueError(f"loopback setup must contain exactly {sorted(expected)}")
+        known = {item.name for item in fields(cls)}
+        required = known.difference(OPTIONAL_GAIN_KEYS)
+        missing = required - data.keys()
+        if missing:
+            raise ValueError(f"missing required loopback setup fields: {sorted(missing)}")
+        if extra := data.keys() - known:
+            raise ValueError(f"unknown loopback setup fields: {extra}")
+        if require_gains and any(data.get(key) is None for key in OPTIONAL_GAIN_KEYS):
+            raise ValueError("legacy loopback setup requires both gain declarations")
         return cls(**data)
 
 
@@ -192,12 +201,10 @@ def _context_for_observation(
             "output_latency_s": output_latency,
         }
     )
-    path = {
-        "input_mode": setup.input_mode,
-        "input_gain": setup.input_gain,
-        "output_gain": setup.output_gain,
-        "dsp": setup.dsp,
-    }
+    path = {"input_mode": setup.input_mode, "dsp": setup.dsp}
+    for name in OPTIONAL_GAIN_KEYS:
+        if (gain := getattr(setup, name)) is not None:
+            path[name] = gain
     return AcquisitionContext(
         block_id=block_id,
         stream_id=stream_id,

@@ -55,11 +55,11 @@ LINE Lが電気ループバック時と同じでも、アンプ・スピーカ�
 | 励振の追加指定なし | 選択したレートと`MeasurementConfig`の他の既定値から実float32励振を生成 |
 | `--measurement-config FILE` | `MeasurementConfig`の既知キーを持つJSONから生成。省略キーは既定値 |
 | `--excitation-bundle DIR --excitation-record ID` | 保存した実励振をそのまま使用。再生成・正規化しない |
-| `--setup-json FILE` | 校正未選択時は任意の機器・経路等の申告。P5.3で校正を選択する場合は現在の8項目が必須。機器を操作する設定ではない |
+| `--setup-json FILE` | 校正未選択時は任意の機器・経路等の申告。校正を選択する場合は現在のドライバ・経路・接続の6項目が必須。入力・出力ゲインは各々任意。機器を操作する設定ではない |
 
 測定設定と保存実励振の指定は排他で、bundleとrecord IDは両方が必要。選択レートと励振レートを一致させ、自動再サンプリングは行わない。低いレートで既定帯域が成立しなければ、目的に合わせて周波数条件を明示する。
 
-設定JSONは各64 KiB以内のオブジェクトとし、重複キーや非有限値を拒否する。校正を選ばない場合のsetupは非空文字列のキーと値を持つ自由な対応表で、未指定`None`と空の`{}`も使える。`LoopbackSetup`の8項目を必須にしない。例えば実際に確認したゲイン、アンプ／マイクの名称、位置や距離を単位とともに記録できる。未確認値をソフトが補完せず、省略は「情報を記録していない」という意味になる。
+設定JSONは各64 KiB以内のオブジェクトとし、重複キーや非有限値を拒否する。校正を選ばない場合のsetupは自由な実験メモで、未指定`None`と空の`{}`も使える。キーと値は非空文字列を使う。任意ゲインの `input_gain` と `output_gain` に限り、いずれも未記録を表すnullを渡せる。例えば実際に確認したゲイン、アンプ／マイクの名称、位置や距離を単位とともに記録できる。未確認値をソフトが補完せず、省略は「情報を記録していない」という意味になる。
 
 ### 主な変更項目
 
@@ -121,7 +121,7 @@ measurement = run_measurement(
 saved = load_measurement_session("measurement-001")
 ```
 
-APIの既定modeは`measure`。`setup`は任意の`dict[str, str]`、`acquisition_config`は既存の`AcquisitionConfig`、`inverse_config`は`measure`で既存の`InverseConfig`を指定できる。`level_check`では`inverse_config=None`と`ir_wav_format="full"`の既定のままとし、逆設計やIR書出し形式の指定をしない。校正未選択時のsetupはsessionと録音の取得flagsにsnapshotとして保持し、`Recording.acquisition["context"]`はNoneのままにする。校正を明示選択した場合の8項目・継続block・現在の取得contextと追加APIは[校正適用ガイド](calibration-application.md)を参照する。
+APIの既定modeは`measure`。`setup`は任意の辞書で、Pythonの`None`は上記のJSONのnullに対応する。`acquisition_config`は既存の`AcquisitionConfig`、`inverse_config`は`measure`で既存の`InverseConfig`を指定できる。`level_check`では`inverse_config=None`と`ir_wav_format="full"`の既定のままとし、逆設計やIR書出し形式の指定をしない。校正未選択時のsetupはsessionと録音の取得flagsにsnapshotとして保持し、`Recording.acquisition["context"]`はNoneのままにする。校正を明示選択した場合の必須6項目・任意のゲイン・継続block・現在の取得contextと追加APIは[校正適用ガイド](calibration-application.md)を参照する。
 
 戻り値は状態`status`・`mode`・`session_id`、取得結果`outcome`、原録音`recording`、IR`response`、失敗`failure`、`levels`、`quality_diagnostics`、P5.3の`calibration_selection`と`delay_analysis`、保存先とrecord ID、理由・警告を保持し、`to_dict()`で確認できる。level-checkや取得失敗ではIRがないため`response`はNoneとなる。取得・IRの成立・正本保存を別々に判断する。校正選択時は通常resultの保存後にも派生解析が続くため、補正の失敗では`response`を保持したまま全体がfailedとなり得る。トップレベル`failure`だけでなく`delay_analysis`と理由を確認する。
 
@@ -142,7 +142,7 @@ measurement-001/
 
 session全体は`load_measurement_session`／`audio measurement-info`で確認し、通常の`load_bundle`へsessionルートを直接渡さない。子bundleは既存の保存APIで読み込める。読込みは保存整合性の検査で、録再・IR再計算や中断測定の自動再開を行わない。戻り値の`result_verified`は最終正本と索引の照合結果、`bundle_warnings`は子bundleの読込警告である。これらから物理測定精度を認定しない。
 
-P5.2で導入したsession schema 1.1.0は、`quality_diagnostics`を必須欄として持つ。診断未計算の失敗ではNoneを保持し、正常完了時には診断を保存する。この追加診断はsession metadataに置くため、`raw`／`result`だけを取り出さずフォルダー全体を保管する。数値bundleや原録音のqualityは変更しない。旧session 1.0.0はそのまま読めるが、当時の保存物へ診断を自動追加しない。読込み時には新しい診断を原録音と照合し、保存値の丸め許容とIRの数値基準を区別する。P5.3の新規sessionは1.2.0へ進み、校正選択・派生解析の参照を加える。旧1.0.0／1.1.0を読み続け、選択しなかった校正や未計算の補正を後付けしない。
+P5.2で導入したsession schema 1.1.0は、`quality_diagnostics`を必須欄として持つ。診断未計算の失敗ではNoneを保持し、正常完了時には診断を保存する。この追加診断はsession metadataに置くため、`raw`／`result`だけを取り出さずフォルダー全体を保管する。数値bundleや原録音のqualityは変更しない。旧session 1.0.0はそのまま読めるが、当時の保存物へ診断を自動追加しない。読込み時には新しい診断を原録音と照合し、保存値の丸め許容とIRの数値基準を区別する。P5.3の1.2.0は校正選択と派生解析、D044の1.3.0は候補選択の参照を加えた。P7.1aでは新規sessionを1.4.0で保存する。旧1.0.0〜1.3.0は当時の設定・診断とともに読み込む。
 
 | 実行コマンドの終了値 | 意味 |
 | --- | --- |

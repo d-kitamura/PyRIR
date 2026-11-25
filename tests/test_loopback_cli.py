@@ -222,6 +222,18 @@ def test_default_generation_and_provisional_five_trials(source, runner, capsys, 
     assert json.loads(captured.err) == {"progress": {"stage": "synthetic", "trial": 1}}
 
 
+def test_calibrate_cli_accepts_independently_unreported_gain_notes(source, runner, capsys):
+    setup = source.setup.copy()
+    del setup["input_gain"]
+    setup["output_gain"] = None
+    source.setup_path.write_text(json.dumps(setup), encoding="utf-8")
+    assert main(_arguments(source)) == 0
+    forwarded = runner.calls[0][1]["setup"]
+    assert forwarded.input_gain is None and forwarded.output_gain is None
+    assert set(forwarded.to_dict()) == set(source.setup) - {"input_gain", "output_gain"}
+    assert json.loads(capsys.readouterr().out)["source_warnings"] == []
+
+
 def test_saved_actual_excitation_and_original_provenance_are_forwarded(
     source, runner, monkeypatch, capsys
 ):
@@ -354,7 +366,7 @@ def test_settings_json_rejected_before_acquisition(source, runner, capsys, paylo
 
 
 @pytest.mark.parametrize("mutation", ["unknown", "missing", "empty", "null", "number"])
-def test_setup_fields_must_be_explicit_strings(source, runner, capsys, mutation):
+def test_required_setup_fields_must_be_explicit_strings(source, runner, capsys, mutation):
     setup = source.setup.copy()
     if mutation == "unknown":
         setup["extra"] = "not silently ignored"

@@ -61,7 +61,8 @@ def _rewrite(path, document):
 
 def test_completed_ten_binds_initial_assessment_and_full_final_candidate(completed):
     document = load_loopback_session(completed)
-    assert document["schema_version"] == "1.1.0"
+    assert document["schema_version"] == "1.2.0"
+    assert document["settings"]["bounded"] is True
     assert document["planned_trials"] == 10
     assert document["settings"]["calibration"]["repetitions"] == 5
     assert document["calibration"]["status"] == "unstable"
@@ -77,6 +78,9 @@ def test_completed_ten_binds_initial_assessment_and_full_final_candidate(complet
     [
         "legacy_version",
         "future_version",
+        "invalid_protocol",
+        "wrong_protocol",
+        "old_schema_with_new_calibration",
         "missing_bounded",
         "unknown_bounded_field",
         "requested_ten",
@@ -104,7 +108,14 @@ def test_tampered_bounded_index_is_rejected(completed, tmp_path, damage):
     if damage == "legacy_version":
         document["schema_version"] = "1.0.0"
     elif damage == "future_version":
-        document["schema_version"] = "1.2.0"
+        document["schema_version"] = "99.0.0"
+    elif damage == "invalid_protocol":
+        document["settings"]["bounded"] = 1
+    elif damage == "wrong_protocol":
+        document["settings"]["bounded"] = False
+    elif damage == "old_schema_with_new_calibration":
+        document["schema_version"] = "1.1.0"
+        del document["settings"]["bounded"]
     elif damage == "missing_bounded":
         del document["bounded"]
     elif damage == "unknown_bounded_field":
@@ -255,19 +266,19 @@ def test_partial_result_checks_every_generated_trial(tmp_path, damage):
 
 
 @pytest.mark.parametrize("bounded", [False, True])
-def test_stable_five_keeps_requested_protocol_and_legacy_grammar(tmp_path, bounded):
+def test_stable_five_keeps_requested_protocol(tmp_path, bounded):
     result = _run(tmp_path / "five", bounded=bounded, stable=True)
     document = load_loopback_session(result.path)
     assert document["status"] == "completed"
     assert document["attempted_trials"] == 5
     assert document["calibration"]["status"] == "stable_provisional"
+    assert document["schema_version"] == "1.2.0"
+    assert document["settings"]["bounded"] is bounded
     if bounded:
-        assert document["schema_version"] == "1.1.0"
         assert document["bounded"]["initial_bundle"] is None
         assert document["bounded_assessment_verified"]
         assert not document["initial_assessment_verified"]
     else:
-        assert document["schema_version"] == "1.0.0"
         assert "bounded" not in document
         assert "bounded_assessment_verified" not in document
         assert "initial_assessment_verified" not in document
@@ -321,6 +332,7 @@ def test_legacy_schema_cannot_hide_bounded_provenance(completed, tmp_path):
     path = _copy(completed, tmp_path)
     document = _document(path)
     document["schema_version"] = "1.0.0"
+    del document["settings"]["bounded"]
     del document["bounded"]
     document["settings"]["calibration"]["repetitions"] = 10
     _rewrite(path, document)

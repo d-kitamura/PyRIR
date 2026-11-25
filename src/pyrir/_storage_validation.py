@@ -18,6 +18,7 @@ from pyrir._inverse_validation import _direct_frequencies
 from pyrir._storage_models import AnalysisRun, OperationFailure, Recording, StoredExcitation
 from pyrir.analysis import FrequencyResponse
 from pyrir.calibration import (
+    LEGACY_PATH_POLICY,
     LoopbackCalibration,
     LoopbackTrial,
     check_calibration_compatibility,
@@ -684,7 +685,11 @@ def _trial(obj: LoopbackTrial) -> None:
 def _calibration(obj: LoopbackCalibration) -> None:
     # 保存された推定値だけを集計する。波形から遅延を再推定しない。
     expected = summarize_loopback(
-        obj.trials, calibration_id=obj.calibration_id, version=obj.version, config=obj.config
+        obj.trials,
+        calibration_id=obj.calibration_id,
+        version=obj.version,
+        config=obj.config,
+        path_policy_version=obj.path_policy_version,
     )
     for name in (
         "included_trial_ids",
@@ -726,8 +731,15 @@ def _correction(obj: DelayCorrection) -> None:
     _require(
         obj.view.source is obj.estimate.source, "source: view and estimate must share original IR"
     )
+    _require(
+        obj.path_policy_version != LEGACY_PATH_POLICY
+        or obj.calibration.path_policy_version == LEGACY_PATH_POLICY,
+        "path_policy_version: legacy correction cannot reference a gain-independent calibration",
+    )
     if obj.assessment is None:
-        expected = check_calibration_compatibility(obj.calibration, obj.estimate, obj.context)
+        expected = check_calibration_compatibility(
+            obj.calibration, obj.estimate, obj.context, path_policy_version=obj.path_policy_version
+        )
         median = _finite(obj.calibration.median_samples, "calibration.median_samples")
         delay = _finite(obj.calibration.delay_s, "calibration.delay_s")
     else:
@@ -735,7 +747,9 @@ def _correction(obj: DelayCorrection) -> None:
             obj.assessment.calibration is obj.calibration,
             "assessment: correction and assessment must share original calibration",
         )
-        expected = check_bounded_compatibility(obj.assessment, obj.estimate, obj.context)
+        expected = check_bounded_compatibility(
+            obj.assessment, obj.estimate, obj.context, path_policy_version=obj.path_policy_version
+        )
         median = _finite(obj.assessment.representative_samples, "assessment.representative_samples")
         delay = _finite(obj.assessment.representative_delay_s, "assessment.representative_delay_s")
     _require(

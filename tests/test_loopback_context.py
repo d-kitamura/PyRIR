@@ -156,10 +156,47 @@ def test_setup_is_explicit_immutable_and_round_trips(setup):
 
 
 @pytest.mark.parametrize("field", LoopbackSetup.__dataclass_fields__)
-@pytest.mark.parametrize("invalid", [None, 1, True, [], {}, "", " \t\n"])
-def test_setup_rejects_omitted_or_nontext_declarations(setup, field, invalid):
+@pytest.mark.parametrize("invalid", [1, True, [], {}, "", " \t\n"])
+def test_setup_rejects_nontext_or_empty_declarations(setup, field, invalid):
     with pytest.raises((TypeError, ValueError)):
         replace(setup, **{field: invalid})
+
+
+@pytest.mark.parametrize(
+    "field", ["driver", "driver_version", "driver_buffer", "input_mode", "dsp", "connection_id"]
+)
+def test_required_setup_field_rejects_missing_and_null(setup, field):
+    values = setup.to_dict()
+    del values[field]
+    with pytest.raises(ValueError, match=field):
+        LoopbackSetup.from_dict(values)
+    with pytest.raises(TypeError, match=field):
+        LoopbackSetup.from_dict({**values, field: None})
+
+
+@pytest.mark.parametrize(
+    "unreported", [("input_gain",), ("output_gain",), ("input_gain", "output_gain")]
+)
+def test_optional_gain_does_not_become_a_path_declaration(result, setup, unreported):
+    supplied = setup.to_dict()
+    for field in unreported:
+        del supplied[field]
+    typed = LoopbackSetup(**supplied)
+    for payload in (supplied, {**supplied, **dict.fromkeys(unreported)}):
+        assert LoopbackSetup.from_dict(payload) == typed
+        with pytest.raises(ValueError, match="legacy"):
+            LoopbackSetup.from_dict(payload, require_gains=True)
+    assert typed.to_dict() == supplied
+    context = build_loopback_context(result, typed, block_id="block-01")
+    path = dict(context.path)
+    assert path == {
+        key: value
+        for key, value in supplied.items()
+        if key in {"input_mode", "dsp", "input_gain", "output_gain"}
+    }
+    raw = result.to_recording()
+    raw = replace(raw, acquisition={**raw.acquisition, "context": context})
+    validate_recording_context(raw, typed, block_id="block-01")
 
 
 @pytest.mark.parametrize("change", ["missing", "extra", "list"])
@@ -179,7 +216,7 @@ def test_context_preserves_declared_and_observed_sources(result, setup):
     context = build_loopback_context(result, setup, block_id="block-01")
     configuration, path = dict(context.configuration), dict(context.path)
     assert set(REQUIRED_CONFIGURATION_KEYS) <= configuration.keys()
-    assert set(REQUIRED_PATH_KEYS) == path.keys()
+    assert set(REQUIRED_PATH_KEYS) | {"input_gain", "output_gain"} == path.keys()
     assert context.stream_id == result.stream_id
     assert context.block_id == "block-01"
     assert context.restart_verified is False

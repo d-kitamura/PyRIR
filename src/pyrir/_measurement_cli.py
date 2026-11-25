@@ -12,9 +12,9 @@ def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
     parser.add_argument(
         "--setup-json",
         help=(
-            "現在の機材・ゲイン・設置条件の申告JSON（64 KiB以下、キーと値は非空文字列）。"
-            "校正選択時はdriver/driver_version/driver_buffer/input_mode/input_gain/"
-            "output_gain/dsp/connection_idの8項目が必須"
+            "現在の機材・設置条件の申告JSON（64 KiB以下）。校正選択時はdriver/"
+            "driver_version/driver_buffer/input_mode/dsp/connection_idの6項目が必須。"
+            "input_gain・output_gainは任意の記録（省略・null可）。他の値は非空文字列"
         ),
     )
     parser.add_argument(
@@ -59,6 +59,8 @@ def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
 
 def install_parser(actions: argparse._SubParsersAction) -> None:
     """helpでは音声backendを初期化しない。取得は明示した単発操作だけで行う。"""
+    from pyrir._loopback_cli import _DELAY_CALIBRATION_HELP
+
     diagnostic_help = (
         "録音冒頭と予定末尾の各0.5秒が前後の無音内に収まる場合に、"
         "平均値・RMSと末尾レベルを診断します。"
@@ -99,6 +101,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
             "補正は暫定で、stream再開始の原点一致は未検証です。経路差を記録し、"
             "差分を純粋な空気中の伝搬遅延と断定しません。原IRの波形は保持します。"
         )
+        + _DELAY_CALIBRATION_HELP
         + diagnostic_help,
         epilog=epilog,
     )
@@ -166,18 +169,14 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
     info.add_argument("input", help="session.jsonを含むレベル確認／測定sessionフォルダー")
 
 
-def _setup(path: str | None) -> dict[str, str] | None:
+def _setup(path: str | None) -> dict[str, str | None] | None:
     """申告値をそのまま読む。未申告の機材設定や過去の校正時の値を補わない。"""
     from pyrir._loopback_cli import _read_settings
+    from pyrir._measurement_session import setup_snapshot
 
     if path is None:
         return None
-    values = _read_settings(path)
-    for key, value in values.items():
-        if type(key) is not str or type(value) is not str:
-            raise TypeError("measurement setup keys and values must be strings")
-        if not key.strip() or not value.strip():
-            raise ValueError("measurement setup keys and values must not be empty")
+    values, _ = setup_snapshot(_read_settings(path))
     return values
 
 
@@ -208,7 +207,7 @@ def _selected_calibration(arguments: argparse.Namespace, setup: dict | None) -> 
     from pyrir._loopback_context import LoopbackSetup
     from pyrir.config import DelayConfig
 
-    # 過去の校正setupをコピーせず、今回の申告8項目を全て検査する。
+    # 今回の申告だけを検査し、未記録のゲインを過去の校正値で補わない。
     LoopbackSetup.from_dict(setup)
     defaults = DelayConfig()
     delay_config = DelayConfig(

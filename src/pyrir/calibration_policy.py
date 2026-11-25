@@ -15,6 +15,7 @@ from statistics import median
 from typing import Literal
 
 from pyrir.calibration import (
+    DELAY_PATH_POLICY,
     AcquisitionContext,
     CalibrationCompatibility,
     LoopbackCalibration,
@@ -231,6 +232,7 @@ def assess_existing_loopback(calibration: LoopbackCalibration) -> BoundedCalibra
             calibration_id=calibration.calibration_id,
             version=calibration.version,
             config=calibration.config,
+            path_policy_version=calibration.path_policy_version,
         )
         for field in fields(LoopbackCalibration):
             if field.name == "trials":
@@ -275,6 +277,8 @@ def check_bounded_compatibility(
     assessment: BoundedCalibrationAssessment,
     estimate: PeakDelayEstimate,
     context: AcquisitionContext,
+    *,
+    path_policy_version: str = DELAY_PATH_POLICY,
 ) -> CalibrationCompatibility:
     """明示した代表候補を再検証し、既存の全構成・解析・取得条件を照合する。
 
@@ -285,7 +289,11 @@ def check_bounded_compatibility(
     validate_bounded_assessment(assessment)
     candidate = assessment.status == "representative_candidate"
     compatibility = _check_calibration_compatibility(
-        assessment.calibration, estimate, context, allow_unstable=candidate
+        assessment.calibration,
+        estimate,
+        context,
+        allow_unstable=candidate,
+        path_policy_version=path_policy_version,
     )
     reasons = compatibility.reasons
     notices = compatibility.notices

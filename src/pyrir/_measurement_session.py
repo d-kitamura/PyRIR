@@ -15,10 +15,12 @@ from pathlib import Path
 
 import numpy as np
 
+from pyrir._loopback_context import LoopbackSetup
 from pyrir._measurement_calibration import validate_measurement_delay
 from pyrir._storage_io import _directory_chain, _open_member
 from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioSelection
+from pyrir.calibration import DELAY_PATH_POLICY, LEGACY_PATH_POLICY, OPTIONAL_GAIN_KEYS
 from pyrir.config import DelayConfig, InverseConfig, MeasurementConfig
 from pyrir.inverse import ImpulseResponse, InverseDesign
 from pyrir.levels import signal_levels
@@ -43,9 +45,8 @@ from pyrir.storage import (
 )
 
 FORMAT = "pyrir-measurement-session"
-SCHEMA_VERSION = "1.2.0"
-BOUNDED_SCHEMA_VERSION = "1.3.0"
-_CALIBRATION_SCHEMA_VERSIONS = (SCHEMA_VERSION, BOUNDED_SCHEMA_VERSION)
+SCHEMA_VERSION = "1.4.0"
+_CALIBRATION_SCHEMA_VERSIONS = ("1.2.0", "1.3.0", SCHEMA_VERSION)
 _QUALITY_SCHEMA_VERSIONS = ("1.1.0", *_CALIBRATION_SCHEMA_VERSIONS)
 _SUPPORTED_SCHEMA_VERSIONS = ("1.0.0", *_QUALITY_SCHEMA_VERSIONS)
 SETUP_FLAG = "pyrir_measurement_setup_v1"
@@ -54,14 +55,20 @@ _SETUP_LIMIT = 64 * 2**10
 _LEVEL_KEYS = set(signal_levels(None))
 
 
-def setup_snapshot(setup: dict[str, str] | None) -> tuple[dict | None, str]:
-    """申告なしNoneと空辞書を区別する。値の正規化・機材の推測は行わない。"""
+def setup_snapshot(
+    setup: dict[str, str | None] | None, *, allow_null_gains: bool = True
+) -> tuple[dict | None, str]:
+    """任意のゲインを含む申告の原文を保持する。nullとキーの省略も書き換えない。"""
     if setup is not None:
         if type(setup) is not dict:
             raise TypeError("setup must be a string dictionary or None")
         for key, value in setup.items():
-            if type(key) is not str or type(value) is not str:
-                raise TypeError("setup keys and values must be strings")
+            if type(key) is not str:
+                raise TypeError("setup keys must be strings")
+            if allow_null_gains and key in OPTIONAL_GAIN_KEYS and value is None:
+                continue
+            if type(value) is not str:
+                raise TypeError(f"setup value for {key!r} must be a string")
             if not key.strip() or not value.strip():
                 raise ValueError("setup keys and values must not be empty")
     result = deepcopy(setup)
@@ -275,9 +282,10 @@ def _structure(document: dict) -> None:
             raise StorageError("delay_analysis must be an object or null")
         if selected is None and analysis is not None:
             raise StorageError("delay analysis requires an explicitly selected calibration")
-        # 旧sessionへ候補選択を後付けしない。1.3は明示した候補IDを持つ場合だけ使う。
-        if (document["schema_version"] == BOUNDED_SCHEMA_VERSION) != (
-            selected is not None and "assessment" in selected
+        # 1.2は通常校正、1.3は代表候補を選んだ記録。1.4では選択記録で区別する。
+        if document["schema_version"] != SCHEMA_VERSION and (
+            (document["schema_version"] == "1.3.0")
+            != (selected is not None and "assessment" in selected)
         ):
             raise StorageError("measurement schema differs from explicit assessment selection")
         if document["mode"] == "level_check" and selected is not None:
@@ -302,7 +310,8 @@ def _structure(document: dict) -> None:
         ):
             raise StorageError("invalid failure summary")
     try:
-        setup_snapshot(document["setup"])
+        legacy_setup = document["schema_version"] != SCHEMA_VERSION
+        setup_snapshot(document["setup"], allow_null_gains=not legacy_setup)
         if document["excitation_provenance"] is not None:
             _provenance(document["excitation_provenance"])
         settings = _keys(
@@ -332,6 +341,8 @@ def _structure(document: dict) -> None:
                 if settings["delay"] is not None:
                     raise StorageError("delay settings require a selected calibration")
             else:
+                # 最初のチェックポイントでも、その版で必須だった申告を検査する。
+                LoopbackSetup.from_dict(document["setup"], require_gains=legacy_setup)
                 _keys(
                     settings["delay"],
                     {field.name for field in fields(DelayConfig)},
@@ -710,6 +721,11 @@ def load_measurement_session(path) -> dict:
                         raw,
                         response,
                         document["settings"],
+                        path_policy_version=(
+                            DELAY_PATH_POLICY
+                            if document["schema_version"] == SCHEMA_VERSION
+                            else LEGACY_PATH_POLICY
+                        ),
                         allow_missing_context=raw is not None
                         and raw.acquisition["context"] is None,
                     )

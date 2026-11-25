@@ -50,7 +50,7 @@ NPY は v1.0、1 次元 C order、little endian の `<f4` / `<f8` / `<c16` と `
 
 ### 1.2 P3.3の`AnalysisRun` → `analysis_run`
 
-`pyrir.storage.AnalysisRun`は再解析1回の必須履歴を参照グラフへ載せるfrozen dataclass。schema 1.1.0で追加し、1.0.0にこのkindを混ぜた保存物や未知の方法版は拒否する。1.0.0の読込みは維持する。D044-2のassessmentを閉包に含む場合は1.2.0、それ以外は`analysis_run`ありで1.1.0、なしで1.0.0を出力する。既存1.0.0専用readerへ1.1.0の互換読込みを約束するものではない。
+`pyrir.storage.AnalysisRun`は再解析1回の必須履歴を参照グラフへ載せるfrozen dataclass。schema 1.1.0で追加し、1.0.0にこのkindを混ぜた保存物や未知の方法版は拒否する。1.0.0の読込みは維持する。P7.1aの新しい経路照合規則やゲインを省略したcontextの保存には1.3.0を使う。従来の内容だけならD044-2のassessmentありで1.2.0、`analysis_run`ありで1.1.0、それ以外は1.0.0を出力する。既存1.0.0専用readerへ1.1.0の互換読込みを約束するものではない。
 
 | constructorフィールド | 保存先・条件 |
 | --- | --- |
@@ -243,9 +243,9 @@ v・窓・秒軸は派生データだが、今回の出力配列として保存�
 | `TrialExclusion` | `trial_id`, `reasons` | calibration の `exclusions` に順序付きで保存する |
 
 `configuration` は `os`, `driver`, `driver_version`, `audio_library`, `audio_library_version`, `host_api`, `host_mode`, `device`, `input_channel`, `output_channel`, `buffer`, `lifecycle`, `clock`, `conversion` を必須キーとする。
-`path` は `input_mode`, `input_gain`, `output_gain`, `dsp` を必須キーとする。
+`path` は `input_mode`, `dsp` を必須キーとする。P7.1a以降は `input_gain`, `output_gain` をそれぞれ任意のメモとして記録する。旧版で記録された値は保持する。
 現在の snapshot は文字列キー・文字列値の組である。JSON オブジェクトへ写し、読込み時に重複キーを拒否してキー順を正準化する。
-追加キーを捨てず、値を小文字化したり数値へ自動変換したりしない。再利用判定は追加項目も含めて比較する。
+追加キーを捨てず、値を小文字化したり数値へ自動変換したりしない。遅延参照のための経路比較は、任意の入出力ゲインを除き追加項目も含めて行う。同じ取得の索引と原録音を照合するときには記録したゲインも検査する。
 `restart_verified=False`、`acquisition_status="unknown"` は未知を示す明示値で、保存や再読込みによって true / valid へ昇格しない。
 
 ### 7.2 `AnalysisSignature`
@@ -261,6 +261,7 @@ NPY ヘッダまで含める `arrays[].sha256` とは別の定義であり、相
 
 | 現フィールド | 保存先・表現 | 注意 |
 | --- | --- | --- |
+| `path_policy_version` | 校正試行間の経路照合規則。新規は `gain-independent-v1` | 旧recordはこのキーを持たず、従来規則 `full-path-v1` で照合する。派生保存でも旧recordにキーを追記しない |
 | `calibration_id`, `version`, `config` | 同名。config は上記設定 | 校正版 `version` は保存形式の `schema_version` と区別する |
 | `trials` | `trial_ids` → 全 `loopback_trial` レコードへの順序付き参照 | 無効・不採用を含み、予定回数で切り詰めない |
 | `included_trial_ids`, `exclusions`, `reference_trial_id` | 同名。exclusions は上記入れ子 | これらの trial ID は `LoopbackTrial.trial_id` を指す。存在・重複・採否の関係を検査する |
@@ -301,6 +302,7 @@ D044-2でschema 1.2.0へ追加する。固定方式の代表候補と全体の�
 | `view`, `estimate`, `calibration` | `view_id`, `estimate_id`, `calibration_id` → 対応レコード。参照先の業務上の校正 ID・版も検査する |
 | `assessment` | 候補明示時だけ`assessment_id` → `bounded_calibration_assessment`。省略はNoneの旧経路。明示nullは拒否し、親校正の同一参照を検査 |
 | `context`, `compatibility` | 同名の入れ子 |
+| `path_policy_version` | 補正を計算した際の経路照合規則。親校正と独立に記録し、旧版のゲイン差だけの注意も当時の規則で検査する |
 | `times_s` | `times_s_array_id` → `<f8`。`view.times_s-correction.correction_seconds` の派生座標 |
 | `residual_delay_samples`, `residual_delay_s`, `estimated_workspace_bytes` | 同名の数値・整数 |
 

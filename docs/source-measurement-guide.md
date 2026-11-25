@@ -143,6 +143,8 @@ $ResultIndex.artifacts | Where-Object quantity -eq 'full_ir' | Format-Table stat
 
 ## I/O遅延も差し引きたい場合
 
-測定前に同じ機器の出力を適切なライン入力にケーブルで戻し、電気ループバックを測る。スピーカー・マイクの伝搬時間を含まない往復遅延を得るための任意手順である。校正の保存先・record ID・同じ測定ブロックを明示し、音響配線に戻して同条件の励振で本測定を行う。ゲインや入出力モードの申告は現在の条件で記入する。記入項目と実行例は、順に[校正設定のひな型・取得](loopback-calibration.md)、[候補の判定](bounded-calibration.md)、[音響測定への適用](calibration-application.md)を参照する。
+測定前に同じ機器の出力を適切なライン入力にケーブルで戻し、電気ループバックを測る。スピーカー・マイクの伝搬時間を含まない往復遅延を得るための任意手順である。校正の保存先・record ID・同じ測定ブロックを明示し、音響配線に戻して同条件の励振で本測定を行う。本書冒頭で固定したP6.4候補では、校正時・音響測定時それぞれのゲインを含む8項目を記入する。[候補版の校正設定ひな型](https://github.com/d-kitamura/PyRIR/blob/7609a5e0527e0e53a11f5adc0e81dd3263388ff1/docs/loopback-calibration.md)／[候補版の音響測定への適用](https://github.com/d-kitamura/PyRIR/blob/7609a5e0527e0e53a11f5adc0e81dd3263388ff1/docs/calibration-application.md)
+
+P7.1a以降のmainを使う場合は、入力・出力ゲインをそれぞれ省略できる。まず校正の保存先・IDを確認し、本測定時の6項目を記入して適用する。[現行版の校正設定](loopback-calibration.md)／[代表候補の判定](bounded-calibration.md)／[音響測定への適用](calibration-application.md)
 
 読み戻した `delay_analysis.status` が `applied` のときに参照値と補正後の主ピーク遅延を使える。`unavailable` なら理由と原録音・全長IRの保存結果を確認する。この補正は時間軸の参照で、機器の周波数特性の補正や音響伝搬遅延の除去は行わない。測定済みの校正を別のドライバ、レート、バッファ、励振条件へ一律に流用できるわけではない。[実機で調べた校正再利用の範囲](research/p6-3-calibration-reuse.md)

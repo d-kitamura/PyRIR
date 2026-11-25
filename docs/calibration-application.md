@@ -6,7 +6,7 @@ D044追加（2026-11-19）: [固定規則で成立した代表候補](bounded-ca
 
 `audio measure`で保存済みの事前校正を明示選択すると、音響側の総主ピーク遅延、ループバックの参照値、その差分と派生時間軸を保存できる。通常校正は全試行中央値、明示したD044候補は主群中央値を使い、全体の統計も別に残す。**差分はそれぞれの指定範囲の主ピーク時刻の差であり、純粋な空気伝搬時間や直接音の到来を認定する値ではない。** 事前5回が安定していても、各音響試行の開始対応は未確認のままで、補正は常に暫定である。
 
-この参照は**I/O遅延のための時間基準**で、I/Oの振幅周波数特性やHAの増幅量を逆補償しない。D042のユーザー回答により、ゲイン変更は遅延推定に影響しないと仮定し、完成版ではゲイン値・変更有無を必須質問／表示しない。遅延除去を希望する場合の任意・推奨機能とする。**以下のCLIは移行前の実装仕様であり、8項目setupとpath診断をまだ要求する。** P7.1aで任意化・旧保存互換を扱う。研究手順で既に記録した値や元の診断は保持する。[D042/D043の記録](research/p5-4-loopback-gain-policy.md)を参照する。
+**電気ループバックで校正するのはI/Oの時間遅延のみ。** 校正時と音響測定時でHAや出力ゲインを変えてよい。P7.1a以降、両者の入出力ゲインは任意のメモで、ゲイン差や未記録だけで遅延参照の適合性や注意表示が変わることはない。これはゲイン変更がI/O遅延推定に影響しないという運用上の仮定である。実際の増幅量・SNR・歪みは各測定で変わり得る。I/Oの周波数特性や増幅量の補正機能は提供していない。[D042の判断と適用範囲](research/p5-4-loopback-gain-policy.md)
 
 校正を選ばない`measure`と`level-check`は[通常の測定手順](acoustic-measurement.md)のまま使える。校正の自動選択、現在の設定の自動補完、波形の移動やピーク正規化はしない。
 
@@ -14,7 +14,7 @@ D044追加（2026-11-19）: [固定規則で成立した代表候補](bounded-ca
 
 1. 現在の機器・host API・チャンネル・レート・driver buffer・励振条件を確認し、必要なら先にレベル確認を行う。
 2. [電気ループバック手順](loopback-calibration.md)で、その測定ブロックの事前校正を新しいsessionへ保存する。既定は独立したstreamによる5回。全試行と取得診断を保持する。
-3. 同じ機器・起動／接続条件を継続し、予定した電気接続からスピーカー／マイクへの配線切替を行う。現在の入力mode・gain・出力gain・DSPを改めて記録する。予定した配線切替そのものは失効理由ではなく、経路設定の差は参考差分として表示する。
+3. 同じ機器・起動／接続条件を継続し、予定した電気接続からスピーカー／マイクへの配線切替を行う。現在の入力モード・DSPを記録する。入力・出力ゲインは後で振幅条件を比較したい場合に記録する。予定した配線切替は校正の手順に含まれ、入力モード・DSP等の違いは参考差分として表示する。
 4. 校正の保存物を読み、校正recordとblockを明示指定して音響測定する。
 
 機器やPCの再起動・USB再接続、ホストAPI、WASAPIの共有／排他、入出力チャンネル、ドライバ・レート・バッファ、PyRIRの要求ブロック長等の変更後は、I/O遅延を除きたい場合に新しい校正を取得する。以前のsessionと同じ`connection_id`やblock IDを書いても状態の連続性は証明できない。経過時間だけの有効期限は設けないが、以前の状態を継続していると確認できなければ、過去の安定結果を使い回さない。
@@ -43,7 +43,7 @@ python -m pyrir inspect calibration-assessed
 
 上限付き取得から選ぶ場合は、`audio calibration-info`で完了状態と最終assessmentを確認し、そのsessionの`result`bundleと候補record IDを明示する。追加前の`initial`は初回の不安定5回を保持するcheckpointで、最終候補の代わりには使わない。5回で安定して終わった場合は通常校正のIDを選ぶ。途中停止・候補不成立・保存未完了を、以前の安定校正への自動切替で補わない。
 
-現在の8項目を`acoustic-setup.json`へ記入する。`<...>`は置換する記入欄で、ソフトの既定値ではない。driver bufferとアプリの`--blocksize`は異なる。入力gain等には単位やノブ位置を含む確認した表記を使う。
+次の6項目を音響測定時の値で`acoustic-setup.json`へ記入する。`<...>`は置換する記入欄で、ソフトの既定値ではない。driver bufferとアプリの`--blocksize`は異なる。ゲインを記録する場合だけ、例えば `"input_gain": "HA表示 +35"` を追加する。入力・出力はどちらか一方だけでもよい。
 
 ```json
 {
@@ -51,14 +51,12 @@ python -m pyrir inspect calibration-assessed
   "driver_version": "<現在の版>",
   "driver_buffer": "<driver設定値と単位>",
   "input_mode": "<現在の端子とline/mic等のモード>",
-  "input_gain": "<現在の入力gain>",
-  "output_gain": "<現在の出力gain>",
   "dsp": "<現在のDSP・routingの設定>",
   "connection_id": "<校正から継続している接続・起動の識別子>"
 }
 ```
 
-未記入・空・nullは拒否する。利用者が明示する「不明（未確認）」は受理するが、ソフトが補完したり、その文字列から機器状態を認証したりはしない。同じ申告でも物理的な同一性や校正の再利用を保証しない。
+必須6項目の欠落・空・空白のみ・nullは拒否する。任意のゲインは省略またはnullで未記録となり、記入する場合は非空文字列にする。利用者が明示する「不明（未確認）」は受理するが、ソフトが補完したり、その文字列から機器状態を認証したりはしない。同じ申告でも物理的な同一性や校正の再利用を保証しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio measure --inventory devices.json --host-api HOST_API_ID --input-device INPUT_DEVICE_ID --output-device OUTPUT_DEVICE_ID --input-channel 1 --output-channel 1 --sample-rate 48000 --clock-evidence "<今回の共通クロックの根拠>" --enable-asio --excitation-bundle calibration-current/result --excitation-record EXCITATION_RECORD_ID --setup-json acoustic-setup.json --calibration-bundle calibration-current/result --calibration-record CALIBRATION_RECORD_ID --continue-block BLOCK_ID --output measurement-calibrated-001
@@ -71,7 +69,7 @@ ASIO以外では対応するhost API・モードを選ぶ。この例は保存�
 | --- | --- | --- |
 | `--calibration-bundle`／`--calibration-record` | 未指定。通常bundle内の特定校正または候補assessmentを選ぶ | P21/P54。IDと版・全試行・状態を確認する。最新結果への自動切替はない。大小は非該当 |
 | `--continue-block` | 未指定。校正と同じblock IDの明示宣言 | P53。三つの校正選択引数を同時指定する。現在の測定sessionやstream IDとは別。IDの長さや新しさは精度を表さない |
-| `--setup-json` | 校正未選択時は任意、選択時は現在の8項目が必須 | P49/P50/P52。機器を制御する設定ではなく申告。過去値からの自動コピーはしない |
+| `--setup-json` | 校正未選択時は任意、選択時は必須6項目と任意の入出力ゲイン | P49/P50/P52。機器を制御する設定ではなく申告。過去値からの自動コピーはしない |
 | `--delay-search-start`／`--delay-search-stop` | 校正選択時は−0.1／1.0秒 | P19/P20。未補正配列ラグの閉区間。下限＜上限の有限秒。狭いとピークを含まず、広いと強い反射等を選び得る。録音時間や直接音検出の設定ではない |
 | `--analysis-memory-budget-bytes` | 4294967296 byte（4 GiB） | P16。保存qを保ったまま作業予算を指定する。保存された逆設計履歴の見積もり未満は取得前に拒否する。大きくしても精度や実RAMは増えない |
 
@@ -101,7 +99,7 @@ ASIO以外では対応するhost API・モードを選ぶ。この例は保存�
 | `unstable`／`incompatible`／`no_valid_trials`の通常校正 | 通常適用しない。校正だけの指定では従来どおり拒否する |
 | D044の`representative_candidate` assessmentを明示選択 | 固定判定・親校正・現在条件を検査して代表値を使う。親は`unstable`のまま、開始位置のばらつきnoticeを残す。候補がなければ通常校正の拒否を迂回しない |
 | 取得後の構成不一致・主ピーク未確定 | 補正未完了と理由を記録する。原録音・未補正IRは保存して残す |
-| path差 | 入力mode・gain・出力gain・DSPの差を参考差分として付記する。差の影響まで除去できたとしない |
+| path差 | 入力モード・DSP等の差を参考差分として付記する。入出力ゲインだけに差があっても `path_difference_reference_only` は出ない。旧保存物は当時の診断を表示する |
 
 `restart_verified=False`、`caller_declared_context`、`acoustic_start_unverified`等を保持する。共通クロックと独立stream開始時の原点一致は別であり、校正01の約1標本差の原因も未解決である。デジタル上の非クリップ、低い末尾RMS、計算完了によってこれらを確認済みにしない。
 
@@ -116,7 +114,7 @@ selected = load_measurement_calibration(
     continue_block_id="BLOCK_ID",
 )
 # excitationは校正と同一の保存実励振。inventory / selectionは現在の選択。
-# current_setupは上記8項目を現在の確認内容で記入したdict[str, str]。
+# current_setupは上記6項目を音響測定の条件で記入したdict。ゲインメモは任意。
 result = run_measurement(
     "measurement-calibrated-001", excitation, inventory, selection,
     setup=current_setup, calibration_selection=selected,
@@ -125,7 +123,7 @@ result = run_measurement(
 print(result.to_dict())
 ```
 
-`load_measurement_calibration`は通常bundleを読み、指定した通常校正または候補assessmentと依存graphを保持する`MeasurementCalibration`を返す。候補のrecord IDを渡しても元校正のstatusや中央値を変更せず、同じ親校正を選択assessmentとともに保持する。型とloaderは`pyrir.measurement`から公開する。`run_measurement`の`calibration_selection`は既定None。選択時に`delay_config`を省略すると既存`DelayConfig`の既定を使い、未選択時には指定できない。`setup`のAPI型はdictのままだが、選択時は`LoopbackSetup`の全8項目を検査する。
+`load_measurement_calibration`は通常bundleを読み、指定した通常校正または候補assessmentと依存graphを保持する`MeasurementCalibration`を返す。候補のrecord IDを渡しても元校正のstatusや中央値を変更せず、同じ親校正を選択assessmentとともに保持する。型とloaderは`pyrir.measurement`から公開する。`run_measurement`の`calibration_selection`は既定None。選択時に`delay_config`を省略すると既存`DelayConfig`の既定を使い、未選択時には指定できない。`setup`のAPI型はdictのままだが、選択時は`LoopbackSetup`に従って必須6項目と提供された任意ゲインを検査する。
 
 結果とsessionの`calibration_selection`に明示選択を、`delay_analysis`に解析状態・数値・保存参照・失敗理由を残す。適用済みは`applied`、計算／適合不成立は`unavailable`として区別する。取得・IR・通常result保存後の補正失敗では、トップレベルの`failure`がNoneでも、`status`はfailedとなり得る。詳細は`delay_analysis`とその子bundleの失敗recordで確認する。未選択ではピーク推定を追加せず、両追加欄はNoneのまま。
 
@@ -141,7 +139,7 @@ measurement-calibrated-001/
 
 解析用子bundleには校正の依存グラフと来歴を保持し、元の校正フォルダーへ可変参照だけを残す方式にはしない。元校正と現在の原録音は書き換えず、保存量の増加を伴う。既存の構造・読込・演算予算を超えた場合は停止し、履歴を削って成功扱いしない。`delay-analysis`は`wav=False`の数値正本だけを保存し、校正試行や現在のIRのWAVを追加生成しない。取得後に増えるcallback診断等の実manifestも構造上限で検査するが、事前見積もりは実RSS・全ディスク容量・全保存成功の保証ではない。
 
-通常の新しいmeasurement sessionは1.2.0、D044候補を選択した場合だけ1.3.0とし、旧1.0.0／1.1.0／1.2.0も読む。旧sessionへcontext・校正選択・候補・補正を後付けしない。通常bundleのschemaとは別の版である。
+P7.1aの新しいmeasurement sessionは1.4.0。校正を選んだ場合は、記入したゲインをそのまま照合用contextへ保存し、未記録の値は加えない。旧session 1.0.0〜1.3.0は当時の入力と診断を保持して読み込む。旧版でゲイン差を理由に付いた注意も保存したとおりに読める。適合する旧校正を明示して新しく補正するときは、新規補正に現行の照合規則を記録する。数値bundleとsession索引の版は個別に管理する。
 候補選択時の`calibration_selection.record_id`は明示したassessment ID、追加の`calibration_record_id`は親の厳格校正ID。`calibration`は全試行統計と不安定状態、`assessment`は親参照を除く候補判定のsnapshotとして別に保持する。`delay_analysis.reference`も全体統計を残し、`reference_delay_samples`／`reference_delay_s`へ実際に参照する代表値を記録する。`record_ids.calibration`／`record_ids.assessment`は別の参照であり、補正recordと失敗の入力も選択assessmentへ結び付ける。
 要求した補正が不成立でも選択した参照値自体は残せる。`status=unavailable`・残差nullと適用成功を区別し、参照値が保存されているだけで補正済みとは表示しない。`audio measurement-info`は新しい参照関係を検査するが、録再・IR／ピーク再推定や物理的精度の認証は行わない。
 

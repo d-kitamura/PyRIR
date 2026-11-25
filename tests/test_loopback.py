@@ -196,6 +196,31 @@ def test_five_independent_trials_keep_float32_raw_and_float64_analysis(
         assert raw.acquisition["context"].block_id == result.block_id
 
 
+def test_loopback_session_keeps_optional_output_note_and_omits_unreported_input_gain(
+    monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+    *audio, setup = apparatus
+    setup = replace(setup, input_gain=None, output_gain="  −8（表示値） ")
+    result = _run(
+        tmp_path / "session",
+        (*audio, setup),
+        wav=False,
+        calibration_config=CalibrationConfig(repetitions=1),
+    )
+    assert result.status == "completed", result.reasons
+    document = load_loopback_session(result.path)
+    assert document["schema_version"] == "1.2.0" and document["settings"]["bounded"] is False
+    assert document["setup"] == setup.to_dict()
+    path = dict(result.calibration.trials[0].context.path)
+    assert "input_gain" not in path and path["output_gain"] == setup.output_gain
+    document = json.loads((result.path / "session.json").read_text())
+    document["setup"]["input_gain"] = "0 dB"
+    (result.path / "session.json").write_text(json.dumps(document))
+    with pytest.raises(StorageError, match="path mismatch"):
+        load_loopback_session(result.path)
+
+
 def test_imported_excitation_keeps_unknown_original_producer(monkeypatch, tmp_path, apparatus):
     _install_capture(monkeypatch)
     provenance = {

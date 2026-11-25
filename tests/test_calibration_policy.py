@@ -18,7 +18,11 @@ import numpy as np
 import pytest
 
 from pyrir.analysis import frequency_response
-from pyrir.calibration import check_calibration_compatibility, summarize_loopback
+from pyrir.calibration import (
+    LEGACY_PATH_POLICY,
+    check_calibration_compatibility,
+    summarize_loopback,
+)
 from pyrir.calibration_policy import (
     BoundedCalibrationAssessment,
     assess_bounded_loopback,
@@ -362,7 +366,7 @@ def test_incompatible_context_cannot_form_a_candidate(base_estimate, kind):
             last,
             context=replace(
                 last.context,
-                path=_HELPERS._change_snapshot(last.context.path, "input_gain", "6 dB"),
+                path=_HELPERS._change_snapshot(last.context.path, "dsp", "filter"),
             ),
         )
     elif kind == "stream":
@@ -627,18 +631,56 @@ def test_representative_selection_keeps_existing_acoustic_compatibility_checks(b
         )
 
 
-def test_representative_keeps_path_and_search_difference_notices(base_estimate):
+@pytest.mark.parametrize(
+    ("key", "expect_path_notice"), [("input_mode", True), ("input_gain", False)]
+)
+def test_representative_keeps_relevant_path_and_search_difference_notices(
+    base_estimate, key, expect_path_notice
+):
     result = _distinct_medians(base_estimate)
     context = _HELPERS._context()
-    context = replace(context, path=_HELPERS._change_snapshot(context.path, "input_gain", "35 dB"))
+    context = replace(context, path=_HELPERS._change_snapshot(context.path, key, "other"))
     acoustic = replace(
         _HELPERS._estimate(base_estimate, 20.0), config=DelayConfig(search_stop_s=0.5)
     )
     checked = check_bounded_compatibility(result, acoustic, context)
-    assert checked.can_apply and checked.path_difference
-    assert "path_difference_reference_only" in checked.notices
+    assert checked.can_apply and checked.path_difference is expect_path_notice
+    assert ("path_difference_reference_only" in checked.notices) is expect_path_notice
     assert "acoustic_search_differs" in checked.notices
     assert "restart_unverified" in checked.notices
+
+
+def test_candidate_validation_uses_parent_policy_and_new_correction_ignores_gain(base_estimate):
+    trials = list(_trials(base_estimate, (1.0, *((0.0,) * 9))))
+    last = trials[-1]
+    path = _HELPERS._change_snapshot(last.context.path, "output_gain", "−12 dB")
+    trials[-1] = replace(last, context=replace(last.context, path=path))
+    legacy = summarize_loopback(
+        trials,
+        calibration_id="legacy",
+        version=1,
+        config=CalibrationConfig(repetitions=10),
+        path_policy_version=LEGACY_PATH_POLICY,
+    )
+    old_assessment = assess_existing_loopback(legacy)
+    assert old_assessment.status == "rejected"
+    assert validate_bounded_assessment(old_assessment) is None
+
+    assessment = _assess(trials)
+    assert assessment.status == "representative_candidate"
+    assert assessment.representative_trial_ids == tuple(t.trial_id for t in trials[1:])
+    assert assessment.calibration.trials[-1] is trials[-1]
+    acoustic = _HELPERS._estimate(base_estimate, 20.0)
+    context = replace(_HELPERS._context(), path=(("input_mode", "line"), ("dsp", "none")))
+    correction = apply_delay_correction(
+        prepare_impulse_response(acoustic.source),
+        acoustic,
+        assessment.calibration,
+        context,
+        assessment=assessment,
+    )
+    assert not correction.compatibility.path_difference
+    assert correction.correction_samples == 0.0
 
 
 @pytest.mark.parametrize(

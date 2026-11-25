@@ -12,7 +12,13 @@ import numpy as np
 import pytest
 
 from pyrir.analysis import frequency_response
-from pyrir.calibration import AcquisitionContext, LoopbackTrial
+from pyrir.calibration import (
+    DELAY_PATH_POLICY,
+    LEGACY_PATH_POLICY,
+    AcquisitionContext,
+    LoopbackTrial,
+    check_calibration_compatibility,
+)
 from pyrir.calibration_policy import assess_bounded_loopback, assess_existing_loopback
 from pyrir.config import MeasurementConfig
 from pyrir.correction import apply_delay_correction, correct_frequency_response
@@ -21,6 +27,7 @@ from pyrir.excitation import generate_excitation
 from pyrir.inverse import design_inverse, estimate_impulse_response
 from pyrir.storage import (
     AnalysisRun,
+    Recording,
     SaveResult,
     StorageError,
     load_bundle,
@@ -158,7 +165,7 @@ def test_assessment_roundtrip_keeps_every_trial_and_diagnostic(graph, tmp_path, 
     monkeypatch.setattr("pyrir.analysis.frequency_response", forbid)
     loaded = load_bundle(saved.path)
     restored = loaded.roots[0]
-    assert loaded.manifest["schema_version"] == "1.2.0"
+    assert loaded.manifest["schema_version"] == "1.3.0"
     assert saved.root_ids == tuple(loaded.manifest["roots"])
     for field in fields(original):
         if field.name != "calibration":
@@ -238,8 +245,8 @@ def test_forged_assessment_manifest_is_recomputed_and_refused(graph, tmp_path, f
         load_bundle(saved.path)
 
 
-@pytest.mark.parametrize("schema", ["1.0.0", "1.1.0", "1.3.0"])
-def test_new_records_require_schema_1_2(graph, tmp_path, schema):
+@pytest.mark.parametrize("schema", ["1.0.0", "1.1.0", "1.2.0", "1.4.0"])
+def test_gain_independent_assessment_requires_schema_1_3(graph, tmp_path, schema):
     saved = save_bundle(tmp_path / "wrong-version", [graph.assessment], wav=False)
     manifest = _manifest(saved.path)
     manifest["schema_version"] = schema
@@ -334,18 +341,36 @@ def test_unknown_assessment_method_is_refused_before_array_loading(graph, tmp_pa
         load_bundle(saved.path)
 
 
-def test_legacy_correction_has_exact_old_grammar_and_schema(graph, tmp_path):
+def _legacy_correction(graph):
+    # 旧形式の全ゲイン比較によって、入力ゲインだけが違う経路注意を持つ補正を作る。
+    calibration = replace(graph.stable.calibration, path_policy_version=LEGACY_PATH_POLICY)
+    path = dict(graph.correction.context.path)
+    path["input_gain"] = "recorded microphone gain"
+    acoustic = replace(graph.correction.context, path=tuple(path.items()))
     correction = apply_delay_correction(
         graph.correction.view,
         graph.correction.estimate,
-        graph.stable.calibration,
-        graph.correction.context,
+        calibration,
+        acoustic,
     )
+    return replace(
+        correction,
+        path_policy_version=LEGACY_PATH_POLICY,
+        compatibility=check_calibration_compatibility(
+            calibration, correction.estimate, acoustic, path_policy_version=LEGACY_PATH_POLICY
+        ),
+    )
+
+
+def test_legacy_correction_has_exact_old_grammar_and_schema(graph, tmp_path):
+    correction = _legacy_correction(graph)
     saved = save_bundle(tmp_path / "legacy", [correction], wav=False)
     loaded = load_bundle(saved.path)
     record = _record(loaded.manifest, "delay_correction")
     assert loaded.manifest["schema_version"] == "1.0.0"
     assert loaded.roots[0].assessment is None
+    assert loaded.roots[0].path_policy_version == LEGACY_PATH_POLICY
+    assert loaded.roots[0].compatibility.path_difference
     assert set(record) == {
         "id",
         "kind",
@@ -364,16 +389,80 @@ def test_legacy_correction_has_exact_old_grammar_and_schema(graph, tmp_path):
     assert SaveResult(saved.path, saved.bundle_id, (), (), saved.size_estimate).root_ids == ()
 
 
+def test_reapply_legacy_reference_keeps_recorded_gain_notice_only_on_original(graph, tmp_path):
+    old = _legacy_correction(graph)
+    source = load_bundle(save_bundle(tmp_path / "original", [old], wav=False).path)
+    original = source.roots[0]
+    current = apply_delay_correction(
+        original.view, original.estimate, original.calibration, original.context
+    )
+    derived = save_derived_bundle(tmp_path / "derived", source, [current], wav=False)
+    restored = load_bundle(derived.path)
+    before, after = restored.roots
+    assert (before.path_policy_version, after.path_policy_version) == (
+        LEGACY_PATH_POLICY,
+        DELAY_PATH_POLICY,
+    )
+    assert before.calibration is after.calibration
+    assert before.context == after.context == original.context
+    assert "path_difference_reference_only" in before.compatibility.notices
+    assert "path_difference_reference_only" not in after.compatibility.notices
+    np.testing.assert_array_equal(before.times_s, after.times_s)
+    assert restored.manifest["schema_version"] == "1.3.0"
+    assert "path_policy_version" not in _record(restored.manifest, "loopback_calibration")
+    # 方式版を変えて旧警告を新しい診断へ転記しても、再計算との不整合を拒否する。
+    manifest = restored.manifest
+    saved_old = next(r for r in manifest["records"] if r["id"] == derived.root_ids[0])
+    saved_old["path_policy_version"] = DELAY_PATH_POLICY
+    _rewrite(derived.path, manifest)
+    with pytest.raises(StorageError, match="compatibility"):
+        load_bundle(derived.path)
+
+
+def test_correction_cannot_lose_path_policy_after_current_calibration(graph, tmp_path):
+    saved = save_bundle(tmp_path / "missing-policy", [graph.correction], wav=False)
+    manifest = _manifest(saved.path)
+    del _record(manifest, "delay_correction")["path_policy_version"]
+    _rewrite(saved.path, manifest)
+    with pytest.raises(StorageError, match="legacy correction"):
+        load_bundle(saved.path)
+
+
+@pytest.mark.parametrize("raw_only", [False, True], ids=["standalone-trial", "raw-recording"])
+def test_unknown_gain_in_standalone_capture_requires_new_schema(graph, tmp_path, raw_only):
+    trial = graph.stable.calibration.trials[0]
+    path = tuple((key, value) for key, value in trial.context.path if key != "input_gain")
+    context = replace(trial.context, path=path)
+    root = replace(trial, context=context)
+    if raw_only:
+        recording = Recording(np.zeros(3), 48_000)
+        root = replace(recording, acquisition={**recording.acquisition, "context": context})
+    saved = save_bundle(tmp_path / "single", [root], wav=False)
+    loaded = load_bundle(saved.path)
+    restored = loaded.roots[0]
+    assert (restored.acquisition["context"] if raw_only else restored.context) == context
+    assert loaded.manifest["schema_version"] == "1.3.0"
+    manifest = _manifest(saved.path)
+    manifest["schema_version"] = "1.2.0"
+    _rewrite(saved.path, manifest)
+    with pytest.raises(StorageError, match="omitted gain requires schema"):
+        load_bundle(saved.path)
+
+
+def test_version_1_2_bounded_assessment_preserves_legacy_policy(graph, tmp_path):
+    calibration = replace(graph.assessment.calibration, path_policy_version=LEGACY_PATH_POLICY)
+    legacy = assess_existing_loopback(calibration)
+    saved = save_bundle(tmp_path / "old-bounded", [legacy], wav=False)
+    loaded = load_bundle(saved.path)
+    assert loaded.manifest["schema_version"] == "1.2.0"
+    assert loaded.roots[0].calibration.path_policy_version == LEGACY_PATH_POLICY
+    assert loaded.roots[0].representative_trial_ids == graph.assessment.representative_trial_ids
+
+
 @pytest.mark.parametrize("schema", ["1.0.0", "1.1.0"])
 @pytest.mark.parametrize("value", [None, "r_missing"])
 def test_legacy_schema_cannot_smuggle_assessment_field(graph, tmp_path, schema, value):
-    correction = apply_delay_correction(
-        graph.correction.view,
-        graph.correction.estimate,
-        graph.stable.calibration,
-        graph.correction.context,
-    )
-    saved = save_bundle(tmp_path / "legacy", [correction], wav=False)
+    saved = save_bundle(tmp_path / "legacy", [_legacy_correction(graph)], wav=False)
     manifest = _manifest(saved.path)
     manifest["schema_version"] = schema
     _record(manifest, "delay_correction")["assessment_id"] = value
@@ -390,7 +479,7 @@ def test_derivation_keeps_original_calibration_id_arrays_and_history(graph, tmp_
     run = AnalysisRun("reuse_inverse", (source.roots[0],), (assessment,), None, {}, {})
     derived = save_derived_bundle(tmp_path / "derived", source, [assessment, run], wav=False)
     loaded = load_bundle(derived.path)
-    assert loaded.manifest["schema_version"] == "1.2.0"
+    assert loaded.manifest["schema_version"] == "1.3.0"
     assert derived.root_ids == tuple(loaded.manifest["roots"])
     assert len(derived.root_ids) == 3
     assert derived.root_ids[0] == original.root_ids[0]

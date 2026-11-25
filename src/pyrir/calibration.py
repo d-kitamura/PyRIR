@@ -33,7 +33,12 @@ REQUIRED_CONFIGURATION_KEYS = (
     "clock",
     "conversion",
 )
-REQUIRED_PATH_KEYS = ("input_mode", "input_gain", "output_gain", "dsp")
+REQUIRED_PATH_KEYS = ("input_mode", "dsp")
+OPTIONAL_GAIN_KEYS = ("input_gain", "output_gain")
+
+# 校正の版番号（同じIDの再解析回数）とは独立した、経路の照合規則。
+LEGACY_PATH_POLICY = "full-path-v1"
+DELAY_PATH_POLICY = "gain-independent-v1"
 
 _MINIMUM_STABLE_TRIALS = 5
 _STABILITY_RANGE_SAMPLES = 0.1
@@ -71,13 +76,32 @@ def _snapshot(name: str, value: Snapshot, required: tuple[str, ...]) -> Snapshot
     return tuple(sorted(entries.items()))
 
 
+def _validate_path_policy(version: str) -> None:
+    if version not in (DELAY_PATH_POLICY, LEGACY_PATH_POLICY):
+        raise ValueError(f"unsupported path_policy_version: {version}")
+
+
+def _require_legacy_gains(path: Snapshot) -> None:
+    """旧規則で作成した記録は、除外試行でも当時必須だったゲインを保持する。"""
+    if not set(OPTIONAL_GAIN_KEYS).issubset(dict(path)):
+        raise ValueError("legacy path requires input_gain and output_gain")
+
+
+def _path_for_delay(path: Snapshot, version: str) -> Snapshot:
+    """正本は全項目を残し、時間遅延の照合に用いる項目だけを取り出す。"""
+    if version == LEGACY_PATH_POLICY:
+        return path
+    return tuple(pair for pair in path if pair[0] not in OPTIONAL_GAIN_KEYS)
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class AcquisitionContext:
     """一つの取得の識別と条件。各値は取得層／呼出し側による明示的な宣言。
 
     configurationはOS・ドライバ・機器・共通クロック・開始停止等を保持し、
     pathは入力モード・ゲイン・DSP等を保持する。実fsは原IRから取得する。
-    キーは上記REQUIRED_*を必須とし、追加項目も捨てず一致検査へ含める。
+    ゲインは任意のメモで、未申告なら該当キーを省く。追加の経路条件は
+    名前を推測して除外せず、時間遅延の照合に含める。
     電気接続から音響接続への予定した配線切替は、それだけでpath差としない。
 
     block_idは校正を取得した音響測定ブロック、stream_idは独立した開始を
@@ -191,6 +215,7 @@ class LoopbackCalibration:
     status: str
     reasons: tuple[str, ...]
     notices: tuple[str, ...]
+    path_policy_version: str = DELAY_PATH_POLICY
 
     @property
     def valid_count(self) -> int:
@@ -295,6 +320,7 @@ def summarize_loopback(
     calibration_id: str,
     version: int,
     config: CalibrationConfig | None = None,
+    path_policy_version: str = DELAY_PATH_POLICY,
 ) -> LoopbackCalibration:
     """事前の全有効試行から中央値・全範囲・MAD・標本標準偏差を作る。
 
@@ -306,8 +332,10 @@ def summarize_loopback(
     5回以上かつ全範囲<=0.1標本で観測上の安定性を付記する。5回未満も
     明示的な暫定参考値を作れるが、標本標準偏差は1回ならNone。予定回数は
     履歴へ残し、5回という安定性評価の下限を設定値に合わせて変更しない。
+    経路照合はゲインメモを除く。旧記録を検証するときだけ保存時の規則を渡す。
     """
     _text("calibration_id", calibration_id)
+    _validate_path_policy(path_policy_version)
     version = _integer("version", version, minimum=1)
     if config is None:
         config = CalibrationConfig()
@@ -323,6 +351,8 @@ def summarize_loopback(
     exclusions = []
     eligible = []
     for trial in retained:
+        if path_policy_version == LEGACY_PATH_POLICY:
+            _require_legacy_gains(trial.context.path)
         reasons = _trial_reasons(trial)
         if reasons:
             exclusions.append(TrialExclusion(trial.trial_id, reasons))
@@ -338,6 +368,7 @@ def summarize_loopback(
     reference = eligible[0] if eligible else None
     signature = _analysis_signature(reference.estimate) if reference else None
     if reference:
+        reference_path = _path_for_delay(reference.context.path, path_policy_version)
         stream_ids = [trial.context.stream_id for trial in eligible]
         if len(set(stream_ids)) != len(stream_ids):
             reasons.append("duplicate_stream_id")
@@ -346,7 +377,7 @@ def summarize_loopback(
                 reasons.append("block_mismatch")
             if trial.context.configuration != reference.context.configuration:
                 reasons.append("configuration_mismatch")
-            if trial.context.path != reference.context.path:
+            if _path_for_delay(trial.context.path, path_policy_version) != reference_path:
                 reasons.append("loopback_path_mismatch")
             if _analysis_signature(trial.estimate) != signature:
                 reasons.append("analysis_mismatch")
@@ -402,6 +433,7 @@ def summarize_loopback(
         status=status,
         reasons=tuple(dict.fromkeys(reasons)),
         notices=tuple(notices),
+        path_policy_version=path_policy_version,
     )
 
 
@@ -409,16 +441,22 @@ def check_calibration_compatibility(
     calibration: LoopbackCalibration,
     estimate: PeakDelayEstimate,
     context: AcquisitionContext,
+    *,
+    path_policy_version: str = DELAY_PATH_POLICY,
 ) -> CalibrationCompatibility:
     """明示選択した事前校正と音響側を照合する。自動選択・自動補正はしない。
 
     音響側の探索区間変更は許し、各区間の主ピークの差であることを残す。
     取得条件・ブロック・解析は一致を要求する。経路だけの違いは参考差分の
-    注意として返し、その違いによる遅延まで除去できたとは扱わない。
+    注意として返し、その違いによる遅延まで除去できたとは扱わない。D042の
+    仮定に基づき、入出力ゲインの申告とその有無は、この注意の対象から除く。
+    旧校正を選んだ新規測定も現行規則を使う。旧診断の検証時は当時の規則を渡す。
     この関数は音響録音の取得状態を新しく認定しない。取得状態・警告は
     別の結果として保持し、数値的なピーク計算と実機の正常性を区別する。
     """
-    return _check_calibration_compatibility(calibration, estimate, context)
+    return _check_calibration_compatibility(
+        calibration, estimate, context, path_policy_version=path_policy_version
+    )
 
 
 def _check_calibration_compatibility(
@@ -427,6 +465,7 @@ def _check_calibration_compatibility(
     context: AcquisitionContext,
     *,
     allow_unstable: bool = False,
+    path_policy_version: str = DELAY_PATH_POLICY,
 ) -> CalibrationCompatibility:
     """通常校正と再検証済みD044候補で共有する条件照合。
 
@@ -439,6 +478,11 @@ def _check_calibration_compatibility(
         raise TypeError("estimate must be a PeakDelayEstimate")
     if not isinstance(context, AcquisitionContext):
         raise TypeError("context must be an AcquisitionContext")
+    _validate_path_policy(path_policy_version)
+    if path_policy_version == LEGACY_PATH_POLICY:
+        _require_legacy_gains(context.path)
+        if calibration.context is not None:
+            _require_legacy_gains(calibration.context.path)
     reasons = list(_estimate_reasons(estimate))
     notices = list(calibration.notices)
     if not calibration.can_reference and not (allow_unstable and calibration.status == "unstable"):
@@ -456,7 +500,9 @@ def _check_calibration_compatibility(
             reasons.append("analysis_mismatch")
         if any(context.stream_id == trial.context.stream_id for trial in calibration.trials):
             reasons.append("acoustic_stream_reuses_loopback")
-        path_difference = context.path != calibration.context.path
+        path_difference = _path_for_delay(context.path, path_policy_version) != _path_for_delay(
+            calibration.context.path, path_policy_version
+        )
         if path_difference:
             notices.append("path_difference_reference_only")
         reference = next(

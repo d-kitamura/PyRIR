@@ -14,6 +14,7 @@ from numpy.typing import NDArray
 from pyrir.analysis import FrequencyResponse
 from pyrir.arrays import Float64Array
 from pyrir.calibration import (
+    DELAY_PATH_POLICY,
     AcquisitionContext,
     CalibrationCompatibility,
     LoopbackCalibration,
@@ -63,6 +64,8 @@ class DelayCorrection:
     residual_delay_s: float
     estimated_workspace_bytes: int
     assessment: BoundedCalibrationAssessment | None = None
+    # 旧校正を選んでも新しい補正は現行規則。元の校正が記録した規則とは別に保存する。
+    path_policy_version: str = DELAY_PATH_POLICY
 
     @property
     def samples(self) -> Float64Array:
