@@ -10,6 +10,7 @@ from scipy.ndimage import median_filter
 from scipy.signal import correlate, stft
 
 HERE = Path(__file__).parent
+SHARED_RESTART_SESSION = HERE / "school-p63-shared-after-restart-01-session.json"
 FRAME = 256
 HOP = 64
 BACKGROUND_FRAMES = 151
@@ -101,11 +102,17 @@ def relative_lags(exclusive, shared, rate):
     return rows
 
 
-def analyze(exclusive_raw, shared_raw):
+def analyze(exclusive_raw, shared_raw, *, shared_after_restart=False):
     y_ex, x_ex, ex = load_capture(
         exclusive_raw, HERE / "school-p63-exclusive-level-01-session.json"
     )
-    y_sh, x_sh, sh = load_capture(shared_raw, HERE / "school-p63-level-03-session.json")
+    # 対照となる共有録音を索引で指定し、前日と同日のデータを取り違えないようにする。
+    shared_session = (
+        SHARED_RESTART_SESSION
+        if shared_after_restart
+        else HERE / "school-p63-level-03-session.json"
+    )
+    y_sh, x_sh, sh = load_capture(shared_raw, shared_session)
     if (ex["wasapi_mode"], sh["wasapi_mode"]) != ("exclusive", "shared"):
         raise ValueError("排他と共有の入力順を確認してください")
     if x_ex.tobytes() != x_sh.tobytes() or ex["sample_rate_hz"] != sh["sample_rate_hz"]:
@@ -132,5 +139,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exclusive_raw", type=Path)
     parser.add_argument("shared_raw", type=Path)
+    parser.add_argument(
+        "--shared-after-restart", action="store_true", help="同日・再起動後の共有01を対照にする"
+    )
     args = parser.parse_args()
-    print(json.dumps(analyze(args.exclusive_raw, args.shared_raw), indent=2, allow_nan=False))
+    report = analyze(
+        args.exclusive_raw, args.shared_raw, shared_after_restart=args.shared_after_restart
+    )
+    print(json.dumps(report, indent=2, allow_nan=False))

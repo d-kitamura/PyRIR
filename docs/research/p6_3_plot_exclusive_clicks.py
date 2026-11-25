@@ -36,7 +36,7 @@ def display_spectrum(recording, rate):
     return time_edges, frequency_edges, amplitude
 
 
-def comparison_figure(exclusive, shared, rate=48_000):
+def comparison_figure(exclusive, shared, rate=48_000, *, shared_title="共有モード　レベル確認03"):
     """同じ基準のマイク波形から、全時間区間の像と本解析と同一のイベント時刻を描く。"""
     if exclusive.shape != shared.shape or exclusive.ndim != 1 or exclusive.size != 15 * rate:
         raise ValueError("同じ長さの15秒のモノラル録音2本を指定してください")
@@ -66,7 +66,7 @@ def comparison_figure(exclusive, shared, rate=48_000):
     for ax, (time_edges, freq_edges, amplitude), title in zip(
         (top, middle),
         spectra,
-        ("排他モード　レベル確認01", "共有モード　レベル確認03"),
+        ("排他モード　レベル確認01", shared_title),
         strict=True,
     ):
         relative_db = 20 * np.log10(np.maximum(amplitude / reference, 1e-8))
@@ -137,14 +137,28 @@ def comparison_figure(exclusive, shared, rate=48_000):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("exclusive_raw", type=Path, help="排他レベル確認01のrawフォルダー")
-    parser.add_argument("shared_raw", type=Path, help="共有レベル確認03のrawフォルダー")
+    parser.add_argument(
+        "shared_raw", type=Path, help="比較する共有録音のrawフォルダー（既定はレベル確認03）"
+    )
+    parser.add_argument(
+        "--shared-after-restart",
+        action="store_true",
+        help="共有録音に排他録音と同日の再起動後レベル確認01を使う",
+    )
     parser.add_argument("--output", type=Path, required=True, help="新しく保存するPNG")
     args = parser.parse_args()
     here = Path(__file__).parent
     exclusive, x_ex, ex = load_capture(
         args.exclusive_raw, here / "school-p63-exclusive-level-01-session.json"
     )
-    shared, x_sh, sh = load_capture(args.shared_raw, here / "school-p63-level-03-session.json")
+    # 照合する索引と図のラベルを一緒に選ぶ。rawフォルダーの名前から取得日は推定しない。
+    if args.shared_after_restart:
+        shared_index = "school-p63-shared-after-restart-01-session.json"
+        shared_title = "共有モード　再起動後のレベル確認01（排他録音と同じ11月25日）"
+    else:
+        shared_index = "school-p63-level-03-session.json"
+        shared_title = "共有モード　レベル確認03"
+    shared, x_sh, sh = load_capture(args.shared_raw, here / shared_index)
     if (ex["sample_rate_hz"], sh["sample_rate_hz"]) != (48_000, 48_000) or not np.array_equal(
         x_ex, x_sh
     ):
@@ -158,7 +172,7 @@ def main():
         "axes.titlesize": 12,
     }
     with mpl.rc_context(style):
-        figure = comparison_figure(exclusive, shared)
+        figure = comparison_figure(exclusive, shared, shared_title=shared_title)
         with args.output.open("xb") as handle:
             figure.savefig(handle, format="png", dpi=175, facecolor="white")
 
