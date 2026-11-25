@@ -1,0 +1,374 @@
+{
+  "calibration_id": "82f60a26-8315-451d-a907-7af016d236ac",
+  "source_bundle_id": "346b8869-c65a-41f8-82d9-053f56a7aedf",
+  "reference_record_id": "r_000001",
+  "block_id": "9ddfabb1-2b09-4bae-b034-2c2da87b3bd6",
+  "status": "stable_provisional",
+  "median_samples": 1623.4883152372768,
+  "range_samples": 5.636668220176944e-06,
+  "sample_rate_hz": 48000.0,
+  "school_verified_applied_asio": [
+    {
+      "session_id": "b9c772d1-6698-401b-87ce-81cd9b53eea5",
+      "stream_id": "7af7989c-e106-4fb8-939d-316c061aea90",
+      "recorded_compatibility": {
+        "can_apply": true,
+        "notices": [
+          "provisional_pre_only",
+          "acoustic_start_unverified",
+          "caller_declared_context",
+          "restart_unverified",
+          "path_difference_reference_only"
+        ],
+        "path_difference": true,
+        "reasons": []
+      },
+      "total_peak_samples": 1680.8083506233747,
+      "corrected_peak_samples": 57.32003538609797
+    },
+    {
+      "session_id": "d8291cb2-28c3-4093-abc8-a5932113419a",
+      "stream_id": "5817ffbf-f15e-4aca-9671-6705eb53b241",
+      "recorded_compatibility": {
+        "can_apply": true,
+        "notices": [
+          "provisional_pre_only",
+          "acoustic_start_unverified",
+          "caller_declared_context",
+          "restart_unverified",
+          "path_difference_reference_only"
+        ],
+        "path_difference": true,
+        "reasons": []
+      },
+      "total_peak_samples": 1680.8217433594864,
+      "corrected_peak_samples": 57.333428122209625
+    },
+    {
+      "session_id": "1a3906c0-d749-4bc2-9b19-ca7e38c9daf1",
+      "stream_id": "c7de1d78-0777-4cd6-880f-517621941baa",
+      "recorded_compatibility": {
+        "can_apply": true,
+        "notices": [
+          "provisional_pre_only",
+          "acoustic_start_unverified",
+          "caller_declared_context",
+          "restart_unverified",
+          "path_difference_reference_only"
+        ],
+        "path_difference": true,
+        "reasons": []
+      },
+      "total_peak_samples": 1680.8118278325817,
+      "corrected_peak_samples": 57.32351259530492
+    }
+  ],
+  "first_acoustic_raw_check": {
+    "manifest_sha256": "8b9ea6c1e2012a63ec870b658392320347e0945ddccebe6d22522714ca0a6e56",
+    "bundle_id": "8716108a-d1ff-463a-a48e-f629aa53134f",
+    "stream_id": "7af7989c-e106-4fb8-939d-316c061aea90",
+    "block_id_matches": true,
+    "actual_excitation_matches_signature": true,
+    "configuration_differences_including_reported_timing": [],
+    "declared_path_differences": [
+      "input_gain",
+      "input_mode",
+      "output_gain"
+    ],
+    "restart_verified": false
+  },
+  "retrospective_unselected": {
+    "school-p61-take-01-session.json": {
+      "session_id": "2c993f3d-4eaf-4192-9168-591055c128d2",
+      "measurement_mode": "measure",
+      "calibration_selected": false,
+      "observed_differences": {
+        "measurement.output_level_dbfs": [
+          -30.0,
+          -36.0
+        ],
+        "setup.connection_id": [
+          "school-urx44v-d044-3-20261119-01",
+          "school-urx44v-p61-20261124-01"
+        ],
+        "setup.driver_buffer": [
+          "ASIO Standard / 512 Samples",
+          "ASIO Standard / 512 Samples / 48 kHz"
+        ]
+      },
+      "missing_calibration_setup_fields": [
+        "driver_version",
+        "dsp"
+      ],
+      "conclusion": "old_reference_incompatible_from_observed_fields"
+    },
+    "school-p61-take-02-session.json": {
+      "session_id": "9b42908f-4408-46eb-b418-e700fc2dc182",
+      "measurement_mode": "measure",
+      "calibration_selected": false,
+      "observed_differences": {
+        "setup.connection_id": [
+          "school-urx44v-d044-3-20261119-01",
+          "school-urx44v-p61-20261124-01"
+        ],
+        "setup.driver_buffer": [
+          "ASIO Standard / 512 Samples",
+          "ASIO Standard / 512 Samples / 48 kHz"
+        ]
+      },
+      "missing_calibration_setup_fields": [
+        "driver_version",
+        "dsp"
+      ],
+      "conclusion": "old_reference_incompatible_from_observed_fields"
+    },
+    "school-p63-ir-01-session.json": {
+      "session_id": "c5324ed3-ddc4-4194-b0a0-1f9c77c13689",
+      "measurement_mode": "measure",
+      "calibration_selected": false,
+      "observed_differences": {
+        "measurement.output_level_dbfs": [
+          -30.0,
+          -36.0
+        ],
+        "selection.clock_evidence": [
+          "1台のURX44VのASIO入力と出力を使用",
+          "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用"
+        ],
+        "selection.host_api": [
+          2,
+          3
+        ],
+        "selection.input_device": [
+          28,
+          38
+        ],
+        "selection.input_stream_channels": [
+          null,
+          2
+        ],
+        "selection.output_device": [
+          28,
+          29
+        ],
+        "selection.output_stream_channels": [
+          null,
+          2
+        ],
+        "selection.wasapi_mode": [
+          null,
+          "shared"
+        ]
+      },
+      "missing_calibration_setup_fields": [
+        "connection_id",
+        "driver",
+        "driver_buffer",
+        "driver_version",
+        "dsp",
+        "input_gain",
+        "input_mode",
+        "output_gain"
+      ],
+      "conclusion": "old_reference_incompatible_from_observed_fields"
+    },
+    "school-p63-shared-after-restart-01-session.json": {
+      "session_id": "288998e4-2865-4054-9ab6-5582d8095acf",
+      "measurement_mode": "level_check",
+      "calibration_selected": false,
+      "observed_differences": {
+        "measurement.output_level_dbfs": [
+          -30.0,
+          -36.0
+        ],
+        "selection.clock_evidence": [
+          "1台のURX44VのASIO入力と出力を使用",
+          "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用"
+        ],
+        "selection.host_api": [
+          2,
+          3
+        ],
+        "selection.input_device": [
+          28,
+          38
+        ],
+        "selection.input_stream_channels": [
+          null,
+          2
+        ],
+        "selection.output_device": [
+          28,
+          29
+        ],
+        "selection.output_stream_channels": [
+          null,
+          2
+        ],
+        "selection.wasapi_mode": [
+          null,
+          "shared"
+        ]
+      },
+      "missing_calibration_setup_fields": [
+        "connection_id",
+        "driver",
+        "driver_buffer",
+        "driver_version",
+        "dsp",
+        "input_gain",
+        "input_mode",
+        "output_gain"
+      ],
+      "conclusion": "old_reference_incompatible_from_observed_fields"
+    },
+    "school-p63-exclusive-level-02-session.json": {
+      "session_id": "668748af-5c75-495f-824d-75cea4870bd7",
+      "measurement_mode": "level_check",
+      "calibration_selected": false,
+      "observed_differences": {
+        "measurement.output_level_dbfs": [
+          -30.0,
+          -36.0
+        ],
+        "selection.clock_evidence": [
+          "1台のURX44VのASIO入力と出力を使用",
+          "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用"
+        ],
+        "selection.host_api": [
+          2,
+          3
+        ],
+        "selection.input_device": [
+          28,
+          38
+        ],
+        "selection.input_stream_channels": [
+          null,
+          2
+        ],
+        "selection.output_device": [
+          28,
+          29
+        ],
+        "selection.output_stream_channels": [
+          null,
+          2
+        ],
+        "selection.wasapi_mode": [
+          null,
+          "exclusive"
+        ]
+      },
+      "missing_calibration_setup_fields": [
+        "connection_id",
+        "driver",
+        "driver_buffer",
+        "driver_version",
+        "dsp",
+        "input_gain",
+        "input_mode",
+        "output_gain"
+      ],
+      "conclusion": "old_reference_incompatible_from_observed_fields"
+    },
+    "school-p63-exclusive-b960-02-session.json": {
+      "session_id": "41aedc95-8494-4961-aacc-86dc56d0ce4c",
+      "measurement_mode": "level_check",
+      "calibration_selected": false,
+      "observed_differences": {
+        "measurement.output_level_dbfs": [
+          -30.0,
+          -36.0
+        ],
+        "selection.clock_evidence": [
+          "1台のURX44VのASIO入力と出力を使用",
+          "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用"
+        ],
+        "selection.host_api": [
+          2,
+          3
+        ],
+        "selection.input_device": [
+          28,
+          38
+        ],
+        "selection.input_stream_channels": [
+          null,
+          2
+        ],
+        "selection.output_device": [
+          28,
+          29
+        ],
+        "selection.output_stream_channels": [
+          null,
+          2
+        ],
+        "selection.wasapi_mode": [
+          null,
+          "exclusive"
+        ],
+        "acquisition.blocksize": [
+          0,
+          960
+        ]
+      },
+      "missing_calibration_setup_fields": [
+        "connection_id",
+        "driver",
+        "driver_buffer",
+        "driver_version",
+        "dsp",
+        "input_gain",
+        "input_mode",
+        "output_gain"
+      ],
+      "conclusion": "old_reference_incompatible_from_observed_fields"
+    }
+  },
+  "unselected_wasapi_pairs": [
+    {
+      "from_session": "school-p63-shared-after-restart-01-session.json",
+      "to_session": "school-p63-exclusive-level-02-session.json",
+      "excitation_f32le_sha256": "ce089e88e5bc6f4ff363d21050b25fbcf2fef592ee8b9d7280bb416f6ab00f19",
+      "observed_differences": {
+        "selection.wasapi_mode": [
+          "shared",
+          "exclusive"
+        ]
+      }
+    },
+    {
+      "from_session": "school-p63-exclusive-level-02-session.json",
+      "to_session": "school-p63-exclusive-b960-02-session.json",
+      "excitation_f32le_sha256": "ce089e88e5bc6f4ff363d21050b25fbcf2fef592ee8b9d7280bb416f6ab00f19",
+      "observed_differences": {
+        "acquisition.blocksize": [
+          0,
+          960
+        ]
+      }
+    }
+  ],
+  "input_json_sha256": {
+    "p5-4-school-calibration-d044-3-02-info.json": "eec48b29a0dc7991e9d02fa576bcafc6d2485e44c635f0c6c8a1e2b3881b5548",
+    "p5-4-school-acoustic-ir-01-info.json": "d99861f76deed4249cf201b4a5046215fdf03a1b6468468743b760328b773b66",
+    "p5-4-school-acoustic-ir-02-info.json": "46c629111de15f73ee0394cc11ed02b4b9ddef7037034aeedba0fae4e863b659",
+    "p5-4-school-acoustic-ir-03-info.json": "e718496c1f1b6520b0db095db30521a277d2aa648740ef607a7c06a754dde222",
+    "school-p61-take-01-session.json": "020bdd5bcd7a059cd3ed5692193d5d4aa7ac719162ef8c0703a123e37b8c8064",
+    "school-p61-take-02-session.json": "b472bb2cafc26c11ec26e53998bf3a3b83324b95f3dc2e8a009f7a23fbaef231",
+    "school-p63-ir-01-session.json": "2c76f3054d3bc02ac178c7da04dfc005f511e0409a861a206c67a3a64d88e459",
+    "school-p63-shared-after-restart-01-session.json": "b065c436ac95a396b70ff55c1a0a9c6c8e9f30dd4dde82db02af085b8e360ec6",
+    "school-p63-exclusive-level-02-session.json": "bb9b91b27ef774f3a07b2c82f928017df5d3e42ce69942145758045515efba13",
+    "school-p63-exclusive-b960-02-session.json": "da47963be8382f94ab6c1a5390d0c16b9860b1ce6a1a0a51bfdfcb2d1c5d73db",
+    "school-p63-exclusive-02-clicks.json": "beedc3f4e3db8ece6c04d6ae12a95241b6535f34915600d558b5d2ea5e4a8fcb",
+    "school-p63-b960-02-clicks.json": "083390fa37526b1eb975cb5eb7b76186318403fd2a684c83778d94672714600f"
+  },
+  "scope": {
+    "calibration_bundle_samples_reloaded": false,
+    "saved_inverse_coefficients_reloaded": false,
+    "new_physical_reuse_or_restart_test": false,
+    "new_correction_applied": false
+  }
+}

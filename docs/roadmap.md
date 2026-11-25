@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-計画版 0.37。進捗更新 2026-11-25（Asia/Tokyo）。**P6.2の学校の1構成でのMATLAB比較を完了した。** 独立した録再の振幅、同一録音での保存区間の影響・振幅・位相、配列の時間原点を確認した。P6.3では同じURX44VのWASAPI共有で15秒のレベル確認と、学校PCでの音響IR測定を各1回完了した。独立した2録音に基づくIRで主ピークと帯域別の振幅を比較した。[WASAPIの結果と図](research/p6-3-school-wasapi-ir.md)／[時間原点と位相](research/p6-2-same-record-phase.md)／[同一録音の振幅](research/p6-2-same-record.md)／[独立録再の振幅](research/p6-2-school-method-comparison.md)
+計画版 0.37。進捗更新 2026-11-25（Asia/Tokyo）。P6.2の学校の1構成でのMATLAB比較と、P6.3の同じWindows 11・URX44V・48 kHzでの初回評価を完了した。ASIO校正を適用できた範囲、WASAPI共有での未補正IR、排他でクリックが聞こえた設定を記録した。[校正再利用の確認範囲](research/p6-3-calibration-reuse.md)／[WASAPI共有](research/p6-3-school-wasapi-ir.md)／[排他の反復](research/p6-3-exclusive-clicks.md)／[MATLABとの比較](research/p6-2-same-record-phase.md)
 
 P5.3の明示校正選択・派生時間軸、配布wheelとLinux／Windows CIの検証は完了。P5.2の品質診断とソフトウェア検証は完了。P5.1の単発録再・全長IR統合とソフトウェア検証は完了。[音響測定ガイド](acoustic-measurement.md)とD038を参照。NUX/ORANGEの単発レベル確認は実施済み。音響本測定では新しい事前5回校正の中央値を参照し、3回の反復結果を同じ時間・周波数格子で比較した。前工程では今回のURX44V／Windows 11／ASIO48 kHz／driver v2.1.11・Standard512標本の構成で、P4.4の取得→解析→校正→保存→読込みの機能フローを実機確認した。[校正ガイド](loopback-calibration.md)とD037に機能の境界を記録。[01](research/p4-4-school-calibration-01.md)の2回目には原録音にも約1標本差があり原因未解決だが、不安定判定・原データ保持を確認した。[02](research/p4-4-school-calibration-02.md)はstable_provisionalで、ユーザーPCの完全保存物の読込み結果はcalibration_verified=true・警告なし。01を置換せず、独立streamの開始原点・校正再利用・絶対精度・他構成の保証はしない。P4.3の[15秒×5回](research/p4-3-school-loopback-repeats.md)、[60秒取得](research/p4-3-school-loopback-long-01.md)、[中断・新規取得](research/p4-3-school-loopback-cancel-reopen-01.md)と確認範囲を区別する。このP4.4結果確認時点では追加操作不要とした。その後、ユーザーの依頼でP5.1を実装し、配布wheelとLinux／Windows CIを検証した。D031/P33の②は引き続き別小工程とする。
 初期範囲（室内の総合応答、対数スイープ、1入力1出力、API＋CLI、Windows 11）はユーザー回答を反映済み。
@@ -159,6 +159,6 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 
 ## 次に着手する作業
 
-P6.3の学校のURX44VでのWASAPI共有は、列挙・個別形式照会・未開始の全二重開閉を経て、03で警告なしの有効な録再を1回確認した。03の保存データによる未補正IRを解析済み。同じ録再設定の別測定01で、学校PCの測定CLIによる有効な録再からIR保存までを索引で確認した。保存した全長IRを03と比較し、主ピークの補間位置差−0.028標本と帯域別の振幅差を記録した。Windows側の共有モードの既定形式は両端とも2チャンネル・24ビット・48 kHz。同じ入出力のWASAPI排他モードで個別形式照会と未開始の全二重ストリームの開閉に成功した。同じ音響経路で排他モードのレベル確認を実施し、全標本取得と再生中の不規則なクリック音の報告を記録した。排他01の録音で突発成分9群、前日の共有03では0群を確認した。同日の共有対照も0群で聴取所見と一致した。同じ設定の排他02で可聴クリックと突発成分10群が再現した。両排他録音をIR評価から外した。要求ブロック長を960標本にした初回はスイープを聞き取る前に1回の発音が聞こえ、保存録音では開始1.559秒に1群があった。追試でも先頭無音は候補0群、録音開始1.208秒に1群を確認した。収録前に聞こえた可能性は未確認の所見として残し、960標本での反復は2回で終了した。[960標本の結果](research/p6-3-exclusive-clicks.md#960標本での追試と結論)／[同日3試行](research/p6-3-exclusive-clicks.md#排他02での再現確認)。[P6.2の到達点と制約](research/p6-2-same-record-phase.md)／[対応表](audio-support-matrix.md)
+P6.4では学校の実測記録とソフトウェア試験をもとに、ソース版の検証報告、再現できる測定手順、既知の制約をまとめる。WASAPIの電気的遅延、再起動をまたぐ校正値の安定性、他機種・他レートは未検証として引き継ぐ。[P6.3の結果と範囲](research/p6-3-calibration-reuse.md)／[接続構成の対応表](audio-support-matrix.md)
 
 [照会記録](research/p4-1-volt4-checks.md)に受領した一覧・設定診断の結果を保持する。メーカーdriver実版と物理端子対応の未確認項目は後続の実機条件で記録する。P4.2の取得層を実機で検証する際にも、個別形式・未開始open・実ストリーム・物理同期を分ける。D031/P33の②は別小工程で分数標本移動・端点・誤差を具体化するまで実装しない。

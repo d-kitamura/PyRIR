@@ -23,6 +23,7 @@ from pyrir._loopback_context import (
     configuration_for_request,
     validate_recording_context,
 )
+from pyrir.audio_devices import _transport
 from pyrir.calibration import REQUIRED_CONFIGURATION_KEYS, REQUIRED_PATH_KEYS
 from pyrir.config import MeasurementConfig
 from pyrir.storage import StoredExcitation, load_bundle, save_bundle
@@ -327,6 +328,28 @@ def test_selected_device_mode_channel_or_clock_changes(result, setup, selection_
     changed_result = replace(result, selection=replace(result.selection, **selection_change))
     changed = build_loopback_context(changed_result, setup, block_id="block-01")
     assert changed.configuration != old.configuration
+
+
+def test_wasapi_mode_alone_distinguishes_calibration_requests(result, setup):
+    # 同じステレオ端点の左チャンネルを使うと、共有と排他のtransportは同じになる。
+    # 他の機器情報に差がなくても、モードを切り替えた校正を区別する必要がある。
+    shared = replace(
+        result.selection,
+        host_api=1,
+        input_device=2,
+        output_device=3,
+        wasapi_mode="shared",
+        input_stream_channels=2,
+        output_stream_channels=2,
+    )
+    requests = []
+    for selection in (shared, replace(shared, wasapi_mode="exclusive")):
+        transport = _transport(result.inventory, selection)
+        requests.append(
+            configuration_for_request(result.inventory, selection, result.config, setup, transport)
+        )
+    reference, current = requests
+    assert {key for key in reference if reference[key] != current[key]} == {"host_mode"}
 
 
 @pytest.mark.parametrize(

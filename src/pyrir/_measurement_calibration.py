@@ -820,8 +820,16 @@ def validate_measurement_delay(
             raise StorageError(f"invalid acoustic context: {error}") from error
         current = dict(raw.acquisition["context"].configuration)
         reference = dict(selection_summary["reference_context"]["configuration"])
-        current.pop("reported_timing")
-        reference.pop("reported_timing")
+        # 録再時にはデバイス一覧を取り直す。機器の記述が同じでも OS や
+        # ライブラリの版が事前照合に使った一覧と異なる場合がある。
+        # 補正なしの記録ではこの実測側の差を残す。診断との一致は上で、
+        # 保存された補正不成立の判定は下で改めて照合する。
+        observed_fields = ["reported_timing"]
+        if delay_summary is None or delay_summary.get("status") == "unavailable":
+            observed_fields.extend(("os", "audio_library_version"))
+        for key in observed_fields:
+            current.pop(key)
+            reference.pop(key)
         if current != reference:
             raise StorageError("acoustic request differs from selected calibration")
     if delay_summary is None:

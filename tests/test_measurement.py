@@ -1261,7 +1261,11 @@ def test_selected_calibration_request_mismatch_is_rejected_before_audio(
 
 @pytest.mark.parametrize(
     "change,reason",
-    [("reported", "configuration_mismatch"), ("stream", "acoustic_stream_reuses_loopback")],
+    [
+        ("reported", "configuration_mismatch"),
+        ("live_inventory", "configuration_mismatch"),
+        ("stream", "acoustic_stream_reuses_loopback"),
+    ],
 )
 def test_postcapture_incompatibility_keeps_raw_and_ir_without_correction(
     monkeypatch, tmp_path, apparatus, saved_calibration, change, reason
@@ -1271,6 +1275,11 @@ def test_postcapture_incompatibility_keeps_raw_and_ir_without_correction(
     def changed(capture):
         if change == "reported":
             return replace(capture, reported_input_latency_s=0.03)
+        if change == "live_inventory":
+            # acquire は同じ機器一覧でも、実際に再列挙した OS・ライブラリ版を返す。
+            live = replace(capture.inventory, platform="updated OS", portaudio_version=2)
+            assert live.catalog_fingerprint == capture.inventory.catalog_fingerprint
+            return replace(capture, inventory=live)
         return replace(capture, stream_id=selected.calibration.trials[0].context.stream_id)
 
     calls = _install_capture(monkeypatch, changed)
@@ -1314,6 +1323,27 @@ def test_path_and_acoustic_search_differences_are_notices_not_silent_rejection(
     assert "acoustic_search_differs" in compatibility["notices"]
     assert result.delay_analysis["residual_delay_samples"] == pytest.approx(5, abs=1e-8)
     assert load_measurement_session(result.path)["delay_analysis"] == result.delay_analysis
+
+
+def test_unavailable_correction_does_not_waive_declared_request_match(
+    monkeypatch, tmp_path, apparatus, saved_calibration
+):
+    _, selected, setup = saved_calibration
+    _install_capture(monkeypatch, lambda capture: replace(capture, reported_input_latency_s=0.03))
+    result = _run(
+        tmp_path / "measurement",
+        apparatus,
+        setup=setup.to_dict(),
+        calibration_selection=selected,
+        wav=False,
+    )
+    assert result.delay_analysis["status"] == "unavailable"
+    document = _document(result.path)
+    reference = document["calibration_selection"]["reference_context"]["configuration"]
+    next(entry for entry in reference if entry[0] == "driver_version")[1] = "edited"
+    (result.path / "session.json").write_text(json.dumps(document), encoding="utf-8")
+    with pytest.raises(StorageError, match="acoustic request differs from selected calibration"):
+        load_measurement_session(result.path)
 
 
 def test_unresolved_peak_retains_zero_ir_and_explicit_unavailable_difference(
@@ -1504,7 +1534,16 @@ def test_selected_source_missing_wav_is_not_confused_with_failed_numeric_referen
 
 
 @pytest.mark.parametrize(
-    "damage", ["selected_version", "residual", "setup", "child_path", "search", "numeric_file"]
+    "damage",
+    [
+        "selected_version",
+        "applied_runtime",
+        "residual",
+        "setup",
+        "child_path",
+        "search",
+        "numeric_file",
+    ],
 )
 def test_measurement_loader_rejects_calibration_index_or_child_mismatch(
     monkeypatch, tmp_path, apparatus, saved_calibration, damage
@@ -1522,6 +1561,9 @@ def test_measurement_loader_rejects_calibration_index_or_child_mismatch(
     document = _document(result.path)
     if damage == "selected_version":
         document["calibration_selection"]["calibration"]["version"] += 1
+    elif damage == "applied_runtime":
+        reference = document["calibration_selection"]["reference_context"]["configuration"]
+        next(entry for entry in reference if entry[0] == "os")[1] = "edited after correction"
     elif damage == "residual":
         document["delay_analysis"]["residual_delay_samples"] += 1
     elif damage == "setup":
