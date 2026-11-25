@@ -133,11 +133,17 @@ class MainWindow(QMainWindow):
             button.setMinimumWidth(92)
             self.navigation.addButton(button, index)
             side.addWidget(button)
-            scroll = QScrollArea()
-            scroll.setFrameShape(QFrame.Shape.NoFrame)
-            scroll.setWidgetResizable(True)
-            scroll.setWidget(widget)
-            self.pages.addWidget(scroll)
+            if widget is self.connection:
+                scroll = QScrollArea()
+                scroll.setFrameShape(QFrame.Shape.NoFrame)
+                scroll.setWidgetResizable(True)
+                scroll.setWidget(widget)
+                self.pages.addWidget(scroll)
+            else:
+                # 測定タブと結果の数値表・詳細はそれぞれ独自にスクロールする。
+                # 外側にも可変スクロールを置くと、長いパスの折返しと図の高さが
+                # 互いに再レイアウトを要求し、Qtのリサイズが終わらない場合がある。
+                self.pages.addWidget(widget)
         self.navigation.idClicked.connect(self._navigate)
         side.addStretch()
         help_button = QPushButton("設定ヘルプ")

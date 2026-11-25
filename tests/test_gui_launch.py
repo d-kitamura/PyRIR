@@ -4,10 +4,20 @@ import subprocess
 import sys
 import textwrap
 
+from tests.test_measurement import _install_capture, _run
+from tests.test_measurement import apparatus as apparatus
 
-def test_installed_gui_entry_opens_and_closes_without_audio(tmp_path):
+
+def test_installed_gui_opens_help_saved_ir_and_spectrum_before_exit(
+    tmp_path, apparatus, monkeypatch
+):
+    _install_capture(monkeypatch)
+    # 長いパスを折返す結果見出しと、FFT後の内容量の変化を実際のレイアウトで通す。
+    session = _run(
+        tmp_path / "学校のインパルス応答測定-2026-11-25-音響系の比較-第01試行", apparatus
+    )
     # Qtは一つのPythonプロセス内で状態を共有する。通常のページ試験からは、
-    # インタープリター終了時にキャンバスの破棄順序が逆転する不具合が見えない。
+    # イベント配送中の再描画の再帰や、終了時のキャンバス破棄順序の異常が見えない。
     script = textwrap.dedent("""\
         from importlib.metadata import distribution
         import sys
@@ -20,27 +30,42 @@ def test_installed_gui_entry_opens_and_closes_without_audio(tmp_path):
 
         qt_exec = QApplication.exec
         observed = []
-        def inspect_and_close():
+        path = sys.argv[1]
+        def open_saved_ir():
             app = QApplication.instance()
             window = next(w for w in app.topLevelWidgets() if isinstance(w, MainWindow))
             guide = open_guide(window, "p01")
-            observed.append(window.isVisible() and bool(guide.body.toPlainText()))
+            assert window.isVisible() and guide.body.toPlainText()
+            observed.append("help")
             guide.reject()
-            window.close()
+            window.navigation.button(2).click()
+
+            def on_completed(kind, report):
+                observed.append(kind)
+                if kind == "open":
+                    assert "ir" in report["plots"]
+                    QTimer.singleShot(0, window.results.spectrum_button.click)
+                elif kind == "spectrum":
+                    assert window.results.plot_choice.currentData() == "magnitude"
+                    assert report["plots"]["phase"]["y"]
+                    QTimer.singleShot(0, window.close)
+
+            window.runner.succeeded.connect(on_completed)
+            window.open_session(path)
 
         def operate(app):
-            QTimer.singleShot(0, inspect_and_close)
-            QTimer.singleShot(5000, app.quit)
+            QTimer.singleShot(0, open_saved_ir)
+            QTimer.singleShot(30000, app.quit)
             return qt_exec()
 
         entry, = (ep for ep in distribution("pyrir").entry_points if ep.group == "gui_scripts")
         with patch.object(QApplication, "exec", operate):
             assert entry.load()() == 0
-        assert observed == [True]
+        assert observed == ["help", "open", "spectrum"]
         assert "sounddevice" not in sys.modules
         """)
     completed = subprocess.run(
-        [sys.executable, "-c", script],
+        [sys.executable, "-c", script, str(session.path)],
         cwd=tmp_path,
         capture_output=True,
         timeout=45,
