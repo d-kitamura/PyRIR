@@ -9,10 +9,8 @@ from matplotlib.figure import Figure
 from p6_3_exclusive_clicks import FRAME, THRESHOLD_DB, event_groups, transient_score
 from p6_3_exclusive_raw import load_capture
 
-SESSION = Path(__file__).with_name("school-p63-exclusive-b960-01-session.json")
 
-
-def comparison_figure(y, rate):
+def comparison_figure(y, rate, *, run="01"):
     """音圧換算・波形正規化を行わず、相対スコアとデジタル録音振幅を別々に描く。"""
     times, scores = transient_score(y, rate)
     events = event_groups(times, scores)
@@ -89,7 +87,7 @@ def comparison_figure(y, rate):
         ax.spines[["top", "right"]].set_visible(False)
         ax.grid(axis="y", lw=0.65, alpha=0.22)
     fig.suptitle(
-        "WASAPI 排他モード　要求ブロック長960標本のレベル確認01",
+        f"WASAPI 排他モード　要求ブロック長960標本のレベル確認{run}",
         x=0.085,
         y=0.975,
         ha="left",
@@ -113,10 +111,14 @@ def comparison_figure(y, rate):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("raw", type=Path, help="排他b960レベル確認01のrawフォルダー")
+    parser.add_argument("raw", type=Path, help="排他b960レベル確認のrawフォルダー")
+    parser.add_argument(
+        "--run", choices=("01", "02"), default="01", help="照合する取得回（既定01）"
+    )
     parser.add_argument("--output", required=True, type=Path, help="新規のPNGファイル")
     args = parser.parse_args()
-    y, x, meta = load_capture(args.raw, SESSION)
+    session = Path(__file__).with_name(f"school-p63-exclusive-b960-{args.run}-session.json")
+    y, x, meta = load_capture(args.raw, session)
     if (meta["wasapi_mode"], meta["sample_rate_hz"], y.size) != (
         "exclusive",
         48_000,
@@ -131,7 +133,7 @@ def main():
         "axes.labelcolor": "#304855",
     }
     with mpl.rc_context(style):
-        fig = comparison_figure(y, 48_000)
+        fig = comparison_figure(y, 48_000, run=args.run)
         with args.output.open("xb") as output:
             fig.savefig(output, format="png", dpi=175, facecolor="white")
 

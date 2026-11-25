@@ -14,6 +14,7 @@ EXCLUSIVE_SESSIONS = {
     "01": HERE / "school-p63-exclusive-level-01-session.json",
     "02": HERE / "school-p63-exclusive-level-02-session.json",
     "b960-01": HERE / "school-p63-exclusive-b960-01-session.json",
+    "b960-02": HERE / "school-p63-exclusive-b960-02-session.json",
 }
 SHARED_RESTART_SESSION = HERE / "school-p63-shared-after-restart-01-session.json"
 FRAME = 256
