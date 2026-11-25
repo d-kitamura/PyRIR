@@ -22,7 +22,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | host API / モード | 今回の位置付け | 構成ごとに確認する事項 | 実機状態 |
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
-| WASAPI 排他 | P6.3で検証中 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 学校PCのURX44VのA入力・A出力で48 kHz・float32・各2チャンネルの個別形式照会と、未開始の全二重ストリームの開閉に成功。要求blocksize 0・latency highの15秒の排他録再は2回とも取得状態valid、2回とも可聴クリックあり。排他01・同日共有・排他02の原録音で突発成分は9・0・10群。今回の排他条件は研究用IR評価に使わない。[クリック音の解析](research/p6-3-exclusive-clicks.md)／[開閉診断](research/school-p63-exclusive-duplex-01.json)／[レベル確認01](research/school-p63-exclusive-level-01-session.json) |
+| WASAPI 排他 | P6.3で検証中 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 学校PCのURX44VのA入力・A出力で48 kHz・float32・各2チャンネルの個別形式照会と、未開始の全二重ストリームの開閉に成功。要求blocksize 0・latency highの15秒の排他録再は2回とも取得状態valid、2回とも可聴クリックあり。排他01・同日共有・排他02の原録音で突発成分は9・0・10群。当該2録音は研究用IR評価に使わない。要求960標本の別試行はスイープ前に1回の発音を聴取。録音の候補は設定上のスイープ中に1群で、聴取との時刻対応は未確認。[960標本の結果](research/p6-3-exclusive-clicks.md#960標本での初回録音)。[クリック音の解析](research/p6-3-exclusive-clicks.md)／[開閉診断](research/school-p63-exclusive-duplex-01.json)／[レベル確認01](research/school-p63-exclusive-level-01-session.json) |
 | WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。Windowsの既定形式は再生・録音とも2チャンネル・24ビット・48 kHzと利用者が確認。03の原録音から全長IRを推定し、未補正主ピーク85.996 msを確認。同条件の別測定01では学校PCの測定CLIで有効な録再・IR保存を確認。01との未補正主ピーク差は−0.028標本。ラグ0〜4秒の100 Hz〜10 kHzで振幅差の中央値0.35 dB、95パーセンタイル1.54 dB。電気的な往復遅延は未測定。[解析結果と図](research/p6-3-school-wasapi-ir.md) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
@@ -345,6 +345,20 @@ Compress-Archive -LiteralPath .\school-p63-exclusive-level-02\session.json,.\sch
 
 ```powershell
 Compress-Archive -LiteralPath .\school-p63-exclusive-b960-01\session.json,.\school-p63-exclusive-b960-01\raw -DestinationPath .\school-p63-exclusive-b960-01-review.zip -ErrorAction Stop
+```
+
+**手順17の結果**　アプリの実コールバックは960標本×750回だった。利用者はスイープを聞き取る前に1回の発音を報告した。マイク録音では先頭無音区間0群、スイープ開始予定から0.559秒の位置に1群、後無音区間0群だった。発音源と聴取の正確な時刻は未確認。[数値と図](research/p6-3-exclusive-clicks.md#960標本での初回録音)
+
+**手順18　960標本の条件を固定してもう1回調べる**　960標本での初回に見られた傾向が、別にストリームを開いた場合にも現れるか確認する。再起動・再配線・ゲイン変更は不要。学校PCのPyRIRフォルダーで次の1行を1回実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --blocksize 960 --output school-p63-exclusive-b960-02
+```
+
+完了後に次の1行を実行し、ZIPと聴取所見を共有する。異音は「スイープを聞き取る前／聞こえている間／終了後」のどこで聞こえたか、あるいは聞こえなかったかを記録する。エラー時は表示を共有する。ここまでの両試行を同じ基準で評価し、結果にかかわらず同設定の反復はここで一区切りとする。
+
+```powershell
+Compress-Archive -LiteralPath .\school-p63-exclusive-b960-02\session.json,.\school-p63-exclusive-b960-02\raw -DestinationPath .\school-p63-exclusive-b960-02-review.zip -ErrorAction Stop
 ```
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）

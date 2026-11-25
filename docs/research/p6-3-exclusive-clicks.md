@@ -93,3 +93,31 @@ PyRIRのルートから各録音のrawフォルダーを指定する。集計は
 .\.venv\Scripts\python.exe docs\research\p6_3_exclusive_clicks.py school-p63-exclusive-level-02\raw school-p63-shared-after-restart-01\raw --exclusive-run 02 --shared-after-restart
 .\.venv\Scripts\python.exe docs\research\p6_3_plot_aba_clicks.py school-p63-exclusive-level-01\raw school-p63-shared-after-restart-01\raw school-p63-exclusive-level-02\raw --output school-p63-aba-clicks.png
 ```
+
+## 960標本での初回録音
+
+11月25日15:17のレベル確認で、利用者は「録音開始時（スイープの鳴り始める前）に一度だけプツッと聞こえましたが，その後は発生しませんでした」と報告した。先行した排他2回との保存設定の差は、アプリの要求ブロック長（0→960標本）のみ。出力用の励振配列は先行2回および同日共有とビット一致した。[利用者原文](../history/2026-11-25.md)／[取得索引](school-p63-exclusive-b960-01-session.json)
+
+3〜15 kHzのスコアを原録音15秒で一度計算し、群は代表時刻、スコアは解析窓の中心で次の区間に分けた。時刻はマイク録音の配列先頭を0秒とし、区間境界は出力用励振の**設定時刻**を使う。音が耳やマイクに届いた時刻は別途計っていない。
+
+| 設定上の区間 | 12 dB以上のクリック候補 | 最大スコア（局所背景比） |
+| --- | ---: | ---: |
+| スイープ前（0〜1秒） | 0群 | 2.52 dB |
+| スイープ中（1〜11秒） | 1群 | 25.44 dB |
+| スイープ後（11〜15秒） | 0群 | 3.01 dB |
+
+![960標本で取得したマイク録音とクリック候補の位置](school-p63-b960-click.png)
+
+- 前1秒は出力用励振が全点ゼロ。マイク録音はこの区間で全帯域のピーク−71.36 dBFS、RMS −82.45 dBFSだった。録音前の出来事や、このマイクに十分入らなかった音は保存波形では確認できない。
+- 唯一の群は録音開始1.559秒（予定スイープ開始から0.559秒）で、閾値を9、12、15、18 dBのいずれにしても1群。設定上、この時点の対数スイープの瞬時周波数は約29 Hzで、この周波数の音をいつ聞き取れたかは不明。聴取した1回と録音の1群の対応は確定できない。[集計結果](school-p63-b960-clicks.json)
+- 実際の受け渡しは750回すべて960標本（20 ms）で、予定の720,000標本を取得・提出。アプリの連番・オフセットは連続し、PortAudioの過不足フラグ、入力クリッピング候補、品質警告は0件。録音はピーク−31.55 dBFS、RMS −46.68 dBFS、取得状態は `valid`。API報告は入力30.00 ms・出力49.33 msで、前2回の19.00 ms・34.00 msから変わった。電気的往復遅延は未測定。
+- ZIPは6,939,410バイト、SHA-256は `8a24b5e02424ef7b0085317c6e0f41fe1b88b8b6a007de6c375875f89ae4db1d`。全6ファイルのCRC、索引・録音・励振の対応、NPYとWAVのSHA-256および標本のビット一致を確認した。
+
+ホストにブロック長を任せた排他2回（実測480標本）では9群・10群、今回の960標本では1群だった。今回の条件でスイープ中の反復音は聴取されず、波形にも同程度の繰り返しはなかった。960標本の効果と試行間の変動はこの1回では分けられない。次は変更した条件を固定して1回だけ追試し、この設定での観測をまとめる。[実機手順18](../audio-support-matrix.md#p63-学校pcでのwasapi共有の検証)
+
+保存データから数値と図を再現する。
+
+```powershell
+.\.venv\Scripts\python.exe docs\research\p6_3_exclusive_clicks.py school-p63-exclusive-b960-01\raw school-p63-shared-after-restart-01\raw --exclusive-run b960-01 --shared-after-restart
+.\.venv\Scripts\python.exe docs\research\p6_3_plot_b960_click.py school-p63-exclusive-b960-01\raw --output school-p63-b960-click.png
+```

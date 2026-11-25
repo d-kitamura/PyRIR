@@ -10,6 +10,11 @@ from scipy.ndimage import median_filter
 from scipy.signal import correlate, stft
 
 HERE = Path(__file__).parent
+EXCLUSIVE_SESSIONS = {
+    "01": HERE / "school-p63-exclusive-level-01-session.json",
+    "02": HERE / "school-p63-exclusive-level-02-session.json",
+    "b960-01": HERE / "school-p63-exclusive-b960-01-session.json",
+}
 SHARED_RESTART_SESSION = HERE / "school-p63-shared-after-restart-01-session.json"
 FRAME = 256
 HOP = 64
@@ -103,8 +108,7 @@ def relative_lags(exclusive, shared, rate):
 
 
 def analyze(exclusive_raw, shared_raw, *, shared_after_restart=False, exclusive_run="01"):
-    exclusive_session = HERE / f"school-p63-exclusive-level-{exclusive_run}-session.json"
-    y_ex, x_ex, ex = load_capture(exclusive_raw, exclusive_session)
+    y_ex, x_ex, ex = load_capture(exclusive_raw, EXCLUSIVE_SESSIONS[exclusive_run])
     # 対照となる共有録音を索引で指定し、前日と同日のデータを取り違えないようにする。
     shared_session = (
         SHARED_RESTART_SESSION
@@ -139,7 +143,7 @@ if __name__ == "__main__":
     parser.add_argument("exclusive_raw", type=Path)
     parser.add_argument("shared_raw", type=Path)
     parser.add_argument(
-        "--exclusive-run", choices=("01", "02"), default="01", help="照合する排他録音の試行番号"
+        "--exclusive-run", choices=tuple(EXCLUSIVE_SESSIONS), default="01", help="照合する排他録音"
     )
     parser.add_argument(
         "--shared-after-restart", action="store_true", help="同日・再起動後の共有01を対照にする"
