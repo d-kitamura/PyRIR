@@ -22,7 +22,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | host API / モード | 今回の位置付け | 構成ごとに確認する事項 | 実機状態 |
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
-| WASAPI 排他 | P6.3で検証中 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 学校PCのURX44VのA入力・A出力で48 kHz・float32・各2チャンネルの個別形式照会に成功。全二重ストリームの開閉・実録再は未確認。[個別照会02](research/school-p63-exclusive-check-02.json) |
+| WASAPI 排他 | P6.3で検証中 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 学校PCのURX44VのA入力・A出力で48 kHz・float32・各2チャンネルの個別形式照会と、未開始の全二重ストリームの開閉に成功。API報告は入力19 ms・出力34 ms。実録再は未確認。[排他モードの開閉診断](research/school-p63-exclusive-duplex-01.json) |
 | WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。Windowsの既定形式は再生・録音とも2チャンネル・24ビット・48 kHzと利用者が確認。03の原録音から全長IRを推定し、未補正主ピーク85.996 msを確認。同条件の別測定01では学校PCの測定CLIで有効な録再・IR保存を確認。01との未補正主ピーク差は−0.028標本。ラグ0〜4秒の100 Hz〜10 kHzで振幅差の中央値0.35 dB、95パーセンタイル1.54 dB。電気的な往復遅延は未測定。[解析結果と図](research/p6-3-school-wasapi-ir.md) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
@@ -284,6 +284,16 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 ```
 
 `school-p63-exclusive-duplex-01.json` を共有する。診断ファイルが作成されない場合は画面のエラー文を共有する。
+
+**手順12の結果（2026-11-25、日本時間14:27）**　一覧02と診断内の機器一覧は取得日時以外が一致した。前回と同じ排他モードのA入力38・A出力29を48 kHz・float32・各2チャンネルで同時に開き、正常に閉じた（`passed`、`close_error=null`）。開いた時点で非稼働、`stream_started=false`。API報告のレートは48 kHz、レイテンシは入力19 ms・出力34 ms。共通クロックの根拠は同一機器使用の申告であり、物理的な往復遅延は未測定。[排他モードの診断原本](research/school-p63-exclusive-duplex-01.json)
+
+**手順13　排他モードで最初のレベル確認を1回行う**　再起動後の本体で、共有モードの音響測定と同じ配線・送り・ゲインになっていることを確認する。再生はUSB MAIN A → CH3（STEREOへの送りON・パンL63）→ LINE OUT L → ORANGE CRUSH MINIのINPUT。録音はSM58 → CH1、CH1の全SEND TOはOFF、PCへのUSB MAIN Aの録音元はCH 1/2。URX44Vを使う他の音声アプリを閉じ、学校PCのPyRIRフォルダーで次の1行を1回実行する。前無音1秒、スイープ10秒（20 Hz〜20 kHz、−36 dBFS）、後無音4秒の計15秒を録再する。[使用する設定](research/school-p61-minus36.json)
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-exclusive-level-01
+```
+
+`school-p63-exclusive-level-01/session.json` と、アンプからスイープが聞こえたかを共有する。索引が作成されなければエラー文を共有する。
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 
