@@ -1,6 +1,6 @@
-# PyRIRの測定画面をどう使うか（P7.1 設計案）
+# PyRIRの測定画面をどう使うか（P7.1 GUI設計）
 
-**推奨案は、1つのウィンドウで「接続」「測定」「結果」を自由に行き来する構成。** 普段の測定は「測定」に集める。I/O遅延を差し引きたい人だけが電気ループバックの手順を開く。保存済みの結果は、オーディオ機器をつながずに開ける。画面はPyRIRの測定手順と保存データから設計した。[Windowsで行った測定手順](source-measurement-guide.md)／[D017の選択肢](decisions.md#d017-gui)
+**採用するのは、PySide6 Widgetsの1つのウィンドウで「接続」「測定」「結果」を自由に行き来する構成。** 普段の測定は「測定」に集める。I/O遅延を差し引きたい人だけが電気ループバックの手順を開く。保存済みの結果は、オーディオ機器をつながずに開ける。画面はPyRIRの測定手順と保存データから設計した。[Windowsで行った測定手順](source-measurement-guide.md)／[D017の決定と選択肢](decisions.md#d017-gui)
 
 ![PyRIRの測定画面案。左側で接続・測定・結果を選び、測定画面で励振条件、レベル確認、任意の校正、保存先を確認する。](design/p7-1-measurement.png)
 
@@ -62,12 +62,12 @@
 
 | 候補 | 利用者にとっての利点 | 導入・検証で見る点 |
 |---|---|---|
-| **PySide6 Widgets＋Matplotlib（推奨）** | 標準部品で入力欄・一覧・詳細表示・フォーカス移動をそろえられる。QtはWindowsのモニター別拡大率と支援技術への役割・状態の通知を扱い、既存の図をQtキャンバスで使える | GUI利用時にQtが加わる。Windows x64／CPython 3.12用のwheelを確認した。採用時に必要なモジュールを固定し、P8でQtプラグイン、ライセンス条件・通知、配布容量を検査する。[Qtのアクセシビリティ](https://doc.qt.io/qt-6/accessible-qwidget.html)／[高DPI](https://doc.qt.io/qt-6/highdpi.html)／[wheel](https://pypi.org/project/PySide6-Essentials/6.12.0/)／[Matplotlibの組込例](https://matplotlib.org/3.10.8/gallery/user_interfaces/embedding_in_qt_sgskip.html)／[Qt for Pythonの利用条件](https://doc.qt.io/qtforpython-6/licenses.html) |
+| **PySide6 Widgets＋Matplotlib（採用）** | 標準部品で入力欄・一覧・詳細表示・フォーカス移動をそろえられる。QtはWindowsのモニター別拡大率と支援技術への役割・状態の通知を扱い、既存の図をQtキャンバスで使える | GUI利用時にQtが加わる。Windows x64／CPython 3.12用のwheelを確認した。P7.2で必要なモジュールと版を固定し、P8でQtプラグイン、ライセンス条件・通知、配布容量を検査する。[Qtのアクセシビリティ](https://doc.qt.io/qt-6/accessible-qwidget.html)／[高DPI](https://doc.qt.io/qt-6/highdpi.html)／[wheel](https://pypi.org/project/PySide6-Essentials/6.12.0/)／[Matplotlibの組込例](https://matplotlib.org/3.10.8/gallery/user_interfaces/embedding_in_qt_sgskip.html)／[Qt for Pythonの利用条件](https://doc.qt.io/qtforpython-6/licenses.html) |
 | tkinter／ttk＋Matplotlib | Windowsの標準的なCPython導入でTcl/Tkが含まれていれば、追加のGUIライブラリを導入せず使える。フォーム・結果一覧・図の埋込みに対応する | Tcl/Tkを省いた環境やexeではランタイムの準備が必要。画面拡大時の各部の配置、フォーカス巡回、読み上げをWindowsで検証する。[Python 3.12のtkinter](https://docs.python.org/3.12/library/tkinter.html)／[Windowsインストーラの構成](https://docs.python.org/3.12/using/windows.html)／[Matplotlibの組込例](https://matplotlib.org/3.10.8/gallery/user_interfaces/embedding_in_tk_sgskip.html) |
 
-今回は、録再中の停止操作、グラフに代わる数値表示、設定からヘルプへの往復を今後も同じ仕組みで扱えることを優先し、PySide6を推す。どちらを選んでもGUIは任意依存とし、CLIと数値コアは音声画面なしで起動できるようにする。Windows 11の日本語ナレーター、実機録再中の応答、exeの実容量は実装後に確認する。利用者の選択と、具体的な版の固定・P8の配布形式は別の段階で記録する。
+今回は、録再中の停止操作、グラフに代わる数値表示、設定からヘルプへの往復を今後も同じ仕組みで扱えることを優先し、PySide6を採用した。GUIは任意依存とし、CLIと数値コアは音声画面なしで起動できるようにする。Windows 11の日本語ナレーター、実機録再中の応答、exeの実容量は実装後に確認する。具体的な版の固定はP7.2、配布形式はP8で扱う。
 
-画面構成は、上の**自由に切り替えられる3画面**を推す。初回は接続から順にたどり、同条件の反復時は測定画面に留まれ、過去の結果だけ見る操作も短い。もう一案は**接続・測定条件・結果を縦に並べた単一画面**。広いディスプレイで条件とグラフを見比べやすいが、小型画面や拡大表示ではスクロール距離が長くなる。どちらも測定中の状態と停止操作は見失わないようにする。[D017の回答欄](decisions.md#d017-gui)
+画面構成には、上の**自由に切り替えられる3画面**を採用した。初回は接続から順にたどり、同条件の反復時は測定画面に留まれ、過去の結果だけ見る操作も短い。もう一案は**接続・測定条件・結果を縦に並べた単一画面**。広いディスプレイで条件とグラフを見比べやすいが、小型画面や拡大表示ではスクロール距離が長くなる。どちらも測定中の状態と停止操作は見失わないようにする。[D017の選択結果](decisions.md#d017-gui)
 
 ## 操作レビューと後続の実装範囲
 

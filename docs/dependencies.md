@@ -44,7 +44,7 @@ Matplotlib 3.10.8のNumPy依存は`>=1.23`で、数値コアのNumPy/SciPyを更
 
 P2.4では保存・共有できる静的な科学技術グラフが目的なので、Matplotlibを選ぶ。
 Plotlyのブラウザ上の対話機能や、Qt等のGUIフレームワークはこの工程では必要としない。
-GUIの採用判断は後続工程で行い、Matplotlibの導入をGUIフレームワークの選定と混同しない。
+P7.1でGUIにはPySide6 Widgetsを採用した。現在のロックはソース版向け。GUI用の任意依存はP7.2でCPython 3.12／Windows x64との対応を確認して固定する。[D017](decisions.md#d017-gui)
 数値解析のみの利用では`plot`・`audio` extraを省略できる。
 
 P3.1/D028の保存正本は標準ライブラリのJSONと、既存NumPyのNPYで定義した。
