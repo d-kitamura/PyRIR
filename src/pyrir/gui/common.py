@@ -1,5 +1,6 @@
 """画面共通の書体、配色、ロゴおよび項目別ヘルプ。"""
 
+import sys
 from pathlib import Path
 
 from PySide6.QtCore import QPointF, QRectF, QSize, Qt
@@ -18,27 +19,54 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QW
 
 from .guide import guide_topics, open_guide
 
-_FONT = Path(__file__).parent / "assets" / "NotoSansJP.ttf"
+_BUNDLED_FONT = Path(__file__).parent / "assets" / "BIZUDPGothic-Regular.ttf"
+_MEIRYO_NAMES = ("Meiryo", "メイリオ")
 
 
-def font_path() -> Path:
-    """目盛とQt入力欄に同じ日本語書体を使えるようにする。"""
-    return _FONT
+def plot_font_path() -> Path:
+    """Qtの書体選択に対応した、Matplotlibで読める日本語フォントを返す。"""
+    app = QApplication.instance()
+    selected = app.property("pyrirPlotFontPath") if app is not None else None
+    return Path(selected) if selected else _BUNDLED_FONT
+
+
+def _meiryo_plot_path() -> Path:
+    from matplotlib.font_manager import FontProperties, findfont, get_font
+
+    try:
+        path = findfont(FontProperties(family=list(_MEIRYO_NAMES)), fallback_to_default=False)
+        face = get_font(path)
+        # QtはTTC内の書体を個別に選べるが、Aggにファイルを渡すと先頭の書体を使う。
+        # 実際に描く書体と字種を確かめ、別書体の同名ファイルや欧文代替を避ける。
+        if face.family_name in _MEIRYO_NAMES and all(
+            face.get_char_index(ord(c)) for c in "測定周波数0123456789−"
+        ):
+            return Path(path)
+    except (ValueError, RuntimeError, OSError):
+        # OSへの追加・削除直後などで、Qtで使える書体をAggが読めない場合もある。
+        pass
+    return _BUNDLED_FONT
 
 
 def install_theme(app: QApplication) -> None:
     """Qtのポイントサイズ・高DPI対応を使い、OSの高コントラスト指定を尊重する。"""
     if app.property("pyrirThemeInstalled"):
         return
-    font_id = QFontDatabase.addApplicationFont(str(font_path()))
-    if font_id < 0:
-        raise RuntimeError(
-            "同梱の Noto Sans JP を読み込めません。PyRIRの導入状態を確認してください。"
-        )
-    family = QFontDatabase.applicationFontFamilies(font_id)[0]
+    family = None
+    if sys.platform == "win32":
+        family = next((name for name in _MEIRYO_NAMES if QFontDatabase.hasFamily(name)), None)
+    if family:
+        app.setProperty("pyrirPlotFontPath", str(_meiryo_plot_path()))
+    else:
+        font_id = QFontDatabase.addApplicationFont(str(_BUNDLED_FONT))
+        if font_id < 0:
+            raise RuntimeError(
+                "同梱の日本語フォントを読み込めません。PyRIRの導入状態を確認してください。"
+            )
+        family = QFontDatabase.applicationFontFamilies(font_id)[0]
     font = QFont(family)
-    # 小数点・マイナスを含む表を読みやすくし、利用者のOSの文字サイズを下限とする。
-    font.setPointSizeF(max(10.5, app.font().pointSizeF()))
+    # OSの平滑化・ヒンティング設定とQtのDPI換算を使う。システム文字を縮小しない。
+    font.setPointSizeF(max(11 if sys.platform == "win32" else 10.5, app.font().pointSizeF()))
     font.setFeature(QFont.Tag("tnum"), 1)
     app.setFont(font)
     native_palette = app.palette()
@@ -50,10 +78,14 @@ def install_theme(app: QApplication) -> None:
         if preference == Qt.ContrastPreference.HighContrast:
             app.setStyleSheet("")
             # 起動後にOSテーマを変えた場合も、その時点のシステム色へ戻す。
+            app._pyrir_style_hints.unsetColorScheme()
             system = QPalette()
             system.setResolveMask(0)
             app.setPalette(system)
             return
+        # Windows 11スタイルは矢印やタブの描画で、paletteに加えてQtの
+        # colorSchemeも参照する。アプリの明るい背景と同じモードを要求する。
+        app._pyrir_style_hints.setColorScheme(Qt.ColorScheme.Light)
         palette = QPalette(native_palette)
         for role, color in (
             (QPalette.ColorRole.Window, "#f0f6fa"),
@@ -69,8 +101,12 @@ def install_theme(app: QApplication) -> None:
             (QPalette.ColorRole.Link, "#08648f"),
         ):
             palette.setColor(role, QColor(color))
-        for role in (QPalette.ColorRole.Text, QPalette.ColorRole.ButtonText):
-            palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#667781"))
+        for role in (
+            QPalette.ColorRole.WindowText,
+            QPalette.ColorRole.Text,
+            QPalette.ColorRole.ButtonText,
+        ):
+            palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#526674"))
         app.setPalette(palette)
         app.setStyleSheet(_STYLE)
 
@@ -110,6 +146,23 @@ QPushButton[nav="true"]:hover { background: #204564; }
 QPushButton[nav="true"]:checked { background: #22516f; border-left-color: #91dafa; color: white; }
 QPushButton[helpButton="true"] { color: #08648f; padding: 1px 4px; }
 QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { padding: 3px 5px; }
+QComboBox, QTabBar::tab, QHeaderView::section {
+    color: #172f43; background-color: #ffffff; border: 1px solid #8fa9bb;
+}
+QComboBox { combobox-popup: 0; }
+QComboBox QAbstractItemView, QTableView {
+    color: #172f43; background-color: #ffffff;
+    selection-color: #ffffff; selection-background-color: #08648f;
+}
+QComboBox QAbstractItemView::item:selected { color: #ffffff; background-color: #08648f; }
+QTabBar::tab, QHeaderView::section { padding: 4px 9px; }
+QTabBar::tab:selected {
+    color: #103653; background-color: #c7e9fa; border-bottom: 2px solid #08648f;
+}
+QTabBar::tab:!selected:hover, QComboBox:hover { background-color: #e1f3fc; }
+QComboBox:disabled, QTabBar::tab:disabled, QHeaderView::section:disabled {
+    color: #526674; background-color: #eef2f4; border-color: #c5d2da;
+}
 QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
 QCheckBox:focus, QListWidget:focus, QTextBrowser:focus, QTabBar::tab:focus {
     border: 2px solid #a74f09;

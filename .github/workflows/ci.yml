@@ -52,3 +52,11 @@ jobs:
         env:
           QT_QPA_PLATFORM: offscreen
         run: python -m pytest
+      # Windowsのネイティブ描画で、結果画面の文字と背景を拡大表示して照合する。
+      - name: Check result controls on Windows at 150% scale
+        if: runner.os == 'Windows'
+        env:
+          QT_QPA_PLATFORM: windows
+          QT_SCALE_FACTOR: '1.5'
+          PYTHONIOENCODING: utf-8
+        run: python -m pytest -q -s tests/test_gui_contrast.py tests/test_gui_guide.py::test_screen_and_plot_fonts_render_japanese_and_digits

@@ -28,6 +28,38 @@ def page(qapp):
     QCoreApplication.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
+def test_only_numeric_cells_switch_fonts_when_gui_digits_have_different_widths(qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
+    from PySide6.QtWidgets import QWidget
+
+    from pyrir.gui.common import _BUNDLED_FONT
+    from pyrir.gui.results import _Points
+
+    font_id = QFontDatabase.addApplicationFont(str(_BUNDLED_FONT))
+    try:
+        view = QWidget()
+        proportional = QFont(QFontDatabase.applicationFontFamilies(font_id)[0])
+        proportional.setPointSizeF(13.5)
+        view.setFont(proportional)
+        points = _Points(view)
+        points.set_series("phase", {"x": [1.0], "y": [None]})
+        role = Qt.ItemDataRole.FontRole
+        numeric_font = points.data(points.index(0, 0), role)
+        assert numeric_font.pointSizeF() == proportional.pointSizeF()
+        metrics = QFontMetricsF(numeric_font)
+        assert len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) == 1
+        assert points.data(points.index(0, 1), role) is None
+        assert points.headerData(0, Qt.Orientation.Horizontal, role) is None
+
+        view.setFont(numeric_font)
+        already_aligned = _Points(view)
+        already_aligned.set_series("phase", points.series)
+        assert already_aligned.data(already_aligned.index(0, 0), role) is None
+    finally:
+        QFontDatabase.removeApplicationFont(font_id)
+
+
 def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
     monkeypatch, tmp_path, apparatus, page
 ):

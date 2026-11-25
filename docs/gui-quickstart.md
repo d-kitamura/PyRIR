@@ -16,6 +16,8 @@ git pull --ff-only origin main
 
 2回目からは最後の1行で起動する。仮想環境に入る `pyrir-gui.exe` からも同じ画面を開ける。Python未導入PCへ配布するexeはP8で扱う。[依存と導入](dependencies.md)
 
+Windowsの画面ではメイリオを優先し、利用できない場合は同梱のBIZ UDPゴシックを自動で使用する。
+
 ## 保存した測定を見る（無音）
 
 1. 「結果」→「セッションフォルダーを開く」で、`session.json` のあるフォルダーを選ぶ。例えば手元に残っている `school-acoustic-ir-01` の直下。元のフォルダーに含まれる `raw`、`result` 等も一緒に使う。レビュー用に索引や図だけを抜き出したZIPでは正本の検査に必要な配列が足りない。

@@ -1,17 +1,22 @@
 """Windows/Linuxの製品と同じQt部品で、日本語ヘルプの参照先と復帰を確認する。"""
 
+import sys
+
+import matplotlib.font_manager as fm
+import pytest
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QFontInfo, QRawFont
+from PySide6.QtGui import QFontDatabase, QFontInfo, QRawFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QLineEdit, QSpinBox, QVBoxLayout, QWidget
 
+from pyrir.gui import common
 from pyrir.gui.common import (
     attach_help,
     brand_icon,
-    font_path,
     help_button,
     help_topic,
     install_theme,
+    plot_font_path,
 )
 from pyrir.gui.guide import GuideDialog, guide_topics, open_guide
 
@@ -29,13 +34,41 @@ def test_installed_topic_anchors_match_guide():
     assert "このオプション選択はI/O遅延の事前測定が必要です" in topics["p33"].markdown
 
 
-def test_actual_bundled_japanese_font_and_logo(qapp):
+def test_screen_and_plot_fonts_render_japanese_and_digits(qapp):
     install_theme(qapp)
-    assert QFontInfo(qapp.font()).family() == "Noto Sans JP"
-    raw_font = QRawFont(str(font_path()), 18)
+    qt_family = QFontInfo(qapp.font()).family()
+    raw_font = QRawFont.fromFont(qapp.font())
     assert raw_font.isValid()
-    assert all(raw_font.supportsCharacter(ord(c)) for c in "測定環境周波数東京0123456789−.")
+    expected_chars = "測定環境周波数東京0123456789−."
+    assert all(raw_font.supportsCharacter(ord(c)) for c in expected_chars)
+    face = fm.get_font(plot_font_path())
+    assert all(face.get_char_index(ord(c)) for c in expected_chars)
+    print(f"Qt {qt_family}, {qapp.font().pointSizeF():g} pt / Matplotlib {face.family_name}")
+    if sys.platform == "win32" and any(QFontDatabase.hasFamily(f) for f in ("Meiryo", "メイリオ")):
+        assert qt_family in ("Meiryo", "メイリオ")
+        # 一部の導入環境ではAggから同じTTCを見つけられず、図のみ同梱書体になる。
+        assert face.family_name in ("Meiryo", "メイリオ", "BIZ UDPGothic")
+        assert qapp.font().pointSizeF() >= 11
+    else:
+        assert qt_family in ("BIZ UDPGothic", "BIZ UDPゴシック")
+        assert face.family_name == "BIZ UDPGothic"
     assert not brand_icon().pixmap(40).isNull()
+
+
+@pytest.mark.parametrize("other_face", [True, False], ids=["wrong-face", "missing"])
+def test_plot_uses_bundled_japanese_fallback_when_meiryo_is_unavailable(monkeypatch, other_face):
+    path = fm.findfont(fm.FontProperties(family="DejaVu Sans"), fallback_to_default=False)
+
+    def find_meiryo(prop, *, fallback_to_default):
+        assert not fallback_to_default and "Meiryo" in prop.get_family()
+        if other_face:
+            return path
+        raise ValueError("no matching family")
+
+    monkeypatch.setattr(fm, "findfont", find_meiryo)
+    face = fm.get_font(common._meiryo_plot_path())
+    assert face.family_name == "BIZ UDPGothic"
+    assert face.get_char_index(ord("測"))
 
 
 def test_topic_search_and_keyboard_return_to_editor(qapp):

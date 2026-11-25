@@ -5,6 +5,7 @@ from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties
 from matplotlib.ticker import NullFormatter, StrMethodFormatter
 from PySide6.QtCore import QAbstractTableModel, Qt, Signal
+from PySide6.QtGui import QFontDatabase, QFontMetricsF
 from PySide6.QtWidgets import (
     QComboBox,
     QFileDialog,
@@ -19,7 +20,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .common import attach_help, font_path
+from .common import attach_help, plot_font_path
 
 _PLOTS = {
     "raw": ("原録音", "録音開始からの時間 [s]", "録音入力 [FS]"),
@@ -200,6 +201,13 @@ class _Points(QAbstractTableModel):
         super().__init__(parent)
         self.kind = "raw"
         self.series = {"x": [], "y": []}
+        # 桁ごとに字幅が異なる書体では、数値セルだけOSの等幅書体で表示する。
+        gui_font = parent.font()
+        metrics = QFontMetricsF(gui_font)
+        self._numeric_font = None
+        if len({metrics.horizontalAdvance(digit) for digit in "0123456789"}) > 1:
+            self._numeric_font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
+            self._numeric_font.setPointSizeF(gui_font.pointSizeF())
 
     def set_series(self, kind, series):
         self.beginResetModel()
@@ -214,9 +222,14 @@ class _Points(QAbstractTableModel):
         return 0 if parent is not None and parent.isValid() else 2
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-        if role != Qt.ItemDataRole.DisplayRole or not index.isValid():
+        if not index.isValid() or role not in (
+            Qt.ItemDataRole.DisplayRole,
+            Qt.ItemDataRole.FontRole,
+        ):
             return None
         value = self.series["x" if index.column() == 0 else "y"][index.row()]
+        if role == Qt.ItemDataRole.FontRole:
+            return self._numeric_font if value is not None else None
         if value is None:
             return "−∞" if self.kind == "magnitude" else "未定義"
         return f"{value:.12g}"
@@ -420,7 +433,7 @@ class ResultsPage(QWidget):
         axes = self.figure.subplots()
         if kind in ("magnitude", "phase"):
             axes.set_xscale("log")
-            # 周波数の目盛を通常の数字で読み、Qt本文と同じNotoで表示する。
+            # 周波数は科学表記ではなく通常の数字で表示する。
             axes.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
             axes.xaxis.set_minor_formatter(NullFormatter())
             note += " 評価帯域内。全長・矩形、ラグ0基準、I/O遅延は未補正。"
@@ -436,7 +449,9 @@ class ResultsPage(QWidget):
         axes.set_xlabel(_PLOTS[kind][1])
         axes.set_ylabel(_PLOTS[kind][2])
         axes.grid(True, alpha=0.6, color="#c5d7e3")
-        font = FontProperties(fname=str(font_path()), size=9)
+        font = FontProperties(
+            fname=str(plot_font_path()), size=max(10, self.font().pointSizeF() - 1)
+        )
         for label in (
             axes.xaxis.label,
             axes.yaxis.label,

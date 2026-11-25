@@ -49,7 +49,7 @@ P7.1で選んだPySide6 Widgetsを、P7.2で任意の`gui`依存に加えた。[
 
 P7.1のオフライン画面見本にはNoto Sans CJK JP 2.004のRegular／Boldを、見本に使う文字を収録したWOFF2として埋め込んだ。HTMLの `font-license` に著作権表示、SIL Open Font License 1.1の全文と再生成手順がある。[見本の原本](design/p7-1-preview.html)
 
-P7.2のGUIにはNoto Sans JP 2.004-H2のRegular（400）を同梱する。上流フォントの収録文字を保持しており、初めて見る機器名や保存先の日本語・数字にも同じ書体を使える。wheelには出典・生成手順・ハッシュとSIL Open Font License 1.1の全文を収録する。[フォントの出典と生成手順](../src/pyrir/gui/assets/NotoSansJP-source.txt)／[利用条件](../src/pyrir/gui/assets/NotoSansJP-OFL.txt)
+P7.2のWindows GUIはPCにインストールされたメイリオを優先する。メイリオがない環境には、日本語・英数字の判読性に配慮したBIZ UDPゴシック（Regular 1.051）を同梱する。配布するwheelには上流のフォント、出典、SHA-256とSIL Open Font License 1.1の全文を収録する。[フォントの出典](../src/pyrir/gui/assets/BIZUDPGothic-source.txt)／[利用条件](../src/pyrir/gui/assets/BIZUDPGothic-OFL.txt)
 
 数値解析のみの利用では`plot`・`audio`・`gui` extraを省略できる。
 
