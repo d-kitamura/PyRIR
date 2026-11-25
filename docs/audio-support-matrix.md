@@ -22,7 +22,7 @@ D013/D034でsounddevice 0.5.6／PortAudioを照会層へ採用し、P4.2で有�
 | host API / モード | 今回の位置付け | 構成ごとに確認する事項 | 実機状態 |
 | --- | --- | --- | --- |
 | ASIO | 構成ごとに検証 | ASIO対応PortAudioの有効化、対象ドライバ、入出力のチャンネル対応、全二重で開ける設定、同一クロックの根拠 | §7のURX44V構成で15秒×5回、60秒連続、中断・新規取得とP4.4校正の取得〜読込みを確認。他構成の実録再・校正再利用は未検証 |
-| WASAPI 排他 | P6.3で検証中 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 学校PCのURX44VのA入力・A出力で48 kHz・float32・各2チャンネルの個別形式照会と、未開始の全二重ストリームの開閉に成功。初回の15秒の録再は全720,000標本を取得したが、利用者が再生中に不規則なクリック音を報告。音響測定に使えるかは原録音を調査中。[開閉診断](research/school-p63-exclusive-duplex-01.json)／[レベル確認01](research/school-p63-exclusive-level-01-session.json) |
+| WASAPI 排他 | P6.3で検証中 | 排他モードで開ける入出力、サンプル形式・レート、他アプリとの競合、同一インターフェースの入出力対応 | 学校PCのURX44VのA入力・A出力で48 kHz・float32・各2チャンネルの個別形式照会と、未開始の全二重ストリームの開閉に成功。初回の15秒の録再は全720,000標本を取得したが、利用者が再生中に不規則なクリック音を報告。原録音で広帯域の突発成分を9群検出し、この回のIR評価は見送った。[クリック音の解析](research/p6-3-exclusive-clicks.md)[開閉診断](research/school-p63-exclusive-duplex-01.json)／[レベル確認01](research/school-p63-exclusive-level-01-session.json) |
 | WASAPI 共有 | P6.3で検証中 | Windowsミキサーの形式、共有経路の変換・処理、アプリの要求値との対応、入出力が同一機器・クロックである根拠 | 学校PCのURX44VのAで48 kHz・float32・各2チャンネルを開き、各ペアの左を使った15秒のレベル確認が03で正常完了。Windowsの既定形式は再生・録音とも2チャンネル・24ビット・48 kHzと利用者が確認。03の原録音から全長IRを推定し、未補正主ピーク85.996 msを確認。同条件の別測定01では学校PCの測定CLIで有効な録再・IR保存を確認。01との未補正主ピーク差は−0.028標本。ラグ0〜4秒の100 Hz〜10 kHzで振幅差の中央値0.35 dB、95パーセンタイル1.54 dB。電気的な往復遅延は未測定。[解析結果と図](research/p6-3-school-wasapi-ir.md) |
 | MME | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
 | DirectSound | 互換性の検証候補 | 対象ビルドへの組込み、同一機器の全二重、経路の変換・処理、開始時刻・欠損・反復遅延 | 未検証 |
@@ -304,6 +304,20 @@ Compress-Archive -LiteralPath .\school-p63-exclusive-level-01\raw -DestinationPa
 ```
 
 受領後、索引のrawバンドルIDと録音IDを照合し、保存励振とマイク録音を調べる。スイープの周波数変化を考慮して、短い突発成分や欠落の候補を探し、共有03の録音とも比較する。ブロックごとの標本数・状態フラグ・API時刻は別に確認する。保存された励振はアプリの出力用データであり、物理出力を別に録音した波形は含まれない。API時刻の不連続だけで聴取した音の原因とは判断できない。
+
+**手順14の結果**　保存励振は前日の共有03とビット一致。マイク録音の広帯域の突発成分は排他01で9群、共有03で0群。両方ともアプリの取得・提出カウンターは連続し、PortAudioの状態フラグは0件だった。測定日・再起動をまたぐ比較のため、モードとの因果関係は未確定。[スペクトログラム・時刻・照合結果](research/p6-3-exclusive-clicks.md)
+
+**手順15　今の機器状態で共有モードの比較録音を1回行う**　排他01の直後の配線・ゲイン・USBパッチ・バッファ設定を保つ。再起動や機材変更があれば結果に付記する。学校PCのPyRIRフォルダーで、WASAPIだけを共有モードにした同じ−36 dBFS・15秒のレベル確認を1回実行する。
+
+```powershell
+.\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-shared-after-restart-01
+```
+
+録音後に次の1行を実行し、できたZIPと、同じパチパチ音が聞こえたかを共有する。録音でエラーが出た場合は、再試行せずエラー表示を共有する。
+
+```powershell
+Compress-Archive -LiteralPath .\school-p63-shared-after-restart-01\session.json,.\school-p63-shared-after-restart-01\raw -DestinationPath .\school-p63-shared-after-restart-01-review.zip -ErrorAction Stop
+```
 
 ## 7. ユーザーが予定する実機候補（2026-11-11）
 
