@@ -17,6 +17,18 @@
 
 初期の測定対象は同一インターフェース・同一ドライバ・共通サンプルクロックの1入力1出力（D011）。同じAPI・名前・レートであることだけでは、この条件を自動認定しない。USBマイクと別サウンドカード等の独立クロック構成は対象外である。
 
+<a name="bit-depth"></a>
+
+### ビット深度とアプリが扱う標本形式
+
+| 情報 | 何の値か・どこで分かるか |
+|---|---|
+| アプリ入出力の標本形式 | PyRIRとPortAudioの間で受け渡す値は入出力とも `float32`（32ビット浮動小数点）。アプリの形式照会と実録再で指定する。 |
+| Windows共有モードの既定形式 | 学校PCで利用者が確認した値は、再生A・録音Aとも2チャンネル・24ビット・48 kHz。Windows専用の端点プロパティを照会すれば、入出力別に取得可能。現行PyRIRの共通の列挙APIはこの項目を収集していない。[実機記録](audio-support-matrix.md)／[Windowsの端点の既定形式](https://learn.microsoft.com/en-us/windows/win32/coreaudio/pkey-audioengine-deviceformat) |
+| 機器のビット深度 | sounddeviceの通常の列挙には、ADC/DACのビット数やASIOドライバが各端子に使う標本形式の項目がない。GUIは「取得不可」と表示する。共有モードの値をASIO・排他モードへ転記しない。[sounddevice 0.5.6の列挙項目](https://python-sounddevice.readthedocs.io/en/0.5.6/api/checking-hardware.html#sounddevice.query_devices)／[PortAudioのデバイス情報](https://www.portaudio.com/docs/v19-doxydocs/structPaDeviceInfo.html) |
+
+Windowsのオーディオエンジン内部のミックス形式は浮動小数点の場合がある。将来、端点の形式を追加表示するときは、対象端点・モード・情報源を明記し、標本コンテナの幅とその中の有効ビット数も区別する。いずれの表示からもアナログ変換の実効分解能や録音のSNRは算出できない。[GetMixFormat](https://learn.microsoft.com/en-us/windows/win32/api/audioclient/nf-audioclient-iaudioclient-getmixformat)／[WAVEFORMATEXTENSIBLE](https://learn.microsoft.com/en-us/windows-hardware/drivers/ddi/ksmedia/ns-ksmedia-waveformatextensible)
+
 ## 2. Windows 11で最初に実行する手順
 
 Python環境・ソース取得から始める場合は、[初代Volt 4での初回導入](volt4-first-run.md)に公式ドライバ、Python 3.12の追加、ZIP取得から一覧JSONまでの具体的な手順をまとめている。
