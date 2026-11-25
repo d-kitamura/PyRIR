@@ -3,6 +3,8 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Python の数値処理・測定 API と CLI を先に検証し、その後 Windows 11 向け GUI と exe 配布へ進みます。
 
+**研究室内で使う最初のソース版候補をまとめました。** Windows 11で相対インパルス応答を録音し、全長IRの保存・再解析まで進められます。検証報告には、どの条件でどの程度の反復差が観測されたか、MATLABとの比較、使用上の制約をまとめています。[Windowsで初めて測定する](docs/source-measurement-guide.md)／[ソース版の検証報告（P6.4）](docs/source-validation-report.md)／[機器・モード別の確認範囲](docs/audio-support-matrix.md)
+
 P5.4では、Windows 11で録再・校正適用・保存・再解析・3回の音響IR比較までを確認しました。[実測結果と比較図](docs/research/p5-4-school-acoustic-ir-repeats.md)
 
 MATLABのImpulse Response Measurerと、同じ測定系での振幅応答および同一録音の解析結果を比較しました。3回の同一録音では、0〜4秒のIR同士の絶対差の95パーセンタイルは25 Hz〜18 kHzで振幅約0.091 dB、位相0.014〜0.028°でした。低域の深い谷での差も記録しています。[振幅の検証](docs/research/p6-2-same-record.md)／[時間原点と位相の検証](docs/research/p6-2-same-record-phase.md)
@@ -17,7 +19,7 @@ P5.1では単発のレベル確認・音響測定を実装しました。[音響
 
 同一インターフェース・共通クロックの範囲を対象とする汎用アプリであり、特定機種・固定device ID・機種固有の遅延へ依存しません。URX44Vは今回の検証機器の一例です。学校ではLINE L→小型ギターアンプ→マイクの構成でレベルを確認しました。前回の電気ループバックと同じ音響経路・入力設定とはみなさず、校正値を自動流用しません。
 
-P4.3では学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本で[15秒×5回](docs/research/p4-3-school-loopback-repeats.md)、[60秒取得](docs/research/p4-3-school-loopback-long-01.md)、[中断・新規取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)を確認しました。P4.4は[校正02](docs/research/p4-4-school-calibration-02.md)で取得から保存物読込みまでを確認。[校正01](docs/research/p4-4-school-calibration-01.md)の約1標本差の原因・校正再利用条件などは未解決で、別構成や物理精度の保証にはしません。
+P4.3では学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本で[15秒×5回](docs/research/p4-3-school-loopback-repeats.md)、[60秒取得](docs/research/p4-3-school-loopback-long-01.md)、[中断・新規取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)を確認しました。P4.4は[校正02](docs/research/p4-4-school-calibration-02.md)で取得から保存物読込みまでを確認。[校正01](docs/research/p4-4-school-calibration-01.md)の約1標本差の原因と、再起動をまたぐ物理遅延の安定性は未確定です。同じブロック内での校正再利用は[P6.3の検証](docs/research/p6-3-calibration-reuse.md)に記録しました。
 [再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
 [保存API](docs/storage.md)はJSON＋NPY正本の値と共有参照を復元し、交換用float32 WAVも既定で保存します。IRごとに全長または計算上のオフセットを除いた1種類を選べ、WAVだけの失敗は正本保存と分けて警告します。
 数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。音響実機評価とGUIは段階を分けて進めます。

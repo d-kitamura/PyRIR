@@ -1,0 +1,78 @@
+{
+  "revision": "7609a5e0527e0e53a11f5adc0e81dd3263388ff1",
+  "python": "3.12.14",
+  "versions": {
+    "numpy": "2.3.5",
+    "scipy": "1.17.0",
+    "pyrir": "0.1.0.dev0"
+  },
+  "raw_hashes_unchanged": {
+    "arrays/a_000001.npy": "d7c00e11565058b9cd82eb899516a01c6db3dbfdbfc6450933c4316c0ffee62d",
+    "arrays/a_000002.npy": "6989e0699f39a9f44d77658217bf421ff17cd66c6c1c609c7d50ae6cdb2f0287",
+    "exports/e_excitation_000001.wav": "2dc2521f1d5d08d92b10ec3d063139b2e1c2d2ef754b719fb764b7770a5df9aa",
+    "exports/e_recording_000002.wav": "d5041d017aca43e1071848bbb52196a393265f9e76817bb04bc8fad135de94f2",
+    "manifest.json": "8b9ea6c1e2012a63ec870b658392320347e0945ddccebe6d22522714ca0a6e56"
+  },
+  "seed_files_unchanged": 15,
+  "seed_and_replayed_record_counts": [
+    7,
+    10
+  ],
+  "reanalyze_source_record": "r_000003",
+  "outputs": [
+    "ImpulseResponse",
+    "PeakDelayEstimate"
+  ],
+  "comparisons": [
+    {
+      "id": "r_000006",
+      "type": "InverseDesign",
+      "arrays": 3,
+      "scalars": 10,
+      "configs": 2
+    },
+    {
+      "id": "r_000004",
+      "type": "ImpulseResponse",
+      "arrays": 2,
+      "scalars": 2,
+      "configs": 0
+    },
+    {
+      "id": "r_000003",
+      "type": "PeakDelayEstimate",
+      "arrays": 0,
+      "scalars": 13,
+      "configs": 1
+    }
+  ],
+  "loaded_ir_records": [
+    "r_000004",
+    "r_000009"
+  ],
+  "ir_wavs_bitwise_equal_to_float32_conversion": {
+    "from-raw": 1,
+    "replayed": 2
+  },
+  "ir_length": 2817151,
+  "ir_hash_f64_payload": "520e512a02500d2f931e94c578b16ac52c3980edab08178ca57cb78791377404",
+  "q_hash_f64_payload": "9638d9bb5a0edb2dd2bf6f29fe7384b3346c811bae84f50335a153d7b0050f23",
+  "inverse_length": 2097152,
+  "inverse_offset": 1048576,
+  "ir_fft_length": 2834352,
+  "peak_lag": 1680.8083506233747,
+  "school_peak_lag": 1680.8083506233747,
+  "peak_delay_ms": 35.016840637986974,
+  "peak_delay_diff_samples": 0.0,
+  "peak_value": 0.17897802061938461,
+  "school_peak_value": 0.17897802061938464,
+  "peak_value_diff": -2.7755575615628914e-17,
+  "source_quality_warning": [
+    {
+      "code": "recording_tail_level_elevated",
+      "severity": "warning",
+      "message": "録音末尾のRMSが先頭区間より約3.01 dB以上高くなっています。応答尾部や外乱を確認してください。"
+    }
+  ],
+  "all_loader_warnings_empty": true
+}
