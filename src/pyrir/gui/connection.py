@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+import os
 import sys
 
 from PySide6.QtCore import QSignalBlocker, Qt, Signal
@@ -28,6 +29,9 @@ from .common import attach_help
 from .forms import add_field
 
 _CLOCK_DECLARATION = "同一のオーディオインターフェースとドライバで、入力と出力が共通クロックを使用することを利用者が確認"
+_SAME_ENTRY_DECLARATION = (
+    "共通クロックで使用する入出力として、利用者が同じデバイス項目を選択（物理同期は未検証）"
+)
 
 
 def _choices(prompt: str) -> QComboBox:
@@ -77,11 +81,14 @@ class ConnectionPage(QWidget):
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
         self._inventory: AudioInventory | None = None
-        self.asio = QCheckBox("WindowsでASIOを有効にして列挙する")
-        self.asio.setEnabled(sys.platform == "win32")
+        # DLLはGUIの起動時に決め、列挙・接続テスト・録再を同じ条件で実行する。
+        self.enable_asio = sys.platform == "win32" and os.getenv("PYRIR_GUI_DISABLE_ASIO") != "1"
         self.refresh = QPushButton("デバイス情報を更新")
         self.refresh.setProperty("primary", True)
-        self.reselect = QPushButton("入出力を選び直す")
+        self.reset_button = QPushButton("設定をリセット")
+        self.reset_button.setToolTip(
+            "接続画面の機器選択・録再設定・テスト結果を初期状態に戻します。"
+        )
         self.inventory_status = _text("デバイス一覧は未取得です。")
         self.host = _choices("ホストAPIを選択")
         self.mode = _choices("共有・排他を選択")
@@ -89,24 +96,23 @@ class ConnectionPage(QWidget):
         self.mode.addItem("WASAPI 排他", "exclusive")
         self.input = _Endpoint("入力")
         self.output = _Endpoint("出力")
-        self.rate = QLineEdit(f"{MeasurementConfig().sample_rate_hz:g}")
+        self.rate = QLineEdit()
         self.clock_confirmed = QCheckBox("入力と出力に同じオーディオインターフェースを使用する")
         self.clock_confirmed.setToolTip(
             "選んだ入出力が同じドライバとサンプルクロックを使うことを確認してください。"
-            "入出力の形式を照会するだけならチェックは不要です。"
+            "「接続テスト」はチェックを入れる前にも実行できます。"
         )
-        self.blocksize = QLineEdit(str(AcquisitionConfig().blocksize))
+        self.blocksize = QLineEdit()
         self.latency = QComboBox()
         self.latency.setEditable(True)
-        self.latency.addItems(["high", "low"])
-        self.check = QPushButton("入出力の形式を照会")
+        self._restore_stream_defaults()
+        self.check = QPushButton("接続テスト")
         self.probe = QPushButton("全二重ストリームの開閉を確認（無音）")
         self.check_status = _text("形式・開閉とも未確認")
         self._build_layout()
 
         self.refresh.clicked.connect(lambda: self.refresh_requested.emit())
-        self.reselect.clicked.connect(self._reselect)
-        self.asio.toggled.connect(self._asio_changed)
+        self.reset_button.clicked.connect(self._reset_connection)
         self.host.currentIndexChanged.connect(self._host_changed)
         self.mode.currentIndexChanged.connect(self._route_changed)
         # 配線についての申告を変えても、機器へ照会した形式の結果は引き続き有効。
@@ -129,20 +135,23 @@ class ConnectionPage(QWidget):
         routes = QGroupBox("入出力の組み合わせ")
         form = QFormLayout(routes)
         form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        attach_help(self.asio, "p39")
         attach_help(self.refresh, "p42")
-        attach_help(self.reselect, "p13")
-        form.addRow(self.asio)
-        for button in (self.refresh, self.reselect, self.check, self.probe):
+        attach_help(self.reset_button, "p13")
+        for button in (self.refresh, self.reset_button, self.check, self.probe):
             button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
-        form.addRow(self.refresh, self.reselect)
+        form.addRow(self.refresh, self.reset_button)
         form.addRow(self.inventory_status)
         add_field(form, "ホストAPI", self.host, "p12")
         add_field(form, "WASAPIのモード", self.mode, "p12")
+        form.addRow(
+            _text("同じオーディオインターフェースで共通クロックを使う入力と出力を選んでください。")
+        )
         for name, route in (("入力", self.input), ("出力", self.output)):
             add_field(form, f"{name}デバイス", route.device, "p13")
             add_field(form, f"{name}チャンネル", route.channel, "p14")
         add_field(form, "サンプルレート（Hz）", self.rate, "p01")
+        self._routes_form = form
+        self._clock_row = form.rowCount()
         add_field(form, "共通クロック", self.clock_confirmed, "p40")
         self.clock_confirmed.setAccessibleName("共通クロック：" + self.clock_confirmed.text())
         page.addWidget(routes)
@@ -152,8 +161,15 @@ class ConnectionPage(QWidget):
         details = QWidget()
         options = QFormLayout(details)
         options.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
-        add_field(options, "入力ストリームの総ch数", self.input.stream_channels, "p37")
-        add_field(options, "出力ストリームの総ch数", self.output.stream_channels, "p38")
+        add_field(options, "ドライバで開く入力チャンネル数", self.input.stream_channels, "p37")
+        add_field(options, "ドライバで開く出力チャンネル数", self.output.stream_channels, "p38")
+        options.addRow(
+            _text(
+                "通常は「自動」で使えます。ASIOは選んだ1チャンネルを開きます。"
+                "ほかの方式では、例えば入力2を選ぶと入力1〜2を開き、入力2だけを録音します。"
+                "励振信号も選んだ出力1チャンネルだけに送ります。"
+            )
+        )
         add_field(options, "要求ブロック長（フレーム、0で自動）", self.blocksize, "p43")
         add_field(options, "希望レイテンシ（high / low / 秒）", self.latency, "p44")
         add_field(options, "機器のビット深度", _text("共通APIでは取得不可"), "bit-depth")
@@ -166,14 +182,14 @@ class ConnectionPage(QWidget):
         attach_help(self.check, "p12")
         attach_help(self.probe, "p41")
         checks.addWidget(self.check)
+        checks.addWidget(
+            _text("選んだ設定をドライバが受け付けるか、入力と出力を別々に確認します（無音）。")
+        )
         checks.addWidget(self.probe)
         checks.addWidget(_text("開閉確認にはブロック長0（自動）・希望レイテンシhighを使います。"))
         checks.addWidget(self.check_status)
         page.addWidget(verify)
         page.addStretch()
-
-    def enable_asio(self) -> bool:
-        return self.asio.isChecked()
 
     def sample_rate(self) -> float | None:
         try:
@@ -208,10 +224,9 @@ class ConnectionPage(QWidget):
             if self._inventory and self._inventory.devices:
                 for host in self._inventory.hostapis:
                     if host.device_indices:
-                        self.host.addItem(f"{host.index}  {host.name}", host.index)
+                        self.host.addItem(host.name, host.index)
             self.host.setCurrentIndex(-1)
         self.host.setEnabled(bool(self.host.count()))
-        self.reselect.setEnabled(bool(self.host.count()))
         self._populate_devices()
 
     def _populate_devices(self) -> None:
@@ -269,30 +284,63 @@ class ConnectionPage(QWidget):
             route.set_limits(0, asio=False)
         self._route_changed()
 
+    def _device_pair(self) -> str:
+        """選択中の一覧・ホスト内のデバイス項目を比較する。物理クロックは照会できない。"""
+        host = self.host.currentData()
+        src = self.input.device.currentData()
+        dst = self.output.device.currentData()
+        if self._inventory is None or None in (host, src, dst):
+            return "incomplete"
+        if src == dst:
+            return "same_entry"
+        if "asio" in self._inventory.hostapis[host].name.casefold():
+            return "invalid_asio_pair"
+        return "separate_entries"
+
+    def _clock_evidence(self, pair: str) -> str | None:
+        if pair == "same_entry":
+            # 共通クロックの組として明示選択された事実だけを記録する。集約・仮想
+            # デバイスでもIDが一致し得るので物理同期を確認したとは記録しない。
+            return _SAME_ENTRY_DECLARATION
+        if pair == "separate_entries" and self.clock_confirmed.isChecked():
+            return _CLOCK_DECLARATION
+        return None
+
     def _update_buttons(self) -> None:
+        pair = self._device_pair()
+        self._routes_form.setRowVisible(self._clock_row, pair == "separate_entries")
         routes_selected = all(
             route.channel.currentData() is not None for route in (self.input, self.output)
         )
         has_mode = not self.mode.isEnabledTo(self) or self.mode.currentData() is not None
-        complete = routes_selected and has_mode
+        complete = routes_selected and has_mode and pair != "invalid_asio_pair"
         self.check.setEnabled(complete)
-        self.clock_confirmed.setEnabled(complete)
-        self.probe.setEnabled(complete and self.clock_confirmed.isChecked())
+        self.clock_confirmed.setEnabled(complete and pair == "separate_entries")
+        self.probe.setEnabled(complete and self._clock_evidence(pair) is not None)
+        if pair == "invalid_asio_pair":
+            self.check_status.setText("ASIOでは、入力と出力に同じデバイス項目を選んでください。")
 
-    def _asio_changed(self) -> None:
-        self._inventory = None
-        self._reset_hosts()
-        self.inventory_status.setText(
-            "ASIOの有効化要求を変更しました。デバイス情報を更新してください。"
-        )
-        self.changed.emit()
+    def _restore_stream_defaults(self) -> None:
+        # 起動時とリセット時で同じ既定を使い、まとめて変更する途中の状態は通知しない。
+        defaults = AcquisitionConfig()
+        with (
+            QSignalBlocker(self.rate),
+            QSignalBlocker(self.blocksize),
+            QSignalBlocker(self.latency),
+        ):
+            self.rate.setText(f"{MeasurementConfig().sample_rate_hz:g}")
+            self.blocksize.setText(str(defaults.blocksize))
+            self.latency.clear()
+            self.latency.addItems(["high", "low"])
+            self.latency.setCurrentText(str(defaults.latency))
 
-    def _reselect(self) -> None:
-        # 同型機の抜き差しをfingerprintから判断できないため利用者も明示解除できる。
+    def _reset_connection(self) -> None:
+        self._restore_stream_defaults()
         self._reset_hosts()
-        self.inventory_status.setText(
-            "選択を解除しました。接続中の入出力と共通クロックを確認してください。"
-        )
+        if self.host.count():
+            self.inventory_status.setText(
+                "設定をリセットしました。ホストAPI、入力と出力を選択してください。"
+            )
         self.changed.emit()
 
     def set_inventory(self, inventory: AudioInventory) -> None:
@@ -307,7 +355,7 @@ class ConnectionPage(QWidget):
                 self.changed.emit()
         elif previous and previous.catalog_fingerprint == inventory.catalog_fingerprint:
             self.inventory_status.setText(
-                "一覧の記述は同じです。抜き差しや再起動があれば「入出力を選び直す」を押してください。"
+                "一覧の記述は同じです。抜き差しや再起動があれば「設定をリセット」で接続先を選び直してください。"
             )
         else:
             self._reset_hosts()
@@ -340,11 +388,7 @@ class ConnectionPage(QWidget):
             raise ValueError("接続した入力と出力のチャンネルを選択してください。")
         if self.mode.isEnabledTo(self) and self.mode.currentData() is None:
             raise ValueError("WASAPIの共有または排他を選択してください。")
-        evidence = _CLOCK_DECLARATION if self.clock_confirmed.isChecked() else None
-        if require_clock and not evidence:
-            raise ValueError(
-                "「接続」で同じ機器の入出力を選び、「共通クロック」にチェックしてください。"
-            )
+        evidence = self._clock_evidence(self._device_pair())
         rate = self.sample_rate()
         if rate is None:
             raise ValueError("サンプルレートには正の有限値（Hz）を入力してください。")
@@ -369,12 +413,16 @@ class ConnectionPage(QWidget):
         # 保存した一覧だけで検査できるASIO・端子・stream幅の条件はCLIと共用する。
         # GUIプロセスでPortAudioを初期化したり、機器を開いたりしない。
         _transport(inventory, selection)
+        if require_clock and evidence is None:
+            raise ValueError(
+                "「接続」で入出力が同じ機器に属することを確認し、「共通クロック」にチェックしてください。"
+            )
         acquisition = AcquisitionConfig(blocksize=blocksize, latency=latency)
         return {
             "inventory": inventory.to_dict(),
             "selection": selection.to_dict(),
             "acquisition": acquisition.to_dict(),
-            "enable_asio": self.enable_asio(),
+            "enable_asio": self.enable_asio,
         }
 
     def check_failed(self, message: str) -> None:

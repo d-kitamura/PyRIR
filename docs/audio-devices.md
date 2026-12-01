@@ -127,7 +127,11 @@ print(result.to_dict())
 
 これは多チャンネル同時測定の追加ではない。P4.1は開く条件を照会し、実際の選択列の取出し・他出力列の扱いはP4.2の録再実装で確認する。番号と実機端子の対応は、APIの最大ch数から推測しない。LiveTrak L-8のMASTER L/R等の経路も、実際の列挙と本体資料で確認する。
 
+<a name="asio-library"></a>
+
 ### ASIOの有効化
+
+Windows GUIの標準導入では、起動後の音声処理にASIO対応版のPortAudioを使う。「ホストAPI」でWASAPIを選べば、WASAPIで録再する。保守時にASIO非対応版を使うには、GUIを起動するプロセスの環境で `PYRIR_GUI_DISABLE_ASIO=1` を指定する。GUIの音声用子プロセスが非対応版を要求するため、親プロセスやCLIの環境を変更せずに切り分けられる。[GUIの接続設定](parameter-guide.md#p39)
 
 `--enable-asio`は最初のsounddevice import前に`SD_ENABLE_ASIO`を設定する。既にASIOなしでimportしたPythonプロセスを、その場でreloadして切り替えない。新しいプロセスで実行する。
 外部で`SD_ENABLE_ASIO`が設定されている場合は、その要求も保持する。import後に環境変数を変更した現在値と、ロード時点に把握した要求値を分けて記録し、変数の変更だけでDLLを切り替えたとは扱わない。値が`0`でも変数が存在すれば有効化要求になる。無効にしたい場合は変数を削除して新しいプロセスを起動する。PATH上のcustom DLLやcondaの配布がある場合、標準pip同梱DLLと同じ挙動とは限らない。ASIOの有無は実際の一覧で確認する。

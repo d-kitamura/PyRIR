@@ -36,6 +36,38 @@ def _wasapi(page, inventory):
     _choose(page.mode, "shared")
 
 
+def test_reset_restores_connection_defaults_and_preserves_host_inventory(page, inventory):
+    assert page.reset_button.text() == "設定をリセット" and page.check.text() == "接続テスト"
+    # 一覧を取得する前に編集したレートもリセットできる。
+    page.rate.setText("96000")
+    page.reset_button.click()
+    assert page.rate.text() == "48000" and page.host.count() == 0
+
+    _wasapi(page, inventory)
+    page.rate.setText("44100")
+    page.input.stream_channels.setValue(2)
+    page.output.stream_channels.setValue(2)
+    page.blocksize.setText("960")
+    page.latency.setCurrentText("0.02")
+    changes = []
+    page.changed.connect(lambda: changes.append(True))
+    page.reset_button.click()
+
+    assert changes == [True]
+    assert page.host.currentData() is None and page.mode.currentData() is None
+    # メニューには名前を表示し、実際の照合には元のホストIDを使う。
+    assert [(page.host.itemText(i), page.host.itemData(i)) for i in range(page.host.count())] == [
+        (host.name, host.index) for host in inventory.hostapis if host.device_indices
+    ]
+    assert page.rate.text() == "48000" and page.blocksize.text() == "0"
+    assert page.latency.currentText() == "high"
+    for endpoint in (page.input, page.output):
+        assert endpoint.device.currentData() is None and endpoint.channel.currentData() is None
+        assert endpoint.stream_channels.value() == 0
+    assert not page.check.isEnabled() and not page.probe.isEnabled()
+    assert "未確認" in page.check_status.text()
+
+
 def test_channel_choices_follow_each_device_and_require_explicit_selection(page, inventory):
     # 入出力のch数が異なる機器と、出力が1chだけの機器を切り替える。
     devices = list(inventory.devices)
@@ -60,14 +92,14 @@ def test_channel_choices_follow_each_device_and_require_explicit_selection(page,
         assert combo.currentData() == 1
         _choose(combo, count)
     assert page.check.isEnabled()
-    # 同じASIOデバイスIDの入出力でも、物理クロックをAPIから認定しない。
-    assert not page.probe.isEnabled() and not page.clock_confirmed.isChecked()
-    assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
+    # 同じデバイス項目を選べば二重の申告は不要。IDは物理クロックの実測値ではない。
+    assert page.probe.isEnabled() and page.clock_confirmed.isHidden()
+    assert "同じデバイス項目を選択" in page.request_settings()["selection"]["clock_evidence"]
     _choose(page.output.device, 1)
     assert page.input.channel.currentData() == 8
     assert page.output.channel.count() == 1 and page.output.channel.itemData(0) == 1
     assert page.output.channel.currentIndex() == -1 and not page.check.isEnabled()
-    page.reselect.click()
+    page.reset_button.click()
     for route in (page.input, page.output):
         assert route.channel.count() == 0 and not route.channel.isEnabled()
 
@@ -144,9 +176,9 @@ def test_refresh_reconnect_and_reported_values(page, inventory):
     assert page.request_settings()["inventory"]["collected_at"] == new_time.collected_at
     assert "全二重の開閉：成功" in page.check_status.text()
     page.set_busy(True)
-    assert not page.refresh.isEnabled() and not page.reselect.isEnabled()
+    assert not page.refresh.isEnabled() and not page.reset_button.isEnabled()
     page.set_busy(False)
-    page.reselect.click()
+    page.reset_button.click()
     assert changes == ["changed"]
     assert page.host.currentIndex() == -1 and not page.clock_confirmed.isChecked()
     with pytest.raises(ValueError, match="ホストAPI"):
@@ -204,7 +236,12 @@ def test_asio_must_use_one_device_entry_even_when_names_match(page, inventory):
     _choose(page.output.device, 1)
     _choose(page.input.channel, 5)
     _choose(page.output.channel, 2)
-    page.clock_confirmed.setChecked(True)
+    assert (
+        page.clock_confirmed.isHidden()
+        and not page.check.isEnabled()
+        and not page.probe.isEnabled()
+    )
+    assert "同じデバイス項目" in page.check_status.text()
     with pytest.raises(audio.AudioConfigurationError, match="same device entry"):
         page.request_settings()
     _choose(page.output.device, 0)
@@ -213,6 +250,36 @@ def test_asio_must_use_one_device_entry_even_when_names_match(page, inventory):
     _choose(page.output.channel, 2)
     assert page.input.stream_channels.maximum() == page.output.stream_channels.maximum() == 1
     assert page.request_settings(require_clock=False)["selection"]["output_channel"] == 2
+
+
+def test_same_named_endpoints_require_confirmation_after_switching_hosts(page, inventory):
+    # 同一機器がWASAPIに同じ名前の録音・再生端点として現れる構成を模擬する。
+    devices = tuple(
+        replace(d, name="同じ表示名") if d.index in (2, 3) else d for d in inventory.devices
+    )
+    named_inventory = replace(inventory, devices=devices)
+    page.set_inventory(inventory)
+    _choose(page.host, 2)
+    for endpoint in (page.input, page.output):
+        _choose(endpoint.device, 4)
+        _choose(endpoint.channel, 1)
+    assert page.clock_confirmed.isHidden() and page.probe.isEnabled()
+    selection = audio.AudioSelection(**page.request_settings()["selection"])
+    report = audio.check_audio_configuration(inventory, selection, probe_duplex=True)
+    assert report.selection.clock_evidence and "物理同期は未検証" in report.selection.clock_evidence
+    assert report.duplex_probe.status == "passed"
+    assert report.physical_clock_verified is False
+
+    page.set_inventory(named_inventory)
+    _choose(page.host, 1)
+    _choose(page.input.device, 2)
+    _choose(page.output.device, 3)
+    _choose(page.mode, "shared")
+    _choose(page.input.channel, 1)
+    _choose(page.output.channel, 1)
+    assert not page.clock_confirmed.isHidden()
+    assert page.check.isEnabled() and not page.probe.isEnabled()
+    assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
 
 
 def test_invalid_settings_and_individual_driver_error(page, inventory, backend):

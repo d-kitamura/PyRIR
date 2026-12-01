@@ -1,5 +1,7 @@
 """GUI→測定・校正の引渡しと、別プロセスでの停止・保存完了通知を検証する。"""
 
+import os
+import sys
 from dataclasses import asdict
 from pathlib import Path
 
@@ -8,6 +10,7 @@ from PySide6.QtCore import QEventLoop, QTimer
 
 import pyrir.gui.runner as runner_module
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl
+from pyrir.gui.connection import ConnectionPage
 from pyrir.gui.runner import JobRunner
 from pyrir.gui.worker import run_job
 from pyrir.loopback import load_loopback_session
@@ -155,6 +158,41 @@ def test_worker_qprocess_inspect_error_and_reuse(qapp, tmp_path, apparatus):
     assert data["record_id"] == record_id and data["source_warnings"] == []
 
 
+@pytest.mark.parametrize("disable_asio", [False, True], ids=["default", "standard-library"])
+def test_gui_audio_library_selection_reaches_new_process(qapp, tmp_path, monkeypatch, disable_asio):
+    if disable_asio:
+        monkeypatch.setenv("PYRIR_GUI_DISABLE_ASIO", "1")
+    else:
+        monkeypatch.delenv("PYRIR_GUI_DISABLE_ASIO", raising=False)
+    # Windowsの標準DLLを選ぶ場合、値 "0" の継承でもASIO版が選ばれてしまう。
+    if sys.platform == "win32":
+        monkeypatch.setenv("SD_ENABLE_ASIO", "0")
+    else:
+        monkeypatch.delenv("SD_ENABLE_ASIO", raising=False)
+    inherited = os.environ.get("SD_ENABLE_ASIO")
+    # 機器を開かず、sounddeviceの最初のimport時点の設定を列挙結果で確かめる。
+    (tmp_path / "sounddevice.py").write_text(
+        "import os\n"
+        "__version__ = 'test-' + os.getenv('SD_ENABLE_ASIO', 'absent')\n"
+        "def query_hostapis(): return []\n"
+        "def query_devices(): return []\n"
+        "def get_portaudio_version(): return 190700, 'test'\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("PYTHONPATH", os.pathsep.join([str(tmp_path), os.getenv("PYTHONPATH", "")]))
+    page = ConnectionPage()
+    try:
+        expected = sys.platform == "win32" and not disable_asio
+        assert page.enable_asio is expected
+        _, inventory = _qt_job(JobRunner(), "inventory", {"enable_asio": page.enable_asio})
+        assert inventory["asio_requested_at_load"] is expected
+        assert inventory["sounddevice_version"] == ("test-1" if expected else "test-absent")
+        assert os.environ.get("SD_ENABLE_ASIO") == inherited
+    finally:
+        page.close()
+        page.deleteLater()
+
+
 def test_qprocess_cancel_before_start_saves_cancelled_without_audio(qapp, tmp_path, apparatus):
     runner = JobRunner()
     kind, data = _qt_job(runner, "measure", _payload(apparatus, tmp_path / "中断"), cancel=True)
@@ -173,8 +211,6 @@ def test_qprocess_failed_to_start_returns_idle(qapp, monkeypatch, tmp_path):
 def test_qprocess_refresh_and_cancel_live_partial_stream(qapp, monkeypatch, tmp_path, apparatus):
     # 子プロセスでも既存の模擬PortAudioを使う。実機に依存せず、実行中のpipe通知、
     # callback済みの部分録音、原保存後にだけ届く終了通知までを通す。
-    import os
-
     marker = tmp_path / "started"
     device_name = tmp_path / "device.txt"
     device_name.write_text("テスト機器A", encoding="utf-8")

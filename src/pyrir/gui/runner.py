@@ -4,7 +4,7 @@ import json
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QObject, QProcess, Signal
+from PySide6.QtCore import QObject, QProcess, QProcessEnvironment, Signal
 
 
 def _worker_program() -> str:
@@ -45,6 +45,15 @@ class JobRunner(QObject):
         self._stderr = b""
         self.kind = kind
         process = QProcess(self)
+        if sys.platform == "win32" and "enable_asio" in payload:
+            # sounddeviceは最初のimport時に変数の「存在」でDLLを選ぶ。
+            # 保守用に標準DLLを指定した場合は、親が持つ値が "0" でも子から除く。
+            environment = QProcessEnvironment.systemEnvironment()
+            if payload["enable_asio"]:
+                environment.insert("SD_ENABLE_ASIO", "1")
+            else:
+                environment.remove("SD_ENABLE_ASIO")
+            process.setProcessEnvironment(environment)
         self._process = process
         process.started.connect(self._started)
         process.readyReadStandardOutput.connect(self._read_events)

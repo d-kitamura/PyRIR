@@ -89,7 +89,7 @@ class MainWindow(QMainWindow):
         self.stop.clicked.connect(self._cancel)
         self._build_layout()
         self.connection.refresh_requested.connect(
-            lambda: self._start("inventory", {"enable_asio": self.connection.enable_asio()})
+            lambda: self._start("inventory", {"enable_asio": self.connection.enable_asio})
         )
         self.connection.changed.connect(self._connection_changed)
         self.connection.check_requested.connect(self._check)

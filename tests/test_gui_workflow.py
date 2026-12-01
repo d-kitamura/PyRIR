@@ -66,7 +66,7 @@ def test_gui_routes_level_measure_offline_result_and_spectrum(
         endpoint.channel.setCurrentIndex(endpoint.channel.findData(1))
     config = excitation.measurement_config
     con.rate.setText(str(config.sample_rate_hz))
-    con.clock_confirmed.setChecked(True)
+    assert con.clock_confirmed.isHidden() and con.probe.isEnabled()
     for name, field in page.sweep.items():
         field.setText(str(getattr(config, name)))
     page.directory.setText(str(tmp_path))
@@ -143,7 +143,7 @@ def test_open_and_apply_calibration_with_old_clock_statement(
         route.device.setCurrentIndex(0)
         route.channel.setCurrentIndex(0)
     con.rate.setText(str(source.measurement_config.sample_rate_hz))
-    con.clock_confirmed.setChecked(True)
+    assert con.clock_confirmed.isHidden() and con.probe.isEnabled()
     current = con.request_settings()["selection"]
     assert current["clock_evidence"] != previous.clock_evidence
     for name, field in page.sweep.items():
