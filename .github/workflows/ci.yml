@@ -48,8 +48,8 @@ jobs:
       - name: Inspect Windows ASIO backend without starting a stream
         if: runner.os == 'Windows'
         run: python -m pyrir audio devices --enable-asio --output audio-devices-asio-ci.json
-      # Windowsのネイティブ描画で、結果画面の文字と背景を拡大表示して照合する。
-      - name: Check result controls on Windows at 150% scale
+      # Windowsのネイティブ描画で、接続欄の選択操作と結果画面の可読性を検査する。
+      - name: Check GUI controls on Windows at 150% scale
         if: runner.os == 'Windows'
         env:
           QT_QPA_PLATFORM: windows
@@ -57,6 +57,7 @@ jobs:
           PYTHONIOENCODING: utf-8
         run: >
           python -m pytest -q -s tests/test_gui_contrast.py
+          tests/test_gui_connection.py::test_channel_choices_follow_each_device_and_require_explicit_selection
           tests/test_gui_guide.py::test_screen_and_plot_fonts_render_japanese_and_digits
           tests/test_gui_results.py::test_only_numeric_cells_switch_fonts_when_gui_digits_have_different_widths
       - name: Run software tests against the installed wheel

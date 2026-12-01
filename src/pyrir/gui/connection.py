@@ -27,6 +27,8 @@ from pyrir.config import MeasurementConfig
 from .common import attach_help
 from .forms import add_field
 
+_CLOCK_DECLARATION = "同一のオーディオインターフェースとドライバで、入力と出力が共通クロックを使用することを利用者が確認"
+
 
 def _choices(prompt: str) -> QComboBox:
     box = QComboBox()
@@ -48,21 +50,23 @@ class _Endpoint:
 
     def __init__(self, name: str) -> None:
         self.device = _choices(f"{name}デバイスを選択")
-        self.channel = QSpinBox()
-        self.channel.setSpecialValueText("端子を選択")
+        self.channel = _choices("チャンネルを選択")
         self.stream_channels = QSpinBox()
         self.stream_channels.setSpecialValueText("自動")
         self.set_limits(0, asio=False)
 
     def set_limits(self, maximum: int, *, asio: bool) -> None:
-        for spin, limit in (
-            (self.channel, maximum),
-            (self.stream_channels, 1 if asio and maximum else maximum),
-        ):
-            with QSignalBlocker(spin):
-                spin.setRange(0, limit)
-                spin.setValue(0)
-            spin.setEnabled(limit > 0)
+        with QSignalBlocker(self.channel):
+            self.channel.clear()
+            # 共通APIで取得できるのは方向別の最大ch数。端子名を推測せず番号で示す。
+            for number in range(1, maximum + 1):
+                self.channel.addItem(str(number), number)
+            self.channel.setCurrentIndex(-1)
+        self.channel.setEnabled(maximum > 0)
+        with QSignalBlocker(self.stream_channels):
+            self.stream_channels.setRange(0, min(1, maximum) if asio else maximum)
+            self.stream_channels.setValue(0)
+        self.stream_channels.setEnabled(maximum > 0)
 
 
 class ConnectionPage(QWidget):
@@ -86,8 +90,11 @@ class ConnectionPage(QWidget):
         self.input = _Endpoint("入力")
         self.output = _Endpoint("出力")
         self.rate = QLineEdit(f"{MeasurementConfig().sample_rate_hz:g}")
-        self.clock = QLineEdit()
-        self.clock.setPlaceholderText("例：USB接続した1台の機器の入力と出力を使用")
+        self.clock_confirmed = QCheckBox("入力と出力に同じオーディオインターフェースを使用する")
+        self.clock_confirmed.setToolTip(
+            "選んだ入出力が同じドライバとサンプルクロックを使うことを確認してください。"
+            "入出力の形式を照会するだけならチェックは不要です。"
+        )
         self.blocksize = QLineEdit(str(AcquisitionConfig().blocksize))
         self.latency = QComboBox()
         self.latency.setEditable(True)
@@ -101,16 +108,18 @@ class ConnectionPage(QWidget):
         self.reselect.clicked.connect(self._reselect)
         self.asio.toggled.connect(self._asio_changed)
         self.host.currentIndexChanged.connect(self._host_changed)
-        self.mode.currentIndexChanged.connect(self._edited)
+        self.mode.currentIndexChanged.connect(self._route_changed)
+        # 配線についての申告を変えても、機器へ照会した形式の結果は引き続き有効。
+        self.clock_confirmed.toggled.connect(self._notify_changed)
         self.check.clicked.connect(lambda: self.check_requested.emit(False))
         self.probe.clicked.connect(lambda: self.check_requested.emit(True))
         for route in (self.input, self.output):
             route.device.currentIndexChanged.connect(
                 lambda _index, route=route: self._device_changed(route)
             )
-            route.channel.valueChanged.connect(self._edited)
+            route.channel.currentIndexChanged.connect(self._edited)
             route.stream_channels.valueChanged.connect(self._edited)
-        for field in (self.clock, self.rate, self.blocksize):
+        for field in (self.rate, self.blocksize):
             field.textChanged.connect(self._edited)
         self.latency.currentTextChanged.connect(self._edited)
         self._reset_hosts()
@@ -132,9 +141,10 @@ class ConnectionPage(QWidget):
         add_field(form, "WASAPIのモード", self.mode, "p12")
         for name, route in (("入力", self.input), ("出力", self.output)):
             add_field(form, f"{name}デバイス", route.device, "p13")
-            add_field(form, f"{name}チャンネル（1始まり）", route.channel, "p14")
+            add_field(form, f"{name}チャンネル", route.channel, "p14")
         add_field(form, "サンプルレート（Hz）", self.rate, "p01")
-        add_field(form, "同一機器・共通クロックの根拠", self.clock, "p40")
+        add_field(form, "共通クロック", self.clock_confirmed, "p40")
+        self.clock_confirmed.setAccessibleName("共通クロック：" + self.clock_confirmed.text())
         page.addWidget(routes)
 
         details_toggle = QCheckBox("ストリーム設定とデータ形式を表示")
@@ -181,8 +191,8 @@ class ConnectionPage(QWidget):
         parts = [host]
         for name, route in (("入力", self.input), ("出力", self.output)):
             index = route.device.currentData()
-            channel = route.channel.value()
-            if index is None or not channel:
+            channel = route.channel.currentData()
+            if index is None or channel is None:
                 parts.append(f"{name}未選択")
             else:
                 device_name = self._inventory.devices[index].name
@@ -223,16 +233,23 @@ class ConnectionPage(QWidget):
                 route.device.setCurrentIndex(-1)
                 route.device.setEnabled(bool(route.device.count()))
             route.set_limits(0, asio=False)
-        self._clear_evidence()
+        self._reset_confirmation()
         self._update_buttons()
 
-    def _clear_evidence(self) -> None:
-        with QSignalBlocker(self.clock):
-            self.clock.clear()
+    def _reset_confirmation(self) -> None:
+        with QSignalBlocker(self.clock_confirmed):
+            self.clock_confirmed.setChecked(False)
         self.check_status.setText("形式・開閉とも未確認")
+
+    def _route_changed(self) -> None:
+        self._reset_confirmation()
+        self._notify_changed()
 
     def _edited(self) -> None:
         self.check_status.setText("形式・開閉とも未確認")
+        self._notify_changed()
+
+    def _notify_changed(self) -> None:
         self._update_buttons()
         self.changed.emit()
 
@@ -248,14 +265,19 @@ class ConnectionPage(QWidget):
                 device.max_input_channels if route is self.input else device.max_output_channels
             )
             route.set_limits(maximum, asio="asio" in device.host_api_name.casefold())
-        self._clear_evidence()
-        self._edited()
+        else:
+            route.set_limits(0, asio=False)
+        self._route_changed()
 
     def _update_buttons(self) -> None:
-        routes_selected = self.input.channel.value() > 0 and self.output.channel.value() > 0
+        routes_selected = all(
+            route.channel.currentData() is not None for route in (self.input, self.output)
+        )
         has_mode = not self.mode.isEnabledTo(self) or self.mode.currentData() is not None
-        self.check.setEnabled(routes_selected and has_mode)
-        self.probe.setEnabled(routes_selected and has_mode and bool(self.clock.text().strip()))
+        complete = routes_selected and has_mode
+        self.check.setEnabled(complete)
+        self.clock_confirmed.setEnabled(complete)
+        self.probe.setEnabled(complete and self.clock_confirmed.isChecked())
 
     def _asio_changed(self) -> None:
         self._inventory = None
@@ -312,13 +334,17 @@ class ConnectionPage(QWidget):
         )
         if None in (host, src, dst):
             raise ValueError("ホストAPI、入力デバイス、出力デバイスを選択してください。")
-        if not self.input.channel.value() or not self.output.channel.value():
+        input_channel = self.input.channel.currentData()
+        output_channel = self.output.channel.currentData()
+        if input_channel is None or output_channel is None:
             raise ValueError("接続した入力と出力のチャンネルを選択してください。")
         if self.mode.isEnabledTo(self) and self.mode.currentData() is None:
             raise ValueError("WASAPIの共有または排他を選択してください。")
-        evidence = self.clock.text().strip() or None
+        evidence = _CLOCK_DECLARATION if self.clock_confirmed.isChecked() else None
         if require_clock and not evidence:
-            raise ValueError("同一機器・共通クロックであることを確認し、根拠を記入してください。")
+            raise ValueError(
+                "「接続」で同じ機器の入出力を選び、「共通クロック」にチェックしてください。"
+            )
         rate = self.sample_rate()
         if rate is None:
             raise ValueError("サンプルレートには正の有限値（Hz）を入力してください。")
@@ -332,8 +358,8 @@ class ConnectionPage(QWidget):
             host_api=host,
             input_device=src,
             output_device=dst,
-            input_channel=self.input.channel.value(),
-            output_channel=self.output.channel.value(),
+            input_channel=input_channel,
+            output_channel=output_channel,
             sample_rate_hz=rate,
             wasapi_mode=self.mode.currentData(),
             input_stream_channels=self.input.stream_channels.value() or None,

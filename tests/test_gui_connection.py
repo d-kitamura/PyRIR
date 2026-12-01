@@ -3,6 +3,8 @@
 from dataclasses import replace
 
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 
 from pyrir import audio_devices as audio
 from pyrir.gui.connection import ConnectionPage
@@ -29,9 +31,45 @@ def _wasapi(page, inventory):
     _choose(page.host, 1)
     _choose(page.input.device, 2)
     _choose(page.output.device, 3)
-    page.input.channel.setValue(2)
-    page.output.channel.setValue(1)
+    _choose(page.input.channel, 2)
+    _choose(page.output.channel, 1)
     _choose(page.mode, "shared")
+
+
+def test_channel_choices_follow_each_device_and_require_explicit_selection(page, inventory):
+    # 入出力のch数が異なる機器と、出力が1chだけの機器を切り替える。
+    devices = list(inventory.devices)
+    devices[1] = replace(devices[1], max_output_channels=1)
+    page.set_inventory(replace(inventory, devices=tuple(devices)))
+    _choose(page.host, 0)
+    for route, label, count in (
+        (page.input, "入力チャンネル", 8),
+        (page.output, "出力チャンネル", 4),
+    ):
+        combo = route.channel
+        assert not combo.isEnabled() and combo.count() == 0
+        _choose(route.device, 0)
+        assert combo.isEnabled() and not combo.isEditable() and combo.lineEdit() is None
+        assert combo.accessibleName() == label
+        assert combo.placeholderText() and combo.currentIndex() == -1
+        assert [combo.itemData(i) for i in range(combo.count())] == list(range(1, count + 1))
+        assert [combo.itemText(i) for i in range(combo.count())] == [
+            str(i) for i in range(1, count + 1)
+        ]
+        QTest.keyClick(combo, Qt.Key.Key_Down)
+        assert combo.currentData() == 1
+        _choose(combo, count)
+    assert page.check.isEnabled()
+    # 同じASIOデバイスIDの入出力でも、物理クロックをAPIから認定しない。
+    assert not page.probe.isEnabled() and not page.clock_confirmed.isChecked()
+    assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
+    _choose(page.output.device, 1)
+    assert page.input.channel.currentData() == 8
+    assert page.output.channel.count() == 1 and page.output.channel.itemData(0) == 1
+    assert page.output.channel.currentIndex() == -1 and not page.check.isEnabled()
+    page.reselect.click()
+    for route in (page.input, page.output):
+        assert route.channel.count() == 0 and not route.channel.isEnabled()
 
 
 def test_explicit_selection_and_separate_check_requests(page, inventory):
@@ -53,8 +91,8 @@ def test_explicit_selection_and_separate_check_requests(page, inventory):
     with pytest.raises(ValueError, match="チャンネル"):
         page.request_settings()
     assert page.input.device.findData(3) == page.output.device.findData(2) == -1
-    page.input.channel.setValue(1)
-    page.output.channel.setValue(2)
+    _choose(page.input.channel, 1)
+    _choose(page.output.channel, 2)
     with pytest.raises(ValueError, match="共有または排他"):
         page.request_settings()
     _choose(page.mode, "exclusive")
@@ -64,7 +102,7 @@ def test_explicit_selection_and_separate_check_requests(page, inventory):
     assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
     with pytest.raises(ValueError, match="共通クロック"):
         page.request_settings()
-    page.clock.setText("同じ機器")
+    page.clock_confirmed.setChecked(True)
     page.probe.click()
     assert checks == [False, True]
     page.input.stream_channels.setValue(2)
@@ -82,7 +120,7 @@ def test_explicit_selection_and_separate_check_requests(page, inventory):
         "sample_rate_hz": 48000,
         "input_stream_channels": 2,
         "output_stream_channels": None,
-        "clock_evidence": "同じ機器",
+        "clock_evidence": "同一のオーディオインターフェースとドライバで、入力と出力が共通クロックを使用することを利用者が確認",
     }
     assert request["acquisition"]["blocksize"] == 960
     assert request["acquisition"]["latency"] == 0.02
@@ -92,7 +130,7 @@ def test_explicit_selection_and_separate_check_requests(page, inventory):
 
 def test_refresh_reconnect_and_reported_values(page, inventory):
     _wasapi(page, inventory)
-    page.clock.setText("1台の機器")
+    page.clock_confirmed.setChecked(True)
     selection = audio.AudioSelection(**page.request_settings()["selection"])
     report = audio.check_audio_configuration(inventory, selection, probe_duplex=True)
     page.set_check_result(report.to_dict())
@@ -110,15 +148,31 @@ def test_refresh_reconnect_and_reported_values(page, inventory):
     page.set_busy(False)
     page.reselect.click()
     assert changes == ["changed"]
-    assert page.host.currentIndex() == -1 and not page.clock.text()
+    assert page.host.currentIndex() == -1 and not page.clock_confirmed.isChecked()
     with pytest.raises(ValueError, match="ホストAPI"):
         page.request_settings()
     assert "未確認" in page.check_status.text()
 
 
+def test_format_check_survives_confirmation_and_mode_change_resets_it(page, inventory):
+    _wasapi(page, inventory)
+    selection = audio.AudioSelection(**page.request_settings(require_clock=False)["selection"])
+    assert selection.clock_evidence is None and not page.probe.isEnabled()
+    report = audio.check_audio_configuration(inventory, selection)
+    page.set_check_result(report.to_dict())
+    before = page.check_status.text()
+    assert "入力形式：成功" in before and "出力形式：成功" in before and "開閉：未実施" in before
+    page.clock_confirmed.click()
+    assert page.probe.isEnabled() and page.check_status.text() == before
+    _choose(page.mode, "exclusive")
+    assert not page.clock_confirmed.isChecked() and not page.probe.isEnabled()
+    assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
+    assert "未確認" in page.check_status.text()
+
+
 def test_catalog_change_and_failure_cannot_keep_old_routes(page, inventory):
     _wasapi(page, inventory)
-    page.clock.setText("同じ機器")
+    page.clock_confirmed.setChecked(True)
     devices = (replace(inventory.devices[0], name="Changed"), *inventory.devices[1:])
     new_inventory = replace(inventory, devices=devices)
     changes = []
@@ -126,7 +180,7 @@ def test_catalog_change_and_failure_cannot_keep_old_routes(page, inventory):
     page.set_inventory(new_inventory)
     assert changes == ["changed"]
     assert "一覧が変わりました" in page.inventory_status.text()
-    assert not page.clock.text() and not page.check.isEnabled()
+    assert not page.clock_confirmed.isChecked() and not page.check.isEnabled()
     with pytest.raises(ValueError, match="ホストAPI"):
         page.request_settings()
     page.inventory_failed("列挙例外")
@@ -148,22 +202,22 @@ def test_asio_must_use_one_device_entry_even_when_names_match(page, inventory):
     _choose(page.host, 0)
     _choose(page.input.device, 0)
     _choose(page.output.device, 1)
-    page.input.channel.setValue(5)
-    page.output.channel.setValue(2)
-    page.clock.setText("同じ機器")
+    _choose(page.input.channel, 5)
+    _choose(page.output.channel, 2)
+    page.clock_confirmed.setChecked(True)
     with pytest.raises(audio.AudioConfigurationError, match="same device entry"):
         page.request_settings()
     _choose(page.output.device, 0)
-    assert not page.clock.text()
-    assert page.output.channel.value() == 0
-    page.output.channel.setValue(2)
+    assert not page.clock_confirmed.isChecked()
+    assert page.output.channel.currentData() is None
+    _choose(page.output.channel, 2)
     assert page.input.stream_channels.maximum() == page.output.stream_channels.maximum() == 1
     assert page.request_settings(require_clock=False)["selection"]["output_channel"] == 2
 
 
 def test_invalid_settings_and_individual_driver_error(page, inventory, backend):
     _wasapi(page, inventory)
-    page.clock.setText("同じ機器")
+    page.clock_confirmed.setChecked(True)
     page.rate.setText("nan")
     assert page.sample_rate() is None
     with pytest.raises(ValueError, match="サンプルレート"):

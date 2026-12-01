@@ -11,8 +11,9 @@ from PySide6.QtWidgets import QMessageBox
 from pyrir.acquisition import AcquisitionControl
 from pyrir.gui import worker
 from pyrir.gui.window import MainWindow
-from tests.test_measurement import _install_capture
+from tests.test_measurement import _capture_delayed, _install_capture
 from tests.test_measurement import apparatus as apparatus
+from tests.test_measurement import saved_calibration as saved_calibration
 
 
 class QueuedJob(QObject):
@@ -62,10 +63,10 @@ def test_gui_routes_level_measure_offline_result_and_spectrum(
     con.host.setCurrentIndex(0)
     for endpoint in (con.input, con.output):
         endpoint.device.setCurrentIndex(0)
-        endpoint.channel.setValue(1)
+        endpoint.channel.setCurrentIndex(endpoint.channel.findData(1))
     config = excitation.measurement_config
     con.rate.setText(str(config.sample_rate_hz))
-    con.clock.setText("模擬系の共通クロック")
+    con.clock_confirmed.setChecked(True)
     for name, field in page.sweep.items():
         field.setText(str(getattr(config, name)))
     page.directory.setText(str(tmp_path))
@@ -124,6 +125,58 @@ def test_stop_on_other_page_and_wait_for_save_before_closing(qapp, monkeypatch):
     jobs.succeeded.emit("measure", {"status": "cancelled"})
     qapp.processEvents()
     assert not window.isVisible() and len(jobs.requests) == 1
+
+
+def test_open_and_apply_calibration_with_old_clock_statement(
+    qapp, monkeypatch, tmp_path, apparatus, saved_calibration
+):
+    source, inventory, previous = apparatus
+    calibration, _, setup = saved_calibration
+    captures = _capture_delayed(monkeypatch, 8)
+    jobs = QueuedJob()
+    window = MainWindow(jobs)
+    con = window.connection
+    page = window.measurement
+    con.set_inventory(inventory)
+    con.host.setCurrentIndex(0)
+    for route in (con.input, con.output):
+        route.device.setCurrentIndex(0)
+        route.channel.setCurrentIndex(0)
+    con.rate.setText(str(source.measurement_config.sample_rate_hz))
+    con.clock_confirmed.setChecked(True)
+    current = con.request_settings()["selection"]
+    assert current["clock_evidence"] != previous.clock_evidence
+    for name, field in page.sweep.items():
+        field.setText(str(getattr(source.measurement_config, name)))
+    for key, value in setup.to_dict().items():
+        page.setup_fields[key].setText(value)
+    page.directory.setText(str(tmp_path))
+    window.open_session(str(calibration.path))
+    jobs.complete()
+    window.results.calibration_button.click()
+    assert (
+        page.reference_clock.text() == previous.clock_evidence and page.reference_clock.isReadOnly()
+    )
+    assert not page.use_reference.isChecked()
+    page.use_reference.setChecked(True)
+    page.search_start.setText("-0.01")
+    page.search_stop.setText("0.04")
+    page.measure.click()
+    assert jobs.requests[-1][1]["selection"] == {
+        **current,
+        "clock_evidence": previous.clock_evidence,
+    }
+    report = jobs.complete()
+    assert report["status"] == "completed" and report["delay_analysis"]["status"] == "applied"
+    opened = jobs.complete()
+    assert opened["document"]["settings"]["selection"]["clock_evidence"] == previous.clock_evidence
+    assert len(captures) == 1 and con.request_settings()["selection"] == current
+    page.use_reference.setChecked(False)
+    page.measure.click()
+    assert jobs.requests[-1][1]["selection"] == current
+    jobs.complete()
+    assert jobs.complete()["document"]["settings"]["selection"] == current
+    window.close()
 
 
 def test_cli_help_and_missing_gui_extra_do_not_load_audio(tmp_path):

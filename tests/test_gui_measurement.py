@@ -160,6 +160,32 @@ def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
     assert page.sweep["output_level_dbfs"].text() == "-24"
 
 
+def test_manual_clock_statement_is_bound_to_an_explicit_reference(page):
+    declare_setup(page)
+    assert page.reference_clock.isHidden()
+    page.ref_bundle.setText("cal/result")
+    page.ref_id.setText("r_000001")
+    page.block.setText("block01")
+    assert not page.reference_clock.isHidden() and not page.reference_clock.isReadOnly()
+    page.reference_clock.setText("  同じ物理機器の入出力  ")
+    page.use_reference.setChecked(True)
+    assert (
+        page.parameters("measure", 48000)["reference"]["clock_evidence"]
+        == page.reference_clock.text()
+    )
+    for kind in ("level_check", "calibrate"):
+        assert page.parameters(kind, 48000)["reference"] is None
+    page.reference_clock.setText("別の申告")
+    assert not page.use_reference.isChecked()
+    assert page.parameters("measure", 48000)["reference"] is None
+    page.use_reference.setChecked(True)
+    page.ref_id.setText("r_000002")
+    assert not page.use_reference.isChecked() and page.reference_clock.text() == ""
+    page.reference_clock.setText("元の申告")
+    page.invalidate_connection()
+    assert page.reference_clock.isHidden() and not page.reference_clock.text()
+
+
 def test_invalid_duration_and_low_sample_rate_are_visible(page):
     page.sweep["post_silence_s"].setText("-1")
     assert page.sweep["post_silence_s"].text() == "-1"

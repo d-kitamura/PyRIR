@@ -202,7 +202,13 @@ class MainWindow(QMainWindow):
         def settings() -> dict:
             connection = self.connection.request_settings()
             rate = connection["selection"]["sample_rate_hz"]
-            return {**connection, **self.measurement.parameters(kind, rate)}
+            measurement = self.measurement.parameters(kind, rate)
+            reference = measurement["reference"]
+            if reference and (statement := reference.pop("clock_evidence", None)):
+                # 校正時の申告文を画面で読み、今回の接続にも該当すると確認した場合。
+                # ドライバ・機器・chなど実際の選択値は引き続き現在の接続から渡す。
+                connection["selection"]["clock_evidence"] = statement
+            return {**connection, **measurement}
 
         self._request(kind, settings)
 

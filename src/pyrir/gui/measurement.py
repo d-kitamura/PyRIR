@@ -240,11 +240,28 @@ class MeasurementPage(QWidget):
         add_field(reference, "校正・代表候補のrecord ID", self.ref_id, "p21")
         self.block = QLineEdit()
         add_field(reference, "継続する測定ブロックのID", self.block, "p53")
+        self.reference_clock = QLineEdit()
+        # 旧版とCLIでは空白も含めて記録文をそのまま照合する。長い保存文を
+        # QLineEditの既定（32,767文字）で切り詰めて別の条件にしない。
+        self.reference_clock.setMaxLength(2**31 - 1)
+        self.reference_clock.setPlaceholderText(
+            "旧校正を手動で指定する場合は、保存した申告文を入力"
+        )
+        clock_row = reference.rowCount()
+        add_field(reference, "校正時のクロック申告（任意）", self.reference_clock, "p40")
+        reference.setRowVisible(clock_row, False)
         self.use_reference = QCheckBox("同じ接続・起動状態を確認し、この校正を参照する")
         add_field(reference, "測定時の参照", self.use_reference, "p21")
-        self.ref_bundle.textChanged.connect(self._clear_selection)
-        self.ref_id.textChanged.connect(self._clear_selection)
-        self.block.textChanged.connect(self._clear_selection)
+
+        def reference_changed():
+            self._clear_reference_clock()
+            reference.setRowVisible(
+                clock_row, bool(self.ref_bundle.text().strip() and self.ref_id.text().strip())
+            )
+
+        for field in (self.ref_bundle, self.ref_id, self.block):
+            field.textChanged.connect(reference_changed)
+        self.reference_clock.textChanged.connect(self._clear_selection)
         self.use_reference.toggled.connect(self._update_wav)
 
     def _set_bounded(self, bounded: bool):
@@ -330,6 +347,16 @@ class MeasurementPage(QWidget):
 
     def _clear_selection(self):
         self.use_reference.setChecked(False)
+        self.use_reference.setText(
+            "接続・起動状態と上記の申告が今回も同じことを確認し、この校正を参照する"
+            if self.reference_clock.text().strip()
+            else "同じ接続・起動状態を確認し、この校正を参照する"
+        )
+
+    def _clear_reference_clock(self):
+        self._clear_selection()
+        self.reference_clock.clear()
+        self.reference_clock.setReadOnly(False)
 
     def _inspect(self):
         self._update_source()
@@ -451,7 +478,7 @@ class MeasurementPage(QWidget):
         )
 
     def set_calibration(self, report: dict):
-        self._clear_selection()
+        self._clear_reference_clock()
         self.ref_bundle.clear()
         self.ref_id.clear()
         self.block.clear()
@@ -476,11 +503,15 @@ class MeasurementPage(QWidget):
             self.ref_bundle.setText(str(report["calibration_bundle_path"]))
             self.ref_id.setText(identifier)
             self.block.setText(report["block_id"])
+            statement = report.get("settings", {}).get("selection", {}).get("clock_evidence")
+            if isinstance(statement, str) and statement.strip():
+                self.reference_clock.setText(statement)
+                self.reference_clock.setReadOnly(True)
             info += "　測定済み・参照未選択"
         self.calibration_status.setText(info)
 
     def invalidate_connection(self):
-        self._clear_selection()
+        self._clear_reference_clock()
         self.ref_bundle.clear()
         self.ref_id.clear()
         self.block.clear()
@@ -506,6 +537,9 @@ class MeasurementPage(QWidget):
                 "record_id": _required(self.ref_id),
                 "continue_block_id": _required(self.block),
             }
+            statement = self.reference_clock.text()
+            if statement.strip():
+                reference["clock_evidence"] = statement
         setup = {
             key: entry.text() for key, entry in self.setup_fields.items() if entry.text().strip()
         }
