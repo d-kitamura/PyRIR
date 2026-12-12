@@ -77,11 +77,16 @@ def test_explicit_scan_keeps_last_selection_if_refresh_fails(panel, monkeypatch)
     panel.refresh_button.click()
     assert requests == ["/測定", "/測定"]
     assert not panel.table.isEnabled() and not panel.clear_button.isEnabled()
+    # OSのフォントとボタンの余白で必要幅は変わる。長いエラー詳細が
+    # 同じ操作に対する短い案内よりも履歴の幅を広げないことを調べる。
+    panel.scan_failed("読込失敗")
+    hint_width = panel.minimumSizeHint().width()
+    panel.refresh_button.click()
     error = "読込失敗 <x>" + "a" * 1000
     panel.scan_failed(error)
     assert panel.refresh_button.isEnabled() and panel.checked_rows() == [row]
     assert panel.message.accessibleDescription() == error
-    assert panel.minimumSizeHint().width() <= 160
+    assert panel.minimumSizeHint().width() == hint_width
     panel.show_history(_report())
     assert "ありません" in panel.empty.text() and not panel.checked_rows()
 
@@ -216,11 +221,17 @@ def test_calibration_incomplete_and_unreadable_indexes(panel):
 
 
 def test_long_paths_and_help_remain_accessible_in_narrow_panel(qapp, panel):
+    panel.show_history(_report(_entry("測定")))
+    qapp.processEvents()
+    # 短い名前を表示できる最小幅に縮めてから、長いパスとファイル名に入れ替える。
+    narrow_width = panel.minimumSizeHint().width()
+    panel.resize(narrow_width, 480)
+    qapp.processEvents()
     entry = _entry("x" * 200 + "<a>")
     panel.show_history({"path": "/" + "あ" * 200, "entries": [entry]})
-    panel.resize(160, 480)
     qapp.processEvents()
-    assert panel.minimumSizeHint().width() <= 160
+    assert panel.minimumSizeHint().width() == narrow_width
+    assert panel.width() == narrow_width
     assert panel.path.text() != panel.path.accessibleDescription()
     assert "&lt;a&gt;" in panel.table.item(0, 0).toolTip()
     assert panel.table.accessibleName() and panel.search.accessibleName()

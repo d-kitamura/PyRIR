@@ -1,6 +1,7 @@
 """画面・音声機器のない環境でもGUI部品を操作するためのpytest用の設定。"""
 
 import os
+import sys
 
 import pytest
 
@@ -33,4 +34,8 @@ def pytest_runtest_logreport(report):
     text = f"{report.nodeid} ({report.when})\n{reason}"
     text = text.replace("%", "%25").replace("\r", "%0D").replace("\n", "%0A")
     path = path.replace("%", "%25").replace(":", "%3A").replace(",", "%2C")
-    print(f"\n::error file={path},line={(line or 0) + 1}::{text}", flush=True)
+    # Windowsで標準出力がCP1252でも、日本語の例外で報告処理を失敗させない。
+    command = f"\n::error file={path},line={(line or 0) + 1}::{text}\n"
+    sys.stdout.flush()
+    sys.stdout.buffer.write(command.encode("utf-8", errors="backslashreplace"))
+    sys.stdout.buffer.flush()
