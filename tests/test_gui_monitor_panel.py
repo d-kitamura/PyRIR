@@ -64,9 +64,11 @@ def test_zero_is_distinct_from_missing_and_does_not_clear_peaks(panel):
     missing = {**_levels(), "state": "missing"}
     panel.update_levels({"input": missing, "output": missing})
     assert panel.input.peak.text() == panel.output.rms.text() == "未取得"
+    assert "準備中" in panel.state.text()
     assert "未取得" in panel.output.clipping.text()
 
     panel.update_levels({"input": _levels(-11, -15), "output": _levels(-20, -23)})
+    assert panel.state.text() == "動作中"
     assert panel.input.peak.text() == "-11.0 dBFS" and panel.output.rms.text() == "-23.0 dBFS"
     # 表示の間に候補が発生し、次の窓が無音でも開始以来の最大値と累計を示す。
     event = {"input": _levels(maximum=0, count=3), "output": _levels(maximum=-20)}

@@ -22,6 +22,7 @@ from pyrir._audio_models import (
     AudioInventory,
     AudioSelection,
 )
+from pyrir._storage_models import StoredExcitation
 from pyrir.acquisition import (
     _POLL_INTERVAL_S,
     AcquisitionConfig,
@@ -33,7 +34,6 @@ from pyrir.acquisition import (
 )
 from pyrir.config import _sample_count
 from pyrir.levels import signal_levels
-from pyrir.storage import StoredExcitation
 
 __all__ = ["monitor_levels"]
 
@@ -220,12 +220,15 @@ def monitor_levels(
     enable_asio: bool = False,
     control: AcquisitionControl | None = None,
     progress: Callable[[dict], None],
+    on_startup: Callable[[str], None] | None = None,
 ) -> dict:
     """明示停止まで連続監視する。既定は無音、励振を渡すと選択出力で反復再生する。
 
     progressは呼出しスレッドで約100 msの非重複窓ごとに呼ぶ。処理を長く止めると
     バッファ不足で監視を中断する。入力と提出出力のpeak/RMSは1 FS基準のdBFS。
     ゼロはstate="zero"、未取得は"missing"とし、対応するdB値はNoneとする。
+    on_startupを指定すると同じスレッドで機器確認（devices）、接続（open）、
+    入出力開始（start）、初回集計待ち（samples）に入るときに通知する。
 
     別スレッドやprogressからcontrol.cancel()で即時停止要求、request_stop()で
     提出済み出力の再生を待つ停止要求を出す。終了時は機器を閉じて末尾端数まで
@@ -245,10 +248,19 @@ def monitor_levels(
             raise TypeError(f"{name} must be {cls.__name__}")
     if not callable(progress):
         raise TypeError("progress must be callable")
+    if on_startup is not None and not callable(on_startup):
+        raise TypeError("on_startup must be callable or None")
     if selection.clock_evidence is None:
         raise AudioConfigurationError("同じ機器・共通クロックの入出力を確認してください。")
+
+    def begin_stage(stage: str) -> bool:
+        # 通知中にも停止要求が届く。次の機器操作に進む直前に再確認する。
+        if on_startup is not None and not _stopping(control):
+            on_startup(stage)
+        return not _stopping(control)
+
     window, capacity, signal = _prepare(selection, config, excitation)
-    if _stopping(control):
+    if not begin_stage("devices"):
         return _initial_report()
     check = audio_devices.check_audio_configuration(inventory, selection, enable_asio=enable_asio)
     for direction, result in (("入力", check.individual_input), ("出力", check.individual_output)):
@@ -261,16 +273,17 @@ def monitor_levels(
     extras = audio_devices._extra_settings(backend, check.inventory, selection, transport)
     buffer = _MonitorBuffer(window, capacity, signal, transport, control, backend)
     finished = Event()
-    if _stopping(control):
+    if not begin_stage("open"):
         return buffer.report
     stream = _open_stream(backend, selection, transport, extras, buffer, finished.set)
     try:
         _StreamProperties().read(stream, selection.sample_rate_hz)
-        if not _stopping(control):
+        if begin_stage("start"):
             drained = False
             try:
                 stream.start()
-                buffer.watch(stream, finished, config.timeout_s or _STALL_TIMEOUT_S, progress)
+                if begin_stage("samples"):
+                    buffer.watch(stream, finished, config.timeout_s or _STALL_TIMEOUT_S, progress)
                 if not control.cancel_requested:
                     stream.stop(ignore_errors=False)
                     drained = True

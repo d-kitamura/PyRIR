@@ -8,7 +8,6 @@ from dataclasses import asdict
 from threading import Thread
 
 from pyrir._capture_excitation import generated_excitation, saved_excitation
-from pyrir._storage_io import _directory_chain
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl
 from pyrir.audio_devices import (
     AudioInventory,
@@ -18,10 +17,7 @@ from pyrir.audio_devices import (
 )
 from pyrir.config import CalibrationConfig, DelayConfig, InverseConfig, MeasurementConfig
 from pyrir.levels import signal_levels
-from pyrir.loopback import LoopbackSetup, run_loopback
-from pyrir.measurement import load_measurement_calibration, run_measurement
 from pyrir.monitor import monitor_levels
-from pyrir.storage import _destination
 
 
 def _prepare_excitation(payload, sample_rate, acquisition):
@@ -89,10 +85,18 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
         repeat = payload.get("repeat")
         if type(repeat) is not bool:
             raise ValueError("モニターで測定信号を反復するか指定してください。")
+
+        def preparing(stage: str) -> None:
+            progress({"phase": "monitor_startup", "stage": stage})
+
         acquisition = AcquisitionConfig(**payload["acquisition"])
         excitation = None
         if repeat and not control.cancel_requested:
-            excitation, _, _ = _prepare_excitation(payload, selection.sample_rate_hz, acquisition)
+            preparing("signal")
+            if not control.cancel_requested:
+                excitation, _, _ = _prepare_excitation(
+                    payload, selection.sample_rate_hz, acquisition
+                )
         return monitor_levels(
             inventory,
             selection,
@@ -101,7 +105,15 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
             enable_asio=payload["enable_asio"],
             control=control,
             progress=progress,
+            on_startup=preparing,
         )
+
+    # 操作ごとに子プロセスを起動する。モニターで使わないIR解析・保存処理と
+    # その依存ライブラリは、ここまで進んだ場合にだけ読み込む。
+    from pyrir._storage_io import _directory_chain
+    from pyrir.loopback import LoopbackSetup, run_loopback
+    from pyrir.measurement import load_measurement_calibration, run_measurement
+    from pyrir.storage import _destination
 
     # 保存先の確認はGUIスレッドから分離する。競合による上書きは開始時にも
     # run_measurement/run_loopbackのmkdirが拒否する（この事前確認だけに依存しない）。

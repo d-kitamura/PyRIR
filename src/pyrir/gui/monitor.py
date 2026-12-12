@@ -1,6 +1,6 @@
 """取得側が集計した短い区間のレベルと、開始以降の最大値・クリップ候補を表示する。"""
 
-from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
 from PySide6.QtGui import QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QApplication,
@@ -18,6 +18,16 @@ from .common import attach_help, help_button
 
 # 目盛りの端で切るのは棒の長さだけ。低レベルの入力も無音と区別して数値を残す。
 _FLOOR_DBFS = -72
+
+# 時間で段階を推測しない。起動以降は子プロセスから届いた作業だけを表示する。
+_STARTUP = {
+    "launch": ("起動", "音声処理を起動しています。"),
+    "signal": ("測定信号", "測定信号を準備しています。"),
+    "devices": ("機器の確認", "選んだ機器と入出力の設定を確認しています。"),
+    "open": ("接続", "オーディオ機器に接続しています。"),
+    "start": ("入出力の開始", "音声の入出力を開始しています。"),
+    "samples": ("初回の集計", "最初のレベルを集計しています。"),
+}
 
 
 def _position(dbfs: float, width: int) -> int:
@@ -160,6 +170,7 @@ class MonitorPanel(QWidget):
 
     start_requested = Signal(bool)
     stop_requested = Signal()
+    notice_changed = Signal(str)
 
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
@@ -167,10 +178,20 @@ class MonitorPanel(QWidget):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(12)
+        self._clock = QElapsedTimer()
+        self._timer = QTimer(self)
+        self._timer.setTimerType(Qt.TimerType.PreciseTimer)
+        self._timer.timeout.connect(self._update_elapsed)
+        self._steps: dict[str, int] = {}
+        self.state = QLabel()
+        self.state.setObjectName("monitorState")
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
-        layout.addWidget(self.status)
+        header = QHBoxLayout()
+        header.addWidget(self.state, 0, Qt.AlignmentFlag.AlignTop)
+        header.addWidget(self.status, 1)
+        layout.addLayout(header)
 
         self.silent = QPushButton("無音で開始")
         self.silent.setProperty("primary", True)
@@ -208,10 +229,20 @@ class MonitorPanel(QWidget):
         legend.addWidget(note, 1)
         legend.addWidget(help_button(self, "p56"))
         layout.addLayout(legend)
+        self.timing = QLabel()
+        self.timing.setProperty("muted", True)
+        self.timing.setWordWrap(True)
+        self.timing.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        layout.addWidget(self.timing)
         self.reset()
 
     def reset(self) -> None:
         self._running = False
+        self._timer.stop()
+        self._steps.clear()
+        self.timing.clear()
+        self.timing.hide()
+        self.state.setText("開始前")
         self.silent.setEnabled(True)
         self.repeat.setEnabled(True)
         self.stop.setEnabled(False)
@@ -226,20 +257,63 @@ class MonitorPanel(QWidget):
     def begin(self, repeat: bool) -> None:
         self.reset()
         self._running = True
+        self._repeat = repeat
+        self._clock.start()
+        self._timer.start(1000)
+        self._update_elapsed()
+        self.preparing("launch")
+        self._notice("準備中")
         self.stop.setEnabled(True)
         if self.silent.hasFocus() or self.repeat.hasFocus():
             self.stop.setFocus()
         self.silent.setEnabled(False)
         self.repeat.setEnabled(False)
+
+    def _notice(self, state: str) -> None:
+        # ほかの画面に移っても、反復による音出しの予告と停止方法を残す。
+        mode = "測定信号を反復（音が出ます）" if self._repeat else "出力は無音"
+        self.notice_changed.emit(f"レベルモニター　{state}　{mode}　「停止」または Esc で終了")
+
+    def _update_elapsed(self) -> None:
+        if self._timer.isActive():
+            self.state.setText(f"準備中　{self._clock.elapsed() // 1000}秒経過")
+
+    def preparing(self, stage: str) -> None:
+        if not self._timer.isActive() or stage not in _STARTUP:
+            return
+        self._steps[stage] = 0 if stage == "launch" else self._clock.elapsed()
+        mode = "測定信号を反復します（音が出ます）。" if self._repeat else "出力は無音です。"
+        self.status.setText(_STARTUP[stage][1] + mode)
+
+    def _first_levels(self) -> None:
+        self._timer.stop()
+        elapsed = self._clock.elapsed()
+        # 画面で通知を受けた時刻の差。通信や描画待ちも含み、機器の遅延値ではない。
+        steps = list(self._steps.items())
+        ends = [start for _, start in steps[1:]] + [elapsed]
+        # 狭い画面でも項目名と秒数が離れないよう、接続の前で行を分ける。
+        lines = [f"初回表示までの目安　{elapsed / 1000:.2f}秒"]
+        parts = []
+        for (key, start), end in zip(steps, ends, strict=True):
+            if key == "open":
+                lines.append(" ／ ".join(parts))
+                parts = []
+            parts.append(f"{_STARTUP[key][0]} {(end - start) / 1000:.2f}秒")
+        lines.append(" ／ ".join(parts))
+        self.timing.setText("\n".join(lines))
+        self.state.setText("動作中")
         self.status.setText(
             "停止するまで、前後の無音を含めて測定信号を繰り返し再生します。"
-            if repeat
-            else "出力を無音にして入力を確認します。"
+            if self._repeat
+            else "出力を無音にして入力を確認しています。"
         )
+        self._notice("動作中")
 
     def update_levels(self, report: dict) -> None:
         # 停止要求後にキューから届いた現在値で、動作中の表示に戻さない。
         if self._running:
+            if self._timer.isActive() and report["input"]["state"] != "missing":
+                self._first_levels()
             self.input.show_current(report["input"])
             self.output.show_current(report["output"])
             self._show_summary(report)
@@ -260,6 +334,8 @@ class MonitorPanel(QWidget):
 
     def stopping(self) -> None:
         self._running = False
+        self._timer.stop()
+        self.state.setText("終了処理中")
         self.stop.setEnabled(False)
         self.status.setText("モニターを停止しています。")
         for channel in (self.input, self.output):
@@ -267,6 +343,8 @@ class MonitorPanel(QWidget):
 
     def finish(self, report: dict | None = None, *, error: str = "") -> None:
         self.stopping()
+        self.state.setText("中断" if error else "停止中")
+        self.timing.setVisible(bool(self.timing.text()))
         if error:
             self.status.setText(f"{error}\n最大ピークとクリップ候補は最後の表示更新までの値です。")
         else:

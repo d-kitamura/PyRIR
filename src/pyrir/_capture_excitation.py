@@ -5,12 +5,15 @@ from dataclasses import asdict
 from datetime import UTC, datetime
 
 from pyrir import excitation as ess
+from pyrir._storage_models import StoredExcitation
 from pyrir.config import MeasurementConfig
-from pyrir.storage import StoredExcitation, load_bundle
 
 
 def saved_excitation(bundle_path, record_id: str):
     """利用者が指定したrecordを復元する。最新・先頭の波形を自動選択しない。"""
+    # 新しく作る信号だけを鳴らす場合、保存物の読込み・解析に伴う初期化を省く。
+    from pyrir.storage import load_bundle
+
     bundle = load_bundle(bundle_path)
     excitation = bundle.records.get(record_id)
     if not isinstance(excitation, StoredExcitation):

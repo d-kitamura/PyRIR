@@ -227,6 +227,47 @@ def test_half_sample_rounds_up_and_fixed_block_can_exceed_ten_windows(setup):
     assert report["frames"] == 11 * 4401
 
 
+@pytest.mark.parametrize(
+    "cancel_at,operations",
+    [
+        ("devices", []),
+        ("open", []),
+        ("start", ["open", "close"]),
+        ("samples", ["open", "start", "abort", "close"]),
+    ],
+)
+def test_cancel_during_startup_skips_next_operation_and_releases_stream(
+    setup, cancel_at, operations
+):
+    backend, inventory, selection, excitation = setup
+    # 入出力の開始に成功しても、最初のブロックが届く前ならレベルは未取得。
+    backend.blocks = []
+    backend.keep_active = True
+    control = AcquisitionControl()
+    stages = []
+
+    def on_startup(stage):
+        stages.append(stage)
+        if stage == cancel_at:
+            control.cancel()
+
+    report = monitor_levels(
+        inventory,
+        selection,
+        excitation=excitation,
+        control=control,
+        progress=pytest.fail,
+        on_startup=on_startup,
+    )
+    order = ["devices", "open", "start", "samples"]
+    assert stages == order[: order.index(cancel_at) + 1]
+    assert bool(backend.input_calls) == (cancel_at != "devices")
+    assert backend.events == operations
+    assert (
+        report["frames"] == 0 and report["input"]["state"] == report["output"]["state"] == "missing"
+    )
+
+
 def test_cancel_before_or_during_first_callback_yields_missing_without_sound(setup):
     backend, inventory, selection, excitation = setup
     control = AcquisitionControl()
@@ -276,6 +317,8 @@ def test_bad_callback_silences_output_and_aborts_without_overwriting(setup, caus
 
 def test_reject_invalid_configuration_and_signal_before_open(setup):
     backend, inventory, selection, excitation = setup
+    with pytest.raises(TypeError, match="on_startup"):
+        monitor_levels(inventory, selection, progress=pytest.fail, on_startup=False)
     with pytest.raises(AudioConfigurationError, match="共通クロック"):
         monitor_levels(inventory, replace(selection, clock_evidence=None), progress=pytest.fail)
     with pytest.raises(MemoryError):
@@ -306,7 +349,7 @@ def test_reject_invalid_configuration_and_signal_before_open(setup):
 
 
 @pytest.mark.parametrize(
-    "cause", ["rate", "start", "inactive", "stall", "progress", "stop", "abort", "close"]
+    "cause", ["rate", "start", "inactive", "stall", "samples", "progress", "stop", "abort", "close"]
 )
 def test_stream_or_observer_failures_propagate_and_close_stream(setup, cause):
     backend, inventory, selection, _ = setup
@@ -321,6 +364,11 @@ def test_stream_or_observer_failures_propagate_and_close_stream(setup, cause):
     elif cause in ("start", "stop", "abort", "close"):
         setattr(backend, cause + "_failure", True)
 
+    def on_startup(stage):
+        # 入出力開始後に準備通知だけが失敗しても、機器の中断・解放が必要。
+        if stage == cause == "samples":
+            raise RuntimeError(stage)
+
     def receive(event):
         if cause == "progress":
             raise RuntimeError("progress")
@@ -331,6 +379,13 @@ def test_stream_or_observer_failures_propagate_and_close_stream(setup, cause):
 
     expected = {"rate": "samplerate", "inactive": "予期せず", "stall": "届かない"}.get(cause, cause)
     with pytest.raises((RuntimeError, TimeoutError, backend.PortAudioError), match=expected):
-        monitor_levels(inventory, selection, control=control, config=config, progress=receive)
+        monitor_levels(
+            inventory,
+            selection,
+            control=control,
+            config=config,
+            progress=receive,
+            on_startup=on_startup,
+        )
     assert backend.events[-1] == "close"
     assert ("abort" in backend.events) == (cause != "rate")

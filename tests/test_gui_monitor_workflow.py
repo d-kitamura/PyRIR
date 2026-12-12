@@ -1,5 +1,7 @@
 """監視中の画面移動、停止と解放待ち、測定への切替を実際のボタンで確かめる。"""
 
+from types import SimpleNamespace
+
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
@@ -54,6 +56,47 @@ def _report():
             "clip_count": 0,
         },
     }
+
+
+def test_monitor_displays_startup_until_first_data_and_preserves_timings(window, monkeypatch):
+    panel = window.measurement.monitor
+    jobs = window.runner
+    # 時刻だけを進め、機器の確認中に数秒待っても次の段階を先取りしないことを確認。
+    now = 0
+    monkeypatch.setattr(panel, "_clock", SimpleNamespace(start=lambda: None, elapsed=lambda: now))
+    panel.silent.click()
+    assert panel.state.text() == "準備中　0秒経過" and "起動" in panel.status.text()
+    assert "準備中" in window.notice.text() and "無音" in window.notice.text()
+    now = 200
+    jobs.progress.emit({"phase": "monitor_startup", "stage": "devices"})
+    now = 5100
+    panel._timer.timeout.emit()
+    assert panel.state.text() == "準備中　5秒経過" and "確認" in panel.status.text()
+    assert panel.input.peak.text() == "未取得" and panel.stop.isEnabled()
+    for timestamp, stage in ((5200, "open"), (5220, "start"), (5250, "samples")):
+        now = timestamp
+        jobs.progress.emit({"phase": "monitor_startup", "stage": stage})
+    assert "集計" in panel.status.text()
+    now = 5350
+    silent = _report()
+    silent["input"] = silent["output"].copy()
+    jobs.progress.emit(silent)
+    assert panel.state.text() == "動作中" and "動作中" in window.notice.text()
+    assert panel.input.peak.text() == "無音" and not panel.timing.isVisible()
+    now = 8000
+    jobs.progress.emit({"phase": "monitor_startup", "stage": "open"})
+    jobs.progress.emit(_report())
+    assert panel.state.text() == "動作中" and not panel._timer.isActive()
+    panel.stop.click()
+    jobs.succeeded.emit("monitor", _report())
+    assert panel.timing.isVisible() and "5.35秒" in panel.timing.text()
+    assert "機器の確認 5.00秒" in panel.timing.text() and "初回の集計 0.10秒" in panel.timing.text()
+    panel.repeat.click()
+    assert not panel.timing.text() and "音が出ます" in window.notice.text()
+    jobs.progress.emit({"phase": "monitor_startup", "stage": "signal"})
+    assert "測定信号を準備" in panel.status.text() and "音が出ます" in panel.status.text()
+    jobs.failed.emit("monitor", "信号を作れません")
+    assert panel.state.text() == "中断" and not panel.timing.isVisible()
 
 
 def test_silent_monitor_needs_only_the_connection_and_keeps_measurements_separate(window):
@@ -129,7 +172,11 @@ def test_escape_before_first_window_and_close_while_monitoring(window, qapp):
     panel.repeat.click()
     QTest.keyClick(window, Qt.Key.Key_Escape)
     assert jobs.control.cancel_requested and not panel.stop.isEnabled()
+    jobs.progress.emit({"phase": "monitor_startup", "stage": "devices"})
+    jobs.progress.emit(_report())
+    assert panel.state.text() == "終了処理中" and not panel._timer.isActive()
     jobs.failed.emit("monitor", "機器が応答しません")
+    assert panel.state.text() == "中断" and not panel.timing.isVisible()
     assert "応答しません" in panel.status.text() and panel.input.peak.text() == "停止中"
     panel.silent.click()
     assert len(jobs.requests) == 2 and not jobs.control.cancel_requested

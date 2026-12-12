@@ -8,6 +8,9 @@ QLabel[attention="true"] { color: #883b07; }
 QLabel#pageTitle { font-size: 21pt; font-weight: 700; }
 QLabel[muted="true"] { color: #465e70; }
 QLabel#statusMessage { background: #e1f3fc; border-left: 3px solid #08648f; padding: 6px 9px; }
+QLabel#monitorState {
+    background: #08648f; color: #ffffff; font-weight: 700; border-radius: 5px; padding: 4px 9px;
+}
 
 /* パネルの四隅は直角のまま、見出しと背景の明暗で区切る。 */
 QScrollArea, QStackedWidget, QTabWidget::pane { border: none; }

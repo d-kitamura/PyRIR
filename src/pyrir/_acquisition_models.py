@@ -18,8 +18,8 @@ from pyrir._audio_models import (
     AudioSelection,
     AudioTransport,
 )
+from pyrir._storage_models import Recording, StoredExcitation
 from pyrir.config import _finite_real, _integer
-from pyrir.storage import Recording, StoredExcitation
 
 _CLIPPING_CANDIDATE_FS = 10 ** (-0.1 / 20)
 

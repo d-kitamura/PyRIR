@@ -103,6 +103,7 @@ class MainWindow(QMainWindow):
         self.measurement.start_requested.connect(self._capture)
         self.measurement.monitor.start_requested.connect(self._monitor)
         self.measurement.monitor.stop_requested.connect(self._cancel)
+        self.measurement.monitor.notice_changed.connect(self.notice.setText)
         self.measurement.inspect_excitation_requested.connect(
             lambda source: self._start("inspect_excitation", source)
         )
@@ -308,8 +309,6 @@ class MainWindow(QMainWindow):
         self._busy(True)
         if kind == "monitor":
             self.measurement.monitor.begin(payload["repeat"])
-            mode = "測定信号を反復（音が出ます）" if payload["repeat"] else "出力は無音"
-            self.notice.setText(f"レベルモニター　{mode}　「停止」または Esc で終了")
         else:
             self.notice.setText(_OPERATIONS[kind])
         try:
@@ -327,7 +326,9 @@ class MainWindow(QMainWindow):
         if self._stopping or self._active is None:
             return
         if self._active == "monitor":
-            if event.get("phase") == "monitor":
+            if event.get("phase") == "monitor_startup":
+                self.measurement.monitor.preparing(event["stage"])
+            elif event.get("phase") == "monitor":
                 self.measurement.monitor.update_levels(event)
             return
         stage = _PHASES.get(event.get("phase"), _OPERATIONS[self._active])

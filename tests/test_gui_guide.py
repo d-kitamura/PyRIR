@@ -55,6 +55,8 @@ def test_installed_topic_anchors_match_guide():
         ("測定信号を反復（音が出ます）", "monitor-repeat"),
         ("モニター停止", "stop"),
         ("最大ピーク", "p56"),
+        ("未取得", "p56"),
+        ("音が出ない", "monitor-repeat"),
         ("クリップ候補", "p56"),
         ("後無音", "p07"),
         ("ホストapi", "p12"),
@@ -86,6 +88,8 @@ def test_number_search_ignores_cross_references():
 def test_monitor_actions_distinguish_playback_from_silent_input_and_recording():
     topics = guide_topics()
     assert "鳴らさず" in topics["monitor"].summary[0]
+    assert "準備中" in "".join(topics["monitor"].summary)
+    assert "初回表示までの目安" in topics["p56"].markdown
     assert "繰り返し" in topics["monitor-repeat"].summary[0]
     assert "保存しません" in "".join(topics["monitor-repeat"].summary)
     assert "モニター停止" in "".join(topics["stop"].summary)

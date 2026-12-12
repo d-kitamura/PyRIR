@@ -31,8 +31,8 @@ from pyrir._audio_models import (
     AudioInventory,
     AudioSelection,
 )
+from pyrir._storage_models import StoredExcitation
 from pyrir.config import _finite_real
-from pyrir.storage import StoredExcitation
 
 __all__ = [
     "AcquisitionConfig",
