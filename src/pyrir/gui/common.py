@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from PySide6.QtCore import QPointF, QRectF, QSize, Qt
+from PySide6.QtCore import QDir, QPointF, QRectF, QSize, Qt
 from PySide6.QtGui import (
     QColor,
     QFont,
@@ -20,7 +20,8 @@ from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QW
 from ._guide_topics import guide_topics
 from .guide import open_guide
 
-_BUNDLED_FONT = Path(__file__).parent / "assets" / "BIZUDPGothic-Regular.ttf"
+_ASSETS = Path(__file__).parent / "assets"
+_BUNDLED_FONT = _ASSETS / "BIZUDPGothic-Regular.ttf"
 _MEIRYO_NAMES = ("Meiryo", "メイリオ")
 
 
@@ -53,6 +54,8 @@ def install_theme(app: QApplication) -> None:
     """Qtのポイントサイズ・高DPI対応を使い、OSの高コントラスト指定を尊重する。"""
     if app.property("pyrirThemeInstalled"):
         return
+    # スタイルシート中のSVGは、起動時の作業フォルダーに依存せず同梱先から読む。
+    QDir.setSearchPaths("pyrir", [str(_ASSETS)])
     family = None
     if sys.platform == "win32":
         family = next((name for name in _MEIRYO_NAMES if QFontDatabase.hasFamily(name)), None)
@@ -151,25 +154,63 @@ QPushButton[nav="true"] {
 QPushButton[nav="true"]:hover { background: #204564; }
 QPushButton[nav="true"]:checked { background: #22516f; border-left-color: #91dafa; color: white; }
 QPushButton[helpButton="true"] { color: #08648f; padding: 1px 4px; }
-QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox { padding: 3px 5px; }
-QComboBox, QTabBar::tab, QHeaderView::section {
+QLineEdit, QSpinBox, QDoubleSpinBox { padding: 3px 5px; }
+QTabBar::tab, QHeaderView::section {
     color: #172f43; background-color: #ffffff; border: 1px solid #8fa9bb;
 }
-QComboBox { combobox-popup: 0; }
+/* 矢印の領域はクリックできるまま、立体的なボタンの縁だけを外す。 */
+QComboBox {
+    combobox-popup: 0;
+    padding: 7px 10px;
+    border: 1px solid #91a9ba; border-radius: 7px;
+    color: #172f43; background-color: #ffffff;
+}
+QComboBox:hover:enabled { border-color: #347b9e; background-color: #f3faff; }
+/* フォーカス枠を太くする分だけ内側の余白を減らし、文字の位置を保つ。 */
+QComboBox:focus, QComboBox:on {
+    padding: 6px 9px; border: 2px solid #08648f; background-color: #f3faff;
+}
+QComboBox::drop-down {
+    subcontrol-origin: border; subcontrol-position: center right;
+    width: 34px; border: none; background: transparent;
+}
+QComboBox::down-arrow { image: url(pyrir:chevron-down.svg); width: 16px; height: 16px; }
+QComboBox::down-arrow:on { image: url(pyrir:chevron-up.svg); }
+QComboBox QLineEdit, QComboBox QLineEdit:focus { padding: 0; border: none; background: transparent; }
 QComboBox QAbstractItemView, QTableView {
     color: #172f43; background-color: #ffffff;
     selection-color: #ffffff; selection-background-color: #08648f;
 }
+QComboBox QAbstractItemView {
+    border: 1px solid #91a9ba; border-radius: 7px;
+    margin-top: 3px; padding: 4px; outline: none;
+}
+QComboBox QAbstractItemView::item {
+    padding: 7px 8px; border-radius: 4px;
+}
 QComboBox QAbstractItemView::item:selected { color: #ffffff; background-color: #08648f; }
+QComboBox QAbstractItemView::item:disabled { color: #526674; background-color: #eef2f4; }
+/* 機器やチャンネルの長い一覧だけに適用し、画面全体のスクロールバーには触れない。 */
+QComboBox QAbstractItemView QScrollBar:vertical {
+    width: 14px; margin: 0; border: none; background: transparent;
+}
+QComboBox QAbstractItemView QScrollBar::handle:vertical {
+    min-height: 26px; margin: 0 3px; border-radius: 4px; background: #7994a6;
+}
+QComboBox QAbstractItemView QScrollBar::handle:vertical:hover { background: #3b7290; }
+QComboBox QAbstractItemView QScrollBar::add-line:vertical,
+QComboBox QAbstractItemView QScrollBar::sub-line:vertical { height: 0; border: none; }
+QComboBox QAbstractItemView QScrollBar::add-page:vertical,
+QComboBox QAbstractItemView QScrollBar::sub-page:vertical { background: transparent; }
 QTabBar::tab, QHeaderView::section { padding: 4px 9px; }
 QTabBar::tab:selected {
     color: #103653; background-color: #c7e9fa; border-bottom: 2px solid #08648f;
 }
-QTabBar::tab:!selected:hover, QComboBox:hover { background-color: #e1f3fc; }
+QTabBar::tab:!selected:hover { background-color: #e1f3fc; }
 QComboBox:disabled, QTabBar::tab:disabled, QHeaderView::section:disabled {
     color: #526674; background-color: #eef2f4; border-color: #c5d2da;
 }
-QPushButton:focus, QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus,
+QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
 QCheckBox:focus, QListWidget:focus, QTextBrowser:focus, QTabBar::tab:focus {
     border: 2px solid #a74f09;
 }

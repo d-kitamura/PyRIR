@@ -109,6 +109,8 @@ def _render_result(session):
         index = combo.model().index(combo.currentIndex(), 0)
         view.selectionModel().select(index, QItemSelectionModel.SelectionFlag.ClearAndSelect)
         qapp.processEvents()
+        # 一覧を開くと上向きのSVGに切り替わる。配布物への同梱漏れも描画で検出する。
+        _assert_readable(combo, arrow, contrast=3, ink_pixels=2)
         assert (
             _assert_readable(view.viewport(), view.visualRect(index).adjusted(4, 3, -4, -3)) < 0.3
         )
@@ -116,6 +118,7 @@ def _render_result(session):
         combo.setDisabled(True)
         qapp.processEvents()
         assert _assert_readable(combo, text) > 0.6
+        _assert_readable(combo, arrow, contrast=3, ink_pixels=2)
 
         # OSの高コントラストへの切替・復帰も、結果が表示されている間に確かめる。
         accessibility.contrastPreferenceChanged.emit(Qt.ContrastPreference.HighContrast)
