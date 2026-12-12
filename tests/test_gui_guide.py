@@ -23,7 +23,7 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
-    assert {f"p{i:02d}" for i in range(1, 56)} <= topics.keys()
+    assert {f"p{i:02d}" for i in range(1, 57)} <= topics.keys()
     assert topics["p37"] is topics["p38"]
     assert "小さすぎる場合" in topics["p07"].markdown
     assert "大きすぎる場合" in topics["p07"].markdown
@@ -50,6 +50,12 @@ def test_installed_topic_anchors_match_guide():
         ("測定信号の選び方", "p48"),
         ("入力ゲインのメモ（任意）", "p49"),
         ("レベル確認", "level-check"),
+        ("レベルモニター", "monitor"),
+        ("無音で開始", "monitor"),
+        ("測定信号を反復（音が出ます）", "monitor-repeat"),
+        ("モニター停止", "stop"),
+        ("最大ピーク", "p56"),
+        ("クリップ候補", "p56"),
         ("後無音", "p07"),
         ("ホストapi", "p12"),
         ("要求ブロック長", "p43"),
@@ -70,11 +76,25 @@ def test_search_prioritizes_controls_and_everyday_words(query, first):
 
 def test_number_search_ignores_cross_references():
     topics = guide_topics()
-    for number in range(1, 56):
+    for number in range(1, 57):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
     assert search_topics("P 38", topics) == [topics["p37"]]
     assert search_topics("P99", topics) == []
+
+
+def test_monitor_actions_distinguish_playback_from_silent_input_and_recording():
+    topics = guide_topics()
+    assert "鳴らさず" in topics["monitor"].summary[0]
+    assert "繰り返し" in topics["monitor-repeat"].summary[0]
+    assert "保存しません" in "".join(topics["monitor-repeat"].summary)
+    assert "モニター停止" in "".join(topics["stop"].summary)
+    for key in ("monitor", "monitor-repeat", "stop"):
+        assert "p56" in topics[key].related
+    details = topics["p56"].markdown
+    assert "100 ms" in details and "−0.1 dBFS" in details
+    assert "標本の数" in details and "#p51" in details
+    assert "#p56" in topics["p51"].markdown
 
 
 def test_screen_and_plot_fonts_render_japanese_and_digits(qapp):

@@ -10,7 +10,7 @@ import json
 import math
 import time
 import uuid
-from dataclasses import asdict, replace
+from dataclasses import asdict, dataclass, replace
 from datetime import UTC, datetime
 from threading import Event
 
@@ -50,6 +50,84 @@ def _utc_now():
     return datetime.now(UTC).isoformat().replace("+00:00", "Z")
 
 
+def _validate_excitation_layout(excitation, selection):
+    """測定とモニターで同じ実波形を扱う。長さやレートの自動補正はしない。"""
+    if selection.sample_rate_hz != excitation.measurement_config.sample_rate_hz:
+        raise AudioConfigurationError("selection sample rate differs from excitation sample rate")
+    counts = excitation.measurement_config.sample_counts()
+    if excitation.sample_counts != counts:
+        raise ValueError("excitation sample_counts differ from measurement_config")
+    samples = excitation.samples
+    if (
+        type(samples) is not np.ndarray
+        or samples.dtype != np.dtype(np.float32)
+        or samples.ndim != 1
+        or samples.size != counts.total_samples
+        or samples.size == 0
+    ):
+        raise ValueError(
+            "excitation must be native float32 with exactly the configured sample count"
+        )
+
+
+def _excitation_snapshot(excitation):
+    # 元オブジェクトのreadonly属性を呼出し側が解除しても、再生中の参照と
+    # 保存される励振が異ならないよう、実行ごとの独立コピーを所有する。
+    snapshot = StoredExcitation(
+        excitation.samples,
+        excitation.measurement_config,
+        excitation.source,
+        excitation.sample_counts,
+    )
+    # 外部配列の検査とcopyの間の変更も、再生を開始する前に検出する。
+    if not np.all(np.isfinite(snapshot.samples)) or np.any(np.abs(snapshot.samples) > 1):
+        raise ValueError("excitation changed to nonfinite/out-of-range samples while copying")
+    return snapshot
+
+
+def _open_stream(backend, selection, transport, extras, callback, finished_callback):
+    """有限録再とモニターのデジタル信号経路・開き方を共通にする。"""
+    return backend.Stream(
+        device=(selection.input_device, selection.output_device),
+        channels=(transport.input_stream_channels, transport.output_stream_channels),
+        samplerate=selection.sample_rate_hz,
+        dtype="float32",
+        extra_settings=extras,
+        blocksize=transport.blocksize,
+        latency=transport.requested_latency,
+        callback=callback,
+        finished_callback=finished_callback,
+        clip_off=transport.clip_off,
+        dither_off=transport.dither_off,
+        never_drop_input=False,
+        prime_output_buffers_using_stream_callback=False,
+    )
+
+
+@dataclass
+class _StreamProperties:
+    """開始直前に検査する。途中で失敗した場合も取得済みの報告値を残す。"""
+
+    reported_rate: float | None = None
+    input_latency: float | None = None
+    output_latency: float | None = None
+
+    def read(self, stream, expected_rate):
+        active = stream.active
+        if type(active) is not bool or active:
+            raise AudioBackendError("stream must be inactive before explicit start")
+        self.reported_rate = _finite_real("reported samplerate", stream.samplerate)
+        if self.reported_rate != expected_rate:
+            raise AudioBackendError("stream reports a different samplerate than requested")
+        latency = stream.latency
+        if not isinstance(latency, (tuple, list)) or len(latency) != 2:
+            raise AudioBackendError("stream latency must report both directions")
+        self.input_latency = _finite_real("reported input latency", latency[0])
+        self.output_latency = _finite_real("reported output latency", latency[1])
+        if self.input_latency < 0 or self.output_latency < 0:
+            raise AudioBackendError("stream reports a negative latency")
+
+
 def _validate_request(excitation, inventory, selection, config, control, enable_asio):
     """機器へ触れる前に、型・実波形・選択・管理領域の予算を検査する。"""
     for value, cls, name in (
@@ -67,22 +145,8 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
         raise AudioConfigurationError(
             "acquisition requires declared same-interface/common-clock evidence"
         )
-    if selection.sample_rate_hz != excitation.measurement_config.sample_rate_hz:
-        raise AudioConfigurationError("selection sample rate differs from excitation sample rate")
-    counts = excitation.measurement_config.sample_counts()
-    if excitation.sample_counts != counts:
-        raise ValueError("excitation sample_counts differ from measurement_config")
+    _validate_excitation_layout(excitation, selection)
     samples = excitation.samples
-    if (
-        type(samples) is not np.ndarray
-        or samples.dtype != np.dtype(np.float32)
-        or samples.ndim != 1
-        or samples.size != counts.total_samples
-        or samples.size == 0
-    ):
-        raise ValueError(
-            "excitation must be native float32 with exactly the configured sample count"
-        )
     if config.blocksize:
         required_callbacks = (samples.size + config.blocksize - 1) // config.blocksize
         if required_callbacks > config.max_callback_records:
@@ -158,9 +222,7 @@ class _AcquisitionRun:
         self.outcome = "failed"
         self.reasons = []
         self.errors = []
-        self.reported_rate = None
-        self.input_latency = None
-        self.output_latency = None
+        self.properties = _StreamProperties()
         self.playback_completed = False
 
     def finished_callback(self):
@@ -221,25 +283,10 @@ class _AcquisitionRun:
             playback_completed=self.playback_completed,
             finished_callback_received=self.finished.is_set(),
             effective_timeout_s=self.timeout,
-            reported_sample_rate_hz=self.reported_rate,
-            reported_input_latency_s=self.input_latency,
-            reported_output_latency_s=self.output_latency,
+            reported_sample_rate_hz=self.properties.reported_rate,
+            reported_input_latency_s=self.properties.input_latency,
+            reported_output_latency_s=self.properties.output_latency,
         )
-
-    def properties(self, stream):
-        active = stream.active
-        if type(active) is not bool or active:
-            raise AudioBackendError("stream must be inactive before explicit start")
-        self.reported_rate = _finite_real("reported samplerate", stream.samplerate)
-        if self.reported_rate != self.selection.sample_rate_hz:
-            raise AudioBackendError("stream reports a different samplerate than requested")
-        latency = stream.latency
-        if not isinstance(latency, (tuple, list)) or len(latency) != 2:
-            raise AudioBackendError("stream latency must report both directions")
-        self.input_latency = _finite_real("reported input latency", latency[0])
-        self.output_latency = _finite_real("reported output latency", latency[1])
-        if self.input_latency < 0 or self.output_latency < 0:
-            raise AudioBackendError("stream reports a negative latency")
 
     def wait(self, stream, deadline):
         """callback待ちとdrain待ちだけを制限する。native APIの中断保証ではない。"""
@@ -316,17 +363,7 @@ def acquire(
     transport, timeout = _validate_request(
         excitation, inventory, selection, config, control, enable_asio
     )
-    # 元オブジェクトのreadonly属性を呼出し側が解除しても、再生中の参照と
-    # 保存される励振が異ならないよう、実行ごとの独立コピーを所有する。
-    snapshot = StoredExcitation(
-        excitation.samples,
-        excitation.measurement_config,
-        excitation.source,
-        excitation.sample_counts,
-    )
-    # 外部配列の検査とcopyの間の変更も、再生を開始する前に検出する。
-    if not np.all(np.isfinite(snapshot.samples)) or np.any(np.abs(snapshot.samples) > 1):
-        raise ValueError("excitation changed to nonfinite/out-of-range samples while copying")
+    snapshot = _excitation_snapshot(excitation)
     run = _AcquisitionRun(snapshot, inventory, selection, config, control, transport, timeout)
     requested = run.requested_end()
     if requested is not None:
@@ -360,23 +397,11 @@ def acquire(
         if requested is not None:
             run.outcome = requested
         else:
-            stream = backend.Stream(
-                device=(selection.input_device, selection.output_device),
-                channels=(transport.input_stream_channels, transport.output_stream_channels),
-                samplerate=selection.sample_rate_hz,
-                dtype="float32",
-                extra_settings=extras,
-                blocksize=config.blocksize,
-                latency=config.latency,
-                callback=run.state,
-                finished_callback=run.finished_callback,
-                clip_off=True,
-                dither_off=True,
-                never_drop_input=False,
-                prime_output_buffers_using_stream_callback=False,
+            stream = _open_stream(
+                backend, selection, transport, extras, run.state, run.finished_callback
             )
             phase = "properties"
-            run.properties(stream)
+            run.properties.read(stream, selection.sample_rate_hz)
             requested = run.requested_end()
             if requested is not None:
                 run.outcome = requested

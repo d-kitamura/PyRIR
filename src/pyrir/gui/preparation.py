@@ -63,7 +63,7 @@ class PreparationPanel(QFrame):
         )
 
     def clear_level(self):
-        self.level.setText("レベル未確認")
+        self.level.setText("録音レベル未確認")
 
     def set_level(self, report: dict):
         # 単発確認と本測定のどちらでも録音値が得られる。正常取得でも
@@ -80,4 +80,5 @@ class PreparationPanel(QFrame):
             message = f"入力にクリップ候補 {count} 標本"
         else:
             message = f"入力ピーク {recording['peak_dbfs']:.2f} dBFS"
-        self.level.setText(message)
+        # 機器の調整後もモニターの最大値と直近の単発録音を混同しないようにする。
+        self.level.setText(f"前回の録音　{message}")

@@ -20,6 +20,7 @@ from pyrir.config import CalibrationConfig, DelayConfig, InverseConfig, Measurem
 from pyrir.levels import signal_levels
 from pyrir.loopback import LoopbackSetup, run_loopback
 from pyrir.measurement import load_measurement_calibration, run_measurement
+from pyrir.monitor import monitor_levels
 from pyrir.storage import _destination
 
 
@@ -71,7 +72,7 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
         }
     if kind == "inventory":
         return discover_audio_devices(enable_asio=payload["enable_asio"]).to_dict()
-    if kind not in {"check", "level_check", "measure", "calibrate"}:
+    if kind not in {"check", "monitor", "level_check", "measure", "calibrate"}:
         raise ValueError(f"不明なGUI操作です（{kind}）。")
     inventory = AudioInventory.from_dict(payload["inventory"])
     selection = AudioSelection(**payload["selection"])
@@ -82,6 +83,25 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
             probe_duplex=payload["probe_duplex"],
             enable_asio=payload["enable_asio"],
         ).to_dict()
+
+    if kind == "monitor":
+        # 出力の有無は専用の開始操作で決める。文字列 "false" などを真と解釈しない。
+        repeat = payload.get("repeat")
+        if type(repeat) is not bool:
+            raise ValueError("モニターで測定信号を反復するか指定してください。")
+        acquisition = AcquisitionConfig(**payload["acquisition"])
+        excitation = None
+        if repeat and not control.cancel_requested:
+            excitation, _, _ = _prepare_excitation(payload, selection.sample_rate_hz, acquisition)
+        return monitor_levels(
+            inventory,
+            selection,
+            excitation=excitation,
+            config=acquisition,
+            enable_asio=payload["enable_asio"],
+            control=control,
+            progress=progress,
+        )
 
     # 保存先の確認はGUIスレッドから分離する。競合による上書きは開始時にも
     # run_measurement/run_loopbackのmkdirが拒否する（この事前確認だけに依存しない）。
@@ -151,6 +171,16 @@ def _watch_cancel(commands, control: AcquisitionControl) -> None:
         commands.close()
 
 
+def _error_message(error: Exception) -> str:
+    # 開始失敗の後に中断・解放も失敗すると最後の例外だけでは原因が消える。
+    # 明示的に言い換えた例外（raise ... from ...）の内部までは表示しない。
+    messages = [f"{type(error).__name__}: {error}"]
+    while not error.__suppress_context__ and error.__context__ is not None and len(messages) < 3:
+        error = error.__context__
+        messages.append(f"{type(error).__name__}: {error}")
+    return " → ".join(reversed(messages))
+
+
 def main() -> int:
     # ライブラリ／ドライバのstdoutをプロトコルへ混入させない。
     wire = os.fdopen(os.dup(sys.stdout.fileno()), "wb")
@@ -178,7 +208,7 @@ def main() -> int:
         )
         send("result", report)
     except Exception as exc:
-        send("error", f"{type(exc).__name__}: {exc}")
+        send("error", _error_message(exc))
         return 1
     finally:
         wire.close()

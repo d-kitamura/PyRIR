@@ -31,13 +31,15 @@ from .measurement import MeasurementPage
 from .results import ResultsPage
 from .runner import JobRunner
 
-_SOUND = {"level_check", "measure", "calibrate"}
+_CAPTURE = {"level_check", "measure", "calibrate"}
+_STOPPABLE = _CAPTURE | {"monitor"}
 _OPERATIONS = {
     "inventory": "デバイス情報を更新中",
     "check": "接続を確認中",
     "inspect_excitation": "保存済みの測定信号を確認中",
     "open": "保存結果を検査中",
     "spectrum": "全長IRの周波数応答を計算中",
+    "monitor": "レベルモニター",
     "level_check": "単発レベル確認",
     "measure": "音響測定",
     "calibrate": "ループバック校正",
@@ -99,6 +101,8 @@ class MainWindow(QMainWindow):
         self.connection.changed.connect(self._connection_changed)
         self.connection.check_requested.connect(self._check)
         self.measurement.start_requested.connect(self._capture)
+        self.measurement.monitor.start_requested.connect(self._monitor)
+        self.measurement.monitor.stop_requested.connect(self._cancel)
         self.measurement.inspect_excitation_requested.connect(
             lambda source: self._start("inspect_excitation", source)
         )
@@ -247,6 +251,17 @@ class MainWindow(QMainWindow):
             },
         )
 
+    def _monitor(self, repeat: bool) -> None:
+        def settings() -> dict:
+            # 無音の入力確認には、励振・校正・保存先の設定は要らない。
+            connection = self.connection.request_settings()
+            if repeat:
+                rate = connection["selection"]["sample_rate_hz"]
+                connection.update(self.measurement.excitation_parameters(rate))
+            return {**connection, "repeat": repeat}
+
+        self._request("monitor", settings)
+
     def _capture(self, kind: str) -> None:
         def settings() -> dict:
             connection = self.connection.request_settings()
@@ -287,23 +302,33 @@ class MainWindow(QMainWindow):
         if kind == "open":
             self._open_path = payload["path"]
         self._active = kind
-        if kind in _SOUND:
+        if kind in _CAPTURE:
             self.measurement.clear_level()
         self._stopping = False
         self._busy(True)
-        self.notice.setText(_OPERATIONS[kind])
+        if kind == "monitor":
+            self.measurement.monitor.begin(payload["repeat"])
+            mode = "測定信号を反復（音が出ます）" if payload["repeat"] else "出力は無音"
+            self.notice.setText(f"レベルモニター　{mode}　「停止」または Esc で終了")
+        else:
+            self.notice.setText(_OPERATIONS[kind])
         try:
             self.runner.start(kind, payload)
         except (ValueError, RuntimeError, OSError) as error:
             self._failed(kind, str(error))
 
     def _busy(self, busy: bool) -> None:
-        for page in (self.connection, self.measurement, self.results):
-            page.set_busy(busy)
-        self.stop.setEnabled(busy and self._active in _SOUND and not self._stopping)
+        self.connection.set_busy(busy)
+        self.measurement.set_busy(busy, monitoring=self._active == "monitor")
+        self.results.set_busy(busy)
+        self.stop.setEnabled(busy and self._active in _STOPPABLE and not self._stopping)
 
     def _progress(self, event: dict) -> None:
         if self._stopping or self._active is None:
+            return
+        if self._active == "monitor":
+            if event.get("phase") == "monitor":
+                self.measurement.monitor.update_levels(event)
             return
         stage = _PHASES.get(event.get("phase"), _OPERATIONS[self._active])
         trial = event.get("trial")
@@ -312,12 +337,16 @@ class MainWindow(QMainWindow):
         self.notice.setText(stage)
 
     def _cancel(self) -> None:
-        if self._active in _SOUND and not self._stopping:
+        if self._active in _STOPPABLE and not self._stopping:
             self._stopping = True
             self.stop.setEnabled(False)
-            self.notice.setText(
-                "停止を要求しました。取得済みのデータの保存と終了処理を待っています。"
-            )
+            if self._active == "monitor":
+                self.measurement.monitor.stopping()
+                self.notice.setText("モニターを停止し、機器の解放を待っています。")
+            else:
+                self.notice.setText(
+                    "停止を要求しました。取得済みのデータの保存と終了処理を待っています。"
+                )
             self.runner.cancel()
 
     def _idle(self) -> None:
@@ -359,7 +388,10 @@ class MainWindow(QMainWindow):
                 self.notice.setText(f"{error} セッションを開き直してください。")
             else:
                 self.notice.setText("全長IRの未補正の周波数応答を表示しました。")
-        elif kind in _SOUND:
+        elif kind == "monitor":
+            self.measurement.monitor.finish(report)
+            self.notice.setText("レベルモニターを停止しました。録音は保存していません。")
+        elif kind in _CAPTURE:
             self._capture_finished(kind, report)
 
     def _capture_finished(self, kind: str, report: dict) -> None:
@@ -386,6 +418,8 @@ class MainWindow(QMainWindow):
             self._update_preparation()
         if kind == "open":
             self.results.open_failed(self._open_path, message)
+        elif kind == "monitor":
+            self.measurement.monitor.finish(error=message)
         self.notice.setText(f"{_OPERATIONS[kind]}：{message}")
 
     def closeEvent(self, event: QCloseEvent) -> None:
@@ -395,7 +429,7 @@ class MainWindow(QMainWindow):
         event.ignore()
         if self._closing:
             return
-        if self._active in _SOUND:
+        if self._active in _CAPTURE:
             answer = QMessageBox.question(
                 self,
                 "実行中の測定",
@@ -409,7 +443,7 @@ class MainWindow(QMainWindow):
         if self._active is None:
             # 確認ダイアログの表示中にも、ワーカーは終了できる。
             QTimer.singleShot(0, self.close)
-        elif self._active in _SOUND:
+        elif self._active in _STOPPABLE:
             self._cancel()
         else:
             self.notice.setText("現在の処理が終わったらPyRIRを閉じます。")

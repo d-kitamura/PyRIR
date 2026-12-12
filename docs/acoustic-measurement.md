@@ -2,7 +2,7 @@
 
 初版 2026-11-17、実機記録と手順への参照を2026-11-25に更新。[D038–D040](decisions.md)に基づき、励振・録音・全長IRの推定・保存と原録音の品質診断をつなぐ。測定条件の決め方は[設定パラメータガイド](parameter-guide.md)、数値処理は[逆設計・IR推定](inverse-estimation.md)、取得状態は[録再ガイド](acquisition.md)を参照する。
 
-`audio level-check`で1回の録再後にレベルを確認し、同じ設定の`audio measure`で全長IRを保存できる。どちらも選択した出力から実際に音を出す。**レベル確認は連続メーターではなく、既定では15秒の録再を終えてから結果を示す。** `audio measurement-info`は保存物を読むだけで音を出さない。
+`audio level-check`で1回の録再後にレベルを確認し、同じ設定の`audio measure`で全長IRを保存できる。どちらも選択した出力から実際に音を出す。**単発のレベル確認は、既定では15秒の録再を終えてから結果を示す。** 保存せずに音量を調整しながら見たいときは、[GUIの連続レベルモニター](gui-quickstart.md#monitor)か[モニターAPI](level-monitor.md)を使う。`audio measurement-info`は保存物を読むだけで音を出さない。
 両取得コマンドは原保存後に[品質診断](measurement-quality.md)も行う。前後各0.5秒の平均・RMS等、クリッピング候補の詳細、DC／低域偏り候補と末尾レベルの注意を保存する。品質診断専用のCLI引数はなく、警告をSNRや尾部収録完了の合否としない。
 P5.3では`measure`に[事前校正の明示選択](calibration-application.md)を追加する。未選択時は以下の未補正測定のままで、校正値や現在の機器設定を自動適用しない。
 

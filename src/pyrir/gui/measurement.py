@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 from pyrir.config import CalibrationConfig, DelayConfig, InverseConfig, MeasurementConfig
 from pyrir.gui.common import attach_help
 from pyrir.gui.forms import add_field
+from pyrir.gui.monitor import MonitorPanel
 from pyrir.gui.overview import MeasurementOverview
 from pyrir.gui.preparation import PreparationPanel
 from pyrir.loopback import LoopbackSetup
@@ -157,13 +158,23 @@ class MeasurementPage(QWidget):
         main = self._tab("測定条件")
         details = self._tab("詳細設定")
         calibration = self._tab("I/O遅延")
+        monitor = self._tab("レベルモニター")
+        self._monitor_index = self.tabs.count() - 1
+        self.monitor_signal = _text("")
+        monitor.addWidget(self.monitor_signal)
+        self.monitor = MonitorPanel()
+        monitor.addWidget(self.monitor)
         self._build_sweep(main, details)
         self._build_source(details)
         self._build_setup(calibration)
         self._build_reference(calibration)
         self._build_save(main, details)
         self._build_actions(main, layout)
-        for tab in (main, details, calibration):
+        # 連続表示と、録音を保存する単発確認・本測定の操作を分ける。
+        self.tabs.currentChanged.connect(
+            lambda index: self.actions.setVisible(index != self._monitor_index)
+        )
+        for tab in (main, details, calibration, monitor):
             tab.addStretch()
 
         for field in (
@@ -342,7 +353,7 @@ class MeasurementPage(QWidget):
         self.wav_mode.currentIndexChanged.connect(self._update_wav)
 
     def _build_actions(self, main, layout):
-        levels = _form("直近の入力・出力レベル", main)
+        levels = _form("直近の録音（単発レベル確認・測定）", main)
         self.level_report = _text("レベル確認は未実施です。")
         levels.addRow(self.level_report)
         self.actions = QWidget()
@@ -521,6 +532,8 @@ class MeasurementPage(QWidget):
 
     def _sweep_changed(self):
         config = None
+        self.monitor.reset()
+        self.monitor_signal.setText("反復するには「接続」と測定信号の設定を確認してください。")
         self._sweep_issue = ""
         if self._rate is None:
             self.duration.setText("接続でサンプルレートを確認してください。")
@@ -530,6 +543,15 @@ class MeasurementPage(QWidget):
                 total = config.sample_counts().total_samples / self._rate
                 source = f"保存済み・{config.output_level_dbfs:g} dBFS・" if self._reviewed else ""
                 self.duration.setText(f"{source}{total:g} 秒／回（解析・保存時間は別）")
+                if self._reviewed:
+                    peak = self._reviewed["output_peak_dbfs"]
+                    level = "無音" if peak is None else f"ピーク {peak:.2f} dBFS"
+                    signal = f"保存済みの測定信号　{level}"
+                else:
+                    signal = f"対数サインスイープ　設定 {config.output_level_dbfs:g} dBFS"
+                self.monitor_signal.setText(
+                    f"反復する信号　{signal}　前後の無音を含めて {total:g} 秒／回"
+                )
             except (ValueError, OverflowError) as exc:
                 self.duration.setText("計算できません。下の「測定の準備」を確認してください。")
                 self._sweep_issue = str(exc)
@@ -539,7 +561,7 @@ class MeasurementPage(QWidget):
 
     def clear_level(self):
         self.preparation.clear_level()
-        self.level_report.setText("現在の条件でのレベルは未確認です。")
+        self.level_report.setText("現在の条件での録音レベルは未確認です。")
 
     def set_sample_rate(self, rate: float | None):
         if self._rate != rate:
@@ -604,6 +626,7 @@ class MeasurementPage(QWidget):
         self.calibration_status.setText(info)
 
     def invalidate_connection(self):
+        self.monitor.reset()
         if self.ref_bundle.text() or self.ref_id.text() or self.block.text():
             self.calibration_status.setText("接続条件が変わったため、以前の校正候補を外しました。")
         self._clear_reference_clock()
@@ -652,13 +675,24 @@ class MeasurementPage(QWidget):
                 raise ValueError("正則化係数 α は0より大きな値にしてください。") from error
         return {"setup": setup or None, "reference": reference, "inverse": inverse, "delay": delay}
 
+    def excitation_parameters(self, sample_rate_hz: float) -> dict:
+        """反復再生と録再のどちらも、画面で確認した同じ条件と標本を使う。"""
+        config = self._config(sample_rate_hz)
+        source = None
+        if self._reviewed is not None:
+            source = {
+                key: self._reviewed[key]
+                for key in ("bundle", "record_id", "bundle_id", "sample_sha256")
+            }
+        return {"measurement": asdict(config), "excitation_source": source}
+
     def parameters(self, kind: str, sample_rate_hz: float) -> dict:
         if kind not in ("level_check", "measure", "calibrate"):
             raise ValueError("不明な録再操作です。")
         # 既存パス・親の存在・同時作成の検査は、ワーカーで保存先を予約するときに行う。
         # ネットワークドライブの応答待ちでGUIのイベントループを止めない。
         destination = self._destination()
-        config = self._config(sample_rate_hz)
+        excitation = self.excitation_parameters(sample_rate_hz)
         settings = self._analysis_settings(kind)
         bounded = kind == "calibrate" and self.bounded.isChecked()
         repetitions = 5
@@ -668,26 +702,22 @@ class MeasurementPage(QWidget):
                 repetitions = CalibrationConfig(repetitions=count).repetitions
             except ValueError as error:
                 raise ValueError("校正の試行数は1以上の整数にしてください。") from error
-        source = None
-        if self._reviewed is not None:
-            source = {
-                key: self._reviewed[key]
-                for key in ("bundle", "record_id", "bundle_id", "sample_sha256")
-            }
         self._capture_requested = True
         return {
             "destination": str(destination),
-            "measurement": asdict(config),
+            **excitation,
             **settings,
             "wav": self.wav.isChecked(),
             "ir_wav_format": self.wav_mode.currentData() if kind == "measure" else "full",
             "bounded": bounded,
-            "excitation_source": source,
             "repetitions": repetitions,
         }
 
-    def set_busy(self, busy: bool):
-        self.tabs.setEnabled(not busy)
+    def set_busy(self, busy: bool, *, monitoring: bool = False):
+        # モニター内の停止だけは、音声プロセスの起動中も押せるようにする。
+        self.tabs.setEnabled(not busy or monitoring)
+        for index in range(self.tabs.count()):
+            self.tabs.setTabEnabled(index, not monitoring or index == self._monitor_index)
         self.actions.setEnabled(not busy)
         if not busy and self._capture_requested:
             # 部分保存の有無を画面側で推測せず、再実行には毎回新しい名前を提示する。
