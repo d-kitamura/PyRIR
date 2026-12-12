@@ -1,0 +1,87 @@
+"""検査済みの位相を切り替える。測定時の校正の選択と、閲覧中の表示状態を分ける。"""
+
+from PySide6.QtCore import QSignalBlocker, Qt
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QWidget
+
+from .common import attach_help, help_button
+
+
+def phase_reference(document: dict) -> str:
+    """表示用の参照値。代表候補を選んだ測定では全試行の中央値を使わない。"""
+    delay = document.get("delay_analysis")
+    if not delay or delay["status"] != "applied":
+        return ""
+    reference = delay["reference"]
+    seconds = delay.get("reference_delay_s", reference["delay_s"])
+    text = f"{seconds * 1000:.6f} ms"
+    count = len(reference["included_trial_ids"])
+    if assessment := delay.get("assessment"):
+        selected = len(assessment["representative_trial_ids"])
+        text += f"（代表候補 {selected}/{count} 回、全体は不安定）"
+    elif reference["status"] == "insufficient_count":
+        text += f"（有効 {count} 回、回数不足）"
+    if delay["compatibility"]["path_difference"]:
+        text += "　校正時と経路が異なります"
+    return text
+
+
+def _unavailable_reason(document: dict) -> str:
+    if "calibration_selection" not in document:
+        return "この結果にはI/O遅延の記録がありません。"
+    if not document["calibration_selection"]:
+        return "この測定では校正を選んでいません。"
+    if not document.get("delay_analysis"):
+        return "校正は選択されましたが、補正結果が保存されていません。"
+    return "補正が成立しませんでした。「取得・品質・保存の詳細」を確認してください。"
+
+
+class PhaseControl(QWidget):
+    """操作できないときも理由とヘルプを読めるようにする。"""
+
+    def __init__(self):
+        super().__init__()
+        self.toggle = QCheckBox("I/O遅延を除いて表示")
+        attach_help(self.toggle, "p22")
+        self.state = QLabel()
+        self.state.setObjectName("phaseState")
+        self.note = QLabel()
+        self.note.setTextFormat(Qt.TextFormat.PlainText)
+        self.note.setWordWrap(True)
+        layout = QHBoxLayout(self)
+        layout.setContentsMargins(0, 0, 0, 0)
+        layout.addWidget(self.toggle)
+        layout.addWidget(help_button(self.toggle, "p22"))
+        layout.addSpacing(4)
+        layout.addWidget(self.state)
+        layout.addWidget(self.note, 1)
+        self.reset()
+
+    def reset(self) -> None:
+        # 別のセッションにチェックを引き継がず、旧グラフの再描画も起こさない。
+        with QSignalBlocker(self.toggle):
+            self.toggle.setChecked(False)
+        self.toggle.setEnabled(False)
+        self.reference = ""
+        self.reason = ""
+        self.state.clear()
+        self.note.clear()
+        self.hide()
+
+    def configure(self, document: dict, *, available: bool, issue: str | None) -> None:
+        self.reset()
+        self.reference = phase_reference(document)
+        if available and self.reference and not issue:
+            self.toggle.setEnabled(True)
+        else:
+            self.reason = issue or _unavailable_reason(document)
+
+    def show_mode(self, other_reference: str | None) -> None:
+        self.state.setText("暫定補正" if self.toggle.isChecked() else "未補正")
+        if not self.toggle.isEnabled():
+            text = self.reason
+        elif other_reference:
+            text = f"参照値　A {other_reference} ／ B {self.reference}"
+        else:
+            text = "参照値　" + self.reference
+        self.note.setText(text)
+        self.show()

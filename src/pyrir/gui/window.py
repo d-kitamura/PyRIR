@@ -388,7 +388,9 @@ class MainWindow(QMainWindow):
                 # 表示後に同じパスが別のセッションへ交換された場合は元の図を保持する。
                 self.notice.setText(f"{error} セッションを開き直してください。")
             else:
-                self.notice.setText("全長IRの未補正の周波数応答を表示しました。")
+                self.notice.setText(
+                    "全長IRから振幅と位相を計算しました。表示する測定量を選べます。"
+                )
         elif kind == "monitor":
             self.measurement.monitor.finish(report)
             self.notice.setText("レベルモニターを停止しました。録音は保存していません。")

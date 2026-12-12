@@ -316,16 +316,28 @@ def test_correction_status_distinguishes_selection_and_application(
     page, tmp_path, apparatus, monkeypatch, saved_calibration
 ):
     _, selected, setup = saved_calibration
+    # 電気ループバックとマイクで経路が異なることを、補正の成否と区別する。
+    setup = replace(setup, input_mode="microphone")
     options = {"setup": setup.to_dict(), "calibration_selection": selected, "wav": False}
     _capture_delayed(monkeypatch, 8)
     applied = _run(tmp_path / "applied", apparatus, **options)
     page.show_result(read_result(applied.path))
     assert "主ピークの時間にI/O遅延の暫定補正を適用済み" in page.summary.text()
     assert "I/O遅延を含む元の波形" in page.plot_note.text()
+    page.show_spectrum(read_spectrum(applied.path))
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
+    assert "校正時と経路が異なります" in page.phase.note.text()
+    page.phase.toggle.click()
+    assert "暫定補正" in page.phase.state.text()
+    assert "校正時と経路が異なります" in page.phase.note.text()
     _install_capture(monkeypatch, lambda r: replace(r, reported_input_latency_s=0.03))
     failed = _run(tmp_path / "failed", apparatus, **options)
     page.show_result(read_result(failed.path))
     assert "校正を選択・I/O遅延の補正は不成立" in page.summary.text()
+    page.show_spectrum(read_spectrum(failed.path))
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
+    assert not page.phase.toggle.isEnabled()
+    assert "補正が成立しませんでした" in page.phase.note.text()
 
 
 def test_missing_wav_and_corrupt_master_are_separate(page, tmp_path, apparatus, monkeypatch):

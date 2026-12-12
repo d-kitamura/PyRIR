@@ -10,7 +10,7 @@ import json
 import math
 import os
 from copy import deepcopy
-from dataclasses import asdict, fields
+from dataclasses import asdict, dataclass, fields
 from pathlib import Path
 
 import numpy as np
@@ -22,6 +22,7 @@ from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioSelection
 from pyrir.calibration import DELAY_PATH_POLICY, LEGACY_PATH_POLICY, OPTIONAL_GAIN_KEYS
 from pyrir.config import DelayConfig, InverseConfig, MeasurementConfig
+from pyrir.correction import DelayCorrection
 from pyrir.inverse import ImpulseResponse, InverseDesign
 from pyrir.levels import signal_levels
 from pyrir.loopback import (
@@ -564,13 +565,22 @@ def load_measurement_session(path) -> dict:
 
     旧形式へ新しい診断・補正を後付けしない。品質診断は保存原録音から照合する。
     """
-    return _inspect_measurement_session(path)[0]
+    return _inspect_measurement_session(path).document
 
 
-def _inspect_measurement_session(
-    path,
-) -> tuple[dict, Recording | None, ImpulseResponse | None, dict]:
-    """同じ検査で復元した原録音・全長IRと子のmanifestをオフライン表示にも渡す。"""
+@dataclass(frozen=True, slots=True)
+class _InspectedMeasurement:
+    """一度の読込検査で照合した正本。公開する索引やGUI通信に数値配列は追加しない。"""
+
+    document: dict
+    raw: Recording | None
+    response: ImpulseResponse | None
+    manifests: dict
+    correction: DelayCorrection | None
+
+
+def _inspect_measurement_session(path) -> _InspectedMeasurement:
+    """原録音・全長IR・遅延補正の参照関係を確認してオフライン表示にも渡す。"""
     path = Path(os.path.abspath(os.fspath(path)))
     _directory_chain(path)
     with _open_member(path, "session.json") as stream:
@@ -719,29 +729,28 @@ def _inspect_measurement_session(
         if document["quality_diagnostics"] is not None and raw is None:
             raise StorageError("quality diagnostics require a saved original recording")
         _check_quality_warnings(document)
+    correction = None
     if document["schema_version"] in _CALIBRATION_SCHEMA_VERSIONS:
         selected = document["calibration_selection"]
         if selected is not None:
             try:
-                warnings.extend(
-                    validate_measurement_delay(
-                        path,
-                        selected,
-                        document["delay_analysis"],
-                        raw,
-                        response,
-                        document["settings"],
-                        path_policy_version=(
-                            DELAY_PATH_POLICY
-                            if document["schema_version"] == SCHEMA_VERSION
-                            else LEGACY_PATH_POLICY
-                        ),
-                        allow_missing_context=raw is not None
-                        and raw.acquisition["context"] is None,
-                    )
+                delay_warnings, correction = validate_measurement_delay(
+                    path,
+                    selected,
+                    document["delay_analysis"],
+                    raw,
+                    response,
+                    document["settings"],
+                    path_policy_version=(
+                        DELAY_PATH_POLICY
+                        if document["schema_version"] == SCHEMA_VERSION
+                        else LEGACY_PATH_POLICY
+                    ),
+                    allow_missing_context=raw is not None and raw.acquisition["context"] is None,
                 )
+                warnings.extend(delay_warnings)
             except (TypeError, ValueError) as error:
                 raise StorageError(f"measurement delay analysis mismatch: {error}") from error
     document["result_verified"] = reference is not None
     document["bundle_warnings"] = warnings
-    return document, raw, response, manifests
+    return _InspectedMeasurement(document, raw, response, manifests, correction)

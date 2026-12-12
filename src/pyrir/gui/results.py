@@ -35,14 +35,18 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ._phase import PhaseControl, phase_reference
 from .common import attach_help, plot_font_path
 
 _PLOTS = {
     "raw": ("原録音", "録音開始からの時間 [s]", "録音入力 [FS]"),
     "ir": ("全長インパルス応答", "未補正ラグ [s]", "相対IR係数"),
     "magnitude": ("振幅応答", "周波数 [Hz]", "振幅 [dB re 1]"),
-    "phase": ("位相応答（未補正）", "周波数 [Hz]", "位相 [°]"),
+    "phase": ("位相応答", "周波数 [Hz]", "未補正の位相 [°]"),
+    "phase_corrected": ("補正後の位相", "周波数 [Hz]", "暫定補正後の位相 [°]"),
 }
+_PHASES = ("phase", "phase_corrected")
+_SPECTRA = ("magnitude", *_PHASES)
 _OPERATIONS = {"measure": "音響測定", "level_check": "単発レベル確認", "calibrate": "I/O遅延の校正"}
 _KEPT_LABEL = "A（比較用）"
 _CURRENT_LABEL = "B（表示中）"
@@ -291,6 +295,17 @@ class _Points(QAbstractTableModel):
             self._numeric_font.setPointSizeF(gui_font.pointSizeF())
 
     def set_series(self, kind, series):
+        # 同じ周波数で補正前後を読み比べるときは、選択行とスクロール位置を保つ。
+        if (
+            kind in _PHASES
+            and self.kind in _PHASES
+            and kind != self.kind
+            and self.series["x"] == series["x"]
+        ):
+            self.kind, self.series = kind, series
+            self.headerDataChanged.emit(Qt.Orientation.Horizontal, 1, 1)
+            self.dataChanged.emit(self.index(0, 1), self.index(self.rowCount() - 1, 1))
+            return
         self.beginResetModel()
         self.kind = kind
         self.series = series
@@ -330,10 +345,11 @@ class _Comparison:
     path: str
     description: str
     plots: dict
+    phase_reference: str
 
 
 def _span(kind, series):
-    unit = "Hz" if kind in ("magnitude", "phase") else "秒"
+    unit = "Hz" if kind in _SPECTRA else "秒"
     x = series["x"]
     return f"{x[0]:.6g} ～ {x[-1]:.6g} {unit}"
 
@@ -360,7 +376,7 @@ def _plot_series(axes, kind, series, *, kept=False):
         y = [max(value, -120) if value is not None else -120 for value in y]
     color = "#ac4913" if kept else "#08648f"
     label = _KEPT_LABEL if kept else _CURRENT_LABEL
-    if kind == "phase" or (kind == "raw" and None in y) or len(x) == 1:
+    if kind in _PHASES or (kind == "raw" and None in y) or len(x) == 1:
         # wrapped位相の折返しや非有限録音の欠測区間を線で結ばない。
         axes.plot(x, y, "x" if kept else ".", markersize=3, color=color, label=label)
     else:
@@ -429,6 +445,8 @@ class ResultsPage(QWidget):
         choices.addWidget(self.spectrum_button)
         choices.addWidget(self.calibration_button)
         choices.addStretch()
+        self.phase = PhaseControl()
+        self.phase.toggle.toggled.connect(lambda: self._draw(keep_table=True))
 
         self.figure = Figure(figsize=(6, 3), layout="constrained")
         self.canvas = _PlotCanvas(self.figure)
@@ -477,6 +495,7 @@ class ResultsPage(QWidget):
         box.addWidget(self.comparison_note)
         box.addWidget(self.summary)
         box.addLayout(choices)
+        box.addWidget(self.phase)
         box.addWidget(self.tabs, 1)
         self.empty_space = QWidget()
         box.addWidget(self.empty_space, 1)
@@ -502,7 +521,11 @@ class ResultsPage(QWidget):
         # この結果を開いている間に明示計算した振幅・位相も保持する。
         # 次の読込みでは _plots ごと交換するので、別の測定結果が混入しない。
         self._comparison = _Comparison(
-            doc["session_id"], self._report["path"], self._description, self._plots
+            doc["session_id"],
+            self._report["path"],
+            self._description,
+            self._plots,
+            phase_reference(doc),
         )
         self._draw()
 
@@ -536,7 +559,11 @@ class ResultsPage(QWidget):
                     message += "Aを更新するには比較を解除して、もう一度残してください。"
         elif kind not in kept.plots:
             message = f"Aに{_PLOTS[kind][0]}がないため、今の結果だけを表示しています。"
-            if kind in ("magnitude", "phase") and "ir" in kept.plots:
+            if kind == "phase_corrected" and "phase" in kept.plots:
+                message = (
+                    "Aに補正後の位相がないため、Bだけを表示します。未補正なら両方を比較できます。"
+                )
+            elif kind in _SPECTRA and "ir" in kept.plots:
                 message += "比較を解除し、振幅・位相を表示してから残してください。"
         else:
             other = kept.plots[kind]
@@ -552,8 +579,15 @@ class ResultsPage(QWidget):
             self.tabs.currentWidget() is self.table and self._table_reference is not None
         )
 
-    def _show_table(self):
+    def _display_kind(self):
+        # AとB、図と表で同じ基準を使う。未補正へ戻すときは元の表示点を選び直す。
         kind = self.plot_choice.currentData()
+        if kind == "phase" and self.phase.toggle.isChecked() and "phase_corrected" in self._plots:
+            return "phase_corrected"
+        return kind
+
+    def _show_table(self):
+        kind = self._display_kind()
         if kind is None:
             self.points.set_series("raw", {"x": [], "y": []})
             return
@@ -563,6 +597,7 @@ class ResultsPage(QWidget):
             self.points.set_series(kind, self._plots[kind])
 
     def open_failed(self, path: str, message: str):
+        self.phase.reset()
         self._report = {}
         self._plots = {}
         self._refresh_choices()
@@ -572,6 +607,7 @@ class ResultsPage(QWidget):
         _set_path_hint(self.summary, f"{path}\n{message}")
 
     def show_result(self, report: dict):
+        self.phase.reset()
         self._report = report
         self._plots = dict(report["plots"])
         doc = report["document"]
@@ -665,15 +701,29 @@ class ResultsPage(QWidget):
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
     def show_spectrum(self, report: dict):
-        if report["path"] != self._report.get("path") or report["session_id"] != self._report.get(
-            "document", {}
-        ).get("session_id"):
+        doc = self._report.get("document", {})
+        if report["path"] != self._report.get("path") or any(
+            report.get(key) != doc.get(key)
+            for key in ("session_id", "result_bundle", "delay_analysis")
+        ):
             raise ValueError("表示中のセッションと周波数応答の取得元が異なります")
+        self.phase.configure(
+            doc, available="phase_corrected" in report["plots"], issue=report.get("phase_issue")
+        )
+        # 再計算で補正ができなかった場合は、比較用に残した系列にも前回分を混ぜない。
+        self._plots.pop("phase_corrected", None)
         self._plots.update(report["plots"])
+        lines = [
+            f"全長・矩形のFFT　{report['fft_length']} 点、格子間隔 {report['spacing_hz']:.9g} Hz"
+        ]
+        if self.phase.toggle.isEnabled():
+            lines.append("位相表示の暫定参照値　" + self.phase.reference)
+        else:
+            lines.append("位相は未補正のみ。 " + self.phase.reason)
         _append_section(
             self.details,
             "周波数応答の計算",
-            [f"全長・矩形のFFT　{report['fft_length']} 点、格子間隔 {report['spacing_hz']:.9g} Hz"],
+            lines,
         )
         self._refresh_choices("magnitude")
         self.tabs.setCurrentIndex(0)
@@ -682,7 +732,7 @@ class ResultsPage(QWidget):
         self.plot_choice.blockSignals(True)
         self.plot_choice.clear()
         for key in _PLOTS:
-            if key in self._plots:
+            if key != "phase_corrected" and key in self._plots:
                 self.plot_choice.addItem(_PLOTS[key][0], key)
         if preferred in self._plots:
             self.plot_choice.setCurrentIndex(self.plot_choice.findData(preferred))
@@ -699,16 +749,21 @@ class ResultsPage(QWidget):
             self.tabs.setTabEnabled(i, bool(self._plots))
         self._draw()
 
-    def _draw(self):
+    def _draw(self, *, keep_table=False):
         self.figure.clear()
-        kind = self.plot_choice.currentData()
+        kind = self._display_kind()
         other = self._comparison_series(kind)
+        if kind in _PHASES:
+            self.phase.show_mode(self._comparison.phase_reference if other is not None else None)
+        else:
+            self.phase.hide()
         self._show_summary(comparing=other is not None)
         self._table_reference = other
         self._update_table_selector()
         # 比較の案内と選択肢はA→Bの順。測定量を変えた直後は現在のBを表示する。
-        with QSignalBlocker(self.table_source):
-            self.table_source.setCurrentIndex(self.table_source.findData("B"))
+        if not keep_table or other is None:
+            with QSignalBlocker(self.table_source):
+                self.table_source.setCurrentIndex(self.table_source.findData("B"))
         self._show_table()
         if kind is None:
             self.plot_note.clear()
@@ -723,14 +778,20 @@ class ResultsPage(QWidget):
         if any(len(data["x"]) < data["count"] for data in (series, other) if data):
             note += " 点が多い場合は、区間ごとの最大・最小などを表示します。"
         axes = self.figure.subplots()
-        if kind in ("magnitude", "phase"):
+        if kind in _SPECTRA:
             axes.set_xscale("log")
             # 周波数は科学表記ではなく通常の数字で表示する。
             axes.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
             axes.xaxis.set_minor_formatter(NullFormatter())
             note += " 全長IRから計算し、評価帯域だけを表示します。"
-        if kind == "phase":
-            note += " 位相はラグ0基準でI/O遅延を含みます。"
+        if kind in _PHASES:
+            # 表示範囲を固定し、切替時の自動拡大を位相変化と取り違えないようにする。
+            axes.set_yticks([-180, -90, 0, 90, 180])
+            axes.set_ylim(-185, 185)
+            if kind == "phase":
+                note += " 全長IRの0秒が基準です。I/O遅延を含みます。"
+            else:
+                note += " I/O遅延だけを除き、音の伝わる時間は残します。"
         if kind == "magnitude":
             note += " グラフだけ下限を −120 dB re 1 にしています。"
         if kind == "ir":

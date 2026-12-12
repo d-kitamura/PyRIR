@@ -54,6 +54,9 @@ def test_installed_topic_anchors_match_guide():
         ("無音で開始", "monitor"),
         ("測定信号を反復（音が出ます）", "monitor-repeat"),
         ("モニター停止", "stop"),
+        ("I/O遅延を除いて表示", "p22"),
+        ("位相補正", "p22"),
+        ("位相応答", "p22"),
         ("最大ピーク", "p56"),
         ("未取得", "p56"),
         ("音が出ない", "monitor-repeat"),
@@ -99,6 +102,30 @@ def test_monitor_actions_distinguish_playback_from_silent_input_and_recording():
     assert "100 ms" in details and "−0.1 dBFS" in details
     assert "標本の数" in details and "#p51" in details
     assert "#p56" in topics["p51"].markdown
+
+
+def test_phase_help_distinguishes_calibration_from_display(qapp):
+    window = QWidget()
+    dialog = open_guide(window, "spectrum")
+    try:
+        topics = guide_topics()
+        for key in ("plot", "spectrum", "compare"):
+            assert "p22" in topics[key].related
+        assert topics["p22"].title in dialog.body.toPlainText()
+        dialog.body.anchorClicked.emit(QUrl("#p22"))
+        short = dialog.body.toPlainText()
+        assert "未補正" in short and "グラフと数値表" in short and "校正" in short
+        assert "I/O遅延を除いて表示" in short and "exp(" not in short
+        dialog.details.click()
+        details = dialog.body.toPlainText()
+        assert "exp(+j2πfτ)" in details and "未定義" in details
+        assert "AとB" in details and "Bだけ" in details
+        assert "未実装" not in details and "GUIスイッチはない" not in details
+        dialog.body.anchorClicked.emit(QUrl("#p21"))
+        assert topics["p21"].title in dialog.body.toPlainText()
+    finally:
+        dialog.close()
+        window.close()
 
 
 def test_screen_and_plot_fonts_render_japanese_and_digits(qapp):

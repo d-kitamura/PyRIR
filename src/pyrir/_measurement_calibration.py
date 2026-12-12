@@ -812,8 +812,12 @@ def validate_measurement_delay(
     *,
     allow_missing_context: bool = False,
     path_policy_version: str = DELAY_PATH_POLICY,
-) -> list[dict]:
-    """childの保存graph・原取得・要約を検査する。FFTやsinc推定は再実行しない。"""
+) -> tuple[list[dict], DelayCorrection | None]:
+    """保存関係・原取得・要約を検査し、通知と検査済みの補正を返す。
+
+    要約の遅延値から補正を作り直さず、保存時の照合規則・代表値の選択を保つ。
+    FFTやsinc推定は再実行しない。
+    """
     legacy_session = path_policy_version == LEGACY_PATH_POLICY
     validate_measurement_selection(selection_summary, require_legacy_gains=legacy_session)
     _validate_current_signature(selection_summary, settings, raw, response)
@@ -841,7 +845,7 @@ def validate_measurement_delay(
         if current != reference:
             raise StorageError("acoustic request differs from selected calibration")
     if delay_summary is None:
-        return []
+        return [], None
     bounded = "assessment" in selection_summary
     _keys(
         delay_summary,
@@ -1019,4 +1023,4 @@ def validate_measurement_delay(
     )
     if _json(delay_summary) != _json(expected):
         raise StorageError("delay analysis summary differs from saved graph")
-    return _bundle_warnings(bundle)
+    return _bundle_warnings(bundle), correction

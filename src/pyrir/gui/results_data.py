@@ -9,6 +9,7 @@ import numpy as np
 from pyrir._measurement_session import _INDEX_LIMIT, FORMAT, _inspect_measurement_session
 from pyrir._storage_io import _open_member
 from pyrir.analysis import frequency_response
+from pyrir.correction import CorrectionError, correct_frequency_response
 from pyrir.loopback import load_loopback_session
 from pyrir.storage import StorageError
 from pyrir.windowing import prepare_impulse_response
@@ -112,7 +113,10 @@ def read_result(path) -> dict:
     if kind != FORMAT:
         raise StorageError("PyRIRの音響測定・レベル確認・校正セッションを選択してください")
 
-    document, raw, response, manifests = _inspect_measurement_session(path)
+    inspected = _inspect_measurement_session(path)
+    document = inspected.document
+    raw = inspected.raw
+    response = inspected.response
     plots = {}
     if raw is not None:
         recording = _waveform(raw.samples, raw.sample_rate_hz)
@@ -126,17 +130,25 @@ def read_result(path) -> dict:
         "document": document,
         "plots": plots,
         "offset_samples": None if response is None else response.offset_samples,
-        "files": _file_rows(manifests, document),
+        "files": _file_rows(inspected.manifests, document),
     }
 
 
 def read_spectrum(path) -> dict:
     """明示要求時のみ、保存済み全長IRの原点・尺度を保持した一側FFTを計算する。"""
     path = Path(path).absolute()
-    document, _, response, _ = _inspect_measurement_session(path)
-    if response is None:
+    inspected = _inspect_measurement_session(path)
+    if inspected.response is None:
         raise ValueError("このセッションには周波数応答を表示できる全長IRがありません")
-    spectrum = frequency_response(prepare_impulse_response(response))
+    document = inspected.document
+    correction = inspected.correction
+    # 保存した補正のviewは元の全長IRと標本ごとに照合済み。この同じviewのFFTに
+    # 一度だけ +2πfτ を加える。ピーク時刻の差や現在の機器設定を補正量に使わない。
+    view = (
+        correction.view if correction is not None else prepare_impulse_response(inspected.response)
+    )
+    del inspected  # FFTの作業領域を確保する前に、重複する録音・IRへの参照を手放す。
+    spectrum = frequency_response(view)
     band = spectrum.passband_mask
     frequency = spectrum.frequencies_hz[band]
     if not frequency.size:
@@ -145,16 +157,37 @@ def read_spectrum(path) -> dict:
     # 平滑化や、描画点を使った位相補間は行わない。
     boundaries = np.geomspace(frequency[0], frequency[-1], _DISPLAY_BINS + 1)
     edges = np.unique(np.append(np.searchsorted(frequency, boundaries), frequency.size))
-    plots = {}
-    for name, values in (
-        ("magnitude", spectrum.magnitude_db[band]),
-        ("phase", np.rad2deg(spectrum.phase_rad[band])),
-    ):
-        idx = _extrema_indices(values, edges)
-        plots[name] = _series(frequency[idx], values[idx], int(frequency.size))
+    count = int(frequency.size)
+    magnitude = spectrum.magnitude_db[band]
+    idx = _extrema_indices(magnitude, edges)
+    plots = {"magnitude": _series(frequency[idx], magnitude[idx], count)}
+
+    phase = spectrum.phase_rad[band]
+    idx = _extrema_indices(phase, edges)
+    issue = None
+    if correction is not None:
+        if not np.isfinite(phase).any():
+            issue = "評価帯域に位相を表示できる点がありません。"
+        else:
+            try:
+                # 補正すると位相の折り返し位置も変わる。両方の極値・未定義点を
+                # 含む共通の周波数で表示し、切替時にも数値表の同じ行を比較できる。
+                corrected = correct_frequency_response(spectrum, correction).phase_rad[band]
+                idx = np.union1d(idx, _extrema_indices(corrected, edges))
+                plots["phase_corrected"] = _series(
+                    frequency[idx], np.rad2deg(corrected[idx]), count
+                )
+            except MemoryError:
+                issue = "位相の補正に必要なメモリが足りません。未補正の位相を表示します。"
+            except CorrectionError as error:
+                issue = f"位相を補正できませんでした。未補正の位相を表示します。\n{error}"
+    plots["phase"] = _series(frequency[idx], np.rad2deg(phase[idx]), count)
     return {
         "path": str(path),
         "session_id": document["session_id"],
+        "result_bundle": document["result_bundle"],
+        "delay_analysis": document.get("delay_analysis"),
+        "phase_issue": issue,
         "plots": plots,
         "fft_length": spectrum.fft_length,
         "spacing_hz": spectrum.frequency_spacing_hz,
