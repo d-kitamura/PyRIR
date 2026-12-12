@@ -4,17 +4,43 @@
 
 ## 起動する
 
-すでにクローンしたPyRIRのフォルダーでPowerShellを開き、次を**1行ずつ**実行する。以前の測定と同じPython 3.12 x64の `.venv` を使える。新しいクローンでは `git pull` の後に `py -3.12 -m venv .venv` を1回実行する。
+エクスプローラーで、クローンしたPyRIRの中の `pyproject.toml` と `requirements-dev.lock` が見えるフォルダーを開く。アドレスバーに `powershell` と入力してEnterを押す。以下は**1行ずつ**実行し、エラーが出たらその行で止める。
+
+### 初回だけ　このフォルダー用のPython環境を作る
+
+`.venv` はGitの管理対象から外しているので、クローン直後になくても正常。まず使うPythonを確認する。
 
 ```powershell
-git pull --ff-only origin main
+py -3.12 -c "import sys, struct; print(sys.version.split()[0], struct.calcsize('P') * 8, 'bit')"
+```
+
+`3.12.x 64 bit` と表示されたら、次を実行する。ほかの版のPythonが入っていても、残したままでよい。
+
+```powershell
+py -3.12 -m venv .venv
+```
+
+`py` が見つからない場合は、上の確認コマンドの `py -3.12` を `python` に置き換えて試す。同じく3.12系・64ビットなら `python -m venv .venv` で作れる。
+
+### 初回と依存パッケージの更新時　PyRIRを導入する
+
+以前からこのフォルダーを使っている場合は、先に `git pull --ff-only origin main` で更新する。以下では `.venv` 内のPythonを直接使うので、仮想環境の有効化やPowerShellの実行ポリシーの変更は不要。
+
+```powershell
 .\.venv\Scripts\python.exe -m pip install --require-hashes --only-binary=:all: -r requirements-dev.lock
 .\.venv\Scripts\python.exe -m pip install --no-deps --no-build-isolation -e .
 .\.venv\Scripts\python.exe -m pip check
+```
+
+`No broken requirements found.` と表示されたら、依存関係の確認は完了。`-e .` でクローンしたソースを直接使うので、Pythonコードの変更はアプリを再起動すると反映される。
+
+### GUIを起動する
+
+```powershell
 .\.venv\Scripts\python.exe -m pyrir gui
 ```
 
-2回目からは最後の1行で起動する。仮想環境に入る `pyrir-gui.exe` からも同じ画面を開ける。Python未導入PCへ配布するexeはP8で扱う。[依存と導入](dependencies.md)
+「接続」「測定」「結果」が表示されたら起動成功。Ctrl+Hで[測定履歴](#history)を開ける。次回からは起動の1行だけでよい。仮想環境に入る `pyrir-gui.exe` からも同じ画面を開ける。Python未導入PCへ配布するexeはP8で扱う。[依存と導入](dependencies.md)
 
 Windowsの画面ではメイリオを優先し、利用できない場合は同梱のBIZ UDPゴシックを自動で使用する。
 
