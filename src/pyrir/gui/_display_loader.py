@@ -46,6 +46,7 @@ class DisplayLoader(QObject):
         self._delivery.ready.connect(self._accept)
         self._active = None
         self._wanted = {}
+        self._comparison = set()
         self._reports = {}
         self._failures = {}
         self._current = None
@@ -59,18 +60,24 @@ class DisplayLoader(QObject):
         # 同じ名前・同じIDでも更新前の読込結果を更新後のリストに戻さない。
         self._generation += 1
         self._wanted.clear()
+        self._comparison.clear()
         self._failures.clear()
         self._reports.clear()
         self._current = None
 
+    def keep_comparison(self, enabled: bool):
+        """一時的に外れる系列の検査結果を保持し、戻るたびの再読込とFFTを避ける。"""
+        self._comparison = set(self._wanted) if enabled and len(self._wanted) > 1 else set()
+
     def select(self, rows, current):
         self._wanted = {self._key(row): row for row in rows}
         self._current = self._key(current) if current else None
-        if self._active and self._active[1] not in self._wanted:
+        retained = self._wanted.keys() | self._comparison
+        if self._active and self._active[1] not in retained:
             # 解除後すぐ同じ行を選び直しても、解除前の古い読込を採用しない。
             self._generation += 1
         for cache in self._reports, self._failures:
-            for key in cache.keys() - self._wanted.keys():
+            for key in cache.keys() - retained:
                 del cache[key]
         self._advance()
 
@@ -86,7 +93,7 @@ class DisplayLoader(QObject):
     def _accept(self, ticket, report, error):
         self._active = None
         generation, key = ticket
-        if generation == self._generation and key in self._wanted:
+        if generation == self._generation and (key in self._wanted or key in self._comparison):
             if error:
                 self._failures[key] = error
             else:
@@ -110,11 +117,11 @@ class DisplayLoader(QObject):
 
     @property
     def pending(self):
-        return len(self._wanted) - len(self._reports) - len(self._failures)
+        return len(self._wanted.keys() - self._reports.keys() - self._failures.keys())
 
     @property
     def errors(self):
-        return [(str(key[0]), error) for key, error in self._failures.items()]
+        return [(str(key[0]), self._failures[key]) for key in self._wanted if key in self._failures]
 
     @property
     def current(self):

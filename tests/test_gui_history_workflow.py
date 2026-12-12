@@ -284,12 +284,17 @@ def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
     )
 
 
-def test_spectrogram_source_stays_selected_when_switching_from_recording_to_ir(
-    window, sessions, monkeypatch
-):
+def _checked_names(panel):
+    return [
+        panel.table.item(i, 1).text().splitlines()[0]
+        for i in range(panel.table.rowCount())
+        if panel.table.item(i, 0).checkState() == Qt.CheckState.Checked
+    ]
+
+
+def test_spectrogram_shows_only_a_and_restores_comparison_order(window, sessions, monkeypatch):
     from tests.test_gui_spectrogram import _wait
 
-    # 保存時刻の順序に依存せず、「測定01」から3件を選ぶ。
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(sessions / "測定01"))
     _scan(window)
     wait_for_display(window)
@@ -299,19 +304,81 @@ def test_spectrogram_source_stays_selected_when_switching_from_recording_to_ir(
     wait_for_display(window)
     page.plot_choice.setCurrentIndex(0)
     view = page.spectrogram
+    previous = history.checked_rows()
+    current = history.current_entry()
+    reports = [r for _, r in window.display.selected]
+    assert [Path(r["path"]).name for r in reports] == ["測定01", "測定03", "測定02"]
+    assert current == previous[2]
+    for destination in (page.graph, page.table, page.details, page.conditions):
+        page.tabs.setCurrentWidget(view)
+        _wait(view)
+        assert page.table_source.isHidden()
+        assert _checked_names(history) == ["測定01"]
+        assert history.checked_rows() == [previous[0]] and history.current_entry() == previous[0]
+        assert window.display.current is reports[0] and view._samples is reports[0]["_zoom"]["raw"]
+        assert page.summary.text().find("測定01") >= 0
+        _click(history, "測定01")
+        assert _checked_names(history) == ["測定01"]
+        _click(history, "測定02", 1)
+        assert _checked_names(history) == ["測定02"]
+        _click(history, "測定03")
+        page.plot_choice.setCurrentIndex(1)
+        _wait(view)
+        assert _checked_names(history) == ["測定03"]
+        assert view._samples is reports[1]["_zoom"]["ir"]
+        page.plot_choice.setCurrentIndex(0)
+        page.tabs.setCurrentWidget(destination)
+        assert page.tabs.currentWidget() is destination
+        assert history.checked_rows() == previous and history.current_entry() == current
+        assert sorted(_checked_names(history)) == ["測定01", "測定02", "測定03"]
+        assert [r is reports[i] for i, r in window.display.selected] == [True] * 3
+        assert window.display.pending == 0 and len(page.figure.axes[0].lines) == 3
+        assert page.table_source.isVisible() == (destination is page.table)
+    # 振幅・位相は親タブの選択でスペクトログラム自体が消える。
+    for index in (2, 3):
+        page.tabs.setCurrentWidget(view)
+        page.plot_choice.setCurrentIndex(index)
+        assert page.plot_choice.currentIndex() == index
+        assert page.tabs.currentWidget() is page.graph
+        assert history.checked_rows() == previous and history.current_entry() == current
+        assert len(page.figure.axes[0].lines) == 3
+        page.plot_choice.setCurrentIndex(0)
     page.tabs.setCurrentWidget(view)
-    assert page.table_source.currentData() == "C"
-    page.table_source.setCurrentIndex(0)
+    window.navigation.button(1).click()
+    assert history.checked_rows() == previous and history.current_entry() == current
+    assert not page.spectrogram.isVisible()
+
+
+def test_temporary_spectrogram_choice_outside_comparison_and_while_reading(
+    window, sessions, monkeypatch
+):
+    from tests.test_gui_spectrogram import _wait
+
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(sessions / "測定01"))
+    _scan(window)
+    wait_for_display(window)
+    history, page = window.history, window.results
+    view = page.spectrogram
+    page.tabs.setCurrentWidget(view)
+    _click(history, "測定02")
+    wait_for_display(window)
     _wait(view)
-    first = window.display.selected[0][1]
-    assert window.display.current is first and view._samples is first["_zoom"]["raw"]
-    assert history.current_entry() == history.checked_rows()[0]
-    assert page.summary.text().startswith("A　")
-    page.plot_choice.setCurrentIndex(1)
-    _wait(view)
-    assert view._samples is first["_zoom"]["ir"]
-    assert page.table_source.currentData() == "A" and len(history.checked_rows()) == 3
-    _click(history, "測定02", 1)
-    _wait(view)
-    assert page.table_source.currentData() == "C"
-    assert view._samples is window.display.current["_zoom"]["ir"]
+    assert view._report is window.display.current
+    page.tabs.setCurrentWidget(page.graph)
+    assert _checked_names(history) == ["測定02"]  # 元が1件なら移動先を維持
+    _click(history, "測定01")
+    wait_for_display(window)
+    previous = history.checked_rows()
+    for interrupt in (False, True):
+        page.tabs.setCurrentWidget(view)
+        _click(history, "測定03", 1)
+        if not interrupt:
+            wait_for_display(window)
+            _wait(view)
+            assert _checked_names(history) == ["測定03"] and page.tabs.currentWidget() is view
+        page.tabs.setCurrentWidget(page.table)
+        wait_for_display(window)
+        assert page.tabs.currentWidget() is page.table
+        assert history.checked_rows() == previous
+        assert history.current_entry() == previous[-1]
+        assert not window.display.pending and window.display.errors == []

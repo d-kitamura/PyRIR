@@ -403,7 +403,7 @@ class _QuantityTabs(QTabBar):
 
 class ResultsPage(QWidget):
     calibration_requested = Signal(dict)
-    spectrogram_selected = Signal(str)
+    spectrogram_mode_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -442,7 +442,6 @@ class ResultsPage(QWidget):
         self.table_source.setAccessibleName("数値表に表示する測定")
         attach_help(self.table_source, "compare")
         self.table_source.currentIndexChanged.connect(self._show_table)
-        self.table_source.currentIndexChanged.connect(self._select_view)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
         self.details.setAcceptRichText(False)
@@ -459,6 +458,8 @@ class ResultsPage(QWidget):
         self.tabs.addTab(self.details, "取得・品質・保存の詳細")
         self.conditions = ComparisonPanel(self.tabs)
         self.conditions.hide()
+        self._map_mode = False
+        self._changing_mode = False
         self.tabs.currentChanged.connect(self._select_view)
         self.comparison_note = QLabel()
         self.comparison_note.setTextFormat(Qt.TextFormat.PlainText)
@@ -490,7 +491,7 @@ class ResultsPage(QWidget):
         self.empty_space.setWordWrap(True)
         self.empty_space.setProperty("muted", True)
         box.addWidget(self.empty_space, 1)
-        self.plot_choice.currentChanged.connect(self._draw)
+        self.plot_choice.currentChanged.connect(self._select_quantity)
         self.clear()
 
     def set_busy(self, busy: bool):
@@ -498,6 +499,7 @@ class ResultsPage(QWidget):
         self.calibration_button.setEnabled(not busy)
 
     def clear(self, *, loading=False):
+        self.leave_spectrogram()
         self._selected = []
         self._report = {}
         self._plots = {}
@@ -530,7 +532,7 @@ class ResultsPage(QWidget):
             self.conditions.show_many(self._selected)
             if index < 0:
                 self.tabs.addTab(self.conditions, "条件を比較")
-        elif index >= 0:
+        elif index >= 0 and not self._map_mode:
             if self.tabs.currentWidget() is self.conditions:
                 self.tabs.setCurrentIndex(0)
             self.tabs.removeTab(index)
@@ -551,7 +553,8 @@ class ResultsPage(QWidget):
         self._report = report
         self._plots = report["plots"]
         available = set().union(*(r["plots"] for _, r in selected))
-        if shared and previous in available:
+        keep_view = shared or self._map_mode or self._changing_mode
+        if keep_view and previous in available:
             preferred = previous
         elif all("ir" in r["plots"] for _, r in selected):
             preferred = "ir"
@@ -578,7 +581,7 @@ class ResultsPage(QWidget):
             self.tabs.setTabEnabled(self.tabs.indexOf(view), bool(available))
         if not available:
             self.tabs.setCurrentWidget(self.details)
-        elif not shared:
+        elif not keep_view:
             self.tabs.setCurrentWidget(self.graph)
         self.panel.show()
         self.empty_space.hide()
@@ -694,26 +697,47 @@ class ResultsPage(QWidget):
                     self.tabs.setCurrentWidget(self.graph)
                 self.tabs.removeTab(index)
 
+    def leave_spectrogram(self):
+        if self._map_mode:
+            self.tabs.setCurrentWidget(self.graph)
+
+    def _select_quantity(self):
+        # 子タブを取り外す前に元の比較へ戻す。録音とIRの間は単独表示を保つ。
+        if self._display_kind() not in ("raw", "ir"):
+            self.leave_spectrogram()
+        self._draw()
+
     def _select_view(self):
+        single = self.tabs.currentWidget() is self.spectrogram
+        if self._map_mode != single:
+            self._map_mode = single
+            # 選択変更の通知からshow_resultsが同期的に呼ばれる。元の比較に
+            # 含まれない測定を見ていても、今選んだ子タブを維持する。
+            self._changing_mode = True
+            try:
+                self.spectrogram_mode_changed.emit(single)
+            finally:
+                self._changing_mode = False
         self._update_table_selector()
-        # 1件だけ表示する図では、一覧の強調と上の測定名も同じ対象にそろえる。
-        # プログラム側で候補を詰め直すときは、選択中の行を勝手に変えない。
-        if self.tabs.currentWidget() is self.spectrogram:
-            report = self._plotted.get(self.table_source.currentData())
-            if report is not None and report is not self._report:
-                self.spectrogram_selected.emit(str(report["path"]))
 
     def _update_table_selector(self):
-        # 色が重なると振幅を読めなくなるため、スペクトログラムは数値表と同じく
-        # 1件ずつ選ぶ。時間波形のチェックと重ね描きは維持する。
         view = self.tabs.currentWidget()
-        show_map = view is self.spectrogram
-        self.table_source.setVisible((show_map or view is self.table) and len(self._plotted) > 1)
-        self.table_source.setAccessibleName(
-            "スペクトログラムに表示する測定" if show_map else "数値表に表示する測定"
+        self.table_source.setVisible(view is self.table and len(self._plotted) > 1)
+        self.spectrogram.select(
+            self._plotted.get("A"), self._display_kind(), view is self.spectrogram
         )
-        report = self._plotted.get(self.table_source.currentData())
-        self.spectrogram.select(report, self._display_kind(), show_map)
+
+    def show_spectrogram_message(self, message):
+        """単独表示の読込中や失敗時に、前の測定の図を残さず他のタブへ戻れるようにする。"""
+        # 読込中に録音とIRを切り替えても、直前のデータから図を作り直さない。
+        self._selected = []
+        self._report = {}
+        self._plots = {}
+        self._plotted = {}
+        self.spectrogram.clear()
+        self.summary.setText(message)
+        _set_path_hint(self.summary, "")
+        self.comparison_note.hide()
 
     def _display_kind(self):
         kind = self.plot_choice.currentData()
@@ -757,7 +781,7 @@ class ResultsPage(QWidget):
         # チェックを外すと記号が詰まる。数値表は同じ測定を追い、名前の選択時はその測定に移る。
         source = (
             self._plotted.get(self.table_source.currentData())
-            if (keep or self.tabs.currentWidget() is self.spectrogram) and not follow_current
+            if keep and not follow_current
             else None
         )
         kind = self._display_kind()

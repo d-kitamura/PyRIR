@@ -150,7 +150,8 @@ class MainWindow(QMainWindow):
         )
         self.history.scan_requested.connect(self._scan_history)
         self.history.selection_changed.connect(self.display.select)
-        self.results.spectrogram_selected.connect(self.history.select_checked)
+        self.history.details_requested.connect(self.results.leave_spectrogram)
+        self.results.spectrogram_mode_changed.connect(self._spectrogram_mode_changed)
         self.display.changed.connect(self._display_changed)
         self.results.calibration_requested.connect(self._review_calibration)
         self.runner.progress.connect(self._progress)
@@ -242,6 +243,8 @@ class MainWindow(QMainWindow):
         shell.addWidget(self.workspace, 1)
 
     def _navigate(self, index: int) -> None:
+        if index != 2:
+            self.results.leave_spectrogram()
         button = self.navigation.button(index)
         self.history.setVisible(index == 2)
         self.pages.setCurrentIndex(index)
@@ -374,6 +377,16 @@ class MainWindow(QMainWindow):
             return
         self._start("history", {"path": path})
 
+    def _spectrogram_mode_changed(self, single):
+        self.display.keep_comparison(single)
+        self.history.set_single(single)
+        if (
+            not single
+            and (self.display.pending or self.display.errors)
+            and not self.display.selected
+        ):
+            self._display_changed()
+
     def _display_changed(self):
         if self._closing:
             return
@@ -386,6 +399,12 @@ class MainWindow(QMainWindow):
                 report["source_warnings"] = warnings
         if chosen:
             self.results.show_results(chosen, current)
+        elif self.results.tabs.currentWidget() is self.results.spectrogram:
+            self.results.show_spectrogram_message(
+                "測定を開けません。一覧で別の測定を選んでください。"
+                if errors
+                else "測定を読み込んでいます…"
+            )
         elif errors:
             self.results.open_failed(errors[0][0], "左の一覧を更新し、保存内容を確認してください。")
         else:
@@ -497,6 +516,7 @@ class MainWindow(QMainWindow):
             self.activity.message("保存済みの測定信号の条件を読み込みました。")
         elif kind == "history":
             # 読めない場所を指定しても、それまでの履歴と表示の対応を失わない。
+            self.results.leave_spectrogram()
             self.display.clear()
             self.results.clear()
             self._display_warnings.clear()
@@ -506,6 +526,7 @@ class MainWindow(QMainWindow):
             )
             self.history.show_history(report)
         elif kind == "open":
+            self.results.leave_spectrogram()
             self.display.clear()
             if self._source_warnings and "session_id" in report["document"]:
                 self._display_warnings[report["document"]["session_id"]] = self._source_warnings
@@ -560,6 +581,7 @@ class MainWindow(QMainWindow):
         if kind == "history":
             self.history.scan_failed(hint)
         elif kind == "open":
+            self.results.leave_spectrogram()
             self.display.clear()
             self.results.open_failed(self._open_path, hint)
             message = f"{self._open_path}\n{message}"

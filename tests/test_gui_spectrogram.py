@@ -121,18 +121,19 @@ def test_source_and_controls_only_finish_the_latest_request(monkeypatch, page, m
     second = read_display(measurement.path)
     for report, rate in ((first, 48000), (second, 16000)):
         report["document"]["settings"]["measurement"]["sample_rate_hz"] = rate
-    page.show_results([(0, first), (1, second)], first)
+    page.show_results([(0, first), (1, second)], second)
     page.plot_choice.setCurrentIndex(0)
     view = page.spectrogram
     controls = view.controls
     assert not jobs
     page.tabs.setCurrentWidget(view)
-    assert not page.table_source.isHidden()
+    assert page.table_source.isHidden()
+    assert jobs[0].samples is first["_zoom"]["raw"]
     assert [controls.fft.itemData(i) for i in range(4)] == [1024, 2048, 4096, 8192]
     assert controls.fft.currentData() == 4096
     assert [controls.shift.itemText(i) for i in range(3)] == ["1/2", "1/4", "1/8"]
     controls.fft.setCurrentIndex(1)
-    page.table_source.setCurrentIndex(1)
+    page.show_result(second)
     assert len(jobs) == 1
     jobs.pop().run()
     assert view._mesh is None and len(jobs) == 1
@@ -233,3 +234,20 @@ def test_missing_or_invalid_samples_do_not_show_the_previous_map(page, measureme
         assert monotonic() < deadline
         QTest.qWait(10)
     assert not view.figure.axes and "計算できません" in view.note.text()
+
+
+def test_waiting_for_a_new_selection_never_redraws_the_previous_signal(page, measurement):
+    report = read_display(measurement.path)
+    changes = []
+    page.spectrogram_mode_changed.connect(changes.append)
+    page.show_result(report)
+    view = page.spectrogram
+    page.tabs.setCurrentWidget(view)
+    _wait(view)
+    page.show_spectrogram_message("測定を読み込んでいます…")
+    for kind in ("raw", "ir"):
+        page.plot_choice.setCurrentIndex(page.plot_choice.findData(kind))
+        assert view._report is None and not view.pending
+        assert not view.figure.axes
+    page.clear()
+    assert changes == [True, False]

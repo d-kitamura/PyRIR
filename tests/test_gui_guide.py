@@ -78,7 +78,8 @@ def test_installed_topic_anchors_match_guide():
         ("フォルダを開く", "open-result"),
         ("重ねる", "compare"),
         ("比較", "compare"),
-        ("スペクトログラムに表示する測定", "compare"),
+        ("チェックが消えた", "compare"),
+        ("比較に戻る", "compare"),
         ("数値表に表示する測定", "compare"),
         ("条件を比較", "compare-conditions"),
         ("違い・不明のみ", "compare-conditions"),
@@ -90,6 +91,10 @@ def test_installed_topic_anchors_match_guide():
         ("シフト長", "p58"),
         ("窓関数", "p58"),
         ("周波数軸", "p58"),
+        ("カラー下限", "p58"),
+        ("カラーバー", "p58"),
+        ("色の下限", "p58"),
+        ("周波数グラフの表示下限", "p28"),
         ("対数", "p58"),
         ("線形", "p58"),
         ("直流成分", "p58"),
@@ -153,6 +158,10 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "スペース" in history and "Enter" in history
     comparison = "".join(topics["compare"].summary)
     assert "3件以上" in comparison and "数値表" in comparison
+    assert "最初にチェックしたA" in comparison and "表の上" in comparison
+    for text in (history, comparison):
+        assert "スペクトログラム" in text and "名前かチェック欄" in text
+        assert "元のチェックと順番" in text
     spectrum = "".join(topics["spectrum"].summary)
     assert "自動" in spectrum and "振幅応答" in spectrum and "位相応答" in spectrum
     plot = "".join(topics["plot"].summary)
@@ -162,7 +171,7 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "時間波形" in plot and "スペクトログラム" in plot
 
 
-def test_spectrogram_help_explains_single_selection_colors_and_analysis(qapp):
+def test_spectrogram_help_links_overview_to_calculation_details(qapp):
     window = QWidget()
     dialog = open_guide(window, "plot")
     try:
@@ -172,7 +181,9 @@ def test_spectrogram_help_explains_single_selection_colors_and_analysis(qapp):
         dialog.body.anchorClicked.emit(QUrl("#p58"))
         summary = dialog.body.toPlainText()
         assert "横は時間" in summary and "黄色" in summary and "紫色" in summary
-        assert "1件ずつ" in summary and "チェック済み" in summary and "図の上" in summary
+        assert "1件ずつ" in summary and "最初にチェックしたA" in summary
+        assert "名前かチェック欄" in summary and "元のチェック" in summary
+        assert "カラー下限" in summary and "−120 dB" in summary and "−65 dB" in summary
         assert "FFT長" in summary and "シフト長" in summary and "窓関数" in summary
         assert "周波数軸" in summary and "対数" in summary and "線形" in summary
         assert "1/4" in summary and "ハン窓" in summary
@@ -194,6 +205,25 @@ def test_spectrogram_help_explains_single_selection_colors_and_analysis(qapp):
         window.close()
 
 
+def test_spectrogram_help_distinguishes_comparison_from_single_selection():
+    details = guide_topics()["p58"].markdown
+    assert "一時的にA" in details and "元のチェックと順番" in details
+    assert "Aにインパルス応答がない場合" in details and "Aの「録音信号」" in details
+    assert "最後に選んだ1件" in details and "表の上で対象を選べます" in details
+
+
+def test_spectrogram_color_floor_help_covers_entry_and_effect():
+    topics = guide_topics()
+    assert "#p58" in topics["p28"].markdown
+    details = topics["p58"].markdown
+    assert "上限は0 dBで固定" in details and "0以外の有限な数値" in details
+    assert "`65`" in details and "`-65`" in details and "65.5" in details
+    assert "Enter" in details and "別の欄" in details
+    assert "空欄" in details and "直前の値に戻します" in details
+    assert "拡大・移動した範囲も保ちます" in details
+    assert "同じ下限" in details and "#p28" in details
+
+
 def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
     from pyrir.gui._spectrogram import SpectrogramView
 
@@ -203,6 +233,14 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
         controls.configure(48000)
         topic = guide_topics()["p58"]
         details = topic.markdown
+        floor = view.color_floor
+        assert floor.accessibleName() == "カラー下限" and help_topic(floor) == "p58"
+        assert floor.text() == "-120" and "−120 dB" in details
+        # 符号を省略した入力も、説明したとおりに負のdB値になる。
+        for text, expected in (("65", "-65"), ("-65", "-65"), ("65.5", "-65.5"), ("0", "-65.5")):
+            floor.setText(text)
+            floor.editingFinished.emit()
+            assert floor.text() == expected
         fields = {box.accessibleName(): box for box in controls.findChildren(QComboBox)}
         assert set(fields) == {"FFT長", "シフト長", "窓関数", "周波数軸"}
         for field in fields.values():
@@ -230,6 +268,7 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
         controls.configure(96000)
         assert controls.fft.currentData() == 4096 and "96 kHz" in details
         assert axis.currentText() == "線形"
+        assert floor.text() == "-65.5"
     finally:
         view.close()
 

@@ -59,7 +59,9 @@ class PlotArea(QScrollArea):
         self.note = QLabel()
         self.note.setProperty("muted", True)
         self.note.setWordWrap(True)
-        layout.addWidget(self.note)
+        self.footer = QHBoxLayout()
+        self.footer.addWidget(self.note, 1)
+        layout.addLayout(self.footer)
 
     def update_reset(self):
         self.reset_zoom.setEnabled(self.zoom.active)

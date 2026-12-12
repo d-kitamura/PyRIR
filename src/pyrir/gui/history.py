@@ -94,6 +94,7 @@ class HistoryPanel(QWidget):
     """チェックの順序と数値表・詳細の対象を保持する。"""
 
     scan_requested = Signal(str)
+    details_requested = Signal()
     selection_changed = Signal(list, object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
@@ -105,6 +106,8 @@ class HistoryPanel(QWidget):
         self._directory = ""
         self._rows: list[dict] = []
         self._selected: list[int] = []
+        self._single = False
+        self._comparison: tuple[list[int], int | None] | None = None
         self._current: int | None = None
         self._busy = False
         self._notice = ""
@@ -253,6 +256,7 @@ class HistoryPanel(QWidget):
 
     def show_history(self, report: dict) -> None:
         """更新時は同じパス・同じ識別子のチェックだけを復元する。"""
+        self.set_single(False)
         same = self._directory and Path(self._directory) == Path(report["path"])
         focus = report.get("focus_path")
         previous = self.checked_rows()
@@ -313,13 +317,19 @@ class HistoryPanel(QWidget):
     def checked_rows(self) -> list[dict]:
         return [self._rows[i] for i in self._selected]
 
-    def select_checked(self, path: str) -> None:
-        """図で選んだ測定に移る。チェック順とキーボードのフォーカスは保つ。"""
-        for row in self._selected:
-            if Path(self._rows[row]["path"]) == Path(path):
-                if row != self._current:
-                    self._select(self._selected, row)
-                return
+    def set_single(self, enabled: bool) -> None:
+        """スペクトログラムの間だけAを選ぶ。表示順ではなくチェック順で復元する。"""
+        if enabled == self._single:
+            return
+        self._single = enabled
+        if enabled and len(self._selected) > 1:
+            self._comparison = (self._selected.copy(), self._current)
+            first = self._selected[0]
+            self._select([first], first)
+        elif not enabled and self._comparison is not None:
+            indices, current = self._comparison
+            self._comparison = None
+            self._select(indices, current)
 
     def current_entry(self) -> dict | None:
         return self._rows[self._current] if self._current is not None else None
@@ -339,6 +349,8 @@ class HistoryPanel(QWidget):
         entry = self._rows[row]
         # 校正など波形のない行は、チェック欄に相当する部分も含めて詳細を開く。
         if not entry["issue"] and (column == 1 or not _comparable(entry)):
+            if self._single and not _comparable(entry):
+                self.details_requested.emit()
             self._select(self._selected if row in self._selected else [row], row)
 
     def _toggle(self, item: QTableWidgetItem) -> None:
@@ -347,6 +359,14 @@ class HistoryPanel(QWidget):
         row = item.row()
         entry = self._rows[row]
         if not _comparable(entry):
+            return
+        if self._single:
+            # 単独表示ではチェックをラジオボタンと同じ動作にする。
+            if row in self._selected:
+                with QSignalBlocker(self.table):
+                    item.setCheckState(_CHECKED)
+            else:
+                self._select([row], row)
             return
         indices = [i for i in self._selected if i != row and _comparable(self._rows[i])]
         if item.checkState() == _CHECKED:
