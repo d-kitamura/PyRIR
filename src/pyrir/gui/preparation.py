@@ -20,7 +20,8 @@ class PreparationPanel(QFrame):
         self.setObjectName("preparation")
         self.setAccessibleName("測定の準備状況")
         grid = QGridLayout(self)
-        grid.setContentsMargins(12, 7, 10, 7)
+        # 下の操作ボタンと左右を揃えるため、外周の余白は固定領域側でまとめて取る。
+        grid.setContentsMargins(0, 0, 0, 0)
         grid.setVerticalSpacing(5)
         title = _line("測定の準備")
         title.setObjectName("preparationTitle")

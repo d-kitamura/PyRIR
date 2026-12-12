@@ -2,7 +2,13 @@ QFrame#sidebar, QWidget#sidebar { background: #142f47; }
 QLabel#wordmark { color: white; }
 QLabel#fieldTip { color: #e1f3fc; border-top: 1px solid #54778f; padding-top: 9px; }
 QLabel#tipTitle { color: #91dafa; font-weight: bold; }
-QFrame#preparation { border-left: 3px solid #08648f; background: #ffffff; }
+/* 左のナビゲーションと本文の中間色を、測定データ一覧と測定前の固定操作欄に共用する。 */
+QWidget#measurementList, QWidget#measurementList QTableView, QWidget#measurementActions {
+    background: #d4e6f2;
+}
+QWidget#measurementList QTableView { alternate-background-color: #e4f0f8; }
+QWidget#measurementList QScrollBar::handle:!hover:!pressed { background: #57778d; }
+QWidget#measurementActions { border-left: 3px solid #08648f; }
 QLabel#preparationTitle { font-weight: bold; color: #075c83; }
 QLabel[attention="true"] { color: #883b07; }
 QLabel#pageTitle { font-size: 21pt; font-weight: 700; }

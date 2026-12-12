@@ -26,7 +26,7 @@ class _ReadDisplay(QRunnable):
             doc = report["document"]
             identity = doc["block_id"] if report["kind"] == "calibrate" else doc["session_id"]
             if self.row["session_id"] != identity or self.row["kind"] != report["kind"]:
-                raise ValueError("一覧の作成後に測定が変わりました。履歴を更新してください。")
+                raise ValueError("一覧の作成後に測定が変わりました。一覧を更新してください。")
         except Exception as error:
             # 別の測定の読込みを妨げないよう、失敗も1件の完了として必ず画面に返す。
             self.delivery.ready.emit(self.ticket, None, f"{type(error).__name__}: {error}")

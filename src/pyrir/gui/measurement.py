@@ -367,9 +367,12 @@ class MeasurementPage(QWidget):
         levels = _form("直近の録音（単発レベル確認・測定）", main)
         self.level_report = _text("レベル確認は未実施です。")
         levels.addRow(self.level_report)
+        # スクロールする測定条件と区別し、確認事項と実行ボタンを同じ固定領域に置く。
         self.actions = QWidget()
+        self.actions.setObjectName("measurementActions")
         controls = QVBoxLayout(self.actions)
-        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setContentsMargins(12, 8, 12, 10)
+        controls.setSpacing(8)
         self.reference_state = self.preparation.reference
         controls.addWidget(self.preparation)
         self.use_reference.toggled.connect(self._update_reference_state)

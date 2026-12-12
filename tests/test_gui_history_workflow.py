@@ -1,4 +1,4 @@
-"""保存した模擬測定を履歴から開き、非同期の周波数解析と複数比較まで検査する。"""
+"""保存した模擬測定を一覧から開き、非同期の周波数解析と複数比較まで検査する。"""
 
 import shutil
 from pathlib import Path
@@ -55,14 +55,18 @@ def _click(history, name, column=0):
             cell = table.visualItemRect(table.item(row, column))
             QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=cell.center())
             return
-    pytest.fail(f"{name} が履歴にありません。")
+    pytest.fail(f"{name} が測定データ一覧にありません。")
 
 
 def _scan(window):
     history = window.history
     assert not history.isVisible()
     QTest.keyClick(window, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
-    assert history.isVisible() and history.search.hasFocus() and window.pages.currentIndex() == 2
+    assert (
+        history.isVisible()
+        and history.choose_button.hasFocus()
+        and window.pages.currentIndex() == 2
+    )
     history.choose_button.click()
     assert window.runner.requests[-1][0] == "history"
     assert not history.choose_button.isEnabled()
@@ -80,12 +84,16 @@ def test_three_checked_measurements_share_computed_graphs_and_tables(window, ses
         return read(path)
 
     monkeypatch.setattr(results_data, "read_display", track)
-    # 1測定を指定しても、同じ階層の測定・校正はすべて履歴に出る。
+    # 1測定を指定しても、同じ階層の測定・校正はすべて一覧に出る。
     monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(sessions / "測定01"))
     jobs, page, history = window.runner, window.results, window.history
     _scan(window)
     wait_for_display(window)
     assert opened == ["測定01"] and history.table.rowCount() == 4
+    window.navigation.button(1).click()
+    QTest.keyClick(window, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
+    assert history.table.hasFocus() and window.pages.currentIndex() == 2
+    assert len(history.checked_rows()) == 1
     assert page.tabs.indexOf(page.conditions) < 0
     assert page.plot_choice.currentData() == "ir"
     assert [page.plot_choice.tabText(i) for i in range(4)] == [
@@ -140,7 +148,7 @@ def test_three_checked_measurements_share_computed_graphs_and_tables(window, ses
     _click(history, "測定02")
     assert window.display.pending == 0 and page.tabs.indexOf(page.conditions) < 0
     assert page.tabs.currentIndex() == 0 and len(page.figure.axes[0].lines) == 1
-    history.clear_button.click()
+    _click(history, "測定01")
     assert not window.display.selected and not page.figure.axes and page.points.rowCount() == 0
     _click(history, "測定01")
     wait_for_display(window)
@@ -165,7 +173,7 @@ def test_replaced_session_never_contributes_mismatched_data(window, sessions):
     _click(history, other)
     wait_for_display(window)
     assert window.display.errors[0][0] == str(sessions / other)
-    assert "履歴を更新" in window.display.errors[0][1]
+    assert "一覧を更新" in window.display.errors[0][1]
     assert "開けません" in window.notice.text()
     assert len(window.display.selected) == 1 and window.display.selected[0][1] is first
     assert page.tabs.indexOf(page.conditions) < 0
@@ -193,7 +201,8 @@ def test_refresh_and_deselection_discard_in_flight_results(window, sessions, mon
     assert not window.display.selected and window.display.pending == 1
     tasks.pop().run()
     assert window.display.pending == 0 and len(window.display.selected) == 1
-    history.clear_button.click()
+    _click(history, Path(history.current_entry()["path"]).name)
+    assert not history.checked_rows()
     _click(history, "測定01")
     _click(history, "測定02")
     _click(history, "測定03")
@@ -233,7 +242,7 @@ def test_repeated_sweeps_contribute_one_average_to_history_and_plot(
 def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
     window, setup, apparatus, tmp_path
 ):
-    """回数欄から録再API、履歴への自動追加、平均波形の表示までつなぐ。"""
+    """回数欄から録再API、一覧への自動追加、平均波形の表示までつなぐ。"""
     excitation, inventory, _ = _audio_inputs(setup, apparatus)
     backend = setup[0]
     con = window.connection
@@ -273,3 +282,36 @@ def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
     np.testing.assert_array_equal(
         window.results.points.series["y"], periods.mean(axis=0, dtype=np.float64)
     )
+
+
+def test_spectrogram_source_stays_selected_when_switching_from_recording_to_ir(
+    window, sessions, monkeypatch
+):
+    from tests.test_gui_spectrogram import _wait
+
+    # 保存時刻の順序に依存せず、「測定01」から3件を選ぶ。
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(sessions / "測定01"))
+    _scan(window)
+    wait_for_display(window)
+    history, page = window.history, window.results
+    for name in ("測定03", "測定02"):
+        _click(history, name)
+    wait_for_display(window)
+    page.plot_choice.setCurrentIndex(0)
+    view = page.spectrogram
+    page.tabs.setCurrentWidget(view)
+    assert page.table_source.currentData() == "C"
+    page.table_source.setCurrentIndex(0)
+    _wait(view)
+    first = window.display.selected[0][1]
+    assert window.display.current is first and view._samples is first["_zoom"]["raw"]
+    assert history.current_entry() == history.checked_rows()[0]
+    assert page.summary.text().startswith("A　")
+    page.plot_choice.setCurrentIndex(1)
+    _wait(view)
+    assert view._samples is first["_zoom"]["ir"]
+    assert page.table_source.currentData() == "A" and len(history.checked_rows()) == 3
+    _click(history, "測定02", 1)
+    _wait(view)
+    assert page.table_source.currentData() == "C"
+    assert view._samples is window.display.current["_zoom"]["ir"]

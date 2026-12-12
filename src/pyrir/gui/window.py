@@ -4,7 +4,7 @@ from collections.abc import Callable
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QTimer
+from PySide6.QtCore import QEvent, Qt, QTimer
 from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
@@ -42,7 +42,7 @@ _OPERATIONS = {
     "check": "接続を確認中",
     "inspect_excitation": "保存済みの測定信号を確認中",
     "open": "保存結果を検査中",
-    "history": "保存先から測定履歴を取得中",
+    "history": "測定データ一覧を取得中",
     "monitor": "レベルモニター",
     "level_check": "単発レベル確認",
     "measure": "音響測定",
@@ -60,6 +60,45 @@ _PHASES = {
     "save_initial": "初回の結果を保存中",
     "additional_trials": "追加の5試行を準備中",
 }
+
+
+class _RouteLabel(QLabel):
+    """タイトル横の残り幅で接続情報を示し、名称の長さで画面幅を広げない。"""
+
+    def __init__(self):
+        super().__init__()
+        self._full = self._compact = "接続未選択"
+        self.setTextFormat(Qt.TextFormat.PlainText)
+        self.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        self.setProperty("muted", True)
+        self.setAccessibleName("現在の接続")
+        self.set_route(self._full, self._compact)
+
+    def set_route(self, full: str, compact: str) -> None:
+        self._full, self._compact = full, compact
+        self.setAccessibleDescription(full)
+        # ドライバ名に含まれる記号をツールチップでHTMLとして解釈させない。
+        self.setToolTip(f"<qt>{escape(full)}</qt>")
+        self._fit()
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit()
+
+    def changeEvent(self, event):
+        super().changeEvent(event)
+        if event.type() == QEvent.Type.FontChange:
+            self._fit()
+
+    def _fit(self):
+        metrics = self.fontMetrics()
+        width = self.contentsRect().width()
+        if metrics.horizontalAdvance(self._full) <= width:
+            self.setText(self._full)
+        else:
+            # さらに狭いときも末尾の入出力ch・Hzをできるだけ残す。
+            self.setText(metrics.elidedText(self._compact, Qt.TextElideMode.ElideLeft, width))
 
 
 class MainWindow(QMainWindow):
@@ -85,10 +124,7 @@ class MainWindow(QMainWindow):
         self.pages = QStackedWidget()
         self.title = QLabel()
         self.title.setObjectName("pageTitle")
-        self.route = QLabel("接続未選択")
-        self.route.setTextFormat(Qt.TextFormat.PlainText)
-        self.route.setWordWrap(True)
-        self.route.setProperty("muted", True)
+        self.route = _RouteLabel()
         self.activity = Activity()
         self.notice = self.activity.notice
         self.activity.message(
@@ -114,6 +150,7 @@ class MainWindow(QMainWindow):
         )
         self.history.scan_requested.connect(self._scan_history)
         self.history.selection_changed.connect(self.display.select)
+        self.results.spectrogram_selected.connect(self.history.select_checked)
         self.display.changed.connect(self._display_changed)
         self.results.calibration_requested.connect(self._review_calibration)
         self.runner.progress.connect(self._progress)
@@ -184,8 +221,7 @@ class MainWindow(QMainWindow):
         content.setContentsMargins(16, 12, 16, 12)
         header = QHBoxLayout()
         header.addWidget(self.title)
-        header.addStretch()
-        header.addWidget(self.route)
+        header.addWidget(self.route, 1)
         content.addLayout(header)
         content.addWidget(self.pages, 1)
         footer = QHBoxLayout()
@@ -235,7 +271,9 @@ class MainWindow(QMainWindow):
     def _connection_changed(self) -> None:
         self.measurement.invalidate_connection()
         self.measurement.set_sample_rate(self.connection.sample_rate())
-        self.route.setText(self.connection.route_summary())
+        self.route.set_route(
+            self.connection.route_summary(), self.connection.route_summary(compact=True)
+        )
         problem = self._update_preparation()
         if self._active is None and self.pages.currentIndex() == 0:
             self.activity.message(
@@ -329,7 +367,7 @@ class MainWindow(QMainWindow):
     def _show_history(self) -> None:
         if not self._closing and not self._active:
             self._navigate(2)
-            self.history.focus_search()
+            self.history.focus_list()
 
     def _scan_history(self, path):
         if self._active or self._closing:
@@ -349,7 +387,7 @@ class MainWindow(QMainWindow):
         if chosen:
             self.results.show_results(chosen, current)
         elif errors:
-            self.results.open_failed(errors[0][0], "左の履歴を更新し、保存内容を確認してください。")
+            self.results.open_failed(errors[0][0], "左の一覧を更新し、保存内容を確認してください。")
         else:
             self.results.clear(loading=bool(self.display.pending))
         # 表示計算が終わる前に録再を始めても、停止ボタンや取得の通知を変えない。
@@ -361,15 +399,13 @@ class MainWindow(QMainWindow):
             )
         elif errors:
             self.activity.problem(
-                f"{len(errors)}件を開けませんでした。履歴を更新して保存内容を確認してください。",
+                f"{len(errors)}件を開けませんでした。一覧を更新して保存内容を確認してください。",
                 "\n\n".join(f"{path}\n{msg}" for path, msg in errors),
             )
         elif chosen:
-            self.activity.message(
-                f"{len(chosen)}件を表示中。チェックで重ねて表示し、名前を押すと詳細の対象が替わります。"
-            )
+            self.activity.message("測定データを表示しています。")
         else:
-            self.activity.message("左の測定履歴から表示する結果を選んでください。")
+            self.activity.message("「測定データ一覧」から表示する結果を選んでください。")
 
     def _start(self, kind: str, payload: dict) -> None:
         if self._active or self._closing:
@@ -465,7 +501,8 @@ class MainWindow(QMainWindow):
             self.results.clear()
             self._display_warnings.clear()
             self.activity.message(
-                f"測定履歴に{len(report['entries'])}件の記録を読み込みました。" + report["notice"]
+                f"測定データ一覧に{len(report['entries'])}件の記録を読み込みました。"
+                + report["notice"]
             )
             self.history.show_history(report)
         elif kind == "open":

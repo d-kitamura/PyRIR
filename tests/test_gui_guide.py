@@ -7,7 +7,7 @@ import pytest
 from PySide6.QtCore import Qt, QUrl
 from PySide6.QtGui import QFontDatabase, QFontInfo, QRawFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QLineEdit, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLineEdit, QSpinBox, QVBoxLayout, QWidget
 
 from pyrir.gui import common
 from pyrir.gui.common import (
@@ -23,7 +23,7 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
-    assert {f"p{i:02d}" for i in range(1, 58)} <= topics.keys()
+    assert {f"p{i:02d}" for i in range(1, 59)} <= topics.keys()
     assert topics["p37"] is topics["p38"]
     assert topics["p37"].numbers == "P37 / P38"
     assert not topics["plot"].numbers
@@ -72,20 +72,40 @@ def test_installed_topic_anchors_match_guide():
         ("音量", "p05"),
         ("音が小さい　dBFS", "p05"),
         ("Npost", "p07"),
-        ("測定履歴", "history"),
+        ("測定データ一覧", "history"),
         ("測定結果", "history"),
-        ("全解除", "history"),
-        ("Ctrl+F", "history"),
+        ("Ctrl+H", "history"),
         ("フォルダを開く", "open-result"),
         ("重ねる", "compare"),
         ("比較", "compare"),
+        ("スペクトログラムに表示する測定", "compare"),
+        ("数値表に表示する測定", "compare"),
         ("条件を比較", "compare-conditions"),
         ("違い・不明のみ", "compare-conditions"),
         ("録音信号", "plot"),
         ("インパルス応答", "plot"),
+        ("時間波形", "plot"),
+        ("スペクトログラム", "p58"),
+        ("FFT長", "p58"),
+        ("シフト長", "p58"),
+        ("窓関数", "p58"),
+        ("周波数軸", "p58"),
+        ("対数", "p58"),
+        ("線形", "p58"),
+        ("直流成分", "p58"),
+        ("矩形窓", "p58"),
+        ("ハン窓", "p58"),
+        ("ハミング窓", "p58"),
+        ("ブラックマン窓", "p58"),
+        ("周波数解析のFFT長", "p26"),
+        ("STFT", "p58"),
+        ("色の意味", "p58"),
+        ("短時間フーリエ変換", "p58"),
         ("振幅応答", "spectrum"),
         ("ズームをリセット", "plot"),
         ("ホイール", "plot"),
+        ("左ドラッグ", "plot"),
+        ("平行移動", "plot"),
         ("本測定のスイープ回数", "p57"),
         ("同期加算平均", "p57"),
         ("平均", "p57"),
@@ -101,7 +121,7 @@ def test_search_prioritizes_controls_and_everyday_words(query, first):
 
 def test_number_search_ignores_cross_references():
     topics = guide_topics()
-    for number in range(1, 58):
+    for number in range(1, 59):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
     assert search_topics("P 38", topics) == [topics["p37"]]
@@ -126,8 +146,11 @@ def test_sweep_help_explains_how_to_average_and_which_limits_apply():
 
 def test_result_help_covers_history_automatic_spectrum_and_zoom():
     topics = guide_topics()
+    assert topics["history"].title == "測定データ一覧"
     history = "".join(topics["history"].summary)
-    assert "チェック" in history and "全解除" in history and "Ctrl+H" in history
+    assert "チェック" in history and "Ctrl+H" in history
+    assert "全解除" not in history and "検索" not in history
+    assert "スペース" in history and "Enter" in history
     comparison = "".join(topics["compare"].summary)
     assert "3件以上" in comparison and "数値表" in comparison
     spectrum = "".join(topics["spectrum"].summary)
@@ -135,6 +158,80 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     plot = "".join(topics["plot"].summary)
     assert "ホイール" in plot and "横方向" in plot
     assert "Ctrl" in plot and "同じ倍率" in plot and "ズームをリセット" in plot
+    assert "左ボタン" in plot and "ドラッグ" in plot
+    assert "時間波形" in plot and "スペクトログラム" in plot
+
+
+def test_spectrogram_help_explains_single_selection_colors_and_analysis(qapp):
+    window = QWidget()
+    dialog = open_guide(window, "plot")
+    try:
+        topics = guide_topics()
+        for key in ("plot", "history", "compare"):
+            assert "p58" in topics[key].related
+        dialog.body.anchorClicked.emit(QUrl("#p58"))
+        summary = dialog.body.toPlainText()
+        assert "横は時間" in summary and "黄色" in summary and "紫色" in summary
+        assert "1件ずつ" in summary and "チェック済み" in summary and "図の上" in summary
+        assert "FFT長" in summary and "シフト長" in summary and "窓関数" in summary
+        assert "周波数軸" in summary and "対数" in summary and "線形" in summary
+        assert "1/4" in summary and "ハン窓" in summary
+        assert "STFT" not in summary
+        dialog.details.click()
+        details = dialog.body.toPlainText()
+        assert "対数目盛" in details and "対数では0 Hzを表示できません" in details
+        assert "線形なら0 Hz" in details and "0 Hz（直流成分）" in details
+        assert "0 Hzとサンプルレートの半分の周波数は2倍しません" in details
+        assert "時間の範囲を保ち" in details and "縦軸は新しい目盛の全域に戻ります" in details
+        assert "数値表" in details and "時間波形" in details
+        assert "短時間フーリエ変換" in details and "ハン窓" in details
+        assert "4,096標本" in details and "1,024標本" in details
+        assert "−120 dB" in details and "viridis" in details
+        assert "最大値を0 dBにそろえる処理はありません" in details
+        assert "1,200列" in details and "384行" in details
+    finally:
+        dialog.close()
+        window.close()
+
+
+def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
+    from pyrir.gui._spectrogram import SpectrogramView
+
+    view = SpectrogramView()
+    try:
+        controls = view.controls
+        controls.configure(48000)
+        topic = guide_topics()["p58"]
+        details = topic.markdown
+        fields = {box.accessibleName(): box for box in controls.findChildren(QComboBox)}
+        assert set(fields) == {"FFT長", "シフト長", "窓関数", "周波数軸"}
+        for field in fields.values():
+            assert help_topic(field) == "p58"
+            assert topic.summary[0] in field.toolTip()
+        assert "fs / 10" in details and "差が同じときは小さい方" in details
+        assert "下限は32標本" in details and "上限は262,144点" in details
+        assert "窓の長さは選んだFFT長" in details and "fs / N" in details
+        assert "周期型" in details and "#p25" in details and "#p26" in details
+        assert controls.fft.currentData() == 4096
+        assert (
+            controls.shift.currentText() == "1/4"
+            and controls.window_function.currentText() == "ハン窓"
+        )
+        axis = fields["周波数軸"]
+        assert axis.currentText() == "対数"
+        assert {axis.itemText(i) for i in range(axis.count())} == {"対数", "線形"}
+        for field in (controls.shift, controls.window_function, axis):
+            for row in range(field.count()):
+                assert field.itemText(row) in details
+        # ガイドの例では既定の半分を選び、別のサンプルレートでも同じ倍率を保つ。
+        controls.fft.setCurrentIndex(1)
+        axis.setCurrentText("線形")
+        assert controls.fft.currentData() == 2048 and "2,048標本" in details
+        controls.configure(96000)
+        assert controls.fft.currentData() == 4096 and "96 kHz" in details
+        assert axis.currentText() == "線形"
+    finally:
+        view.close()
 
 
 def test_monitor_actions_distinguish_playback_from_silent_input_and_recording():

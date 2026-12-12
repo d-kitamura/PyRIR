@@ -213,25 +213,34 @@ class ConnectionPage(QWidget):
             return None
         return rate if math.isfinite(rate) and rate > 0 else None
 
-    def route_summary(self) -> str:
+    def route_summary(self, *, compact: bool = False) -> str:
+        """右上に表示する接続。狭い画面では入出力のチャンネルとレートを優先する。"""
         if self._inventory is None or self.host.currentData() is None:
             return "入出力未選択"
         host = self._inventory.hostapis[self.host.currentData()].name
         if self.mode.currentData() is not None:
             host = self.mode.currentText()
         parts = [host]
+        # 名前が同じ別の機器もある。現在の一覧でIDが一致する場合だけ機器名をまとめる。
+        shared = self._device_pair() == "same_entry"
+        if shared and not compact:
+            index = self.input.device.currentData()
+            parts.append(f"{self._inventory.devices[index].name} [ID {index}]")
         for name, route in (("入力", self.input), ("出力", self.output)):
             index = route.device.currentData()
             channel = route.channel.currentData()
             if index is None or channel is None:
                 parts.append(f"{name}未選択")
+            elif shared or compact:
+                parts.append(f"{name} ch {channel}")
             else:
                 device_name = self._inventory.devices[index].name
                 parts.append(f"{name} {device_name} [ID {index}] ch {channel}")
         rate = self.sample_rate()
         if rate is not None:
             parts.append(f"{rate:g} Hz")
-        return " ／ ".join(parts)
+        # ドライバが返す名前に改行があっても、保存値を変えず見出しだけを1行にする。
+        return " ".join("　".join(parts).splitlines())
 
     def _reset_hosts(self) -> None:
         with QSignalBlocker(self.host):

@@ -137,6 +137,9 @@ def test_result_tabs_and_table_selector_survive_switch_to_system_contrast(
         child = page.tabs.tabBar()
         child.setFocus()
         QTest.keyClick(child, Qt.Key.Key_Right)
+        assert page.tabs.currentWidget() is page.spectrogram
+        assert page.table_source.isVisible()
+        QTest.keyClick(child, Qt.Key.Key_Right)
         assert page.tabs.currentWidget() is page.table
         assert page.table_source.isVisible()
         _popup(page.table_source, Qt.Key.Key_Down, Qt.Key.Key_Return)

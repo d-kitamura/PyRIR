@@ -8,7 +8,7 @@ import pytest
 from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
-from PySide6.QtGui import QWheelEvent
+from PySide6.QtGui import QMouseEvent, QWheelEvent
 
 from pyrir.gui import results_data
 from pyrir.gui._zoom import PlotZoom
@@ -142,10 +142,29 @@ def canvas(qapp):
     qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
-def _wheel(qapp, canvas, xy, *, ctrl=False, steps=1):
+def _position(canvas, xy):
     # Qtは左上が原点の論理ピクセル。Matplotlibの左下基準・物理ピクセルから戻す。
     ratio = canvas.device_pixel_ratio
-    position = QPointF(xy[0] / ratio, (canvas.figure.bbox.height - xy[1]) / ratio)
+    return QPointF(xy[0] / ratio, (canvas.figure.bbox.height - xy[1]) / ratio)
+
+
+def _mouse(qapp, canvas, action, xy, button=Qt.MouseButton.LeftButton):
+    position = _position(canvas, xy)
+    empty = Qt.MouseButton.NoButton
+    event = QMouseEvent(
+        action,
+        position,
+        position,
+        empty if action == QEvent.Type.MouseMove else button,
+        empty if action == QEvent.Type.MouseButtonRelease else button,
+        Qt.KeyboardModifier.NoModifier,
+    )
+    qapp.sendEvent(canvas, event)
+    qapp.processEvents()
+
+
+def _wheel(qapp, canvas, xy, *, ctrl=False, steps=1):
+    position = _position(canvas, xy)
     wheel = QWheelEvent(
         position,
         position,
@@ -244,3 +263,167 @@ def test_zoom_preserves_zero_amplitude_and_undefined_phase_in_the_table(qapp, ca
             assert zoom.series(report, kind)["y"][1] == -160
         else:
             assert line.get_ydata()[0] is None
+
+
+@pytest.mark.parametrize("kind", ["raw", "ir", "magnitude", "phase", "phase_corrected"])
+def test_left_drag_pans_without_rescaling_and_updates_all_lines_and_table(
+    qapp, canvas, measurement, monkeypatch, kind
+):
+    monkeypatch.setattr(results_data, "_DISPLAY_BINS", 8)
+    reports = [read_display(measurement.path) for _ in range(2)]
+    axes = canvas.figure.subplots()
+    if kind not in ("raw", "ir"):
+        axes.set_xscale("log")
+    for report in reports:
+        points = report["plots"][kind]
+        axes.plot(points["x"], points["y"], "." if kind.startswith("phase") else "-")
+    zoom = PlotZoom(canvas)
+    zoom.bind(axes, kind, reports)
+    canvas.draw()
+    home = axes.get_xlim(), axes.get_ylim()
+    start = axes.transAxes.transform((0.43, 0.62))
+    end = axes.transAxes.transform((0.66, 0.33))
+    if kind != "raw":
+        _wheel(qapp, canvas, start, ctrl=True, steps=3)
+    original = [zoom.series(report, kind) for report in reports]
+    centre = axes.transData.inverted().transform(start)
+    left, right = axes.get_xlim()
+    vertical = axes.get_ylim()
+    changed = Mock()
+    zoom.changed.connect(changed)
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, start, Qt.MouseButton.NoButton)
+    assert canvas.cursor().shape() == Qt.CursorShape.OpenHandCursor
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    assert canvas.cursor().shape() == Qt.CursorShape.ClosedHandCursor
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, (start + end) / 2)
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, end)
+    assert changed.call_count == 2
+    assert zoom.active
+    np.testing.assert_allclose(axes.transData.transform(centre), end, atol=1e-4, rtol=0)
+    new_left, new_right = axes.get_xlim()
+    if kind in ("raw", "ir"):
+        assert new_right - new_left == pytest.approx(right - left)
+    else:
+        assert new_right / new_left == pytest.approx(right / left)
+    assert np.ptp(axes.get_ylim()) == pytest.approx(np.ptp(vertical))
+    for prev, report, line in zip(original, reports, axes.lines, strict=True):
+        moved = zoom.series(report, kind)
+        assert moved["x"] != prev["x"]
+        assert moved == visible_series(report, kind, axes.get_xlim())
+        np.testing.assert_array_equal(line.get_xdata(), moved["x"])
+        np.testing.assert_array_equal(line.get_ydata(), moved["y"])
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, end)
+    assert changed.call_count == 2
+    assert canvas.cursor().shape() == Qt.CursorShape.OpenHandCursor
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, start, Qt.MouseButton.NoButton)
+    assert axes.get_xlim() == (new_left, new_right)
+    zoom.reset()
+    assert not zoom.active and (axes.get_xlim(), axes.get_ylim()) == home
+    for report in reports:
+        assert zoom.series(report, kind) is report["plots"][kind]
+
+
+def test_spectrogram_uses_logarithmic_y_and_ignores_colorbar(qapp, canvas):
+    zoom = PlotZoom(canvas)
+
+    def bind(seconds, keep):
+        canvas.figure.clear()
+        axes = canvas.figure.subplots()
+        axes.set_yscale("log")
+        mesh = axes.pcolormesh(
+            np.linspace(0, seconds, 11), np.geomspace(20, 20000, 5), np.ones((4, 10))
+        )
+        bar = canvas.figure.colorbar(mesh, ax=axes)
+        home = axes.get_xlim(), axes.get_ylim()
+        zoom.bind(axes, "spectrogram", [], keep=keep)
+        canvas.draw()
+        return axes, bar.ax, home
+
+    axes, bar, home = bind(10, False)
+    start = axes.transAxes.transform((0.38, 0.7))
+    target = axes.transAxes.transform((0.61, 0.56))
+    anchor = axes.transData.inverted().transform(start)
+    palette = bar.transAxes.transform((0.5, 0.5))
+    changed = Mock()
+    zoom.changed.connect(changed)
+    _wheel(qapp, canvas, palette, ctrl=True)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, palette)
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, start)
+    assert not zoom.active
+    changed.assert_not_called()
+    _wheel(qapp, canvas, start)
+    assert axes.get_ylim() == home[1]
+    before = np.ptp(axes.get_xlim())
+    _wheel(qapp, canvas, start, ctrl=True, steps=6)
+    assert np.ptp(axes.get_xlim()) / before == pytest.approx(
+        np.ptp(np.log(axes.get_ylim())) / np.ptp(np.log(home[1]))
+    )
+    np.testing.assert_allclose(axes.transData.transform(anchor), start, atol=1e-5, rtol=0)
+    # 途中の移動イベントが省かれた場合もボタンを離した位置まで動く。
+    hz = axes.get_ylim()
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, target)
+    assert changed.call_count == 3
+    np.testing.assert_allclose(axes.transData.transform(anchor), target, atol=1e-5, rtol=0)
+    np.testing.assert_allclose(np.log(axes.get_ylim()), np.log(hz) + 0.14 * np.ptp(np.log(hz)))
+    assert min(axes.get_ylim()) > 0
+    moved = axes.get_xlim(), axes.get_ylim()
+    other, _, other_home = bind(15, True)
+    assert zoom.active and (other.get_xlim(), other.get_ylim()) == moved
+    zoom.reset()
+    assert not zoom.active and (other.get_xlim(), other.get_ylim()) == other_home
+    assert changed.call_count == 4
+
+
+def test_click_wrong_button_interruption_and_outside_release_do_not_latch_drag(qapp, canvas):
+    axes = canvas.figure.subplots()
+    zoom = PlotZoom(canvas)
+    zoom.bind(axes, "spectrogram", [])
+    canvas.draw()
+    start = axes.transAxes.transform((0.35, 0.75))
+    end = axes.transAxes.transform((0.7, 0.5))
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start, Qt.MouseButton.RightButton)
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, end, Qt.MouseButton.RightButton)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, end, Qt.MouseButton.RightButton)
+    assert not zoom.active
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, end, Qt.MouseButton.NoButton)
+    assert not zoom.active and canvas.cursor().shape() == Qt.CursorShape.OpenHandCursor
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, end)
+    assert zoom.active
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, start)
+    assert not zoom.active
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, (0, 0))
+    assert zoom.active and canvas.cursor().shape() == Qt.CursorShape.ArrowCursor
+    after = axes.get_xlim(), axes.get_ylim()
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, start, Qt.MouseButton.NoButton)
+    assert (axes.get_xlim(), axes.get_ylim()) == after
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    zoom.clear()
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, end)
+    assert not zoom.active and canvas.cursor().shape() == Qt.CursorShape.ArrowCursor
+
+
+def test_drag_tracks_resized_axes_and_rejects_unrepresentable_log_scale(qapp, canvas):
+    axes = canvas.figure.subplots()
+    axes.set_yscale("log")
+    axes.set_ylim(20, 20000)
+    zoom = PlotZoom(canvas)
+    zoom.bind(axes, "spectrogram", [])
+    canvas.draw()
+    start = axes.transAxes.transform((0.5, 0.6))
+    anchor = axes.transData.inverted().transform(start)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    # 軸の外へ大きく動かして周波数を表せなくなる場合、横軸だけを動かさない。
+    _mouse(qapp, canvas, QEvent.Type.MouseMove, start + [50, 100 * axes.bbox.height])
+    assert not zoom.active
+    # 注記が折り返すなどして軸の位置や高さが変わっても掴んだ点に追従する。
+    canvas.resize(510, 360)
+    qapp.processEvents()
+    end = axes.transAxes.transform((0.55, 0.3))
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, end)
+    np.testing.assert_allclose(axes.transData.transform(anchor), end, atol=1e-5, rtol=0)

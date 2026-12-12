@@ -1,6 +1,6 @@
 # 文献・資料台帳
 
-更新: 2026-11-10（日本時間）。調査範囲は継続的に広げる。資料の数だけでなく、採用した式・前提・検証への対応を残す。
+更新: 2026-12-13（日本時間）。調査範囲は継続的に広げる。資料の数だけでなく、採用した式・前提・検証への対応を残す。
 **R01/R02/R03/R04の本文指定範囲と補助資料を確認し、P1.1の文献照合を完了。R03はユーザー提供の著者稿を使用した。**
 
 P1.2はR03の取得前に、当時取得済みの資料と独立導出で定義した（D022）。今回の[R03本文照合](research/p1-1-novak-notes.md)でも初期仕様との矛盾はなく、方式を維持する。
@@ -74,6 +74,7 @@ S11/S12は同日のP2.4で、リポジトリの`.venv`へ導入済みのSciPy 1.
 | S10 | [PortAudio公式Wiki: BufferingLatencyAndTimingImplementationGuidelines](https://github.com/PortAudio/portaudio/wiki/BufferingLatencyAndTimingImplementationGuidelines) | 文書状態、The User Model、User Model: Timingの指定範囲を確認。更新表示2020-09-30のDRAFTであり、現行ドライバの時刻精度を保証する資料ではない。[P1.4根拠記録L-E](research/p1-4-latency-sources.md)に取得日時・ハッシュ・解釈を保存 |
 | S11 | SciPy 1.17.0 [`signal.windows.tukey`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.signal.windows.tukey.html)、[公開ソース](https://github.com/scipy/scipy/blob/v1.17.0/scipy/signal/windows/_windows.py) | 導入版の同関数docstring全体と、`alpha`の分岐・半余弦区間・左右端を生成する式を確認。`alpha`はテーパー部分の割合、0は矩形、1はHann、`sym=True`は対称窓。PyRIRはIRへの対称窓として採用し、掲載例のピーク正規化・FFT振幅補正は採用しない。極小の正の`alpha`での演算上の問題と対処は[P2.4確認記録](research/p2-4-analysis-notes.md)に分けて記録 |
 | S12 | SciPy 1.17.0 [`fft.fft`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.fft.html)、[`fft.rfft`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.rfft.html)、[`fft.rfftfreq`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.rfftfreq.html)、[`fft.next_fast_len`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.fft.next_fast_len.html) | 導入版の`rfft`・`rfftfreq`・`next_fast_len`のdocstring全体、および`fft`の`norm`引数・NotesのDFT定義と説明を確認。負符号の複素指数、既定の順変換は無正規化、実入力の非負周波数成分、偶奇長とNyquist、標本間隔とHz、全長以上の実FFT向け長さ選択を確認。`next_fast_len`の返値は将来の実装で変わり得る。PyRIRの尺度・ラグ・ゼロ埋めの規約は[API仕様](response-analysis.md)へ対応付け |
+| <a name="s13"></a>S13 | NumPy 2.3.5 [実数FFT](https://numpy.org/doc/2.3/reference/generated/numpy.fft.rfft.html)、SciPy 1.17.0 [hann](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.signal.windows.hann.html)・[hamming](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.signal.windows.hamming.html)・[blackman](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.signal.windows.blackman.html) | 2026-12-13に導入版の公開docstringで、実数FFTの共役関係とナイキスト、窓の周期型と対称型、係数を確認。N点の周期型をNumPyのN+1点の対称窓から末尾を除いて作り、SciPyの各窓の sym=False と照合。N = 8、32、2,048、4,096、8,192、32,768で絶対差の最大は3.34×10⁻¹⁶未満。片側振幅の規約は[D074](decisions.md#d074)で定義し、[直接有限和](../tests/test_gui_stft.py)で独立に確認した。 |
 
 ライブラリの存在確認やドキュメント読解は、PyRIR で導入・検証済みという意味ではない。
 P2.5では導入済みSciPy 1.17.0の`optimize.brentq`の説明・Parameters・Returns・Notes、およびbounded法の`maxiter`/`xatol`のdocstringをローカルで確認した。対応する公開説明は[`brentq`](https://docs.scipy.org/doc/scipy-1.17.0/reference/generated/scipy.optimize.brentq.html)と[`minimize_scalar(method='bounded')`](https://docs.scipy.org/doc/scipy-1.17.0/reference/optimize.minimize_scalar-bounded.html)。前者は連続関数の両端異符号、`xtol+rtol*abs(x)`と収束状態の確認を要求する。局所変数u・解析導関数・格子比較との組合せは[遅延実装](delay-estimation.md)へ対応付けた。Web本文の新規取得や引用されるBrent/Pressの書籍本文の読了は行っておらず、ライブラリの停止条件を物理遅延精度の保証とはしない。

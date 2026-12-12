@@ -4,11 +4,8 @@ from html import escape
 from pathlib import Path
 
 from matplotlib import get_data_path
-from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
-from matplotlib.figure import Figure
-from matplotlib.font_manager import FontProperties
 from matplotlib.ticker import NullFormatter, StrMethodFormatter
-from PySide6.QtCore import QAbstractTableModel, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtCore import QAbstractTableModel, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import (
     QFont,
     QFontDatabase,
@@ -21,11 +18,9 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFrame,
-    QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
-    QScrollArea,
     QSizePolicy,
     QTabBar,
     QTableView,
@@ -37,8 +32,10 @@ from PySide6.QtWidgets import (
 
 from ._comparison import ComparisonPanel
 from ._phase import PhaseControl, phase_reference
-from ._zoom import PlotZoom, plot_values
-from .common import attach_help, plot_font_path
+from ._plot_area import PlotArea
+from ._spectrogram import SpectrogramView
+from ._zoom import plot_values
+from .common import attach_help
 from .history import series_style
 
 _PLOTS = {
@@ -404,17 +401,9 @@ class _QuantityTabs(QTabBar):
             self.setVisible(bool(available))
 
 
-class _PlotCanvas(FigureCanvasQTAgg):
-    """図の直前の描画寸法に依存せず、軸と注記に必要な高さを確保する。"""
-
-    def sizeHint(self) -> QSize:
-        # Qtはこの高さに注記の折り返し分を加えてスクロール範囲を決める。
-        # Matplotlibの既定値は直前の図の大きさなので、表示を縮めても図が縮まらない。
-        return self.minimumSize()
-
-
 class ResultsPage(QWidget):
     calibration_requested = Signal(dict)
+    spectrogram_selected = Signal(str)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -431,38 +420,13 @@ class ResultsPage(QWidget):
         )
         self.phase = PhaseControl()
         self.phase.toggle.toggled.connect(lambda: self._draw(keep=True))
-        self.figure = Figure(figsize=(6, 3), layout="constrained")
-        self.canvas = _PlotCanvas(self.figure)
-        self.canvas.setMinimumHeight(220)
-        self.canvas.setAccessibleName("選択した測定量のグラフ")
-        # グラフとその注記だけを一緒にスクロールする。文字を拡大した場合にも
-        # 下端の軸までたどれ、長い注記で数値表や詳細の表示領域を狭めずに済む。
-        self.plot_note = QLabel()
-        self.plot_note.setWordWrap(True)
-        plot = QWidget()
-        plot.setObjectName("plotArea")
-        plot_layout = QVBoxLayout(plot)
-        plot_layout.setContentsMargins(0, 0, 0, 0)
-        self.zoom = PlotZoom(self.canvas)
-        self.plot_note.setProperty("muted", True)
-        self.reset_zoom = QPushButton("ズームをリセット")
-        self.reset_zoom.setObjectName("resetZoom")
-        attach_help(self.reset_zoom, "plot")
-        self.reset_zoom.clicked.connect(self.zoom.reset)
+        self.graph = PlotArea("選択した測定量のグラフ", "plot")
+        self.figure = self.graph.figure
+        self.zoom = self.graph.zoom
+        self.canvas = self.graph.canvas
+        self.reset_zoom = self.graph.reset_zoom
+        self.plot_note = self.graph.note
         self.zoom.changed.connect(self._show_table)
-        tools = QHBoxLayout()
-        gesture = QLabel("ホイールで横軸を拡大・縮小　Ctrlを押しながら回すと縦横同時")
-        gesture.setProperty("muted", True)
-        gesture.setWordWrap(True)
-        tools.addWidget(gesture, 1)
-        tools.addWidget(self.reset_zoom)
-        plot_layout.addLayout(tools)
-        plot_layout.addWidget(self.canvas, 1)
-        plot_layout.addWidget(self.plot_note)
-        graph = QScrollArea()
-        graph.setFrameShape(QFrame.Shape.NoFrame)
-        graph.setWidgetResizable(True)
-        graph.setWidget(plot)
         self.points = _Points(self)
         self.table = QTableView()
         self.table.setAccessibleName("グラフと同じ点の数値表")
@@ -478,6 +442,7 @@ class ResultsPage(QWidget):
         self.table_source.setAccessibleName("数値表に表示する測定")
         attach_help(self.table_source, "compare")
         self.table_source.currentIndexChanged.connect(self._show_table)
+        self.table_source.currentIndexChanged.connect(self._select_view)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
         self.details.setAcceptRichText(False)
@@ -486,12 +451,15 @@ class ResultsPage(QWidget):
         self.tabs = QTabWidget()
         self.tabs.tabBar().setObjectName("viewTabs")
         self.tabs.tabBar().setAccessibleName("測定量の表示方法")
-        self.tabs.addTab(graph, "グラフ")
+        self.tabs.addTab(self.graph, "グラフ")
+        self.spectrogram = SpectrogramView()
+        self.spectrogram.setParent(self.tabs)
+        self.spectrogram.hide()
         self.tabs.addTab(self.table, "数値表")
         self.tabs.addTab(self.details, "取得・品質・保存の詳細")
         self.conditions = ComparisonPanel(self.tabs)
         self.conditions.hide()
-        self.tabs.currentChanged.connect(self._update_table_selector)
+        self.tabs.currentChanged.connect(self._select_view)
         self.comparison_note = QLabel()
         self.comparison_note.setTextFormat(Qt.TextFormat.PlainText)
         self.comparison_note.setWordWrap(True)
@@ -535,6 +503,8 @@ class ResultsPage(QWidget):
         self._plots = {}
         self._plotted = {}
         self.phase.reset()
+        self._set_child_tabs(None)
+        self.spectrogram.clear()
         self.zoom.clear()
         self.figure.clear()
         self.details.clear()
@@ -603,12 +573,13 @@ class ResultsPage(QWidget):
         self.calibration_button.setVisible(
             report["kind"] == "calibrate" and report["document"]["calibration_verified"]
         )
-        for i in (0, 1):
-            self.tabs.setTabEnabled(i, bool(available))
+        self._set_child_tabs(preferred if available else None)
+        for view in (self.graph, self.table):
+            self.tabs.setTabEnabled(self.tabs.indexOf(view), bool(available))
         if not available:
-            self.tabs.setCurrentIndex(2)
+            self.tabs.setCurrentWidget(self.details)
         elif not shared:
-            self.tabs.setCurrentIndex(0)
+            self.tabs.setCurrentWidget(self.graph)
         self.panel.show()
         self.empty_space.hide()
         self._draw(keep=shared, follow_current=changed)
@@ -709,10 +680,40 @@ class ResultsPage(QWidget):
         _append_section(self.details, "機器と接続の記録", setup)
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
+    def _set_child_tabs(self, kind):
+        # 数値表や詳細を開いている時はそのページを維持する。スペクトログラムを
+        # 表示したまま振幅・位相へ移る場合だけ、代わりにグラフを開く。
+        waveform = kind in ("raw", "ir")
+        with QSignalBlocker(self.tabs):
+            self.tabs.setTabText(0, "時間波形" if waveform else "グラフ")
+            index = self.tabs.indexOf(self.spectrogram)
+            if waveform and index < 0:
+                self.tabs.insertTab(1, self.spectrogram, "スペクトログラム")
+            elif not waveform and index >= 0:
+                if self.tabs.currentWidget() is self.spectrogram:
+                    self.tabs.setCurrentWidget(self.graph)
+                self.tabs.removeTab(index)
+
+    def _select_view(self):
+        self._update_table_selector()
+        # 1件だけ表示する図では、一覧の強調と上の測定名も同じ対象にそろえる。
+        # プログラム側で候補を詰め直すときは、選択中の行を勝手に変えない。
+        if self.tabs.currentWidget() is self.spectrogram:
+            report = self._plotted.get(self.table_source.currentData())
+            if report is not None and report is not self._report:
+                self.spectrogram_selected.emit(str(report["path"]))
+
     def _update_table_selector(self):
-        self.table_source.setVisible(
-            self.tabs.currentWidget() is self.table and len(self._plotted) > 1
+        # 色が重なると振幅を読めなくなるため、スペクトログラムは数値表と同じく
+        # 1件ずつ選ぶ。時間波形のチェックと重ね描きは維持する。
+        view = self.tabs.currentWidget()
+        show_map = view is self.spectrogram
+        self.table_source.setVisible((show_map or view is self.table) and len(self._plotted) > 1)
+        self.table_source.setAccessibleName(
+            "スペクトログラムに表示する測定" if show_map else "数値表に表示する測定"
         )
+        report = self._plotted.get(self.table_source.currentData())
+        self.spectrogram.select(report, self._display_kind(), show_map)
 
     def _display_kind(self):
         kind = self.plot_choice.currentData()
@@ -734,8 +735,7 @@ class ResultsPage(QWidget):
             prefix
             + f"表示点 {sum(len(s['x']) for s in counts):,} ／ 全 {sum(s['count'] for s in counts):,} 点。"
         )
-        if any(len(s["x"]) < s["count"] for s in counts):
-            note += " 範囲内の極値などを表示します。"
+        note += " 点が多い範囲は極値などを表示します。"
         if kind == "magnitude":
             note += " グラフの下限は −120 dB re 1 です。"
         elif kind == "phase_corrected":
@@ -757,7 +757,7 @@ class ResultsPage(QWidget):
         # チェックを外すと記号が詰まる。数値表は同じ測定を追い、名前の選択時はその測定に移る。
         source = (
             self._plotted.get(self.table_source.currentData())
-            if keep and not follow_current
+            if (keep or self.tabs.currentWidget() is self.spectrogram) and not follow_current
             else None
         )
         kind = self._display_kind()
@@ -770,6 +770,7 @@ class ResultsPage(QWidget):
             self._update_table_selector()
             self._show_table()
             return
+        self._set_child_tabs(kind)
         labels = {series_style(i)[0]: r for i, r in self._selected}
         self._plotted = {key: r for key, r in labels.items() if kind in r["plots"]}
         skipped = [key for key in labels if key not in self._plotted]
@@ -824,9 +825,7 @@ class ResultsPage(QWidget):
         axes.set_xlabel(_PLOTS[kind][1])
         axes.set_ylabel(_PLOTS[kind][2])
         axes.grid(True, alpha=0.6, color="#c5d7e3")
-        font = FontProperties(
-            fname=str(plot_font_path()), size=max(10, self.font().pointSizeF() - 1)
-        )
+        font = self.graph.plot_font()
         # 多数の凡例でプロットが隠れないよう、多数の場合は左の同色の記号を凡例とする。
         if 1 < len(labels) <= 8:
             axes.legend(
@@ -837,15 +836,7 @@ class ResultsPage(QWidget):
                 handletextpad=0.45,
                 handlelength=1.6,
             )
-        for label in (
-            axes.xaxis.label,
-            axes.yaxis.label,
-            axes.xaxis.get_offset_text(),
-            axes.yaxis.get_offset_text(),
-            *axes.get_xticklabels(),
-            *axes.get_yticklabels(),
-        ):
-            label.set_fontproperties(font)
+        self.graph.style_axes(axes)
         self.zoom.bind(axes, kind, reports, keep=keep)
         self._show_table()
         self.canvas.draw_idle()

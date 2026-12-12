@@ -8,6 +8,7 @@ from PySide6.QtTest import QTest
 
 from pyrir import audio_devices as audio
 from pyrir.gui.connection import ConnectionPage
+from pyrir.gui.window import MainWindow
 from tests.test_audio_devices import backend as backend
 from tests.test_audio_devices import inventory as inventory
 
@@ -277,9 +278,51 @@ def test_same_named_endpoints_require_confirmation_after_switching_hosts(page, i
     _choose(page.mode, "shared")
     _choose(page.input.channel, 1)
     _choose(page.output.channel, 1)
+    assert "入力 同じ表示名 [ID 2] ch 1" in page.route_summary()
+    assert "出力 同じ表示名 [ID 3] ch 1" in page.route_summary()
     assert not page.clock_confirmed.isHidden()
     assert page.check.isEnabled() and not page.probe.isEnabled()
     assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
+
+
+def test_header_fits_one_line_and_keeps_full_route_when_resized(qapp, inventory):
+    window = MainWindow()
+    window.resize(1080, 780)
+    window.show()
+    qapp.processEvents()
+    width = window.width()
+    page = window.connection
+    header = window.route
+    # 画面幅を超える長さ・改行・記号を含む機器名も、設定そのものは変えない。
+    name = "Universal Audio Volt\n<USB>" + " interface" * 15
+    devices = (replace(inventory.devices[0], name=name), *inventory.devices[1:])
+    page.set_inventory(replace(inventory, devices=devices))
+    _choose(page.host, 0)
+    for endpoint, channel in ((page.input, 1), (page.output, 3)):
+        _choose(endpoint.device, 0)
+        _choose(endpoint.channel, channel)
+    qapp.processEvents()
+    full = page.route_summary()
+    assert full.count("Universal Audio Volt <USB>") == 1 and full.count("[ID 0]") == 1
+    assert name == page.request_settings()["inventory"]["devices"][0]["name"]
+    assert window.width() == width and not header.wordWrap()
+    assert header.accessibleDescription() == full and "&lt;USB&gt;" in header.toolTip()
+    assert header.text() != full and "ASIO" in header.text()
+    assert "入力 ch 1" in header.text() and "出力 ch 3" in header.text()
+    assert header.text().endswith("48000 Hz")
+    assert header.fontMetrics().horizontalAdvance(header.text()) <= header.contentsRect().width()
+
+    # 同じ設定のまま表示幅を広げると、機器名とIDも復帰する。
+    window.resize(width + header.fontMetrics().horizontalAdvance(full), window.height())
+    qapp.processEvents()
+    assert header.text() == full and len(header.text().splitlines()) == 1
+    window.resize(width, window.height())
+    qapp.processEvents()
+    assert header.text() == page.route_summary(compact=True)
+    page.reset_button.click()
+    assert header.text() == header.accessibleDescription() == "入出力未選択"
+    window.close()
+    window.deleteLater()
 
 
 def test_invalid_settings_and_individual_driver_error(page, inventory, backend):

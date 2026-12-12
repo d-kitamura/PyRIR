@@ -1,6 +1,5 @@
-"""結果の左に常設する測定履歴。波形はチェックした分だけ画面の外で読み込む。"""
+"""結果の左に常設する測定データ一覧。選んだ波形だけを別スレッドで読み込む。"""
 
-import unicodedata
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -13,10 +12,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QLineEdit,
     QPushButton,
-    QSizePolicy,
-    QStackedWidget,
     QStyledItemDelegate,
     QTableWidget,
     QTableWidgetItem,
@@ -46,16 +42,12 @@ def series_style(index: int) -> tuple[str, str]:
     return label, _COLORS[index % len(_COLORS)]
 
 
-def _search_key(text: str) -> str:
-    return unicodedata.normalize("NFKC", text).casefold().replace("/", "-")
-
-
 def _comparable(row: dict) -> bool:
     return not row["issue"] and (row["has_raw"] or row["has_ir"])
 
 
 def _describe(row: dict) -> tuple[str, str]:
-    """2行目に短い要約を出し、日時や警告の詳細は検索と読み上げにも使う。"""
+    """2行目は短い要約にとどめ、日時や警告の詳細はツールチップと読み上げに使う。"""
     if row["issue"]:
         return "読込不可", row["issue"]
     try:
@@ -79,11 +71,12 @@ def _describe(row: dict) -> tuple[str, str]:
         tag = status
     if row["warning_count"]:
         tag += "・通知"
-    return f"{tag}  {short}", detail
+    # 通知と平均回数を優先し、短い日付の途中で省略符号が入るのを避ける。
+    return (tag if len(tag) > 4 else f"{tag} {short}"), detail
 
 
 class _CheckColumn(QStyledItemDelegate):
-    """狭い履歴でも、左端の列全体をチェックの操作領域にする。"""
+    """一覧の幅が狭くても、左端の列全体をチェックの操作領域にする。"""
 
     def editorEvent(self, event, model, option, index):
         if (
@@ -98,18 +91,19 @@ class _CheckColumn(QStyledItemDelegate):
 
 
 class HistoryPanel(QWidget):
-    """チェックの順序と数値表・詳細の対象を保持する。検索は表示行だけを絞る。"""
+    """チェックの順序と数値表・詳細の対象を保持する。"""
 
     scan_requested = Signal(str)
     selection_changed = Signal(list, object)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setAccessibleName("測定履歴")
+        self.setObjectName("measurementList")
+        self.setAttribute(Qt.WidgetAttribute.WA_StyledBackground, True)
+        self.setAccessibleName("測定データ一覧")
         attach_help(self, "history")
         self._directory = ""
         self._rows: list[dict] = []
-        self._terms: list[str] = []
         self._selected: list[int] = []
         self._current: int | None = None
         self._busy = False
@@ -117,21 +111,23 @@ class HistoryPanel(QWidget):
         self._icons: dict[int, QIcon] = {}
         self._setup_controls()
         self._setup_table()
-        self._filter()
         self.set_busy(False)
 
     def _setup_controls(self) -> None:
         layout = QVBoxLayout(self)
-        layout.setContentsMargins(10, 12, 4, 12)
+        layout.setContentsMargins(10, 12, 10, 12)
         layout.setSpacing(8)
-        title = QLabel("測定履歴")
+        title = QLabel("測定データ一覧")
         title.setObjectName("preparationTitle")
+        guide = help_button(self, "history")
+        # 高コントラストでOS標準のボタン幅に戻っても、見出しを1行で読めるようにする。
+        guide.setMaximumWidth(max(28, 2 * self.fontMetrics().height()))
         self.refresh_button = QPushButton("更新")
         self.refresh_button.setAccessibleName("開いているフォルダを更新")
         bar = QHBoxLayout()
-        bar.setSpacing(1)
+        bar.setSpacing(2)
         bar.addWidget(title)
-        bar.addWidget(help_button(self, "history"))
+        bar.addWidget(guide)
         bar.addStretch()
         bar.addWidget(self.refresh_button)
         layout.addLayout(bar)
@@ -139,32 +135,6 @@ class HistoryPanel(QWidget):
         self.choose_button.setProperty("primary", True)
         attach_help(self.choose_button, "open-result")
         layout.addWidget(self.choose_button)
-        self.path = QLabel()
-        self.path.setTextFormat(Qt.TextFormat.PlainText)
-        self.path.setProperty("muted", True)
-        self.path.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-        self.path.hide()
-        layout.addWidget(self.path)
-        self.search = QLineEdit()
-        self.search.setPlaceholderText("検索  (Ctrl+F)")
-        self.search.setClearButtonEnabled(True)
-        self.search.setAccessibleName("履歴を検索")
-        layout.addWidget(self.search)
-        self.hint = QLabel(
-            '<p style="line-height:130%">チェックで重ねて表示。<br>未選択の名前で単独表示。</p>'
-        )
-        self.hint.setWordWrap(True)
-        self.hint.setProperty("muted", True)
-        layout.addWidget(self.hint)
-        self.count = QLabel()
-        self.count.setWordWrap(True)
-        self.count.setText("選択 0件")
-        self.clear_button = QPushButton("全解除")
-        self.clear_button.setAccessibleName("履歴のチェックをすべて外す")
-        actions = QHBoxLayout()
-        actions.addWidget(self.count, 1)
-        actions.addWidget(self.clear_button)
-        layout.addLayout(actions)
         self.message = QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setWordWrap(True)
@@ -174,14 +144,11 @@ class HistoryPanel(QWidget):
 
         self.choose_button.clicked.connect(self._choose)
         self.refresh_button.clicked.connect(lambda: self._scan(self._directory))
-        self.clear_button.clicked.connect(lambda: self._select([], None))
-        self.search.textChanged.connect(self._filter)
-        self.search.returnPressed.connect(self._focus_table)
-        QShortcut(QKeySequence.StandardKey.Find, self).activated.connect(self.focus_search)
 
     def _setup_table(self) -> None:
         self.table = QTableWidget(0, 2)
-        self.table.setAccessibleName("測定履歴　新しい順。スペースでチェック、Enterで名前を選択")
+        self.table.setAccessibleName("測定データ一覧")
+        self.table.setAccessibleDescription("新しい順。スペースでチェック、Enterで名前を選択")
         self.table.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.table.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.table.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -206,14 +173,7 @@ class HistoryPanel(QWidget):
             shortcut = QShortcut(QKeySequence(key), self.table)
             shortcut.setContext(Qt.ShortcutContext.WidgetShortcut)
             shortcut.activated.connect(lambda key=key: self._keyboard(key))
-        self.empty = QLabel()
-        self.empty.setTextFormat(Qt.TextFormat.PlainText)
-        self.empty.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.empty.setWordWrap(True)
-        self.view = QStackedWidget()
-        self.view.addWidget(self.table)
-        self.view.addWidget(self.empty)
-        self.layout().addWidget(self.view, 1)
+        self.layout().addWidget(self.table, 1)
 
     def _badge(self, index: int) -> QIcon:
         if index not in self._icons:
@@ -237,18 +197,16 @@ class HistoryPanel(QWidget):
             self._icons[index] = icon
         return self._icons[index]
 
-    def focus_search(self) -> None:
-        self.search.setFocus()
-        self.search.selectAll()
-
-    def _focus_table(self) -> None:
-        if self.view.currentWidget() is self.table:
-            self.table.setFocus()
-            if self.table.currentRow() < 0 or self.table.isRowHidden(self.table.currentRow()):
-                for i in range(self.table.rowCount()):
-                    if not self.table.isRowHidden(i):
-                        self.table.setCurrentCell(i, 1)
-                        break
+    def focus_list(self) -> None:
+        """Ctrl+Hで一覧に移る。開けるデータがなければフォルダの選択に移る。"""
+        row = self.table.currentRow()
+        if row < 0 or self._rows[row]["issue"]:
+            row = next((i for i, entry in enumerate(self._rows) if not entry["issue"]), -1)
+        if row < 0:
+            self.choose_button.setFocus()
+            return
+        self.table.setFocus()
+        self.table.setCurrentCell(row, 1)
 
     def _choose(self) -> None:
         folder = QFileDialog.getExistingDirectory(
@@ -265,10 +223,9 @@ class HistoryPanel(QWidget):
 
     def set_busy(self, busy: bool) -> None:
         self._busy = busy
-        for widget in (self.search, self.table, self.choose_button):
-            widget.setEnabled(not busy)
+        self.table.setEnabled(not busy)
+        self.choose_button.setEnabled(not busy)
         self.refresh_button.setEnabled(not busy and bool(self._directory))
-        self.clear_button.setEnabled(not busy and bool(self._selected))
 
     def scan_failed(self, message: str) -> None:
         self.set_busy(False)
@@ -281,7 +238,7 @@ class HistoryPanel(QWidget):
         self.message.setAccessibleDescription(detail or message)
 
     def add_result(self, report: dict) -> None:
-        """測定直後の新しい結果を、同じ場所の履歴に追加して開く。"""
+        """測定直後の新しい結果を、同じ場所の一覧に追加して開く。"""
         entry = history_entry(report["path"], report["document"])
         parent = Path(entry["path"]).parent
         rows = [entry]
@@ -300,14 +257,8 @@ class HistoryPanel(QWidget):
         focus = report.get("focus_path")
         previous = self.checked_rows()
         current = self.current_entry()
-        if not same or focus:
-            self.search.clear()
         self._directory = report["path"]
         self._notice = report.get("notice", "")
-        self.path.setToolTip("<qt>" + escape(self._directory) + "</qt>")
-        self.path.setAccessibleDescription(self._directory)
-        self.path.show()
-        self._update_path()
         self._rows = report["entries"]
         self._selected, self._current = [], None
         self._populate()
@@ -319,6 +270,9 @@ class HistoryPanel(QWidget):
             else:
                 self._select([], None)
                 self._message("指定した測定を開けません。")
+        elif not self._rows:
+            self._select([], None)
+            self._message(self._notice or "このフォルダに測定データはありません。")
         elif same:
 
             def key(row):
@@ -331,24 +285,10 @@ class HistoryPanel(QWidget):
             first = next((i for i, r in enumerate(self._rows) if _comparable(r)), None)
             self._select([first] if first is not None else [], first)
 
-    def resizeEvent(self, event):
-        super().resizeEvent(event)
-        self._update_path()
-
-    def _update_path(self) -> None:
-        self.path.setText(
-            self.path.fontMetrics().elidedText(
-                self._directory,
-                Qt.TextElideMode.ElideLeft,
-                self.layout().contentsRect().width(),
-            )
-        )
-
     def _populate(self) -> None:
         with QSignalBlocker(self.table):
             self.table.setRowCount(0)
             self.table.setRowCount(len(self._rows))
-            self._terms = []
             for i, row in enumerate(self._rows):
                 name = Path(row["path"]).name
                 short, detail = _describe(row)
@@ -369,35 +309,24 @@ class HistoryPanel(QWidget):
                     check.setCheckState(_UNCHECKED)
                 self.table.setItem(i, 0, check)
                 self.table.setItem(i, 1, label)
-                self._terms.append(
-                    _search_key(" ".join([name, detail, row["path"], row["session_id"]]))
-                )
-        self._filter()
-
-    def _filter(self) -> None:
-        terms = _search_key(self.search.text()).split()
-        found = 0
-        for i, text in enumerate(self._terms):
-            hidden = not all(term in text for term in terms)
-            self.table.setRowHidden(i, hidden)
-            found += int(not hidden)
-        self.view.setCurrentWidget(self.table if found else self.empty)
-        if self._rows:
-            self.empty.setText("検索に一致する結果がありません。")
-        elif self._directory:
-            self.empty.setText("このフォルダに測定結果はありません。")
-        else:
-            self.empty.setText("「フォルダを開く」で\n測定を保存した場所を\n選んでください。")
 
     def checked_rows(self) -> list[dict]:
         return [self._rows[i] for i in self._selected]
+
+    def select_checked(self, path: str) -> None:
+        """図で選んだ測定に移る。チェック順とキーボードのフォーカスは保つ。"""
+        for row in self._selected:
+            if Path(self._rows[row]["path"]) == Path(path):
+                if row != self._current:
+                    self._select(self._selected, row)
+                return
 
     def current_entry(self) -> dict | None:
         return self._rows[self._current] if self._current is not None else None
 
     def _keyboard(self, key: Qt.Key) -> None:
         row = self.table.currentRow()
-        if row < 0 or self.table.isRowHidden(row):
+        if row < 0:
             return
         if key == Qt.Key.Key_Space:
             if _comparable(self._rows[row]):
@@ -452,11 +381,6 @@ class HistoryPanel(QWidget):
                     )
             if current is None:
                 self.table.clearSelection()
-            elif not self.table.isRowHidden(current):
+            else:
                 self.table.setCurrentCell(current, 1)
-        if current is not None and len(indices) > 1:
-            self.count.setText(f"{len(indices)}件　詳細 {series_style(selected[current])[0]}")
-        else:
-            self.count.setText(f"選択 {len(indices)}件")
-        self.clear_button.setEnabled(not self._busy and bool(indices))
         self.selection_changed.emit(self.checked_rows(), self.current_entry())

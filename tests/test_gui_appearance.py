@@ -128,7 +128,9 @@ def test_one_click_changes_quantity_without_switching_the_child_tab(
     assert reset.geometry().bottom() < page.canvas.geometry().top()
     assert reset.geometry().right() == page.canvas.geometry().right()
     assert help_topic(reset) == help_topic(parent) == "plot"
-    QTest.mouseClick(child, Qt.MouseButton.LeftButton, pos=child.tabRect(1).center())
+    QTest.mouseClick(
+        child, Qt.MouseButton.LeftButton, pos=child.tabRect(page.tabs.indexOf(page.table)).center()
+    )
     qapp.processEvents()
     assert page.tabs.currentWidget() is page.table
     for kind in ("magnitude", "phase", "raw", "ir"):
