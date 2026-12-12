@@ -1,6 +1,7 @@
 """読込検査済みの測定・校正を表示する。図と数値表は同じ表示点を使う。"""
 
 from dataclasses import dataclass
+from html import escape
 from pathlib import Path
 
 from matplotlib import get_data_path
@@ -8,19 +9,28 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties
 from matplotlib.ticker import NullFormatter, StrMethodFormatter
-from PySide6.QtCore import QAbstractTableModel, Qt, Signal
-from PySide6.QtGui import QFont, QFontDatabase, QFontMetricsF
+from PySide6.QtCore import QAbstractTableModel, QSignalBlocker, QSize, Qt, Signal
+from PySide6.QtGui import (
+    QFont,
+    QFontDatabase,
+    QFontMetricsF,
+    QTextBlockFormat,
+    QTextCharFormat,
+    QTextCursor,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFileDialog,
+    QFrame,
     QHBoxLayout,
     QHeaderView,
     QLabel,
-    QPlainTextEdit,
     QPushButton,
+    QScrollArea,
     QTableView,
     QTabWidget,
+    QTextEdit,
     QVBoxLayout,
     QWidget,
 )
@@ -34,6 +44,9 @@ _PLOTS = {
     "phase": ("位相応答（未補正）", "周波数 [Hz]", "位相 [°]"),
 }
 _OPERATIONS = {"measure": "音響測定", "level_check": "単発レベル確認", "calibrate": "I/O遅延の校正"}
+_KEPT_LABEL = "A（比較用）"
+_CURRENT_LABEL = "B（表示中）"
+_NUMERIC_ALIGNMENT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 _STATES = {
     "completed": "完了",
     "cancelled": "中断",
@@ -95,7 +108,7 @@ def _message(item):
     ) or str(item)
 
 
-def _measurement_details(report):
+def _recording_quality(report):
     doc = report["document"]
     lines = [
         f"原録音　{doc['captured_samples']} 標本",
@@ -125,11 +138,14 @@ def _measurement_details(report):
                 lines.append(f"{name}　評価できません　" + ", ".join(win["reasons"]))
     else:
         lines.append("品質診断　記録なし")
+    return lines
 
+
+def _delay_details(doc):
     selected = doc.get("calibration_selection")
     delay = doc.get("delay_analysis")
     selection_text = "未選択" if "calibration_selection" in doc else "記録なし"
-    lines.append("I/O遅延参照　" + (selected["record_id"] if selected else selection_text))
+    lines = ["I/O遅延参照　" + (selected["record_id"] if selected else selection_text)]
     if delay:
         estimate = delay["estimate"]
         if estimate:
@@ -165,8 +181,6 @@ def _measurement_details(report):
         if delay["compatibility"]:
             comp = delay["compatibility"]
             lines.extend(comp["reasons"] + comp["notices"])
-    for file in report["files"]:
-        lines.append(f"{file['kind']}　{file['status']}　{file['path']}")
     return lines
 
 
@@ -177,7 +191,6 @@ def _calibration_details(doc):
     ]
     calibration = doc["calibration"]
     if doc["calibration_verified"]:
-        lines.append(f"校正の保存先　{doc['result_bundle']['path']}")
         lines.extend(
             [
                 f"全体の判定　{_state(calibration['status'])}",
@@ -202,6 +215,13 @@ def _calibration_details(doc):
             )
             lines.append(f"代表候補record ID　{bounded['assessment_record_id']}")
         lines.extend(assessment["reasons"] + assessment["notices"])
+    return lines
+
+
+def _trial_details(doc):
+    lines = []
+    if doc["calibration_verified"]:
+        lines.append(f"校正の保存先　{doc['result_bundle']['path']}")
     for attempt in doc["attempts"]:
         raw = attempt["raw_bundle"]
         lag = attempt["lag_samples"]
@@ -213,6 +233,32 @@ def _calibration_details(doc):
         if attempt["failure"]:
             lines.append(attempt["failure"]["message"])
     return lines
+
+
+def _append_section(view: QTextEdit, title: str, lines: list[str]) -> None:
+    """ファイル名・機器のメモ・診断文はHTMLとして解釈せず、文字列のまま挿入する。"""
+    if not lines:
+        return
+    document = view.document()
+    cursor = QTextCursor(document)
+    cursor.movePosition(QTextCursor.MoveOperation.End)
+    heading = QTextBlockFormat()
+    heading.setHeadingLevel(2)
+    heading.setBottomMargin(5)
+    if document.isEmpty():
+        cursor.setBlockFormat(heading)
+    else:
+        heading.setTopMargin(14)
+        cursor.insertBlock(heading)
+    # 色はOSのハイコントラストへの切替に追随させ、太さと余白で見出しを区別する。
+    bold = QTextCharFormat()
+    bold.setFontWeight(QFont.Weight.Bold)
+    cursor.insertText(title, bold)
+    body = QTextBlockFormat()
+    body.setLeftMargin(8)
+    body.setBottomMargin(3)
+    cursor.insertBlock(body, QTextCharFormat())
+    cursor.insertText("\n".join(lines))
 
 
 def _numeric_font_family() -> str:
@@ -257,10 +303,11 @@ class _Points(QAbstractTableModel):
         return 0 if parent is not None and parent.isValid() else 2
 
     def data(self, index, role=Qt.ItemDataRole.DisplayRole):
-        if not index.isValid() or role not in (
-            Qt.ItemDataRole.DisplayRole,
-            Qt.ItemDataRole.FontRole,
-        ):
+        if not index.isValid():
+            return None
+        if role == Qt.ItemDataRole.TextAlignmentRole:
+            return _NUMERIC_ALIGNMENT
+        if role not in (Qt.ItemDataRole.DisplayRole, Qt.ItemDataRole.FontRole):
             return None
         value = self.series["x" if index.column() == 0 else "y"][index.row()]
         if role == Qt.ItemDataRole.FontRole:
@@ -291,6 +338,20 @@ def _span(kind, series):
     return f"{x[0]:.6g} ～ {x[-1]:.6g} {unit}"
 
 
+def _short_path(label: QLabel, path: str) -> str:
+    """長い英数字の連続で画面の最小幅が広がらないよう、概要だけ中間を省略する。"""
+    metrics = label.fontMetrics()
+    return metrics.elidedText(
+        path, Qt.TextElideMode.ElideMiddle, 36 * metrics.horizontalAdvance("0")
+    )
+
+
+def _set_path_hint(label: QLabel, text: str) -> None:
+    # ツールチップはQtが自動的にHTMLを判別する。保存名に含まれる記号も文字として扱う。
+    label.setToolTip("<qt>" + escape(text).replace("\n", "<br>") + "</qt>" if text else "")
+    label.setAccessibleDescription(text)
+
+
 def _plot_series(axes, kind, series, *, kept=False):
     """別の録音の格子へ合わせず、各セッションの表示点を固有の座標で描く。"""
     x, y = series["x"], series["y"]
@@ -298,12 +359,21 @@ def _plot_series(axes, kind, series, *, kept=False):
         # 解析値の−∞も含め、グラフにだけ下限を適用する。
         y = [max(value, -120) if value is not None else -120 for value in y]
     color = "#ac4913" if kept else "#08648f"
-    label = "A（比較用）" if kept else "B（表示中）"
+    label = _KEPT_LABEL if kept else _CURRENT_LABEL
     if kind == "phase" or (kind == "raw" and None in y) or len(x) == 1:
         # wrapped位相の折返しや非有限録音の欠測区間を線で結ばない。
         axes.plot(x, y, "x" if kept else ".", markersize=3, color=color, label=label)
     else:
         axes.plot(x, y, "--" if kept else "-", linewidth=1, color=color, label=label)
+
+
+class _PlotCanvas(FigureCanvasQTAgg):
+    """図の直前の描画寸法に依存せず、軸と注記に必要な高さを確保する。"""
+
+    def sizeHint(self) -> QSize:
+        # Qtはこの高さに注記の折り返し分を加えてスクロール範囲を決める。
+        # Matplotlibの既定値は直前の図の大きさなので、表示を縮めても図が縮まらない。
+        return self.minimumSize()
 
 
 class ResultsPage(QWidget):
@@ -316,6 +386,7 @@ class ResultsPage(QWidget):
         self._report = {}
         self._plots = {}
         self._comparison: _Comparison | None = None
+        self._table_reference: dict | None = None
         self.open_button = QPushButton("セッションフォルダーを開く")
         attach_help(self.open_button, "open-result")
         self.open_button.clicked.connect(self._choose)
@@ -360,41 +431,53 @@ class ResultsPage(QWidget):
         choices.addStretch()
 
         self.figure = Figure(figsize=(6, 3), layout="constrained")
-        self.canvas = FigureCanvasQTAgg(self.figure)
+        self.canvas = _PlotCanvas(self.figure)
         self.canvas.setMinimumHeight(220)
         self.canvas.setAccessibleName("選択した測定量のグラフ")
+        # グラフとその注記だけを一緒にスクロールする。文字を拡大した場合にも
+        # 下端の軸までたどれ、長い注記で数値表や詳細の表示領域を狭めずに済む。
+        self.plot_note = QLabel()
+        self.plot_note.setWordWrap(True)
+        plot = QWidget()
+        plot_layout = QVBoxLayout(plot)
+        plot_layout.setContentsMargins(0, 0, 0, 0)
+        plot_layout.addWidget(self.canvas, 1)
+        plot_layout.addWidget(self.plot_note)
+        graph = QScrollArea()
+        graph.setFrameShape(QFrame.Shape.NoFrame)
+        graph.setWidgetResizable(True)
+        graph.setWidget(plot)
         self.points = _Points(self)
         self.table = QTableView()
         self.table.setAccessibleName("グラフと同じ点の数値表")
         self.table.setModel(self.points)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        self.table.horizontalHeader().setDefaultAlignment(_NUMERIC_ALIGNMENT)
         # 2つの表の同じ行が同じ時刻・周波数とは限らないので、横に並べず切り替える。
         self.table_source = QComboBox()
         attach_help(self.table_source, "compare")
         self.table_source.setAccessibleName("数値表に表示するセッション")
-        self.table_source.addItems(["B（表示中）", "A（比較用）"])
+        self.table_source.addItem(_KEPT_LABEL, "A")
+        self.table_source.addItem(_CURRENT_LABEL, "B")
         self.table_source.currentIndexChanged.connect(self._show_table)
-        tables = QWidget()
-        table_box = QVBoxLayout(tables)
-        table_box.setContentsMargins(0, 0, 0, 0)
-        table_box.addWidget(self.table_source, alignment=Qt.AlignmentFlag.AlignLeft)
-        table_box.addWidget(self.table)
-        self.details = QPlainTextEdit()
+        # 表の行数を確保するため、比較対象の切替を測定量の隣に置く。
+        choices.insertWidget(1, self.table_source)
+        self.details = QTextEdit()
         self.details.setReadOnly(True)
+        self.details.setAcceptRichText(False)
+        self.details.document().setDocumentMargin(12)
         self.details.setAccessibleName("取得・品質・保存の詳細")
         self.tabs = QTabWidget()
-        self.tabs.addTab(self.canvas, "グラフ")
-        self.tabs.addTab(tables, "数値表")
+        self.tabs.addTab(graph, "グラフ")
+        self.tabs.addTab(self.table, "数値表")
         self.tabs.addTab(self.details, "取得・品質・保存の詳細")
-        self.plot_note = QLabel()
-        self.plot_note.setWordWrap(True)
+        self.tabs.currentChanged.connect(self._update_table_selector)
         box = QVBoxLayout(self)
         box.addLayout(actions)
         box.addWidget(self.comparison_note)
         box.addWidget(self.summary)
         box.addLayout(choices)
         box.addWidget(self.tabs, 1)
-        box.addWidget(self.plot_note)
         self.empty_space = QWidget()
         box.addWidget(self.empty_space, 1)
         self.plot_choice.currentIndexChanged.connect(self._draw)
@@ -437,10 +520,10 @@ class ResultsPage(QWidget):
             self.comparison_note.setText(
                 "「比較用に残す」を押してから別の結果を開くと、グラフを重ねて見られます。"
             )
-            self.comparison_note.setToolTip("")
+            _set_path_hint(self.comparison_note, "")
             return None
-        self.comparison_note.setToolTip(kept.path)
-        prefix = f"A（比較用）　{kept.description}"
+        paths = f"{_KEPT_LABEL}　{kept.path}"
+        prefix = f"{_KEPT_LABEL}　{kept.description}"
         other = None
         if kind is None:
             message = "比較するにはグラフのある結果を開いてください。"
@@ -458,17 +541,24 @@ class ResultsPage(QWidget):
         else:
             other = kept.plots[kind]
             prefix += "　" + _span(kind, other)
-            message = f"B（表示中）　{self._description}　{_span(kind, self._plots[kind])}"
+            paths += f"\n{_CURRENT_LABEL}　{self._report['path']}"
+            message = f"{_CURRENT_LABEL}　{self._description}　{_span(kind, self._plots[kind])}"
+        _set_path_hint(self.comparison_note, paths)
         self.comparison_note.setText(prefix + "\n" + message)
         return other
+
+    def _update_table_selector(self):
+        self.table_source.setVisible(
+            self.tabs.currentWidget() is self.table and self._table_reference is not None
+        )
 
     def _show_table(self):
         kind = self.plot_choice.currentData()
         if kind is None:
             self.points.set_series("raw", {"x": [], "y": []})
             return
-        if self.table_source.currentIndex() == 1 and not self.table_source.isHidden():
-            self.points.set_series(kind, self._comparison.plots[kind])
+        if self.table_source.currentData() == "A" and self._table_reference is not None:
+            self.points.set_series(kind, self._table_reference)
         else:
             self.points.set_series(kind, self._plots[kind])
 
@@ -477,7 +567,9 @@ class ResultsPage(QWidget):
         self._plots = {}
         self._refresh_choices()
         self.details.clear()
-        self.summary.setText(f"読込検査に失敗しました　{path}\n{message}")
+        short = _short_path(self.summary, path)
+        self.summary.setText(f"読込検査に失敗しました　{short}\n{message.replace(path, short)}")
+        _set_path_hint(self.summary, f"{path}\n{message}")
 
     def show_result(self, report: dict):
         self._report = report
@@ -489,7 +581,6 @@ class ResultsPage(QWidget):
             state = "全試行の判定 " + (
                 _state(calibration["status"]) if doc["calibration_verified"] else "校正正本なし"
             )
-            lines = _calibration_details(doc)
         else:
             quality = doc.get("quality_diagnostics")
             state = f"録音 {_state(doc['acquisition_status'])}　"
@@ -498,7 +589,6 @@ class ResultsPage(QWidget):
             else:
                 state += "クリップ候補は評価できません" if quality else "品質診断の記録なし"
             state += "　全長IR " + ("保存済み" if "ir" in self._plots else "保存なし")
-            lines = _measurement_details(report)
         warnings = list(
             dict.fromkeys(_message(w) for w in doc["warnings"] + doc["bundle_warnings"])
         )
@@ -512,7 +602,7 @@ class ResultsPage(QWidget):
             reasons.append(doc["failure"]["message"])
         state += "　結果正本 " + ("検査済み" if doc["result_bundle"] else "未保存")
         if warnings:
-            state += f"　通知 {len(warnings)} 件（詳細を参照）"
+            state += f"　通知 {len(warnings)} 件（詳細）"
         if doc["bundle_warnings"]:
             state += f"　交換用ファイルの通知 {len(doc['bundle_warnings'])} 件"
         if not doc["settings"]["wav"]:
@@ -523,16 +613,45 @@ class ResultsPage(QWidget):
             state += "　原録音は検査済み"
         if report["kind"] == "measure":
             state += "　" + _correction_state(doc)
+        self._summary_state = state
         config = doc["settings"]["measurement"]
+        name = _short_path(self.comparison_note, Path(report["path"]).name)
         self._description = (
-            f"{Path(report['path']).name}（{config['sample_rate_hz']:g} Hz、{_state(doc['status'])}"
+            f"{name}（{config['sample_rate_hz']:g} Hz、{_state(doc['status'])}"
             + ("、通知あり" if warnings else "")
             + "）"
         )
-        self.summary.setText(
-            f"{_OPERATIONS[report['kind']]}　{_state(doc['status'])}　{report['path']}\n{state}"
-        )
-        setup = [f"{key}　{value}" for key, value in (doc["setup"] or {}).items() if value]
+        _set_path_hint(self.summary, report["path"])
+        self._show_details(report, reasons + warnings)
+        self._refresh_choices("ir" if "ir" in self._plots else "raw")
+        self.tabs.setCurrentIndex(0 if self._plots else 2)
+
+    def _show_summary(self, *, comparing: bool) -> None:
+        if not self._report:
+            return
+        operation = _OPERATIONS[self._report["kind"]]
+        if comparing:
+            # Bの名前と完了状態はすぐ上の比較欄にあるため、ここでは重ねない。
+            self.summary.setText(f"Bの{operation}　{self._summary_state}")
+        else:
+            status = _state(self._report["document"]["status"])
+            path = _short_path(self.summary, self._report["path"])
+            self.summary.setText(f"{operation}　{status}　{path}\n{self._summary_state}")
+
+    def _show_details(self, report, notices):
+        doc = report["document"]
+        self.details.clear()
+        _append_section(self.details, "注意点", notices)
+        folder = f"セッションフォルダー　{report['path']}"
+        if report["kind"] == "calibrate":
+            _append_section(self.details, "校正の判定", _calibration_details(doc))
+            _append_section(self.details, "各試行と保存ファイル", [folder, *_trial_details(doc)])
+        else:
+            _append_section(self.details, "録音品質", _recording_quality(report))
+            _append_section(self.details, "I/O遅延と補正", _delay_details(doc))
+            files = [f"{f['kind']}　{f['status']}　{f['path']}" for f in report["files"]]
+            _append_section(self.details, "保存ファイル", [folder, *files])
+        config = doc["settings"]["measurement"]
         route = doc["settings"]["selection"]
         acquisition = [
             f"サンプルレート　{config['sample_rate_hz']:g} Hz",
@@ -540,9 +659,10 @@ class ResultsPage(QWidget):
             f"再生前の無音 {config['pre_silence_s']:g} 秒 ／ スイープ {config['sweep_duration_s']:g} 秒 ／ 再生後の録音 {config['post_silence_s']:g} 秒",
             f"ホストAPI番号 {route['host_api']} ／ 入力デバイス {route['input_device']} ch {route['input_channel']} ／ 出力デバイス {route['output_device']} ch {route['output_channel']}",
         ]
-        self.details.setPlainText("\n".join([*reasons, *warnings, *lines, *acquisition, *setup]))
-        self._refresh_choices("ir" if "ir" in self._plots else "raw")
-        self.tabs.setCurrentIndex(0 if self._plots else 2)
+        _append_section(self.details, "測定条件", acquisition)
+        setup = [f"{key}　{value}" for key, value in (doc["setup"] or {}).items() if value]
+        _append_section(self.details, "機器と接続の記録", setup)
+        self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
     def show_spectrum(self, report: dict):
         if report["path"] != self._report.get("path") or report["session_id"] != self._report.get(
@@ -550,8 +670,10 @@ class ResultsPage(QWidget):
         ).get("session_id"):
             raise ValueError("表示中のセッションと周波数応答の取得元が異なります")
         self._plots.update(report["plots"])
-        self.details.appendPlainText(
-            f"全長・矩形のFFT　{report['fft_length']} 点、格子間隔 {report['spacing_hz']:.9g} Hz"
+        _append_section(
+            self.details,
+            "周波数応答の計算",
+            [f"全長・矩形のFFT　{report['fft_length']} 点、格子間隔 {report['spacing_hz']:.9g} Hz"],
         )
         self._refresh_choices("magnitude")
         self.tabs.setCurrentIndex(0)
@@ -569,7 +691,6 @@ class ResultsPage(QWidget):
         self.spectrum_button.setVisible("ir" in self._plots and "magnitude" not in self._plots)
         self.tabs.setVisible(bool(self._report))
         self.empty_space.setVisible(not self._report)
-        self.plot_note.setVisible(bool(self._plots))
         self.calibration_button.setVisible(
             self._report.get("kind") == "calibrate"
             and self._report["document"]["calibration_verified"]
@@ -582,11 +703,13 @@ class ResultsPage(QWidget):
         self.figure.clear()
         kind = self.plot_choice.currentData()
         other = self._comparison_series(kind)
-        self.table_source.setVisible(other is not None)
-        if self.table_source.currentIndex() == 0:
-            self._show_table()
-        else:
-            self.table_source.setCurrentIndex(0)
+        self._show_summary(comparing=other is not None)
+        self._table_reference = other
+        self._update_table_selector()
+        # 比較の案内と選択肢はA→Bの順。測定量を変えた直後は現在のBを表示する。
+        with QSignalBlocker(self.table_source):
+            self.table_source.setCurrentIndex(self.table_source.findData("B"))
+        self._show_table()
         if kind is None:
             self.plot_note.clear()
             self.canvas.draw_idle()
@@ -622,7 +745,8 @@ class ResultsPage(QWidget):
             fname=str(plot_font_path()), size=max(10, self.font().pointSizeF() - 1)
         )
         if other is not None:
-            axes.legend(prop=font, ncols=2)
+            # 同じ波形が重なっても破線Aが見える描画順を保ち、凡例だけA→Bに並べる。
+            axes.legend(prop=font, ncols=2, reverse=True)
         for label in (
             axes.xaxis.label,
             axes.yaxis.label,

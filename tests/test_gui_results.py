@@ -5,6 +5,8 @@ from dataclasses import replace
 
 import numpy as np
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtGui import QFont, QTextCursor
 
 from pyrir.excitation import generate_excitation
 from pyrir.gui import results_data
@@ -32,8 +34,7 @@ def page(qapp):
 
 
 def test_only_numeric_cells_switch_fonts_when_gui_digits_have_different_widths(qapp):
-    from PySide6.QtCore import Qt
-    from PySide6.QtGui import QFont, QFontDatabase, QFontInfo, QFontMetricsF
+    from PySide6.QtGui import QFontDatabase, QFontInfo, QFontMetricsF
     from PySide6.QtWidgets import QWidget
 
     from pyrir.gui.common import _BUNDLED_FONT
@@ -85,6 +86,9 @@ def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
     json.dumps(spectrum, allow_nan=False)
     page.show_spectrum(spectrum)
     assert page.spectrum_button.isHidden()
+    details = page.details.toPlainText()
+    assert "周波数応答の計算" in details
+    assert f"全長・矩形のFFT　{spectrum['fft_length']} 点" in details
     assert "magnitude" == page.plot_choice.currentData()
     phase = spectrum["plots"]["phase"]
     assert page.plot_choice.findData("phase") >= 0
@@ -111,6 +115,49 @@ def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
     assert all((run.path / file["path"]).is_file() for file in report["files"])
 
 
+def test_detail_headings_keep_saved_diagnostics_as_plain_text(
+    page, tmp_path, apparatus, monkeypatch
+):
+    _install_capture(monkeypatch)
+    run = _run(tmp_path / "測定", apparatus)
+    report = read_result(run.path)
+    message = '<img src="file:///missing.png"> & <a href="link">通知</a>'
+    report["source_warnings"] = [{"code": "test", "message": message}]
+    report["document"]["setup"] = {"driver": "<b>音声機器</b>"}
+    page.show_result(report)
+    assert page.details.isReadOnly()
+    text = page.details.toPlainText()
+    assert message in text and "<b>音声機器</b>" in text
+    assert all(file["path"] in text for file in report["files"])
+    assert "原録音　" in text and "再生後の録音" in text
+    doc = page.details.document()
+    headings = []
+    block = doc.begin()
+    while block.isValid():
+        cursor = QTextCursor(block)
+        if block.blockFormat().headingLevel():
+            headings.append(block.text())
+            assert cursor.charFormat().fontWeight() == QFont.Weight.Bold
+        else:
+            assert cursor.charFormat().fontWeight() != QFont.Weight.Bold
+            assert not cursor.charFormat().isAnchor()
+        block = block.next()
+    assert headings == [
+        "注意点",
+        "録音品質",
+        "I/O遅延と補正",
+        "保存ファイル",
+        "測定条件",
+        "機器と接続の記録",
+    ]
+    assert page.details.textCursor().atStart()
+    # 読み替えた結果に前の警告やFFTの情報が残らない。
+    page.show_spectrum(read_spectrum(run.path))
+    page.show_result(read_result(run.path))
+    assert "周波数応答の計算" not in page.details.toPlainText()
+    assert message not in page.details.toPlainText()
+
+
 def test_zero_magnitude_and_phase_remain_distinct(page, tmp_path, apparatus, monkeypatch):
     _install_capture(monkeypatch, lambda r: replace(r, samples=np.zeros_like(r.samples)))
     session = _run(tmp_path / "silent", apparatus, wav=False)
@@ -120,6 +167,11 @@ def test_zero_magnitude_and_phase_remain_distinct(page, tmp_path, apparatus, mon
     page.show_spectrum(spectrum)
     assert all(y is None for y in spectrum["plots"]["magnitude"]["y"])
     assert page.points.data(page.points.index(0, 1)) == "−∞"
+    alignment = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
+    assert page.table.horizontalHeader().defaultAlignment() == alignment
+    for column in (0, 1):
+        index = page.points.index(0, column)
+        assert page.points.data(index, Qt.ItemDataRole.TextAlignmentRole) == alignment
     assert set(page.figure.axes[0].lines[0].get_ydata()) == {-120}
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert page.points.data(page.points.index(0, 1)) == "未定義"
@@ -147,8 +199,25 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
     page.show_result(a)
     assert len(page.figure.axes[0].lines) == 1
     page.show_result(b)
+    labels = ["A（比較用）", "B（表示中）"]
+    assert [page.table_source.itemText(i) for i in range(2)] == labels
+    assert "測定2" not in page.summary.text()
+    assert "Bの音響測定" in page.summary.text()
+    assert str(second.path) in page.details.toPlainText()
+    assert page.table_source.isHidden()
+    page.tabs.setCurrentWidget(page.table)
+    assert not page.table_source.isHidden()
+    page.tabs.setCurrentWidget(page.details)
+    assert page.table_source.isHidden()
+    page.tabs.setCurrentWidget(page.table)
     for kind in ("ir", "raw"):
         page.plot_choice.setCurrentIndex(page.plot_choice.findData(kind))
+        assert page.table_source.currentText() == labels[1]
+        legend = page.figure.axes[0].get_legend()
+        assert [item.get_text() for item in legend.get_texts()] == labels
+        assert page.comparison_note.text().index(labels[0]) < page.comparison_note.text().index(
+            labels[1]
+        )
         current, kept = page.figure.axes[0].lines
         assert current.get_linestyle() != kept.get_linestyle()
         assert page.points.series == b["plots"][kind]
@@ -160,13 +229,41 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
             assert f"{series['x'][-1]:.6g} 秒" in page.comparison_note.text()
         assert "A（比較用）　測定1" in page.comparison_note.text()
         assert "B（表示中）　測定2" in page.comparison_note.text()
-        page.table_source.setCurrentIndex(1)
+        page.table_source.setCurrentIndex(0)
         assert page.points.series == a["plots"][kind]
     page.clear_button.click()
+    assert "音響測定　完了" in page.summary.text()
+    assert "測定2" in page.summary.text()
     assert page.table_source.isHidden()
     assert page.points.series == b["plots"]["raw"]
     assert len(page.figure.axes[0].lines) == 1
     assert before == {item: item.read_bytes() for item in tmp_path.rglob("*") if item.is_file()}
+
+
+def test_long_paths_stay_copyable_without_widening_results(page, tmp_path, apparatus, monkeypatch):
+    _install_capture(monkeypatch)
+    first = read_result(_run(tmp_path / "a", apparatus, wav=False).path)
+    second = read_result(_run(tmp_path / "b", apparatus, wav=False).path)
+    # 保存先の長さ制限はOSによって異なる。ここでは表示に渡る文字列だけを長くする。
+    first["path"] = "測定/<img src='missing.png'>/" + "a" * 250
+    second["path"] = "測定/" + "b" * 250
+    page.show_result(first)
+    assert first["path"] in page.details.toPlainText()
+    assert first["path"] == page.summary.accessibleDescription()
+    assert "<img" not in page.summary.toolTip()
+    assert page.minimumSizeHint().width() < 680
+    page.keep_button.click()
+    page.show_result(second)
+    assert "<img" not in page.comparison_note.toolTip()
+    for report in (first, second):
+        assert report["path"] in page.comparison_note.accessibleDescription()
+    assert page.minimumSizeHint().width() < 680
+    page.clear_button.click()
+    assert second["path"] in page.details.toPlainText()
+    assert page.minimumSizeHint().width() < 680
+    page.open_failed(first["path"], f"読み込めません　{first['path']}")
+    assert first["path"] in page.summary.accessibleDescription()
+    assert page.minimumSizeHint().width() < 680
 
 
 def test_compare_spectra_only_after_explicit_display(page, tmp_path, apparatus, monkeypatch):
@@ -185,11 +282,11 @@ def test_compare_spectra_only_after_explicit_display(page, tmp_path, apparatus, 
     page.show_spectrum(read_spectrum(second.path))
     assert page.figure.axes[0].get_xscale() == "log"
     assert set(page.figure.axes[0].lines[1].get_ydata()) == {-120}
-    page.table_source.setCurrentIndex(1)
+    page.table_source.setCurrentIndex(0)
     assert page.points.data(page.points.index(0, 1)) == "−∞"
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert all(line.get_linestyle() == "None" for line in page.figure.axes[0].lines)
-    page.table_source.setCurrentIndex(1)
+    page.table_source.setCurrentIndex(0)
     assert page.points.data(page.points.index(0, 1)) == "未定義"
 
 
@@ -207,7 +304,7 @@ def test_compare_only_common_quantities_and_clear_after_open_error(
     assert len(page.figure.axes[0].lines) == 1
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     assert len(page.figure.axes[0].lines) == 2
-    page.table_source.setCurrentIndex(1)
+    page.table_source.setCurrentIndex(0)
     page.open_failed("別のフォルダー", "読めません")
     assert not page.figure.axes and page.points.rowCount() == 0
     assert not page.clear_button.isHidden()
@@ -309,6 +406,8 @@ def test_calibration_requires_explicit_action_and_keeps_all_attempts(
     assert selected == []
     assert "全試行の判定 不安定" in page.summary.text()
     details = page.details.toPlainText()
+    assert "校正の判定" in details and "各試行と保存ファイル" in details
+    assert f"校正の保存先　{opened['document']['result_bundle']['path']}" in details
     assert "代表候補 8 / 10" in details
     for trial in run.attempts:
         assert trial.trial_id in details

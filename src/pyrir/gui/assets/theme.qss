@@ -1,0 +1,144 @@
+QFrame#sidebar, QWidget#sidebar { background: #142f47; }
+QLabel#wordmark { color: white; }
+QLabel#fieldTip { color: #e1f3fc; border-top: 1px solid #54778f; padding-top: 9px; }
+QLabel#tipTitle { color: #91dafa; font-weight: bold; }
+QFrame#preparation { border-left: 3px solid #08648f; background: #ffffff; }
+QLabel#preparationTitle { font-weight: bold; color: #075c83; }
+QLabel[attention="true"] { color: #883b07; }
+QLabel#pageTitle { font-size: 21pt; font-weight: 700; }
+QLabel[muted="true"] { color: #465e70; }
+QLabel#statusMessage { background: #e1f3fc; border-left: 3px solid #08648f; padding: 6px 9px; }
+
+/* パネルの四隅は直角のまま、見出しと背景の明暗で区切る。 */
+QScrollArea, QStackedWidget, QTabWidget::pane { border: none; }
+QGroupBox {
+    background: #ffffff; border: none; color: #173953;
+    margin-top: 1.6em; padding: 0.2em 0.55em; font-weight: 700;
+}
+QGroupBox::title { subcontrol-origin: margin; left: 0; padding: 0; }
+
+/* 入力中の枠を太くした分だけ余白を減らし、文字とカーソルの位置を保つ。 */
+QLineEdit, QComboBox, QSpinBox {
+    padding: 7px 10px; border: 1px solid #91a9ba; border-radius: 7px;
+    color: #172f43; background: #ffffff; placeholder-text-color: #536776;
+}
+QLineEdit:hover:enabled, QComboBox:hover:enabled, QSpinBox:hover:enabled {
+    border-color: #347b9e; background: #f3faff;
+}
+QLineEdit:focus, QComboBox:focus, QComboBox:on, QSpinBox:focus {
+    padding: 6px 9px; border: 2px solid #08648f; background: #f3faff;
+}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
+    color: #526674; background: #eef2f4; border-color: #c5d2da;
+}
+/* 複合部品の内側のテキスト欄には枠や余白を重ねない。 */
+QComboBox QLineEdit, QSpinBox QLineEdit {
+    padding: 0; border: none; background: transparent;
+}
+QFrame#preparation QLineEdit {
+    padding: 1px 3px; border: 2px solid transparent; border-radius: 4px; background: transparent;
+}
+QFrame#preparation QLineEdit:focus { border-color: #08648f; }
+
+/* ドライバのチャンネル数は直接入力と上下の増減ボタンを併用する。 */
+QSpinBox { padding: 6px 32px 6px 10px; }
+QSpinBox:focus { padding: 5px 31px 5px 9px; }
+QSpinBox::up-button, QSpinBox::down-button {
+    subcontrol-origin: border; width: 32px; border: none; background: transparent;
+}
+QSpinBox::up-button { subcontrol-position: top right; }
+QSpinBox::down-button { subcontrol-position: bottom right; }
+QSpinBox::up-arrow { image: url(pyrir:chevron-up.svg); width: 14px; height: 14px; }
+QSpinBox::down-arrow { image: url(pyrir:chevron-down.svg); width: 14px; height: 14px; }
+
+QComboBox { combobox-popup: 0; }
+QComboBox::drop-down {
+    subcontrol-origin: border; subcontrol-position: center right;
+    width: 34px; border: none; background: transparent;
+}
+QComboBox::down-arrow { image: url(pyrir:chevron-down.svg); width: 16px; height: 16px; }
+QComboBox::down-arrow:on { image: url(pyrir:chevron-up.svg); }
+QComboBox QAbstractItemView, QTableView, QListWidget {
+    color: #172f43; background: #ffffff;
+    selection-color: #ffffff; selection-background-color: #08648f;
+}
+QComboBox QAbstractItemView {
+    border: 1px solid #91a9ba; border-radius: 7px;
+    margin-top: 3px; padding: 4px; outline: none;
+}
+QComboBox QAbstractItemView::item { padding: 7px 8px; border-radius: 4px; }
+QComboBox QAbstractItemView::item:selected, QListWidget::item:selected {
+    color: #ffffff; background: #08648f;
+}
+QComboBox QAbstractItemView::item:disabled { color: #526674; background: #eef2f4; }
+
+/* 開始・停止は文字と色の両方で区別する。濃色の上のフォーカス枠には水色を使う。 */
+QPushButton {
+    border: 1px solid #8fa9bb; border-radius: 6px; background: #ffffff;
+    padding: 8px 12px; color: #172f43;
+}
+QPushButton:hover { background: #e1f3fc; }
+QPushButton:pressed, QPushButton:checked { background: #c7e9fa; }
+QPushButton:focus { border: 2px solid #08648f; padding: 7px 11px; }
+QPushButton[primary="true"] {
+    background: #08648f; color: white; border-color: #08648f; font-weight: 700;
+}
+QPushButton[primary="true"]:hover { background: #064e72; }
+QPushButton[primary="true"]:focus { border-color: #91dafa; background: #064e72; }
+QPushButton[primary="true"]:pressed { background: #103653; }
+QPushButton[danger="true"]:enabled { color: #8b261e; border-color: #ae4f46; font-weight: 700; }
+QPushButton[danger="true"]:hover:enabled { background: #fff1ee; }
+QPushButton[danger="true"]:focus { border-color: #08648f; }
+QPushButton[nav="true"] {
+    background: transparent; color: #e1f1fc; border: 0; border-radius: 0;
+    border-left: 3px solid transparent; text-align: left; padding: 8px 13px; font-weight: 600;
+}
+QPushButton[nav="true"]:hover { background: #204564; }
+QPushButton[nav="true"]:checked { background: #22516f; border-left-color: #91dafa; color: white; }
+QPushButton[nav="true"]:focus { border: 2px solid #91dafa; padding: 6px 11px 6px 14px; }
+QPushButton[helpButton="true"] {
+    min-width: 22px; min-height: 22px; padding: 0;
+    border: 2px solid transparent; border-radius: 13px;
+    background: #e6f3fa; color: #075c83; font-weight: 700;
+}
+QPushButton[helpButton="true"]:hover { background: #c7e9fa; }
+QPushButton[helpButton="true"]:pressed { background: #a9dbf5; }
+QPushButton[helpButton="true"]:focus { border-color: #08648f; }
+QPushButton:disabled { background: #eef2f4; color: #526674; border-color: #c5d2da; }
+QCheckBox { border: 2px solid transparent; border-radius: 4px; padding: 2px; }
+QCheckBox:focus { border-color: #08648f; }
+
+/* 選択中のタブは下線、キーボードの操作位置は枠で示す。 */
+QTabBar::tab {
+    background: #f0f6fa; color: #435e70; padding: 6px 12px;
+    border: 2px solid transparent; border-bottom: 3px solid #d8e6ef;
+}
+QTabBar::tab:selected { border-bottom-color: #08648f; color: #075c83; font-weight: 700; }
+QTabBar::tab:selected:focus { border-color: #08648f; }
+QTabBar::tab:!selected:hover { background: #e1f3fc; }
+QTabBar::tab:disabled { color: #526674; background: #eef2f4; }
+
+/* ヘルプ一覧の行ごとの左右余白はQtが折り返し幅に含めないため、一覧全体にだけ付ける。 */
+QListWidget, QTextEdit, QTableView { background: #ffffff; border: 2px solid transparent; }
+QListWidget:focus, QTextEdit:focus, QTableView:focus { border-color: #08648f; }
+QListWidget { padding: 3px 4px; }
+QListWidget::item { padding: 6px 0; border-radius: 4px; }
+QListWidget::item:!selected:hover { background: #e1f3fc; }
+QTableView { gridline-color: #d9e5ee; }
+QTableView::item { padding: 0 6px; }
+QHeaderView::section, QTableCornerButton::section {
+    color: #172f43; background: #e8f3fa; padding: 6px;
+    border: none; border-bottom: 1px solid #c5d7e3;
+}
+
+/* つまみの両脇に余白を取り、ドラッグできる領域は縦横とも14論理ピクセル確保する。 */
+QScrollBar { border: none; background: transparent; margin: 0; }
+QScrollBar:vertical { width: 14px; }
+QScrollBar:horizontal { height: 14px; }
+QScrollBar::handle { background: #708c9e; border-radius: 4px; }
+QScrollBar::handle:vertical { min-height: 26px; margin: 0 3px; }
+QScrollBar::handle:horizontal { min-width: 26px; margin: 3px 0; }
+QScrollBar::handle:hover, QScrollBar::handle:pressed { background: #3b7290; }
+QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border: none; }
+QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; }
+QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }

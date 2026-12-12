@@ -14,6 +14,8 @@ def add_field(
     action: QPushButton | None = None,
 ) -> None:
     label = QLabel(title)
+    # 1行のラベルにも余白を持たせ、縦に広い入力欄と文字の中心を合わせる。
+    label.setContentsMargins(0, 3, 0, 3)
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)
     label.setBuddy(widget)

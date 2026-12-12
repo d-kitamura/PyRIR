@@ -56,6 +56,9 @@ class _Endpoint:
         self.device = _choices(f"{name}デバイスを選択")
         self.channel = _choices("チャンネルを選択")
         self.stream_channels = QSpinBox()
+        # QSpinBoxではテーマの左右余白が内部の編集欄に反映されないため、
+        # 数値欄と同じく左端に枠1＋余白10論理ピクセルを確保する。
+        self.stream_channels.lineEdit().setTextMargins(11, 0, 0, 0)
         self.stream_channels.setSpecialValueText("自動")
         self.set_limits(0, asio=False)
 

@@ -56,10 +56,6 @@ class GuideDialog(QDialog):
         self.topics_list.setTextElideMode(Qt.TextElideMode.ElideNone)
         self.topics_list.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
         self.topics_list.setResizeMode(QListWidget.ResizeMode.Adjust)
-        # 行ごとの左右余白はQtが折り返し幅に含めないため、一覧全体にだけ付ける。
-        self.topics_list.setStyleSheet(
-            "QListWidget { padding: 0 4px; } QListWidget::item { padding: 6px 0; }"
-        )
         self.body = QTextBrowser()
         self.body.setAccessibleName("項目の説明")
         font = self.body.font()

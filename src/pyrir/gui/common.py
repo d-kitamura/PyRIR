@@ -56,6 +56,7 @@ def install_theme(app: QApplication) -> None:
         return
     # スタイルシート中のSVGは、起動時の作業フォルダーに依存せず同梱先から読む。
     QDir.setSearchPaths("pyrir", [str(_ASSETS)])
+    style_sheet = (_ASSETS / "theme.qss").read_text(encoding="utf-8")
     family = None
     if sys.platform == "win32":
         family = next((name for name in _MEIRYO_NAMES if QFontDatabase.hasFamily(name)), None)
@@ -112,110 +113,11 @@ def install_theme(app: QApplication) -> None:
         ):
             palette.setColor(QPalette.ColorGroup.Disabled, role, QColor("#526674"))
         app.setPalette(palette)
-        app.setStyleSheet(_STYLE)
+        app.setStyleSheet(style_sheet)
 
     apply_contrast(hints.contrastPreference())
     hints.contrastPreferenceChanged.connect(apply_contrast)
     app.setProperty("pyrirThemeInstalled", True)
-
-
-_STYLE = """
-QFrame#sidebar, QWidget#sidebar { background: #142f47; }
-QLabel#wordmark { color: white; }
-QLabel#fieldTip { color: #e1f3fc; border-top: 1px solid #54778f; padding-top: 9px; }
-QLabel#tipTitle { color: #91dafa; font-weight: bold; }
-QFrame#preparation { border-left: 3px solid #08648f; background: #ffffff; }
-QLabel#preparationTitle { font-weight: bold; color: #075c83; }
-QLabel[attention="true"] { color: #883b07; }
-QLabel#pageTitle { font-size: 21pt; font-weight: 700; }
-QLabel[muted="true"] { color: #465e70; }
-QLabel#statusMessage { background: #e1f3fc; border-left: 3px solid #08648f; padding: 6px 9px; }
-QScrollArea, QStackedWidget { border: none; }
-QGroupBox {
-    background: #ffffff; border: 1px solid #c5d7e3; border-radius: 0;
-    margin-top: 1.1em; padding: 0.65em 0.45em 0.4em;
-    font-weight: 600;
-}
-QGroupBox::title { subcontrol-origin: margin; left: 0.55em; padding: 0 0.35em; }
-QPushButton {
-    border: 1px solid #8fa9bb; border-radius: 0; background: #ffffff;
-    padding: 4px 10px; color: #172f43;
-}
-QPushButton:hover { background: #e1f3fc; }
-QPushButton:pressed, QPushButton:checked { background: #c7e9fa; }
-QPushButton[primary="true"] { background: #08648f; color: white; border-color: #08648f; }
-QPushButton[primary="true"]:hover { background: #064e72; }
-QPushButton[danger="true"]:enabled { color: #8b261e; border-color: #ae4f46; }
-QPushButton:disabled { background: #eef2f4; color: #667781; border-color: #c5d2da; }
-QPushButton[nav="true"] {
-    background: transparent; color: #e1f1fc; border: 0; border-left: 3px solid transparent;
-    text-align: left; padding: 8px 13px; font-weight: 600;
-}
-QPushButton[nav="true"]:hover { background: #204564; }
-QPushButton[nav="true"]:checked { background: #22516f; border-left-color: #91dafa; color: white; }
-QPushButton[helpButton="true"] { color: #08648f; padding: 1px 4px; }
-QLineEdit, QSpinBox, QDoubleSpinBox { padding: 3px 5px; }
-QTabBar::tab, QHeaderView::section {
-    color: #172f43; background-color: #ffffff; border: 1px solid #8fa9bb;
-}
-/* 矢印の領域はクリックできるまま、立体的なボタンの縁だけを外す。 */
-QComboBox {
-    combobox-popup: 0;
-    padding: 7px 10px;
-    border: 1px solid #91a9ba; border-radius: 7px;
-    color: #172f43; background-color: #ffffff;
-}
-QComboBox:hover:enabled { border-color: #347b9e; background-color: #f3faff; }
-/* フォーカス枠を太くする分だけ内側の余白を減らし、文字の位置を保つ。 */
-QComboBox:focus, QComboBox:on {
-    padding: 6px 9px; border: 2px solid #08648f; background-color: #f3faff;
-}
-QComboBox::drop-down {
-    subcontrol-origin: border; subcontrol-position: center right;
-    width: 34px; border: none; background: transparent;
-}
-QComboBox::down-arrow { image: url(pyrir:chevron-down.svg); width: 16px; height: 16px; }
-QComboBox::down-arrow:on { image: url(pyrir:chevron-up.svg); }
-QComboBox QLineEdit, QComboBox QLineEdit:focus { padding: 0; border: none; background: transparent; }
-QComboBox QAbstractItemView, QTableView {
-    color: #172f43; background-color: #ffffff;
-    selection-color: #ffffff; selection-background-color: #08648f;
-}
-QComboBox QAbstractItemView {
-    border: 1px solid #91a9ba; border-radius: 7px;
-    margin-top: 3px; padding: 4px; outline: none;
-}
-QComboBox QAbstractItemView::item {
-    padding: 7px 8px; border-radius: 4px;
-}
-QComboBox QAbstractItemView::item:selected { color: #ffffff; background-color: #08648f; }
-QComboBox QAbstractItemView::item:disabled { color: #526674; background-color: #eef2f4; }
-/* 機器やチャンネルの長い一覧だけに適用し、画面全体のスクロールバーには触れない。 */
-QComboBox QAbstractItemView QScrollBar:vertical {
-    width: 14px; margin: 0; border: none; background: transparent;
-}
-QComboBox QAbstractItemView QScrollBar::handle:vertical {
-    min-height: 26px; margin: 0 3px; border-radius: 4px; background: #7994a6;
-}
-QComboBox QAbstractItemView QScrollBar::handle:vertical:hover { background: #3b7290; }
-QComboBox QAbstractItemView QScrollBar::add-line:vertical,
-QComboBox QAbstractItemView QScrollBar::sub-line:vertical { height: 0; border: none; }
-QComboBox QAbstractItemView QScrollBar::add-page:vertical,
-QComboBox QAbstractItemView QScrollBar::sub-page:vertical { background: transparent; }
-QTabBar::tab, QHeaderView::section { padding: 4px 9px; }
-QTabBar::tab:selected {
-    color: #103653; background-color: #c7e9fa; border-bottom: 2px solid #08648f;
-}
-QTabBar::tab:!selected:hover { background-color: #e1f3fc; }
-QComboBox:disabled, QTabBar::tab:disabled, QHeaderView::section:disabled {
-    color: #526674; background-color: #eef2f4; border-color: #c5d2da;
-}
-QPushButton:focus, QLineEdit:focus, QSpinBox:focus, QDoubleSpinBox:focus,
-QCheckBox:focus, QListWidget:focus, QTextBrowser:focus, QTabBar::tab:focus {
-    border: 2px solid #a74f09;
-}
-QPushButton[nav="true"]:focus { border: 2px solid #ffcd88; }
-"""
 
 
 def brand_icon() -> QIcon:
