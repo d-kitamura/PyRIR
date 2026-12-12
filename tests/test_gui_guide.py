@@ -18,7 +18,7 @@ from pyrir.gui.common import (
     install_theme,
     plot_font_path,
 )
-from pyrir.gui.guide import GuideDialog, guide_topics, open_guide
+from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 
 def test_installed_topic_anchors_match_guide():
@@ -32,6 +32,49 @@ def test_installed_topic_anchors_match_guide():
     assert topics["p07"].markdown != topics["p08"].markdown
     assert "<a name=" not in topics["p07"].markdown
     assert "このオプション選択はI/O遅延の事前測定が必要です" in topics["p33"].markdown
+    for topic in topics.values():
+        assert topic.title and len(topic.summary) >= 2
+        assert all(key in topics for key in topic.related)
+        assert all("**" not in line and "`" not in line for line in topic.summary)
+        if topic.heading:
+            assert topic.markdown and topic.summary[0] not in topic.markdown
+
+
+@pytest.mark.parametrize(
+    ("query", "first"),
+    [
+        ("接続テスト", "check"),
+        ("希望レイテンシ", "p44"),
+        ("希望レイテンシ（high / low / 秒）", "p44"),
+        ("スイープ開始（Hz）", "p02"),
+        ("測定信号の選び方", "p48"),
+        ("入力ゲインのメモ（任意）", "p49"),
+        ("レベル確認", "level-check"),
+        ("後無音", "p07"),
+        ("ホストapi", "p12"),
+        ("要求ブロック長", "p43"),
+        ("残響", "p07"),
+        ("マイク", "p13"),
+        ("クリップ", "level-check"),
+        ("音量", "p05"),
+        ("音が小さい　dBFS", "p05"),
+        ("Npost", "p07"),
+    ],
+)
+def test_search_prioritizes_controls_and_everyday_words(query, first):
+    topics = guide_topics()
+    matches = search_topics(query, topics)
+    assert matches[0] is topics[first]
+    assert len(matches) == len(set(matches))
+
+
+def test_number_search_ignores_cross_references():
+    topics = guide_topics()
+    for number in range(1, 56):
+        assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
+    assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
+    assert search_topics("P 38", topics) == [topics["p37"]]
+    assert search_topics("P99", topics) == []
 
 
 def test_screen_and_plot_fonts_render_japanese_and_digits(qapp):
@@ -102,6 +145,60 @@ def test_topic_search_and_keyboard_return_to_editor(qapp):
         assert field.text() == "4.0"
         assert field.hasFocus()
     finally:
+        window.close()
+
+
+def test_short_help_then_details_and_related_actions(qapp):
+    window = QWidget()
+    window.show()
+    dialog = open_guide(window, "")
+    qapp.processEvents()
+    try:
+        topics = guide_topics()
+        assert topics["start"].title in dialog.body.toPlainText()
+        assert dialog.details.isHidden()
+        dialog.body.anchorClicked.emit(QUrl("#level-check"))
+        assert topics["level-check"].summary[0] in dialog.body.toPlainText()
+        dialog.body.anchorClicked.emit(QUrl("#p05"))
+        assert topics["p05"].summary[0] in dialog.body.toPlainText()
+        assert not dialog.details.isHidden()
+        dialog.select_topic("p07")
+        short = dialog.body.toPlainText()
+        assert "4秒" in short and "Npost" not in short
+        dialog.details.click()
+        assert "Npost" in dialog.body.toPlainText()
+        assert dialog.body.verticalScrollBar().value() == 0
+        dialog.details.click()
+        assert short == dialog.body.toPlainText()
+        dialog.details.click()
+        dialog.select_topic("p07")
+        assert short == dialog.body.toPlainText()
+        dialog.search.setText("残響")
+        QTest.keyClick(dialog.search, Qt.Key.Key_Return)
+        assert dialog.topics_list.hasFocus()
+        QTest.keyClick(dialog.topics_list, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+        assert dialog.search.hasFocus()
+        assert dialog.search.selectedText() == "残響"
+    finally:
+        dialog.close()
+        window.close()
+
+
+def test_long_names_wrap_in_narrow_list(qapp):
+    window = QWidget()
+    dialog = GuideDialog(window)
+    dialog.show()
+    try:
+        dialog.resize(580, 420)
+        dialog.split.setSizes([155, 425])
+        qapp.processEvents()
+        listing = dialog.topics_list
+        for row in range(listing.count()):
+            rect = listing.visualItemRect(listing.item(row))
+            assert rect.width() <= listing.viewport().width()
+        assert listing.horizontalScrollBar().maximum() == 0
+    finally:
+        dialog.close()
         window.close()
 
 

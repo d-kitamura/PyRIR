@@ -17,7 +17,8 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QWidget
 
-from .guide import guide_topics, open_guide
+from ._guide_topics import guide_topics
+from .guide import open_guide
 
 _BUNDLED_FONT = Path(__file__).parent / "assets" / "BIZUDPGothic-Regular.ttf"
 _MEIRYO_NAMES = ("Meiryo", "メイリオ")
@@ -118,6 +119,11 @@ def install_theme(app: QApplication) -> None:
 _STYLE = """
 QFrame#sidebar, QWidget#sidebar { background: #142f47; }
 QLabel#wordmark { color: white; }
+QLabel#fieldTip { color: #e1f3fc; border-top: 1px solid #54778f; padding-top: 9px; }
+QLabel#tipTitle { color: #91dafa; font-weight: bold; }
+QFrame#preparation { border-left: 3px solid #08648f; background: #ffffff; }
+QLabel#preparationTitle { font-weight: bold; color: #075c83; }
+QLabel[attention="true"] { color: #883b07; }
 QLabel#pageTitle { font-size: 21pt; font-weight: 700; }
 QLabel[muted="true"] { color: #465e70; }
 QLabel#statusMessage { background: #e1f3fc; border-left: 3px solid #08648f; padding: 6px 9px; }
@@ -233,9 +239,11 @@ def help_topic(widget: QWidget | None) -> str:
 
 def attach_help(widget: QWidget, topic: str) -> None:
     key = topic.lower()
-    title = guide_topics()[key].title
+    entry = guide_topics()[key]
     widget.setProperty("pyrirHelp", key)
-    hint = f"F1で「{title}」のヘルプを開きます。"
+    hint = f"F1で「{entry.title}」のヘルプを開きます。"
+    if entry.summary:
+        hint = entry.summary[0] + "\n" + hint
     previous = widget.toolTip()
     widget.setToolTip(f"{previous}\n{hint}" if previous else hint)
     widget.setAccessibleDescription(hint)
@@ -248,11 +256,11 @@ def show_help(parent: QWidget, topic: str = "") -> None:
 def help_button(widget: QWidget, topic: str) -> QPushButton:
     """無効な選択肢の隣でも説明を読めるよう、対象とは別のボタンを作る。"""
     key = topic.lower()
-    title = guide_topics()[key].title
+    entry = guide_topics()[key]
     button = QPushButton("?")
     button.setProperty("helpButton", True)
     button.setProperty("pyrirHelp", key)
-    button.setAccessibleName(f"{title}のヘルプ")
-    button.setToolTip(button.accessibleName())
+    button.setAccessibleName(f"{entry.title}のヘルプ")
+    button.setToolTip(entry.summary[0] if entry.summary else button.accessibleName())
     button.clicked.connect(lambda: open_guide(widget, key))
     return button

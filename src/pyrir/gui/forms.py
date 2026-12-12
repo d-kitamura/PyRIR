@@ -22,6 +22,7 @@ def add_field(
     row = QHBoxLayout()
     row.addWidget(widget, 1)
     if action is not None:
+        attach_help(action, topic)
         row.addWidget(action)
     row.addWidget(help_button(widget, topic))
     form.addRow(label, row)

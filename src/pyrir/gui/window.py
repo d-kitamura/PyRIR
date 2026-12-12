@@ -1,6 +1,7 @@
 """画面とジョブの接続。録再・保存・読込の成否は既存APIの結果から表示する。"""
 
 from collections.abc import Callable
+from html import escape
 from pathlib import Path
 
 from PySide6.QtCore import Qt, QTimer
@@ -15,6 +16,7 @@ from PySide6.QtWidgets import (
     QMessageBox,
     QPushButton,
     QScrollArea,
+    QSizePolicy,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -22,7 +24,8 @@ from PySide6.QtWidgets import (
 
 from pyrir.audio_devices import AudioInventory
 
-from .common import brand_icon, brand_widget, help_topic, show_help
+from ._guide_topics import guide_topics
+from .common import attach_help, brand_icon, brand_widget, help_topic, show_help
 from .connection import ConnectionPage
 from .measurement import MeasurementPage
 from .results import ResultsPage
@@ -32,7 +35,7 @@ _SOUND = {"level_check", "measure", "calibrate"}
 _OPERATIONS = {
     "inventory": "デバイス情報を更新中",
     "check": "接続を確認中",
-    "inspect_excitation": "保存励振を確認中",
+    "inspect_excitation": "保存済みの測定信号を確認中",
     "open": "保存結果を検査中",
     "spectrum": "全長IRの周波数応答を計算中",
     "level_check": "単発レベル確認",
@@ -77,14 +80,16 @@ class MainWindow(QMainWindow):
         self.route.setTextFormat(Qt.TextFormat.PlainText)
         self.route.setWordWrap(True)
         self.route.setProperty("muted", True)
-        self.notice = QLabel("デバイスを選ぶか、「結果」で保存済みのセッションを開いてください。")
+        self.notice = QLabel(
+            "「デバイス情報を更新」から始めます。保存済みの測定は「結果」で開けます。"
+        )
         self.notice.setTextFormat(Qt.TextFormat.PlainText)
         self.notice.setWordWrap(True)
         self.notice.setObjectName("statusMessage")
         self.notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.stop = QPushButton("停止")
         self.stop.setProperty("danger", True)
-        self.stop.setToolTip("録再を停止し、取得済みのデータを保存します（Esc）")
+        attach_help(self.stop, "stop")
         self.stop.setEnabled(False)
         self.stop.clicked.connect(self._cancel)
         self._build_layout()
@@ -108,7 +113,9 @@ class MainWindow(QMainWindow):
         for key, callback in (("F1", self._help), ("Escape", self._cancel)):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(callback)
+        QApplication.instance().focusChanged.connect(self._focus_changed)
         self._navigate(0)
+        self._update_preparation()
 
     def _build_layout(self) -> None:
         central = QWidget()
@@ -145,6 +152,16 @@ class MainWindow(QMainWindow):
                 # 互いに再レイアウトを要求し、Qtのリサイズが終わらない場合がある。
                 self.pages.addWidget(widget)
         self.navigation.idClicked.connect(self._navigate)
+        side.addSpacing(12)
+        self.tip_title = QLabel()
+        self.field_tip = QLabel()
+        for label, name in ((self.tip_title, "tipTitle"), (self.field_tip, "fieldTip")):
+            label.setObjectName(name)
+            label.setTextFormat(Qt.TextFormat.RichText)
+            label.setWordWrap(True)
+            label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+            side.addWidget(label)
+        sidebar.setMinimumWidth(self.fontMetrics().horizontalAdvance("あ" * 12) + 24)
         side.addStretch()
         help_button = QPushButton("設定ヘルプ")
         help_button.clicked.connect(self._help)
@@ -169,6 +186,22 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(index)
         button.setChecked(True)
         self.title.setText(button.text())
+        self._show_tip("")
+
+    def _focus_changed(self, previous: QWidget | None, current: QWidget | None) -> None:
+        if current is not None and current.window() == self:
+            self._show_tip(help_topic(current))
+
+    def _show_tip(self, key: str) -> None:
+        entry = guide_topics().get(key)
+        if entry and entry.summary:
+            title = entry.title.partition("（")[0]
+            body = entry.summary[0]
+        else:
+            title = "設定のヒント"
+            body = "項目を選ぶと、ここに説明が出ます。「?」か F1 で詳しく読めます。"
+        self.tip_title.setText(f'<p style="line-height:130%">{escape(title)}</p>')
+        self.field_tip.setText(f'<p style="line-height:145%">{escape(body)}</p>')
 
     def _help(self) -> None:
         focus = QApplication.focusWidget()
@@ -178,6 +211,22 @@ class MainWindow(QMainWindow):
         self.measurement.invalidate_connection()
         self.measurement.set_sample_rate(self.connection.sample_rate())
         self.route.setText(self.connection.route_summary())
+        problem = self._update_preparation()
+        if self._active is None and self.pages.currentIndex() == 0:
+            self.notice.setText(
+                problem
+                or "「接続テスト」で設定を確認するか、「測定」で信号と保存先を選んでください。"
+            )
+
+    def _update_preparation(self) -> str:
+        # 保存済みの機器一覧と入力値だけで判定する。接続テストを自動実行しない。
+        problem = ""
+        try:
+            self.connection.request_settings()
+        except (ValueError, TypeError, OverflowError) as error:
+            problem = str(error)
+        self.measurement.preparation.set_connection(problem, self.connection.test_summary)
+        return problem
 
     def _request(self, kind: str, make_payload: Callable[[], dict]) -> None:
         if self._active:
@@ -238,6 +287,8 @@ class MainWindow(QMainWindow):
         if kind == "open":
             self._open_path = payload["path"]
         self._active = kind
+        if kind in _SOUND:
+            self.measurement.clear_level()
         self._stopping = False
         self._busy(True)
         self.notice.setText(_OPERATIONS[kind])
@@ -284,12 +335,13 @@ class MainWindow(QMainWindow):
             self.notice.setText(self.connection.inventory_status.text())
         elif kind == "check":
             self.connection.set_check_result(report)
+            self._update_preparation()
             self.notice.setText(
                 "接続確認が終了しました。「接続確認」欄に各操作の結果を表示しました。"
             )
         elif kind == "inspect_excitation":
             self.measurement.set_excitation(report)
-            self.notice.setText("選択した保存励振の条件を読み込みました。")
+            self.notice.setText("保存済みの測定信号の条件を読み込みました。")
         elif kind == "open":
             self.results.show_result({**report, "source_warnings": self._source_warnings})
             doc = report["document"]
@@ -331,6 +383,7 @@ class MainWindow(QMainWindow):
             self.connection.inventory_failed(message)
         elif kind == "check":
             self.connection.check_failed(message)
+            self._update_preparation()
         if kind == "open":
             self.results.open_failed(self._open_path, message)
         self.notice.setText(f"{_OPERATIONS[kind]}：{message}")

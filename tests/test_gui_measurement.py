@@ -105,11 +105,17 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
     assert page.parameters("measure", 48000)["reference"] is None
     assert page.ref_id.text() == (eligible or "")
     assert status in page.calibration_status.text()
+    assert "参照しない" in page.reference_state.text()
     if candidate:
         assert "9/10" in page.calibration_status.text() and "1.01" in page.calibration_status.text()
     if eligible:
         declare_setup(page)
         page.use_reference.setChecked(True)
+        assert "未選択" not in page.calibration_status.text()
+        assert (
+            "参照する" in page.reference_state.text()
+            and "適用済み" not in page.reference_state.text()
+        )
         assert page.parameters("measure", 48000)["reference"] == {
             "bundle": "cal/result",
             "record_id": eligible,
@@ -119,6 +125,7 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
         assert not page.wav_mode.model().item(2).isEnabled()
         page.invalidate_connection()
         assert not page.use_reference.isChecked() and not page.block.text()
+        assert "参照しない" in page.reference_state.text()
         assert page.parameters("measure", 48000)["reference"] is None
 
 
@@ -189,12 +196,12 @@ def test_manual_clock_statement_is_bound_to_an_explicit_reference(page):
 def test_invalid_duration_and_low_sample_rate_are_visible(page):
     page.sweep["post_silence_s"].setText("-1")
     assert page.sweep["post_silence_s"].text() == "-1"
-    with pytest.raises(ValueError, match="post_silence_s"):
+    with pytest.raises(ValueError, match="再生後の録音時間"):
         page.parameters("level_check", 48000)
     page.sweep["post_silence_s"].setText("2.5")
     assert "13.5 秒" in page.duration.text()
     page.set_sample_rate(32000)
-    assert "平坦帯域" in page.duration.text()
+    assert "計算できません" in page.duration.text() and "平坦帯域" in page.preparation.issue.text()
     with pytest.raises(ValueError, match="平坦帯域"):
         page.parameters("level_check", 32000)
 
@@ -229,3 +236,72 @@ def test_placement_note_is_saved_for_acoustic_measurement_and_level_check(page):
     page.use_reference.setChecked(True)
     assert "placement" not in page.parameters("measure", 48000)["setup"]
     assert page.parameters("level_check", 48000)["setup"]["placement"] == page.placement.text()
+
+
+def test_memory_in_gib_never_rounds_up_and_does_not_change_level_check(page, tmp_path):
+    assert page.memory.text() == "4" and "GiB" in page.memory.accessibleName()
+    for gib, expected in (
+        ("4", 4294967296),
+        ("1.5", 1610612736),
+        ("0.1", 107374182),
+        ("0.000000000931322574615478515625", 1),
+    ):
+        page.memory.setText(gib)
+        assert page.preparation.issue.isHidden()
+        assert page.parameters("measure", 48000)["inverse"]["memory_budget_bytes"] == expected
+    for invalid in ("0", "-2", "0.0000000009", "nan", "inf", "1e1000000", "abc"):
+        page.memory.setText(invalid)
+        assert "GiB" in page.preparation.issue.text()
+        with pytest.raises(ValueError, match="GiB"):
+            page.parameters("measure", 48000)
+        assert page.parameters("level_check", 48000)["inverse"] is None
+    assert not list(tmp_path.iterdir())
+
+
+def test_preparation_tracks_edits_without_reserving_destination_or_leaving_old_values(
+    page, tmp_path
+):
+    page.name.setText("教室-01")
+    page.set_level(
+        {
+            "levels": {"input": {"state": "finite", "peak_dbfs": -2, "rms_dbfs": -9}},
+            "quality_diagnostics": {"clipping": {"count": 4}},
+            "acquisition_status": "valid",
+        }
+    )
+    assert "クリップ候補 4 標本" in page.preparation.level.text()
+    post = page.sweep["post_silence_s"]
+    assert "再生後の録音時間" in post.accessibleName()
+    for invalid in ("", "-1", "nan", "inf"):
+        post.setText(invalid)
+        assert "再生後の録音時間" in page.preparation.issue.text()
+        assert page.overview.time_bar.isHidden()
+        assert not page.overview.band_label.text()
+        assert "未確認" in page.preparation.level.text()
+    post.setText("3")
+    assert not page.overview.time_bar.isHidden()
+    assert "再生後の録音 3 秒" in page.overview.time_label.text()
+    page.use_reference.setChecked(True)
+    assert "校正結果のフォルダー" in page.preparation.issue.text()
+    page.use_reference.setChecked(False)
+    assert page.preparation.issue.isHidden()
+    page.name.setText("../new")
+    assert "セッション名" in page.path_label.text()
+    page.name.setText("教室-01")
+    page.set_busy(True)
+    page.set_busy(False)
+    assert page.name.text() == "教室-01" and not list(tmp_path.iterdir())
+
+
+def test_long_path_and_invalid_number_do_not_push_the_controls_offscreen(page):
+    page.resize(780, 600)
+    page.show()
+    previous_width = page.minimumSizeHint().width()
+    folder = "room-" + "a" * 180
+    page.name.setText(folder)
+    page.sweep["sweep_duration_s"].setText("b" * 200)
+    assert page.preparation.path.isReadOnly()
+    assert page.preparation.path.text().endswith(folder)
+    assert page.preparation.path.toolTip() == page.preparation.path.text()
+    assert "スイープ時間" in page.preparation.issue.text()
+    assert page.minimumSizeHint().width() <= max(780, previous_width)

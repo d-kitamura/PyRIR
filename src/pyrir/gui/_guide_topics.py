@@ -1,0 +1,289 @@
+"""設定ガイドの読込みと、画面の言葉や利用者の困りごとを使った検索。"""
+
+import re
+import unicodedata
+from dataclasses import dataclass
+from functools import cache
+from importlib.metadata import distribution
+from pathlib import Path
+
+
+@dataclass(frozen=True)
+class Topic:
+    title: str
+    summary: tuple[str, ...]
+    keys: tuple[str, ...]
+    heading: str = ""
+    markdown: str = ""
+    related: tuple[str, ...] = ()
+
+    @property
+    def numbers(self) -> str:
+        """本文を共有する P37 と P38 は両方の番号を案内する。"""
+        return " / ".join(key.upper() for key in self.keys if key.startswith("p"))
+
+
+# 設定値の説明は共通ガイドに置き、ここではGUIでボタンを押したときの動作を案内する。
+# 操作のF1からは、同じ設定を使う別の操作やCLIの引数説明に直接飛ばさない。
+_ACTIONS = (
+    Topic(
+        "初めて測定するとき",
+        (
+            "最初はアンプやスピーカーの音量を下げてください。",
+            "1. 「接続」で「デバイス情報を更新」を押し、同じ機器の入力と出力を選びます。"
+            "「接続テスト」は無音です。",
+            "2. 「測定」で保存先を選びます。「レベル確認」で音を出し、"
+            "録音の大きさを確かめてから「測定開始」を押します。",
+            "3. 「結果」で録音やグラフを確認します。機器がなくても、"
+            "セッションフォルダーを開くと過去の結果を見られます。",
+        ),
+        ("start",),
+        related=("refresh", "level-check", "measure"),
+    ),
+    Topic(
+        "デバイス情報を更新",
+        (
+            "機器をつないだら、このボタンで使える機器の一覧を取り直します。音は出ません。",
+            "機器が見つからないときは、電源やケーブルと、パソコンが機器を認識しているかを確認します。",
+            "つなぎ直したときは、一覧が同じでも「設定をリセット」を押し、"
+            "機器と使う端子を選び直してください。",
+        ),
+        ("refresh",),
+        related=("reset", "p12", "p13"),
+    ),
+    Topic(
+        "設定をリセット",
+        (
+            "機器の一覧を残して、接続先と接続設定を選び直せます。",
+            "サンプルレートなども初期値に戻ります。使う機器と端子を選び、"
+            "接続の確認をやり直してください。",
+            "機器をつなぎ直したときは、先に「デバイス情報を更新」を押します。",
+        ),
+        ("reset",),
+        related=("refresh", "p01", "check"),
+    ),
+    Topic(
+        "接続テスト",
+        (
+            "入力と出力の設定を別々に確認します。音は出ません。",
+            "片方だけ失敗したら、その機器とチャンネル、サンプルレートを確認してください。",
+            "両方とも成功したら、入力と出力を同時に使えるかも無音で確認できます。"
+            "実際の録音の大きさは「測定」の「レベル確認」で調べます。",
+        ),
+        ("check",),
+        related=("p41", "p14", "p01", "level-check"),
+    ),
+    Topic(
+        "レベル確認（音が出ます）",
+        (
+            "音量を下げてから押してください。測定音を1回鳴らして録音します。",
+            "録音が終わると、入出力の大きさと、録音が大きすぎて波形がつぶれた可能性"
+            "（クリップ候補）を確認できます。音量は自動で変わりません。",
+            "ここではインパルス応答（IR）を計算しません。「測定開始」を押すと、"
+            "もう一度音が出て、別の録音が保存されます。",
+        ),
+        ("level-check",),
+        related=("p05", "measure", "p51"),
+    ),
+    Topic(
+        "測定開始（音が出ます）",
+        (
+            "スピーカーから測定音を鳴らし、マイクで録音してインパルス応答（IR）を求めます。",
+            "入出力と保存先を確認し、最初は小さな音で試してください。"
+            "レベル確認の録音とは別に、新しく1回録音します。",
+            "途中で止めるには「停止」を押します。保存処理が終わるまでお待ちください。",
+        ),
+        ("measure",),
+        related=("level-check", "p29", "p51"),
+    ),
+    Topic(
+        "事前校正を開始（音が出ます）",
+        (
+            "機器の出力を入力へ戻して、信号が往復する時間を測ります。校正は任意です。",
+            "開始前にスピーカーへの出力と入力の送り返しを止め、機器の説明書で"
+            "端子と信号レベルが適切か確認してください。通常のマイク測定とは配線が異なります。",
+            "測定時にこの校正を使うには、同じ接続と起動状態が続いていることを確認し、"
+            "参照する校正を選びます。",
+        ),
+        ("calibrate",),
+        related=("p17", "p49", "p21", "p55"),
+    ),
+    Topic(
+        "保存済みの測定信号を確認（無音）",
+        (
+            "以前の測定信号を読み込んで設定を確認します。音は出ません。",
+            "信号を保存したフォルダーと「信号の記録ID」を指定してから押します。"
+            "出力レベル、長さ、サンプルレートを確かめてください。",
+            "信号を作り直すときは「測定信号の選び方」を「画面の設定から生成」に戻します。",
+        ),
+        ("inspect-excitation",),
+        related=("p48", "p05", "p01"),
+    ),
+    Topic(
+        "セッションフォルダーを開く",
+        (
+            "保存先の中から、見たい測定の session.json が入っているフォルダーを選びます。",
+            "音声機器は不要です。録音や解析結果を読み込み、保存状態を確認します。",
+            "警告や保存できなかった項目があれば「取得・品質・保存の詳細」を開いてください。",
+        ),
+        ("open-result",),
+        related=("plot", "compare", "p29"),
+    ),
+    Topic(
+        "グラフと数値表",
+        (
+            "原録音はマイクなどで録った音、インパルス応答（IR）は測定音から求めた音の伝わり方です。",
+            "原録音の0秒は録音開始です。全長IRの0秒は計算で生じる遅れを引いた位置で、"
+            "入出力機器による遅れは波形に残っています。",
+            "点が多い場合は一部を選んで表示します。「数値表」にはグラフと同じ点が並びます。",
+        ),
+        ("plot",),
+        related=("spectrum", "compare", "p23"),
+    ),
+    Topic(
+        "全長IRの振幅・位相を表示",
+        (
+            "各周波数の音がどれだけ強く伝わるかを振幅で、波のずれを位相で見ます。",
+            "保存した全長IRから計算し、平坦帯域の範囲を表示します。位相には機器の遅れも含まれます。",
+            "2回の測定を比べるときは、各結果を開いたときに一度ずつこのボタンを押してください。",
+        ),
+        ("spectrum",),
+        related=("compare", "p10", "p26", "p27"),
+    ),
+    Topic(
+        "比較用に残す・比較を解除",
+        (
+            "今の結果をAとして残し、別の結果Bを開くと、共通するグラフを重ねて見られます。",
+            "時間やレベルは自動でそろえません。「数値表」はAとBを切り替えられます。"
+            "同じ行でも時刻や周波数が異なる場合があります。",
+            "「比較を解除」でBだけの表示に戻ります。保存したデータは変わりません。",
+        ),
+        ("compare",),
+        related=("open-result", "spectrum"),
+    ),
+    Topic(
+        "停止",
+        (
+            "録音と再生を途中で止めるには「停止」を押します。Escキーでも止められます。",
+            "すでに録音したデータの保存が終わるまで待ってください。保存できた内容は「結果」で確認します。",
+        ),
+        ("stop",),
+        related=("open-result",),
+    ),
+)
+
+# 項目名にない画面の表記や日常語も、長い技術説明中の偶然の一致より優先する。
+_ALIASES = {
+    "start": "使い方 測定方法 初めて 手順",
+    "refresh": "機器が見つからない 表示されない 一覧の更新 再接続",
+    "reset": "初期化 選び直す",
+    "level-check": "クリップ クリッピング 音割れ ひずみ 歪み 録音レベル",
+    "stop": "中止",
+    "compare": "重ねる 重ね合わせ A/B 数値表に表示するセッション",
+    "plot": "表示する測定量",
+    "p05": "音量 音が小さい 音が大きい 公称出力レベル",
+    "p06": "録音開始",
+    "p07": "残響 反射 余韻 響きが切れる",
+    "p12": "WASAPIのモード 共有 排他",
+    "p13": "マイク スピーカー 入力デバイス 出力デバイス",
+    "bit-depth": "機器のビット深度",
+    "p14": "入力チャンネル 出力チャンネル 端子",
+    "p21": "校正結果のフォルダーを選択 校正・代表候補の記録ID 測定時の参照",
+    "p29": "保存先の親フォルダーを選択 新規セッション名",
+    "p30": "WAVの保存",
+    "p37": "ドライバで開く入力チャンネル数 ドライバで開く出力チャンネル数",
+    "p40": "校正時のクロック申告 共通クロック：入力と出力に同じオーディオインターフェースを使用する",
+    "p41": "全二重ストリームの開閉を確認",
+    "p43": "フレーム",
+    "p44": "待ち時間 音切れ",
+    "p48": "測定信号の選び方 測定信号の取得元 信号の記録ID 保存済みの測定信号フォルダーを選択",
+    "p49": "ドライバ名 ドライバ版 ドライバのモード・バッファ 入力モード DSPの設定 "
+    "入力ゲインのメモ 出力ゲインのメモ",
+}
+
+
+def _guide_path() -> Path:
+    # 開発中は現在のチェックアウトを使い、wheelではRECORDから実際の導入先を得る。
+    # --user や --target では sys.prefix/share 以下とは限らない。
+    root = Path(__file__).resolve().parents[3]
+    source = root / "docs" / "parameter-guide.md"
+    if (root / "src" / "pyrir" / "gui" / Path(__file__).name).resolve() == Path(__file__).resolve():
+        if source.is_file():
+            return source
+    installed = distribution("pyrir")
+    for record in installed.files or ():
+        if record.parts[-3:] == ("share", "pyrir", "parameter-guide.md"):
+            if (saved := Path(record.locate())).is_file():
+                return saved
+    # pip --target は一時配置時の RECORD を保持し、share/ をパッケージと並べて移動する。
+    target = Path(installed.locate_file("share/pyrir/parameter-guide.md"))
+    if target.is_file():
+        return target
+    raise FileNotFoundError("設定ヘルプの原稿がありません。PyRIRの導入状態を確認してください。")
+
+
+@cache
+def guide_topics() -> dict[str, Topic]:
+    document = _guide_path().read_text(encoding="utf-8")
+    # 原稿の安定したアンカーから項目を選ぶ。P37/P38 のように一つの本文を共有するIDもある。
+    headings = re.finditer(r'^((?:<a name="[^"]+"></a>)+)\n\n### (.+)$', document, re.M)
+    result = {entry.keys[0]: entry for entry in _ACTIONS}
+    for heading in headings:
+        keys = tuple(re.findall(r'<a name="([^"]+)"></a>', heading[1]))
+        text = document[heading.end() :]
+        boundary = re.search(r"^(?:<a name=|#{1,3} )", text, re.M)
+        body = text[: boundary.start()] if boundary else text
+        # 同梱原稿の中は移動できる。別文書のリンクは出典名を保って本文として表示する。
+        body = re.sub(r"\[([^]\n]+)\]\((?!#)[^ )]+\)", r"\1", body)
+        # 見出し直後の引用だけを短い説明にする。式・旧版の説明は詳細に残す。
+        intro = re.match(r"> \*\*(.+?)\*\*\n((?:> [^\n]+\n)+)", body.lstrip())
+        if intro:
+            summary = tuple(line[2:] for line in intro[2].splitlines())
+            details = body.lstrip()[intro.end() :].strip()
+            entry = Topic(intro[1], summary, keys, heading[2], details)
+        else:
+            # 更新前の共通ガイドでも本文を読めるようにする。
+            entry = Topic(heading[2], (), keys, heading[2], body.strip())
+        for key in keys:
+            result[key] = entry
+    return result
+
+
+def _normalize(text: str) -> str:
+    return "".join(unicodedata.normalize("NFKC", text).casefold().split())
+
+
+@cache
+def _terms(topic: Topic) -> tuple[str, ...]:
+    # 毎キー入力で全文の正規化を繰り返さない。
+    return tuple(
+        _normalize(field)
+        for field in (
+            topic.title,
+            _ALIASES.get(topic.keys[0], ""),
+            topic.heading,
+            " ".join(topic.summary),
+            topic.markdown,
+        )
+    )
+
+
+def search_topics(query: str, topics: dict[str, Topic]) -> list[Topic]:
+    """複数語はすべてに一致する項目を返す。P番号のみの検索では本文中の参照を除く。"""
+    query = unicodedata.normalize("NFKC", query).strip().casefold()
+    # 単位などの付いたラベルをそのまま貼り付けた場合も、設定名から引ける。
+    if label := re.fullmatch(r"(.+?)\([^()]+\)", query):
+        query = label[1].strip()
+    if match := re.fullmatch(r"p\s*(\d{1,2})", query):
+        key = f"p{int(match[1]):02d}"
+        return [topics[key]] if key in topics else []
+    words = query.split()
+    ranked = []
+    for key, topic in topics.items():
+        if key != topic.keys[0]:
+            continue
+        fields = _terms(topic)
+        ranks = [next((i for i, text in enumerate(fields) if word in text), -1) for word in words]
+        if -1 not in ranks:
+            ranked.append((sum(ranks), topic))
+    return [topic for _, topic in sorted(ranked, key=lambda pair: pair[0])]

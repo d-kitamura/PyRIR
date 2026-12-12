@@ -1,0 +1,83 @@
+"""測定前に確認できる事実を、録再後にしか分からない結果と分けて表示する。"""
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QLineEdit
+
+
+def _line(text: str = "") -> QLabel:
+    label = QLabel(text)
+    label.setTextFormat(Qt.TextFormat.PlainText)
+    label.setWordWrap(True)
+    label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+    return label
+
+
+class PreparationPanel(QFrame):
+    """入力を編集しても機器やファイルには触れず、録音の成否を予告しない。"""
+
+    def __init__(self):
+        super().__init__()
+        self.setObjectName("preparation")
+        self.setAccessibleName("測定の準備状況")
+        grid = QGridLayout(self)
+        grid.setContentsMargins(12, 7, 10, 7)
+        grid.setVerticalSpacing(5)
+        title = _line("測定の準備")
+        title.setObjectName("preparationTitle")
+        grid.addWidget(title, 0, 0)
+        self.connection = _line()
+        self.test = _line()
+        self.level = _line()
+        self.reference = _line()
+        # 長い保存先で設定欄が押し出されないよう、1行で横に移動・コピーできるようにする。
+        self.path = QLineEdit()
+        self.path.setReadOnly(True)
+        self.path.setFrame(False)
+        self.path.setMaxLength(2**31 - 1)
+        self.path.setAccessibleName("今回の保存先")
+        self.path.textChanged.connect(self.path.setToolTip)
+        self.issue = _line()
+        self.issue.setProperty("attention", True)
+        grid.addWidget(self.connection, 0, 1)
+        grid.addWidget(self.test, 0, 2)
+        grid.addWidget(_line("任意の操作"), 1, 0)
+        grid.addWidget(self.level, 1, 1)
+        grid.addWidget(self.reference, 1, 2)
+        grid.addWidget(_line("保存先"), 2, 0)
+        grid.addWidget(self.path, 2, 1, 1, 2)
+        grid.addWidget(self.issue, 3, 0, 1, 3)
+        grid.setColumnStretch(1, 2)
+        grid.setColumnStretch(2, 3)
+        self.set_connection("「接続」で入出力を選んでください。", "未実施")
+        self.clear_level()
+
+    def set_connection(self, problem: str, test: str):
+        self.connection.setText(problem or "入力・出力を選択済み")
+        self.test.setText(f"接続テスト（任意）　{test}")
+
+    def set_reference(self, selected: bool):
+        self.reference.setText(
+            "次の測定で校正を参照する（適合性は測定時に確認）"
+            if selected
+            else "次の測定で校正を参照しない"
+        )
+
+    def clear_level(self):
+        self.level.setText("レベル未確認")
+
+    def set_level(self, report: dict):
+        # 単発確認と本測定のどちらでも録音値が得られる。正常取得でも
+        # 全ゼロ、評価不可、クリップ候補を一括して「問題なし」とはしない。
+        recording = report["levels"].get("input") or {}
+        count = ((report.get("quality_diagnostics") or {}).get("clipping") or {}).get("count")
+        if report.get("acquisition_status") != "valid":
+            message = "録音未完了・要確認"
+        elif recording.get("state") == "zero":
+            message = "入力が無音・配線を確認"
+        elif recording.get("state") != "finite":
+            message = "入力レベルを評価できません"
+        elif count:
+            message = f"入力にクリップ候補 {count} 標本"
+        else:
+            message = f"入力ピーク {recording['peak_dbfs']:.2f} dBFS"
+        self.level.setText(message)
