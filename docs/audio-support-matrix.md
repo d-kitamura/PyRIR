@@ -367,14 +367,14 @@ Compress-Archive -LiteralPath .\school-p63-exclusive-b960-02\session.json,.\scho
 
 ユーザーはWindows 11へUSB接続する候補としてYAMAHA URX44V、AG-03、ZOOM Live track L-8を挙げた。各機器の標準ドライバを使用し、その同じ機器の出力へスピーカー、マイク入力へマイクを接続する計画。全機種で試すかは未定であり、3機種すべての試験を必須にしない。原文は[履歴](history/2026-11-11.md)に保持する。表記は公開製品名のAG03、LiveTrak L-8へ対応付け、AG03は初代として調査した。実物の正確な型番・版はP4.1で確認する。
 
-**2026-11-17、URX44VのWindows 11／ASIO／入力1・出力1／48 kHz・float32／driver 512標本でP4.3を完了。** [反復結果・図](research/p4-3-school-loopback-repeats.md)、[初回結果](research/p4-3-school-loopback-01.md)、[60秒取得結果](research/p4-3-school-loopback-long-01.md)、[中断・新規取得の結果](research/p4-3-school-loopback-cancel-reopen-01.md)を参照。55秒スイープのIR・遅延と、他構成は未評価。初代Volt 4は一覧・個別形式照会・未開始open／closeまでの確認。以下の公開仕様を実機成功と混同しない。初期Python環境はWindows x64で、Windows on Armを追加しない。
+**2026-11-17、URX44VのWindows 11／ASIO／入力1・出力1／48 kHz・float32／driver 512標本でP4.3を完了。** [反復結果・図](research/p4-3-school-loopback-repeats.md)、[初回結果](research/p4-3-school-loopback-01.md)、[60秒取得結果](research/p4-3-school-loopback-long-01.md)、[中断・新規取得の結果](research/p4-3-school-loopback-cancel-reopen-01.md)を参照。55秒スイープのIR・遅延と、他構成は未評価。この時点で初代Volt 4は一覧・個別形式照会・未開始open／closeまでの確認。12月12日に[連続レベルモニターの実機記録](#p72a-volt4)を追加した。以下の公開仕様を実機成功と混同しない。初期Python環境はWindows x64で、Windows on Armを追加しない。
 
 | 検証候補 | 公開資料で確認した条件 | 初回試験で確認する経路 |
 | --- | --- | --- |
 | YAMAHA URX44V | [URX公式](https://jp.yamaha.com/audio/music-audio-production/products/interfaces/urx/)に実機名、6アナログ入力／4出力、USB MAIN・SUB、DSPミキサー／エフェクトを記載。USB MAINは18トラック録音／18トラック再生。[Yamaha Steinberg USB Driver](https://jp.yamaha.com/support/updates/yamaha-steinberg-usb-driver-for-win.html)のWindows 11向け配布とURXシリーズへの言及を確認 | USB MAIN、ASIO論理入力1・出力1。案内・ユーザー申告のLINE L→入力1 XLR、CH1の送りoff、USB DAW1/2→CH3/4→STEREO、HA−8で15秒×5回を確認。写真による全経路の同定は未実施。詳細は下記記録と[学校PCの手順](urx44v-first-run.md) |
 | YAMAHA AG03（初代として調査） | [公式仕様](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/specs.html)はUSB 2入力／2出力、最大192 kHz・24 bit、WindowsではYamaha Steinberg USB Driverを使用。[公式録音ガイド](https://jp.yamaha.com/products/contents/music_production/webcasting_mixer/guide/mobile.html)はDRY CH 1-2とMONITOR MUTEの本体経路を説明 | マイクCH1、TO PC＝DRY CH 1-2、MONITOR MUTE onを初回候補にする。マイクをUSB録音へ送り、直接モニターからスピーカーへ戻さない。ソフト側の入力モニターもoff。ガイドの接続例はiPadであり、本体経路の確認とWindows/PyRIR動作確認を区別する |
 | ZOOM LiveTrak L-8 | [公式製品](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/)はUSB 12入力／4出力。[公式サポート](https://zoomcorp.com/en/us/digital-mixer-multi-track-recorders/digital-mixer-recorder/LIVETRAK-L-8/l-8-support/)にWindows 10/11 64-bit用L-8 Driver v1.2.0を掲載。[操作マニュアル](https://zoomcorp.com/media/documents/E_L-8_02.pdf)の印刷76–81ページではUSBオーディオを96 kHzで使用不可と説明 | 44.1／48 kHzで使用し、初回はPyRIR既定48 kHz。USB入力の並びはMASTER L/Rの後にCH1等があるため、録音はマイクの個別入力を選ぶ。PC戻りはCH7/8のUSB選択で出力へ送り、マイクを同じスピーカーへ戻さない。チャンネル番号はP4.1の列挙と端子試験で対応付ける |
-| UNIVERSAL AUDIO Volt 4（初代／Gen 1） | [初代公式マニュアル](https://help.uaudio.com/hc/en-us/articles/8588391492372-Volt-4-Hardware-Manual)は4入力／4出力、24-bit、44.1／48／88.2／96／176.4／192 kHz。[公式ASIO導入案内](https://help.uaudio.com/hc/en-us/articles/54032985528212-How-to-Install-the-Volt-ASIO-Driver-for-Windows)は全Voltモデルを対象とする | ユーザー自宅Windows 11で一覧取得と入力1／出力1・48 kHz／float32の個別形式照会・未開始全二重open／close成功を確認。ASIO host API `2`、同一入出力device `24`、最大4入力／4出力。[確認記録](research/p4-1-volt4-checks.md)と[初回手順](volt4-first-run.md)。番号は今回の一覧に限る。実録再・物理同期・実測遅延は未検証 |
+| UNIVERSAL AUDIO Volt 4（初代／Gen 1） | [初代公式マニュアル](https://help.uaudio.com/hc/en-us/articles/8588391492372-Volt-4-Hardware-Manual)は4入力／4出力、24-bit、44.1／48／88.2／96／176.4／192 kHz。[公式ASIO導入案内](https://help.uaudio.com/hc/en-us/articles/54032985528212-How-to-Install-the-Volt-ASIO-Driver-for-Windows)は全Voltモデルを対象とする | ユーザー自宅Windows 11で一覧取得と入力1／出力1・48 kHz／float32の個別形式照会・未開始全二重open／close成功を確認。ASIO host API `2`、同一入出力device `24`、最大4入力／4出力。[確認記録](research/p4-1-volt4-checks.md)と[初回手順](volt4-first-run.md)。番号は当時の一覧に限る。その後、[連続モニターの入出力表示と停止後の画面](#p72a-volt4)を確認。単発録再の保存・物理同期・実測遅延は未検証 |
 
 ドライバはメーカーが当該型番・OS向けに配布する公式版を想定する。上記ヤマハ配布ページの確認時タイトルはV2.1.12、Windows 11/10 64-bit。実際の導入版は試験時に記録する。AG03の[公式サポート](https://jp.yamaha.com/audio/streaming-gaming/products/mixers/ag/ag03/support.html)は、USB Driver V2.1.3以降に旧AG DSP Controllerが対応せずAG Controllerを使用する旨を案内している。制御ソフトとドライバを混同しない。
 
@@ -451,3 +451,25 @@ Windows 11＋URX44V／ASIO／48 kHz／Yamaha Steinberg USB Driver v2.1.11・Stan
 **[D068](decisions.md#d068)改訂後。** 「無音で開始」の初回表示は利用者の申告で3.40秒。「測定信号を反復」の停止画面では **3.46秒** だった。入出力ともYamaha Steinberg USB ASIO（ID 28）ch 1、48 kHz。反復設定は−20 dBFS、15秒／回。開始後の最大ピークは入力−30.3 dBFS、出力−20.0 dBFSで、クリップ候補は両方とも0標本だった。
 
 反復時の内訳は起動0.26秒、測定信号0.01秒、機器の確認1.36秒、接続1.70秒、入出力の開始0.00秒、初回の集計0.14秒。項目ごとの丸めで合計は3.47秒になる。D067と比べて初回表示が2.15秒、機器の確認が2.22秒短く、接続はほぼ同じだった。改訂前後各1回の比較で、毎回の短縮幅は分からない。[利用者の報告](history/2026-12-12.md#p72a-asio-result)
+
+<a name="p72a-volt4"></a>
+
+### 2026-12-12　初代Universal Audio Volt 4の連続レベルモニター（P7.2a）
+
+自宅PCでGUIの起動に成功し、入力・出力とも開始後の反応が速く快適との[利用者の報告](history/2026-12-12.md#home-volt4)。機種・世代は本人の申告。停止後の画面ではASIOの入出力とも Universal Audio Volt（ID 24）ch 1、48 kHz。対数サインスイープは−20 dBFS、前後の無音を含め15秒／回。開始後の最大ピークは入力−13.3 dBFS、出力−20.0 dBFSで、クリップ候補はどちらも0標本。録音は保存していない。
+
+反復時だけ計時する「測定信号」の欄と出力の最大ピークから、添付の1件を「測定信号を反復」と判断した。[学校のURX44V](#p72a-school)も[D068](decisions.md#d068)改訂後の反復時を使った。両方ともASIO、入出力ch 1、48 kHz、−20 dBFS、15秒／回。Volt 4の無音開始だけの時間は分からない。
+
+| 画面の項目 | 学校・URX44V | 自宅・初代Volt 4 | 差（学校 − 自宅） |
+| --- | ---: | ---: | ---: |
+| 起動 | 0.26秒 | 0.18秒 | 0.08秒 |
+| 測定信号 | 0.01秒 | 0.01秒 | 0.00秒 |
+| 機器の確認 | 1.36秒 | 0.16秒 | 1.20秒 |
+| 接続 | 1.70秒 | 0.08秒 | 1.62秒 |
+| 入出力の開始 | 0.00秒 | 0.00秒 | 0.00秒 |
+| 初回の集計 | 0.14秒 | 0.09秒 | 0.05秒 |
+| **初回表示までの目安** | **3.46秒** | **0.52秒** | **2.94秒** |
+
+「機器の確認」と「接続」の合計は学校3.06秒、自宅0.24秒。差の2.82秒は初回表示の差の約96%に当たる。各項目と総時間は別々に丸められるため、内訳の差の合計と総時間の差は0.01秒ずれる。
+
+「機器の確認」には音声ライブラリの初期化と機器一覧の照合など、「接続」には選んだ入出力を同時に開いて状態や報告値を調べる処理が含まれる。PC、ドライバ、接続機器が異なる各1件の比較で、機種単独の影響は分離できない。[初回表示の計時](level-monitor.md#startup)はGUIが最初の集計値を受け取るまで。再生音が聞こえた時刻、音声の往復遅延、停止から消音・解放までの時間は分からない。
