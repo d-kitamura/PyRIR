@@ -7,7 +7,7 @@
 from __future__ import annotations
 
 import json
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, fields
 from threading import Event
 
 import numpy as np
@@ -22,6 +22,17 @@ from pyrir._storage_models import Recording, StoredExcitation
 from pyrir.config import _finite_real, _integer
 
 _CLIPPING_CANDIDATE_FS = 10 ** (-0.1 / 20)
+REPETITIONS_FLAG = "pyrir_repetitions_v1"
+
+
+def _validate_repetitions(value: int) -> int:
+    return _integer("repetitions", value, minimum=1)
+
+
+def _trace_budget(config: AcquisitionConfig, repetitions: int) -> int:
+    # 反復測定では各行のキー名を重複保存しない。時刻、標本位置、
+    # 欠損や時刻の診断を含めた1件当たりの保存量を見積もる。
+    return config.max_callback_records * (1024 if repetitions == 1 else 384)
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -109,6 +120,9 @@ class CallbackRecord:
     timing_issues: tuple[str, ...] = ()
 
 
+CALLBACK_COLUMNS = tuple(field.name for field in fields(CallbackRecord))
+
+
 @dataclass(frozen=True, slots=True)
 class AcquisitionError:
     """発生段階を伴う公開backendエラー。例外を実行可能な形で保存しない。"""
@@ -149,8 +163,10 @@ class AcquisitionResult:
     reported_sample_rate_hz: float | None = None
     reported_input_latency_s: float | None = None
     reported_output_latency_s: float | None = None
+    repetitions: int = 1
 
     def __post_init__(self) -> None:
+        object.__setattr__(self, "repetitions", _validate_repetitions(self.repetitions))
         if self.outcome not in ("completed", "stopped", "cancelled", "timed_out", "failed"):
             raise ValueError("unsupported acquisition outcome")
         for name in ("submitted_samples", "callback_frames"):
@@ -207,7 +223,7 @@ class AcquisitionResult:
 
     @property
     def expected_samples(self) -> int:
-        return int(self.excitation.samples.size)
+        return int(self.excitation.samples.size) * self.repetitions
 
     @property
     def captured_samples(self) -> int:
@@ -273,6 +289,18 @@ class AcquisitionResult:
         for record in report["callbacks"]:
             record["flags"] = list(record["flags"])
             record["timing_issues"] = list(record["timing_issues"])
+        if self.repetitions > 1:
+            # 長い録音でも先頭から末尾まで全件を残す。列名は1回だけ格納し、
+            # 値の順序・時間の精度・フラグは単発時と同じにする。
+            report.update(
+                schema_version="1.1.0",
+                repetitions=self.repetitions,
+                period_samples=int(self.excitation.samples.size),
+                callback_columns=list(CALLBACK_COLUMNS),
+                callbacks=[
+                    [record[key] for key in CALLBACK_COLUMNS] for record in report["callbacks"]
+                ],
+            )
         for error in report["errors"]:
             host = error["detail"]["host_error_info"]
             if host is not None:
@@ -295,6 +323,14 @@ class AcquisitionResult:
         reasons = list(self.reasons)
         if self.status == "invalid" and not reasons:
             reasons.append(f"acquisition outcome: {self.outcome}")
+        flags = {
+            "pyrir_acquisition_v1": json.dumps(
+                self.to_dict(), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            )
+        }
+        if self.repetitions > 1:
+            # 品質診断が全callbackを展開せずに励振と取得の長さを照合できるようにする。
+            flags[REPETITIONS_FLAG] = str(self.repetitions)
         return Recording(
             samples=self.samples,
             sample_rate_hz=self.selection.sample_rate_hz,
@@ -308,11 +344,7 @@ class AcquisitionResult:
                 "encoding": "float32_fs",
                 "context": None,
                 "reasons": reasons,
-                "flags": {
-                    "pyrir_acquisition_v1": json.dumps(
-                        self.to_dict(), ensure_ascii=False, allow_nan=False, separators=(",", ":")
-                    )
-                },
+                "flags": flags,
             },
             quality=self.quality,
         )

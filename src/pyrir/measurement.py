@@ -1,4 +1,4 @@
-"""1回の音響録再を原保存・全長IRへ接続する。校正は明示選択したものだけを使う。
+"""音響録再を原保存・全長IRへ接続する。校正は明示選択したものだけを使う。
 
 レベル確認も同じ実励振を一度再生する。違いは逆フィルタ設計とIR解析を
 行わない点であり、短縮スイープ・連続メーター・自動ゲイン操作ではない。
@@ -14,6 +14,7 @@ from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from uuid import uuid4
 
+from pyrir._acquisition_models import _trace_budget, _validate_repetitions
 from pyrir._loopback_context import LoopbackSetup, build_loopback_context
 from pyrir._measurement_calibration import (
     MeasurementCalibration,
@@ -22,13 +23,16 @@ from pyrir._measurement_calibration import (
     save_measurement_delay,
 )
 from pyrir._measurement_session import (
+    AVERAGED_SCHEMA_VERSION,
     FORMAT,
     SCHEMA_VERSION,
     SETUP_FLAG,
     load_measurement_session,
+    retained_array_bytes,
     setup_snapshot,
 )
 from pyrir._storage_io import _directory_chain
+from pyrir._sweep_average import synchronous_average
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl, _validate_request, acquire
 from pyrir.audio_devices import AudioInventory, AudioSelection
 from pyrir.config import DelayConfig, InverseConfig
@@ -68,7 +72,10 @@ def _failure_summary(failure: OperationFailure | None) -> dict | None:
 
 @dataclass(frozen=True, slots=True)
 class MeasurementRunResult:
-    """運用の終了状態と、取得・解析・保存それぞれの結果を区別する。"""
+    """運用の終了状態と、取得・解析・保存それぞれの結果を区別する。
+
+    recordingは全周期を含む原録音。反復時のresponse.recordingは解析に使った平均。
+    """
 
     path: Path
     status: str
@@ -91,6 +98,7 @@ class MeasurementRunResult:
     quality_diagnostics: dict | None = None
     calibration_selection: dict | None = None
     delay_analysis: dict | None = None
+    repetitions: int = 1
 
     def to_dict(self) -> dict:
         raw = self.recording
@@ -101,6 +109,7 @@ class MeasurementRunResult:
             "path": str(self.path),
             "status": self.status,
             "mode": self.mode,
+            **({"repetitions": self.repetitions} if self.repetitions > 1 else {}),
             "session_id": self.session_id,
             "attempted": self.attempted,
             "outcome": self.outcome,
@@ -130,7 +139,7 @@ class MeasurementRunResult:
         }
 
 
-def _metadata_budget(excitation, inventory, selection, config, setup_json, provenance):
+def _metadata_budget(excitation, inventory, selection, config, setup_json, provenance, repetitions):
     """取得層と同じ原保存見積りへ追加の文字列snapshotの量を含める。"""
     metadata = {
         "inventory": inventory.to_dict(),
@@ -150,7 +159,7 @@ def _metadata_budget(excitation, inventory, selection, config, setup_json, prove
         4 * 2**20
         + len(embedded.encode("utf-8"))
         + 2 * len(extra.encode("utf-8"))
-        + config.max_callback_records * 1024
+        + _trace_budget(config, repetitions)
     )
     if estimated > 16 * 2**20:
         raise StorageResourceError(
@@ -165,6 +174,7 @@ def run_measurement(
     selection: AudioSelection,
     *,
     mode: str = "measure",
+    repetitions: int = 1,
     setup: dict[str, str | None] | None = None,
     acquisition_config: AcquisitionConfig | None = None,
     inverse_config: InverseConfig | None = None,
@@ -177,9 +187,11 @@ def run_measurement(
     calibration_selection: MeasurementCalibration | None = None,
     delay_config: DelayConfig | None = None,
 ) -> MeasurementRunResult:
-    """実励振を1回だけ録再する。再試行せず、明示選択した校正だけを適用する。
+    """1つのstreamで録再する。再試行せず、明示選択した校正だけを適用する。
 
     measureは音出し前にqを設計し、原録音を保存してから全長IRを計算する。
+    repetitionsは正の整数。2回以上なら前後の無音を含む実励振を連続再生し、
+    全周期を取得後、各周期の同じ標本位置で録音を平均してからIRを計算する。
     level_checkは逆設計・IRを作らず、全取得区間の振幅と固定の品質診断を要約する。
     有限で有効な取得のclip候補・全ゼロは警告として残し、IRも保持する。
     中断・欠損・非有限の取得から通常のIRは作らない。
@@ -193,6 +205,9 @@ def run_measurement(
     """
     if type(mode) is not str or mode not in ("measure", "level_check"):
         raise ValueError("mode must be measure or level_check")
+    repetitions = _validate_repetitions(repetitions)
+    if mode == "level_check" and repetitions != 1:
+        raise ValueError("level_check requires repetitions=1")
     if type(ir_wav_format) is not str or ir_wav_format not in ("full", "lag_zero"):
         raise ValueError("ir_wav_format must be full or lag_zero")
     if mode == "level_check" and (inverse_config is not None or ir_wav_format != "full"):
@@ -220,8 +235,12 @@ def run_measurement(
     provenance = deepcopy(excitation_provenance)
     if provenance is not None:
         _provenance(provenance)
-    _validate_request(excitation, inventory, selection, acquisition_config, control, enable_asio)
-    _metadata_budget(excitation, inventory, selection, acquisition_config, setup_json, provenance)
+    _validate_request(
+        excitation, inventory, selection, acquisition_config, control, enable_asio, repetitions
+    )
+    _metadata_budget(
+        excitation, inventory, selection, acquisition_config, setup_json, provenance, repetitions
+    )
     prepared = None
     if calibration_selection is not None:
         prepared = prepare_measurement_calibration(
@@ -251,7 +270,7 @@ def run_measurement(
     analyzed = context = delay_analysis = None
     calibration_summary = None if prepared is None else deepcopy(prepared.selection_summary)
     raw_path = raw_id = raw_record_id = result_path = result_id = response_id = None
-    retained_bytes = 16 * excitation.samples.size
+    retained_bytes = retained_array_bytes(excitation, None, repetitions)
     reasons, warnings = [], []
     if prepared is not None:
         warnings.extend(
@@ -291,12 +310,13 @@ def run_measurement(
             quality_diagnostics,
             calibration_summary,
             delay_analysis,
+            repetitions,
         )
         document = result.to_dict()
         document.pop("path")
         document.update(
             format=FORMAT,
-            schema_version=SCHEMA_VERSION,
+            schema_version=AVERAGED_SCHEMA_VERSION if repetitions > 1 else SCHEMA_VERSION,
             created_at=created_at,
             updated_at=_now(),
             phase=phase,
@@ -348,24 +368,12 @@ def run_measurement(
             )
             roots.append(design)
             # raw/解析用コピーと全長zを保持する量。各演算の一時領域は別に検査する。
-            retained_bytes = (
-                32 * excitation.samples.size
-                + 8 * (excitation.samples.size + design.coefficients.size - 1)
-                + sum(
-                    array.nbytes
-                    for array in (
-                        excitation.samples,
-                        design.excitation,
-                        design.coefficients,
-                        design.effective_kernel,
-                    )
-                )
+            retained_bytes = retained_array_bytes(
+                excitation,
+                design,
+                repetitions,
+                None if prepared is None else prepared.retained_bytes,
             )
-            if prepared is not None:
-                # 選択校正の全親配列と、全長viewの値/窓/元秒軸・補正秒軸も保持する。
-                retained_bytes += prepared.retained_bytes + 32 * (
-                    excitation.samples.size + design.coefficients.size - 1
-                )
             if retained_bytes > inverse_config.memory_budget_bytes:
                 raise StorageResourceError(
                     "planned measurement retained arrays exceed inverse memory budget"
@@ -382,6 +390,7 @@ def run_measurement(
             config=acquisition_config,
             control=control,
             enable_asio=enable_asio,
+            **({"repetitions": repetitions} if repetitions > 1 else {}),
         )
         raw = captured.to_recording()
         outcome = captured.outcome
@@ -448,15 +457,19 @@ def run_measurement(
             phase = "analyze"
             checkpoint()
             notify()
-            response = estimate_impulse_response(raw.samples, design)
-            analyzed = Recording(
-                samples=response.recording,
-                acquired_samples=raw.samples,
-                sample_rate_hz=raw.sample_rate_hz,
-                excitation=raw.excitation,
-                acquisition=raw.acquisition,
-                quality=raw.quality,
-            )
+            if repetitions > 1:
+                analyzed = synchronous_average(raw, repetitions)
+                response = estimate_impulse_response(analyzed.samples, design)
+            else:
+                response = estimate_impulse_response(raw.samples, design)
+                analyzed = Recording(
+                    samples=response.recording,
+                    acquired_samples=raw.samples,
+                    sample_rate_hz=raw.sample_rate_hz,
+                    excitation=raw.excitation,
+                    acquisition=raw.acquisition,
+                    quality=raw.quality,
+                )
             bindings.append((response, analyzed))
             roots.insert(0, response)
             check_control()
@@ -476,7 +489,12 @@ def run_measurement(
             ir_wav_format=ir_wav_format,
             recording_sources=tuple(bindings),
             metadata=tuple(metadata),
-            notes=f"P5.1 {mode}; original acquisition checkpoint is retained separately in raw.",
+            notes=(
+                f"IR input is the synchronous mean of {repetitions} periods. "
+                "Original continuous acquisition is retained separately in raw."
+                if repetitions > 1
+                else f"P5.1 {mode}; original acquisition checkpoint is retained separately in raw."
+            ),
         )
         result_path, result_id = saved.path, saved.bundle_id
         if response is not None:

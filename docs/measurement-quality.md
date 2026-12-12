@@ -6,6 +6,8 @@
 
 ## 1. どの配列と区間を調べるか
 
+[反復測定](acoustic-measurement.md#repetitions)では、全周期をつないだ**平均前の録音**が診断対象。全区間のピーク、RMS、クリップ候補にはどの回の大きな音も含める。前後の0.5秒は最初の回の先頭と最後の回の末尾を使う。結果画面の「録音信号」に表示する平均波形とは、長さやピークが異なる場合がある。
+
 入力には`Recording.acquired_samples`がある場合はその取得配列を使い、なければ`Recording.samples`を使う。選択した出典とdtypeを診断へ保存し、float64の解析用録音と取得時float32の違いを隠さない。出力側のpeak／RMSは、保存した実励振の全予定列に対する値であり、DACの物理出力や途中中断時の全再生を証明しない。
 
 全区間のpeak／RMS、ゼロ・空・非有限値の区別は[P5.1のレベル要約](acoustic-measurement.md#3-レベル要約と結果の読み方)と同じで、前後無音とDCを含む。非有限値がある配列から有限な部分だけを選んで正常な要約を作らない。
@@ -83,7 +85,7 @@ validate_quality_report(report, recording)
 
 `run_measurement`では原録音のcheckpointを先に保存し、レベルと品質診断の後にIRを計算する。取得後にキャンセルされても、保存できた部分録音の軽い診断を残し、中断状態を保つ。進行通知の例外や二度目の割込み等で計算に到達できなければ、未計算の`quality_diagnostics=None`を残す。
 
-新しいmeasurement sessionはschema 1.1.0の`quality_diagnostics`へ診断を保存し、診断の通知をsessionの`warnings`にも保持する。**追加診断の正本はsessionのmetadataにあるため、`session.json`と`raw`／`result`を含むフォルダー全体を保管する。** 数値bundleのschemaや原録音のqualityを書き換えて新診断を埋め込む方式ではない。`result`だけで原データやIRを読めても、新しい品質要約の記録は揃わない。
+新しいmeasurement sessionはschema 1.1.0の`quality_diagnostics`へ診断を保存し、診断の通知をsessionの`warnings`にも保持する。**追加診断の正本はsessionのmetadataにあるため、`session.json`と`raw`／`result`を含むフォルダ全体を保管する。** 数値bundleのschemaや原録音のqualityを書き換えて新診断を埋め込む方式ではない。`result`だけで原データやIRを読めても、新しい品質要約の記録は揃わない。
 
 `load_measurement_session`／`audio measurement-info`は、参照する原録音から診断を照合する。整数件数・区間・固定条件・状態と、数値・通知の整合を検査し、不一致を黙って受理しない。旧schema 1.0.0は従来どおり読み、当時なかった診断を補完・保存しない。旧データを新APIで明示的に評価することと、旧保存物に元から診断があったと扱うことは別である。
 

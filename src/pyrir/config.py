@@ -12,6 +12,22 @@ from dataclasses import dataclass, fields
 from numbers import Integral, Real
 
 
+def _parse_sweep_repetitions(text: str) -> int:
+    """GUIとCLIで、十進数字で入力した本測定の回数を同じ規則で読む。"""
+    text = text.strip()
+    # intだけでは「1_0」も10回になる。全角数字は受け付け、区切りや小数は拒む。
+    try:
+        count = int(text) if text.isdecimal() else 0
+        # 実際に取得できるかは1回の標本数やメモリ予算も含めて取得前に検査する。
+        if count > sys.maxsize:
+            raise ValueError
+    except ValueError as error:
+        raise ValueError("本測定のスイープ回数が大きすぎます。") from error
+    if count < 1:
+        raise ValueError("「本測定のスイープ回数」に1以上の整数を入力してください。")
+    return count
+
+
 def _finite_real(name: str, value: Real) -> float:
     """文字列や真偽値を数値として受理せず、有限なPython floatへ揃える。"""
     if isinstance(value, bool) or not isinstance(value, Real):

@@ -22,6 +22,7 @@ from pyrir._loopback_context import (
 )
 from pyrir._storage_io import _open_member
 from pyrir._storage_validation import validate_objects
+from pyrir._sweep_average import check_average_binding
 from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioInventory, AudioSelection, _transport
 from pyrir.calibration import (
@@ -810,6 +811,7 @@ def validate_measurement_delay(
     response: ImpulseResponse | None,
     settings: dict,
     *,
+    averaged: Recording | None = None,
     allow_missing_context: bool = False,
     path_policy_version: str = DELAY_PATH_POLICY,
 ) -> tuple[list[dict], DelayCorrection | None]:
@@ -947,7 +949,10 @@ def validate_measurement_delay(
     if not _same_ir(child_ir, response):
         raise StorageError("delay analysis original IR differs from normal result")
     child_raw = bundle.records[manifests[ids["response"]]["recording_id"]]
-    if (
+    if averaged is not None:
+        # 実際の機器・設定の照合は全長原録音で行い、補正元のIRは検証済み平均に結ぶ。
+        check_average_binding(averaged, child_raw)
+    elif (
         child_raw.acquired_samples is None
         or child_raw.acquired_samples.dtype != raw.samples.dtype
         or child_raw.acquired_samples.tobytes() != raw.samples.tobytes()

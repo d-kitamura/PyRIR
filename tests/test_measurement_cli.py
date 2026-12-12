@@ -264,13 +264,44 @@ def test_one_default_capture_preserves_defaults_and_reports_progress(
     assert options["excitation_provenance"]["origin"] == "computed"
     if action == "level-check":
         assert options["inverse_config"] is None
+        assert "repetitions" not in options
     else:
         assert options["inverse_config"].regularization_alpha == 1e-8
+        assert options["repetitions"] == 1
     assert options["acquisition_config"].blocksize == 0
     assert options["acquisition_config"].latency == "high"
     captured = capsys.readouterr()
     assert json.loads(captured.out)["source_warnings"] == []
     assert json.loads(captured.err) == {"progress": {"stage": "synthetic", "message": "取得終了"}}
+
+
+@pytest.mark.parametrize("count", [1, 2, 3, 5, 7, 12])
+def test_repeated_measurement_keeps_one_excitation_and_one_session(source, runner, count):
+    assert main(_arguments(source, "measure", "--repetitions", str(count))) == 0
+    assert len(runner.calls) == 1
+    args, options = runner.calls[0]
+    assert options["mode"] == "measure" and options["repetitions"] == count
+    assert args[0] == source.output
+    np.testing.assert_array_equal(
+        args[1].samples, source.bundle.records[source.excitation_id].samples
+    )
+
+
+@pytest.mark.parametrize("count", ["-1", "0", "3.5", "1e2", "1_0", "9" * 100])
+def test_unsupported_repetition_counts_never_start_audio(source, runner, count):
+    with pytest.raises(SystemExit) as raised:
+        main(_arguments(source, "measure", "--repetitions", count))
+    assert raised.value.code == 2
+    assert not runner.calls and not source.output.exists()
+
+
+def test_repeated_measurement_preserves_selected_calibration(source, runner, calibration_source):
+    options = _calibration_arguments(calibration_source)
+    assert main(_arguments(source, "measure", *options, "--repetitions", "4")) == 0
+    assert len(runner.calls) == 1
+    _, settings = runner.calls[0]
+    assert settings["calibration_selection"] is calibration_source.selection
+    assert settings["repetitions"] == 4
 
 
 @pytest.mark.parametrize("action", ["level-check", "measure"])
@@ -969,6 +1000,7 @@ assert 'pyrir.measurement' not in sys.modules
     assert "区間不足・未取得・非有限等" in help_text
     assert "SNRや応答尾部の収録完了を保証しません" in help_text
     assert "自動DC除去は行いません" in help_text
+    assert ("--repetitions" in completed.stdout) == (action == "measure")
     if action == "measurement-info":
         assert "旧保存形式1.0には診断値を補いません" in help_text
     if action in {"level-check", "measure"}:
@@ -977,6 +1009,7 @@ assert 'pyrir.measurement' not in sys.modules
         assert ("--ir-wav-format" in completed.stdout) == (action == "measure")
         assert ("--calibration-bundle" in completed.stdout) == (action == "measure")
     if action == "measure":
+        assert "同期加算平均" in help_text and "1以上の整数" in help_text
         assert "--calibration-record" in completed.stdout
         assert "--continue-block" in completed.stdout
         assert "--delay-search-start" in completed.stdout

@@ -1,6 +1,15 @@
-"""単発のレベル確認・音響測定CLI。数値処理と保存はセッションAPIへ委ねる。"""
+"""単発のレベル確認と、反復平均も選べる音響測定のCLI。計算と保存はセッションAPIへ委ねる。"""
 
 import argparse
+
+
+def _repetitions(text: str) -> int:
+    from pyrir.config import _parse_sweep_repetitions
+
+    try:
+        return _parse_sweep_repetitions(text)
+    except ValueError as error:
+        raise argparse.ArgumentTypeError(str(error)) from error
 
 
 def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
@@ -25,13 +34,13 @@ def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
         ),
     )
     parser.add_argument(
-        "--excitation-bundle", help="生成の代わりに使用する保存実励振の正本フォルダー"
+        "--excitation-bundle", help="生成の代わりに使用する保存実励振の正本フォルダ"
     )
     parser.add_argument(
         "--excitation-record", help="保存実励振のrecord ID。excitation-bundleと必ず組で指定"
     )
     parser.add_argument(
-        "--output", required=True, help="新しいsessionフォルダー。既存宛先は上書きしない"
+        "--output", required=True, help="新しいsessionフォルダ。既存宛先は上書きしない"
     )
     parser.add_argument(
         "--enable-asio", action="store_true", help="sounddevice import前にWindows ASIO DLLを要求"
@@ -58,7 +67,7 @@ def _add_capture_arguments(parser: argparse.ArgumentParser) -> None:
 
 
 def install_parser(actions: argparse._SubParsersAction) -> None:
-    """helpでは音声backendを初期化しない。取得は明示した単発操作だけで行う。"""
+    """helpでは音声backendを初期化しない。取得は利用者が指定した回数だけ行う。"""
     from pyrir._loopback_cli import _DELAY_CALIBRATION_HELP
 
     diagnostic_help = (
@@ -69,7 +78,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         "平均減算・ハイパスによる自動DC除去は行いません。"
     )
     epilog = (
-        "各コマンドは1回だけ録再します。出力レベルは自動調整しません。"
+        "出力レベルは自動調整しません。"
         "Ctrl+Cは一度だけ押し、部分保存と終了を待ってください。"
         "終了コード: 0=要求した取得・処理・正本保存完了（警告は別途確認）、"
         "1=保存等の実行エラー、2=入力・設定エラー、3=中断・取得無効・処理失敗を保存済み。"
@@ -90,9 +99,12 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
     _add_capture_arguments(level)
     measure = actions.add_parser(
         "measure",
-        help="励振を1回録再し、原録音を先に保存して全長IRを推定・保存",
+        help="測定信号を再生して録音し、原録音を先に保存して全長IRを推定・保存",
         description=(
-            "実際にスピーカーへ信号を再生して録音します。取得が有効な有限録音から"
+            "実際にスピーカーへ信号を再生して録音します。"
+            "複数回を選ぶと、前後の無音を含め同じ信号を連続して再生します。"
+            "全回の録音を同じ位置の標本ごとに平均し、1件の測定結果を得ます。"
+            "取得が有効な有限録音から"
             "全長の相対IRを推定します。録音のクリップ候補は警告として保持します。"
             "校正を明示選択した場合だけ、指定範囲の総主ピーク遅延・校正の往復基準値・"
             "差分を表示し、派生データの時間座標へ補正を適用します。"
@@ -106,6 +118,12 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         epilog=epilog,
     )
     _add_capture_arguments(measure)
+    measure.add_argument(
+        "--repetitions",
+        type=_repetitions,
+        default=1,
+        help="本測定のスイープ回数（1以上の整数、既定1回）。2回以上では録音信号を同期加算平均",
+    )
     measure.add_argument(
         "--regularization-alpha", type=float, default=1e-8, help="逆FIRの正則化係数（既定1e-8）"
     )
@@ -166,7 +184,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         )
         + diagnostic_help,
     )
-    info.add_argument("input", help="session.jsonを含むレベル確認／測定sessionフォルダー")
+    info.add_argument("input", help="session.jsonを含むレベル確認／測定sessionフォルダ")
 
 
 def _setup(path: str | None) -> dict[str, str | None] | None:
@@ -286,7 +304,10 @@ def dispatch(arguments: argparse.Namespace) -> int:
         inventory = _load_inventory(arguments.inventory)
         destination = _destination(arguments.output, not arguments.no_wav, ir_wav_format)
         _directory_chain(destination.parent)
-        calibration_arguments = _selected_calibration(arguments, setup) if mode == "measure" else {}
+        measurement_arguments = {}
+        if mode == "measure":
+            measurement_arguments = _selected_calibration(arguments, setup)
+            measurement_arguments["repetitions"] = arguments.repetitions
         excitation, provenance, warnings = _excitation(arguments, selection.sample_rate_hz)
     except (ValueError, TypeError, OSError, MemoryError, RecursionError) as error:
         _print_json(
@@ -309,7 +330,7 @@ def dispatch(arguments: argparse.Namespace) -> int:
             ir_wav_format=ir_wav_format,
             excitation_provenance=provenance,
             progress=lambda event: _print_json({"progress": event}, error=True),
-            **calibration_arguments,
+            **measurement_arguments,
         )
     except AudioBackendError as error:
         _print_json(

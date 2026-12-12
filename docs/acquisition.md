@@ -1,13 +1,13 @@
 # 有限長の録再取得 API と CLI（P4.2）
 
-更新: 2026-11-11（Asia/Tokyo）。P4.2は、用意したfloat32励振を同じ音声ストリームで1回再生し、同じ長さの生録音と取得診断を返す層である。この層は1回の録再を扱う。後続のP4.4で追加した事前反復・IR推定・校正の統合は[校正API／CLI](loopback-calibration.md)を参照する。GUIは未実装。
+更新: 2026-12-12（Asia/Tokyo）。用意したfloat32励振を同じ音声ストリームで再生し、生録音と取得診断を返す。通常は1回。P7.3の[本測定](acoustic-measurement.md#repetitions)では同じ励振を連続再生できる。独立に録再を開始する電気ループバック校正は[校正API／CLI](loopback-calibration.md)を参照する。
 
 設計判断は[D035](decisions.md)、設定の目安は[パラメータガイド](parameter-guide.md)、callbackの契約は[採用版の確認記録](research/p4-2-acquisition-sources.md)を参照する。ソフトウェア試験とWindows 11実機の確認範囲は[現在地](status.md)に記録する。P4.1の未開始open成功は、今回の録再成功や実測精度を証明するものではない。
 
 ## 1. 取得の契約
 
 - 入力は`StoredExcitation`、`AudioInventory`、`AudioSelection`。既に確定した実float32励振を使い、録再時に理想式から再生成・正規化・レート変換をしない。信号は有限・1次元、振幅は±1 FS以内、測定設定の予定長と一致させる。
-- 励振には前無音と後無音が既に含まれる。予定長は`Nx=Ny=len(excitation.samples)`で、取得時に無音を追加して予定長を変更しない。十分な後無音の選択は[測定仕様§4](measurement-spec.md#4-録音長と尾部)に従う。
+- 励振には前無音と後無音が既に含まれる。1回なら予定長は`Nx=Ny=len(excitation.samples)`で、取得時に無音を追加して予定長を変更しない。十分な後無音の選択は[測定仕様§4](measurement-spec.md#4-録音長と尾部)に従う。
 - 共通クロックの同一インターフェースを、同じhost APIから開く。ASIOは同じdevice entryの入力・出力を使う。`clock_evidence`は必須の利用者申告であり、物理同期の検証結果ではない。
 - 保存一覧と現在の一覧を照合し、チャンネル・レート・個別形式を検査してからストリームを開く。P4.1の診断をそのまま再使用して現在の条件検査を省略しない。一覧不一致時は新しく列挙して明示的に選び直す。
 - アプリ側はfloat32で処理する。ASIOは選択chをselectorへ変換して各1ch、その他はP37/P38のstream ch数で開く。選択していない出力chは常に0とし、選択した入力chだけを保存する。
@@ -63,6 +63,12 @@ print(result.outcome, result.status)
 
 録音の絶対振幅が−0.1 dBFS以上なら`result.quality`・保存した品質情報・CLI要約へクリッピング候補の警告を残す。警告だけで取得を無効とはしない。非有限入力は原値を保持して無効にする。SNR・アナログ段の非飽和・線形性・音響的妥当性をソフトウェアが保証するものではない。
 
+### 本測定から反復を指定した場合
+
+[本測定のスイープ回数](parameter-guide.md#p57)は `acquire(..., repetitions=1)` に渡す。2回以上では周期長Nxの励振をR回つないで出力し、連続した入力をNy = R × Nx標本取得する。コールバックが周期の境界をまたいでも間に標本を挿入しない。取得は平均前の値を返す。全周期がそろったかの検査と平均は音声コールバックの外で行う。取得単独のCLIは従来どおり1回で、反復は `audio measure --repetitions` で指定する。
+
+待機時間と管理領域はNyで見積もる。ブロック長を固定したときは必要な診断件数が事前に分かる。機器側で長さが決まる場合は、診断件数の上限に達した時点で取得を無効として停止する。反復の診断形式は1.1.0。回数・周期長を記録し、列名を共通化して全件を保持する。[診断容量](parameter-guide.md#p46)／[判断の根拠](decisions.md#d072)
+
 ## 3. 時刻とcallback診断
 
 各callbackの連番、全体の標本カウンタ、フレーム数、入力を保持した範囲、出力へ渡した範囲、ADC／DAC／callback時刻、状態flagを記録する。フレーム数はP43が0なら毎回異なり得る。時刻・flag・部分列を対応付けられるよう、診断領域の上限超過を黙って切り捨てず無効結果として扱う。
@@ -73,7 +79,7 @@ ADC／DAC時刻は同じstream時間基準のAPI報告で、入力と出力の�
 
 ## 4. 保存
 
-`result.to_recording()`は既存の`Recording`へ生float32列、予定励振への参照、取得状態・完了状態・理由・品質警告を渡す。保存する励振は予定した実波形であり、中断試行でも全標本がDACへ出たとはしない。`save_acquisition`はその`Recording`を[既存の保存API](storage.md)で新しいフォルダーへ保存する。
+`result.to_recording()`は既存の`Recording`へ生float32列、予定励振への参照、取得状態・完了状態・理由・品質警告を渡す。保存する励振は予定した実波形であり、中断試行でも全標本がDACへ出たとはしない。`save_acquisition`はその`Recording`を[既存の保存API](storage.md)で新しいフォルダへ保存する。
 
 CLIで保存済み励振を選んだ場合は、元励振の作成時刻・producer・originを既存の`RecordMetadata`で保持し、参照元bundle IDと励振record IDも保存する。取得時の環境を、過去の励振生成時の環境へ置き換えない。APIで既知の出自を渡す場合も`save_acquisition(..., metadata=...)`を使い、不明値は推測しない。
 
@@ -116,7 +122,7 @@ save_bundle("excitation-001", [excitation])
 .\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle excitation-001 --excitation-record EXCITATION_RECORD_ID --inventory volt4-devices-02.json --host-api 2 --input-device 24 --output-device 24 --input-channel 1 --output-channel 1 --sample-rate 48000 --clock-evidence "USB接続した1台の初代Volt 4のASIO入力と出力を使用" --enable-asio --output capture-001
 ```
 
-P4.2のCLIは生録音と診断の保存までを行う。IR推定・校正や同じ試行の自動やり直しは行わない。出力先は存在しないフォルダーで、親はあらかじめ存在する場所を選ぶ。入力のbundle・ID・一覧・設定と保存先を確認してから機器を操作する。開始後にCtrl+Cで中断した場合も、取得済み列と中断理由を保存する。
+P4.2のCLIは生録音と診断の保存までを行う。IR推定・校正や同じ試行の自動やり直しは行わない。出力先は存在しないフォルダで、親はあらかじめ存在する場所を選ぶ。入力のbundle・ID・一覧・設定と保存先を確認してから機器を操作する。開始後にCtrl+Cで中断した場合も、取得済み列と中断理由を保存する。
 
 | 終了コード | 意味 |
 | --- | --- |

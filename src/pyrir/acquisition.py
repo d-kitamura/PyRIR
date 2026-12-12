@@ -1,7 +1,7 @@
-"""準備済みの有限長励振を1回、同じstreamで録再する取得層。
+"""準備済みの有限長励振を同じstreamで録再する取得層。
 
-再生の開始はacquireを明示的に呼んだ場合だけ行う。IR推定・校正・反復は
-扱わない。途中の入力、callbackの取得順、失敗とcleanupの結果を保持する。
+開始はacquireを明示的に呼んだ場合だけ行う。IR推定・校正・平均は上位層で扱う。
+途中の入力、callbackの取得順、失敗とcleanupの結果を保持する。
 """
 
 from __future__ import annotations
@@ -24,6 +24,8 @@ from pyrir._acquisition_models import (
     AcquisitionError,
     AcquisitionResult,
     CallbackRecord,
+    _trace_budget,
+    _validate_repetitions,
 )
 from pyrir._audio_models import (
     AudioBackendError,
@@ -128,7 +130,9 @@ class _StreamProperties:
             raise AudioBackendError("stream reports a negative latency")
 
 
-def _validate_request(excitation, inventory, selection, config, control, enable_asio):
+def _validate_request(
+    excitation, inventory, selection, config, control, enable_asio, repetitions=1
+):
     """機器へ触れる前に、型・実波形・選択・管理領域の予算を検査する。"""
     for value, cls, name in (
         (excitation, StoredExcitation, "excitation"),
@@ -147,8 +151,13 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
         )
     _validate_excitation_layout(excitation, selection)
     samples = excitation.samples
+    total_samples = samples.size * _validate_repetitions(repetitions)
+    # 予算を増やしても、連続した1本の配列のbyte数はnp.intpを超えられない。
+    # 巨大な整数をメッセージ用に10進変換する前に、実行不能な要求を退ける。
+    if total_samples > np.iinfo(np.intp).max // samples.itemsize:
+        raise MemoryError("acquisition managed bytes exceed the maximum array size")
     if config.blocksize:
-        required_callbacks = (samples.size + config.blocksize - 1) // config.blocksize
+        required_callbacks = (total_samples + config.blocksize - 1) // config.blocksize
         if required_callbacks > config.max_callback_records:
             raise ValueError(
                 "max_callback_records is too small for the requested fixed blocksize "
@@ -156,7 +165,7 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
             )
     # コピー・取得列・結果列と、callback traceの後処理を含む管理領域の
     # 保守的な見積り。PortAudio／OSのネイティブ領域やRSSの上限ではない。
-    required_bytes = samples.size * 16 + config.max_callback_records * 4096
+    required_bytes = total_samples * 16 + config.max_callback_records * 4096
     if required_bytes > config.memory_budget_bytes:
         raise MemoryError(
             f"acquisition requires an estimated {required_bytes} managed bytes; "
@@ -166,7 +175,7 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
         raise ValueError("excitation must contain finite samples in [-1, 1] FS")
     # callback traceは既存Recordingの文字列snapshotへJSONとして保存する。
     # manifest上限16 MiBへ収まらない設定を、録再が終わってから発見しない。
-    # 二重JSONの既知metadataの実サイズ、1 callback当り保守的1024 byte、
+    # 二重JSONの既知metadataの実サイズ、callback診断の記録形式ごとの見積り、
     # その他のrecord等4 MiBを見込む。任意長のnative例外文までは保証しない。
     metadata = {
         "inventory": inventory.to_dict(),
@@ -176,7 +185,7 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
     }
     metadata_json = json.dumps(metadata, ensure_ascii=False, allow_nan=False)
     metadata_bytes = len(json.dumps(metadata_json, ensure_ascii=True).encode("utf-8"))
-    estimated_manifest = 4 * 2**20 + metadata_bytes + config.max_callback_records * 1024
+    estimated_manifest = 4 * 2**20 + metadata_bytes + _trace_budget(config, repetitions)
     if estimated_manifest > 16 * 2**20:
         raise MemoryError(
             f"acquisition trace metadata requires an estimated {estimated_manifest} bytes; "
@@ -184,7 +193,7 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
         )
     timeout = config.timeout_s
     if timeout is None:
-        timeout = samples.size / selection.sample_rate_hz + 10.0
+        timeout = total_samples / selection.sample_rate_hz + 10.0
     if not math.isfinite(timeout) or timeout <= 0:
         raise ValueError("effective acquisition timeout must be finite and positive")
     transport = replace(
@@ -198,16 +207,24 @@ def _validate_request(excitation, inventory, selection, config, control, enable_
 class _AcquisitionRun:
     """制御スレッドの運用状態。返却時に公開の不変結果へ写す。"""
 
-    def __init__(self, excitation, inventory, selection, config, control, transport, timeout):
+    def __init__(
+        self, excitation, inventory, selection, config, control, transport, timeout, repetitions
+    ):
         self.excitation = excitation
+        self.repetitions = repetitions
         self.inventory = inventory
         self.selection = selection
         self.config = config
         self.control = control
         self.transport = transport
         self.timeout = timeout
+        # 実際のfloat32列を前後無音ごと複製する。周期の境界がcallbackの
+        # 途中に来ても無音や欠落を挟まず、開始・終了処理は一度だけ行う。
+        output = excitation.samples
+        if repetitions > 1:
+            output = np.tile(output, repetitions)
         self.state = _CallbackState(
-            excitation.samples,
+            output,
             transport,
             selection.sample_rate_hz,
             config.max_callback_records,
@@ -264,6 +281,7 @@ class _AcquisitionRun:
             self.reasons.append(self.outcome)
         return AcquisitionResult(
             excitation=self.excitation,
+            repetitions=self.repetitions,
             inventory=self.inventory,
             selection=self.selection,
             config=self.config,
@@ -346,8 +364,12 @@ def acquire(
     config: AcquisitionConfig | None = None,
     control: AcquisitionControl | None = None,
     enable_asio: bool = False,
+    repetitions: int = 1,
 ) -> AcquisitionResult:
-    """実float32励振を1回再生し、同じ長さの入力を取得する。
+    """実float32励振を指定回数再生し、同じ総長の入力を取得する。
+
+    既定は1回。反復しても開くstreamは1つで、excitationは常に1周期分、
+    取得結果のsamplesは平均前の連続列。診断容量・待機期限は全体に適用する。
 
     API呼出しは録再を開始する。全chの出力をゼロにし、明示した1chだけに
     励振を出す。cancelはabort、request_stopはcallback境界で正常停止し、
@@ -360,11 +382,14 @@ def acquire(
     """
     config = AcquisitionConfig() if config is None else config
     control = AcquisitionControl() if control is None else control
+    repetitions = _validate_repetitions(repetitions)
     transport, timeout = _validate_request(
-        excitation, inventory, selection, config, control, enable_asio
+        excitation, inventory, selection, config, control, enable_asio, repetitions
     )
     snapshot = _excitation_snapshot(excitation)
-    run = _AcquisitionRun(snapshot, inventory, selection, config, control, transport, timeout)
+    run = _AcquisitionRun(
+        snapshot, inventory, selection, config, control, transport, timeout, repetitions
+    )
     requested = run.requested_end()
     if requested is not None:
         run.outcome = requested

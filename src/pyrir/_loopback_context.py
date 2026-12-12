@@ -9,7 +9,7 @@ import json
 import math
 from dataclasses import asdict, dataclass, fields
 
-from pyrir._acquisition_models import AcquisitionConfig, AcquisitionResult
+from pyrir._acquisition_models import REPETITIONS_FLAG, AcquisitionConfig, AcquisitionResult
 from pyrir._audio_models import AudioInventory, AudioSelection, AudioTransport
 from pyrir._storage_io import (
     MAX_MANIFEST_BYTES,
@@ -248,10 +248,11 @@ def validate_recording_context(
             parse_float=_json_float,
             parse_constant=_json_constant,
         )
+        repeated = REPETITIONS_FLAG in recording.acquisition["flags"]
         if (
             type(document) is not dict
             or document.get("format") != "pyrir-acquisition"
-            or document.get("schema_version") != "1.0.0"
+            or document.get("schema_version") != ("1.1.0" if repeated else "1.0.0")
         ):
             raise ValueError("unsupported acquisition diagnostic format/version")
         inventory = AudioInventory.from_dict(document["inventory"])

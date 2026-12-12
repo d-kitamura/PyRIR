@@ -1,4 +1,4 @@
-"""単発測定の進行索引と、既存の数値正本との照合。
+"""音響測定の進行索引と、既存の数値正本との照合。
 
 索引は正本配列を置換しない。失敗途中の未保存・未計算を許容する一方、
 completedには対応する原録音・結果の保存と条件の整合を要求する。
@@ -15,9 +15,11 @@ from pathlib import Path
 
 import numpy as np
 
+from pyrir._acquisition_models import CALLBACK_COLUMNS, REPETITIONS_FLAG, CallbackRecord
 from pyrir._loopback_context import LoopbackSetup
 from pyrir._measurement_calibration import validate_measurement_delay
 from pyrir._storage_io import _directory_chain, _open_member
+from pyrir._sweep_average import check_average_binding, synchronous_average
 from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioSelection
 from pyrir.calibration import DELAY_PATH_POLICY, LEGACY_PATH_POLICY, OPTIONAL_GAIN_KEYS
@@ -47,13 +49,46 @@ from pyrir.storage import (
 
 FORMAT = "pyrir-measurement-session"
 SCHEMA_VERSION = "1.4.0"
-_CALIBRATION_SCHEMA_VERSIONS = ("1.2.0", "1.3.0", SCHEMA_VERSION)
+AVERAGED_SCHEMA_VERSION = "1.5.0"
+_CURRENT_SCHEMAS = (SCHEMA_VERSION, AVERAGED_SCHEMA_VERSION)
+_CALIBRATION_SCHEMA_VERSIONS = ("1.2.0", "1.3.0", *_CURRENT_SCHEMAS)
 _QUALITY_SCHEMA_VERSIONS = ("1.1.0", *_CALIBRATION_SCHEMA_VERSIONS)
 _SUPPORTED_SCHEMA_VERSIONS = ("1.0.0", *_QUALITY_SCHEMA_VERSIONS)
 SETUP_FLAG = "pyrir_measurement_setup_v1"
 _INDEX_LIMIT = 16 * 2**20
 _SETUP_LIMIT = 64 * 2**10
 _LEVEL_KEYS = set(signal_levels(None))
+
+
+def retained_array_bytes(
+    excitation: StoredExcitation,
+    design: InverseDesign | None,
+    repetitions: int,
+    calibration_bytes: int | None = None,
+) -> int:
+    """取得前の予算検査と保存後の照合で、同じ長さと保持対象を使う。"""
+    n = excitation.samples.size
+    # 原録音の保持とコピーだけが反復数に比例する。平均波形とIRは1周期分。
+    retained = 16 * n * repetitions
+    if design is not None:
+        ir_length = n + design.coefficients.size - 1
+        retained += (
+            16 * n
+            + 8 * ir_length
+            + sum(
+                array.nbytes
+                for array in (
+                    excitation.samples,
+                    design.excitation,
+                    design.coefficients,
+                    design.effective_kernel,
+                )
+            )
+        )
+        if calibration_bytes is not None:
+            # 選択校正の親配列と全長viewの値・窓・元秒軸・補正秒軸。
+            retained += calibration_bytes + 32 * ir_length
+    return retained
 
 
 def setup_snapshot(
@@ -175,6 +210,7 @@ def _structure(document: dict) -> None:
         raise StorageError("unsupported measurement session format/version")
     has_quality = document["schema_version"] in _QUALITY_SCHEMA_VERSIONS
     has_calibration = document["schema_version"] in _CALIBRATION_SCHEMA_VERSIONS
+    repeated = document["schema_version"] == AVERAGED_SCHEMA_VERSION
     _keys(
         document,
         {
@@ -206,11 +242,18 @@ def _structure(document: dict) -> None:
             "planned_retained_array_bytes",
         }
         | ({"quality_diagnostics"} if has_quality else set())
+        | ({"repetitions"} if repeated else set())
         | ({"calibration_selection", "delay_analysis"} if has_calibration else set()),
         "measurement session",
     )
     if document["format"] != FORMAT:
         raise StorageError("unsupported measurement session format/version")
+    if repeated and (
+        type(document["repetitions"]) is not int
+        or document["repetitions"] < 2
+        or document["mode"] != "measure"
+    ):
+        raise StorageError("invalid repetitions for an averaged measurement")
     _uuid(document["session_id"], "session_id")
     for key in ("created_at", "updated_at"):
         _timestamp(document[key], key)
@@ -284,7 +327,7 @@ def _structure(document: dict) -> None:
         if selected is None and analysis is not None:
             raise StorageError("delay analysis requires an explicitly selected calibration")
         # 1.2は通常校正、1.3は代表候補を選んだ記録。1.4では選択記録で区別する。
-        if document["schema_version"] != SCHEMA_VERSION and (
+        if document["schema_version"] not in _CURRENT_SCHEMAS and (
             (document["schema_version"] == "1.3.0")
             != (selected is not None and "assessment" in selected)
         ):
@@ -311,7 +354,7 @@ def _structure(document: dict) -> None:
         ):
             raise StorageError("invalid failure summary")
     try:
-        legacy_setup = document["schema_version"] != SCHEMA_VERSION
+        legacy_setup = document["schema_version"] not in _CURRENT_SCHEMAS
         setup_snapshot(document["setup"], allow_null_gains=not legacy_setup)
         if document["excitation_provenance"] is not None:
             _provenance(document["excitation_provenance"])
@@ -434,6 +477,59 @@ def _check_excitation(bundle, excitation: StoredExcitation, document: dict) -> N
         raise StorageError("saved excitation provenance mismatch")
 
 
+def _check_repeated_trace(diagnostic: dict, repetitions: int, period: int) -> None:
+    """連続録再の全履歴を検査する。中断・失敗では部分列も正本として認める。"""
+    rows = diagnostic["callbacks"]
+    if (
+        type(diagnostic["repetitions"]) is not int
+        or diagnostic["repetitions"] != repetitions
+        or type(diagnostic["period_samples"]) is not int
+        or diagnostic["period_samples"] != period
+        or diagnostic["callback_columns"] != list(CALLBACK_COLUMNS)
+        or type(rows) is not list
+        or len(rows) > diagnostic["config"]["max_callback_records"]
+    ):
+        raise StorageError("invalid repeated acquisition diagnostic")
+    valid = diagnostic["status"] == "valid"
+    offset = 0
+    expected = period * repetitions
+    for index, values in enumerate(rows):
+        if type(values) is not list or len(values) != len(CALLBACK_COLUMNS):
+            raise StorageError("invalid repeated callback record")
+        row = CallbackRecord(*values)
+        if (
+            any(type(value) is not int for value in values[:7])
+            or row.sequence != index
+            or row.sample_offset != offset
+            or row.frames <= 0
+        ):
+            raise StorageError("invalid callback sequence or frame count")
+        # 最後のblockだけは予定列より長くてもよい。余った出力はゼロ。
+        count = min(row.frames, expected - offset)
+        if valid and (
+            count <= 0
+            or row.captured_offset != offset
+            or row.submitted_offset != offset
+            or row.captured_frames != count
+            or row.submitted_frames != count
+            or row.flags != []
+        ):
+            raise StorageError("discontinuous or flagged repeated acquisition")
+        offset += row.frames
+    if valid and (
+        offset < expected
+        or diagnostic["callback_frames"] != offset
+        or diagnostic["submitted_samples"] != expected
+        or diagnostic["outcome"] != "completed"
+        or diagnostic["stream_started"] is not True
+        or diagnostic["playback_completed"] is not True
+        or diagnostic["finished_callback_received"] is not True
+        or diagnostic["errors"] != []
+        or diagnostic["reasons"] != []
+    ):
+        raise StorageError("incomplete repeated acquisition")
+
+
 def _check_raw(bundle, raw: Recording, document: dict) -> None:
     if raw.excitation is None:
         raise StorageError("raw recording has no excitation")
@@ -467,17 +563,26 @@ def _check_raw(bundle, raw: Recording, document: dict) -> None:
         diagnostic = _json(acquisition["flags"]["pyrir_acquisition_v1"])
         if declared != document["setup"]:
             raise StorageError("saved setup snapshot mismatch")
-        if diagnostic["format"] != "pyrir-acquisition" or diagnostic["schema_version"] != "1.0.0":
+        repetitions = document.get("repetitions", 1)
+        period = raw.excitation.samples.size
+        if (
+            diagnostic["format"] != "pyrir-acquisition"
+            or diagnostic["schema_version"] != ("1.1.0" if repetitions > 1 else "1.0.0")
+            or acquisition["flags"].get(REPETITIONS_FLAG)
+            != (str(repetitions) if repetitions > 1 else None)
+        ):
             raise StorageError("unsupported acquisition diagnostic")
         if (
             diagnostic["selection"] != document["settings"]["selection"]
             or diagnostic["config"] != document["settings"]["acquisition"]
         ):
             raise StorageError("saved acquisition settings mismatch")
+        if repetitions > 1:
+            _check_repeated_trace(diagnostic, repetitions, period)
         count = 0 if raw.samples is None else raw.samples.size
         if (
-            diagnostic["expected_samples"] != raw.excitation.samples.size
-            or acquisition["expected_samples"] != raw.excitation.samples.size
+            diagnostic["expected_samples"] != period * repetitions
+            or acquisition["expected_samples"] != period * repetitions
         ):
             raise StorageError("acquisition planned sample count mismatch")
         if (
@@ -570,7 +675,7 @@ def load_measurement_session(path) -> dict:
 
 @dataclass(frozen=True, slots=True)
 class _InspectedMeasurement:
-    """一度の読込検査で照合した正本。公開する索引やGUI通信に数値配列は追加しない。"""
+    """一度の読込検査で照合した正本。rawは表示用録音で、反復成功時は同期平均。"""
 
     document: dict
     raw: Recording | None
@@ -589,8 +694,10 @@ def _inspect_measurement_session(path) -> _InspectedMeasurement:
         raise StorageResourceError("measurement session index exceeds 16 MiB")
     document = _json(payload)
     _structure(document)
+    repetitions = document.get("repetitions", 1)
     manifests = {}
     raw = None
+    averaged = None
     response = None
     fingerprint = None
     warnings = []
@@ -648,30 +755,14 @@ def _inspect_measurement_session(path) -> _InspectedMeasurement:
                 raise StorageError("inverse design excitation differs from planned excitation")
         if len(designs) > 1:
             raise StorageError("single measurement must not contain multiple inverse designs")
-        n = excitations[0].samples.size
-        retained = 16 * n
-        if designs:
-            design = designs[0]
-            retained = (
-                32 * n
-                + 8 * (n + design.coefficients.size - 1)
-                + sum(
-                    array.nbytes
-                    for array in (
-                        excitations[0].samples,
-                        design.excitation,
-                        design.coefficients,
-                        design.effective_kernel,
-                    )
-                )
-            )
-        if document.get("calibration_selection") is not None:
-            if designs:
-                payload_bytes = document["calibration_selection"].get("source_array_bytes")
-                if type(payload_bytes) is not int or payload_bytes < 0:
-                    raise StorageError("invalid selected calibration array byte estimate")
-                # source_array_bytesは子bundleがある場合、その輸入元配列からも照合する。
-                retained += payload_bytes + 32 * (n + design.coefficients.size - 1)
+        payload_bytes = None
+        if designs and document.get("calibration_selection") is not None:
+            payload_bytes = document["calibration_selection"].get("source_array_bytes")
+            if type(payload_bytes) is not int or payload_bytes < 0:
+                raise StorageError("invalid selected calibration array byte estimate")
+        retained = retained_array_bytes(
+            excitations[0], designs[0] if designs else None, repetitions, payload_bytes
+        )
         if retained != document["planned_retained_array_bytes"]:
             raise StorageError("planned retained array estimate mismatch")
         identifier = reference["response_record_id"]
@@ -702,7 +793,11 @@ def _inspect_measurement_session(path) -> _InspectedMeasurement:
                 or analyzed.excitation.samples.tobytes() != raw.excitation.samples.tobytes()
             ):
                 raise StorageError("IR recording excitation differs from raw excitation")
-            if (
+            if repetitions > 1:
+                # float32全長から同じ順序で平均を再計算し、保存したfloat64列と照合する。
+                check_average_binding(synchronous_average(raw, repetitions), analyzed)
+                averaged = analyzed
+            elif (
                 analyzed.acquired_samples is None
                 or analyzed.acquired_samples.dtype != raw.samples.dtype
                 or analyzed.acquired_samples.tobytes() != raw.samples.tobytes()
@@ -710,8 +805,8 @@ def _inspect_measurement_session(path) -> _InspectedMeasurement:
                 or analyzed.quality != raw.quality
             ):
                 raise StorageError("IR acquisition provenance differs from raw recording")
-            # 32→64は厳密な埋込み。ここに丸めの許容は設けない。
-            if not _promoted_bits_equal(response.recording, raw.samples):
+            # 単発の32→64は厳密な埋込み。反復の平均も含め、丸めの許容は設けない。
+            if not _promoted_bits_equal(response.recording, (averaged or raw).samples):
                 raise StorageError("IR input differs from raw recording")
         _check_wav(bundle, document, identifier)
         failures = [obj for obj in bundle.records.values() if type(obj) is OperationFailure]
@@ -741,9 +836,10 @@ def _inspect_measurement_session(path) -> _InspectedMeasurement:
                     raw,
                     response,
                     document["settings"],
+                    averaged=averaged,
                     path_policy_version=(
                         DELAY_PATH_POLICY
-                        if document["schema_version"] == SCHEMA_VERSION
+                        if document["schema_version"] in _CURRENT_SCHEMAS
                         else LEGACY_PATH_POLICY
                     ),
                     allow_missing_context=raw is not None and raw.acquisition["context"] is None,
@@ -753,4 +849,4 @@ def _inspect_measurement_session(path) -> _InspectedMeasurement:
                 raise StorageError(f"measurement delay analysis mismatch: {error}") from error
     document["result_verified"] = reference is not None
     document["bundle_warnings"] = warnings
-    return _InspectedMeasurement(document, raw, response, manifests, correction)
+    return _InspectedMeasurement(document, averaged or raw, response, manifests, correction)

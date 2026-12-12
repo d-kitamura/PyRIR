@@ -45,7 +45,7 @@ D011 の確定に伴い、個別デバイス間のクロック補償の文献探
 | --- | --- | --- | --- |
 | R13 | MathWorks: [Impulse Response Measurer 公開ヘルプ](https://www.mathworks.com/help/audio/ref/impulseresponsemeasurer-app.html)、[Measure and Manage Impulse Responses](https://www.mathworks.com/help/audio/ug/impulse-response-measurer-walkthrough.html) | 公開機能・設定項目とESSの既定設定例の比較。内部実装は参照しない | P1.3でR2026b表示の公式本文と例示画像を確認。確認節・ハッシュは[比較記録のMW-A/B](research/p1-3-matlab-reference.md)。アプリの実行試験は未実施 |
 | R14 | [Room EQ Wizard](https://www.roomeqwizard.com/) の公開ヘルプ | レベル、タイミング参照、測定手順等の実践的な注意点 | 未取得・調査候補 |
-| R15 | [pyfar](https://github.com/pyfar/pyfar)、[pyrato](https://github.com/pyfar/pyrato) | 科学音響 Python の用語・資料・独立比較候補 | pyrato README の案内とインストール節のみ確認。算法・妥当性の検証は未実施 |
+| R15 | [pyfar](https://github.com/pyfar/pyfar)、[pyrato](https://github.com/pyfar/pyrato) | 科学音響 Python の用語・資料・独立比較候補 | pyrato README の案内とインストール節、pyfar の [平均の定義](research/p7-3-sweep-averaging.md)を確認。両ライブラリの算法・妥当性の検証は未実施 |
 | R16 | [Novak: Synchronized Swept-Sine 著者解説](https://ant-novak.com/pages/sss/) | SSS の高調波位相同期、HHFR とモデル核の区別 | 指定節の説明・数式を確認。R03 の原論文とは別資料。掲載コードの移植・実行は未実施 |
 | R17 | 金田豊（2016）、[インパルス応答計測の基礎](https://www.kanedayyy.jp/asp/ASP/IRseminor2016.pdf)、日本音響学会第150回技術講習会 | ユーザー紹介の日本語資料。LTI、DFT、Log-SS、誤差・実務条件 | 取得済み・指定範囲を確認。[読書記録](research/p1-1-kaneda-notes.md)にスライド番号と適用条件を記載。全付録・全式の検証ではない |
 | R18 | MathWorks: [sweeptone 公開ヘルプ](https://www.mathworks.com/help/audio/ref/sweeptone.html) | 公開APIの時間・周波数・レベル設定と版による相違を比較 | P1.3でR2026bのDescription、既定例、引数、Version Historyを確認。[比較記録のMW-C](research/p1-3-matlab-reference.md)。GUIの数値既定値とは区別 |
@@ -108,6 +108,12 @@ R05・規格等の後続資料も未読のまま明記し、数値実装・実�
 P1.3では2026-11-10 UTCにR13の公式ヘルプと手順解説、R18/R19の公式APIヘルプをHTTP 200で取得した。P0時点のR13接続拒否は過去の経緯として残し、現在の確認状態は上記のとおり更新した。取得版・確認節・画像との照合・未確認値は[比較記録](research/p1-3-matlab-reference.md)に残す。原HTML・画像はリポジトリへ転載せず、環境設定の変更・Publishも行っていない。
 
 P1.4ではR17の直結・開始ずれ・クロストーク、S07の相関符号、S08のAPI時刻、R13の公開ループバック機能を、既存取得原本のハッシュを確認して再読した。S10は新規取得。[根拠記録](research/p1-4-latency-sources.md)は原本再読・新規取得・独自の推論を区別する。今回の資料には普遍的な反復回数・誤差上限・校正有効期間の数値はなく、PyRIR側の技術案として別に定義する。
+
+<a name="sweep-averaging"></a>
+
+## P7.3の反復スイープと同期加算平均（2026-12-12）
+
+[反復で何を平均するか](research/p7-3-sweep-averaging.md)に、R17の同期加算と連続取得、R02のスイープ測定の限界、R13とR19の公開設定を既存の読書記録から整理した。今回の再取得ではこれらの原資料への接続が拒否された。R15の[線形平均と振幅平均の違い](https://github.com/pyfar/pyfar/blob/2c1bbd6ef368f15c67c8c51cfa3a45eca365ef2f/pyfar/dsp/dsp.py#L2485-L2504)は新たに公開説明を取得して確認した。固定された逆フィルタと平均の順序、雑音低減の条件、時間ずれの影響は独立に導出した。MATLABアプリ内部で平均する段階は未確認。
 
 ## 今後の読書記録テンプレート
 

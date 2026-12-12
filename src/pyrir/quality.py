@@ -11,6 +11,7 @@ import math
 
 import numpy as np
 
+from pyrir._acquisition_models import REPETITIONS_FLAG
 from pyrir.levels import signal_levels
 from pyrir.storage import Recording
 
@@ -251,10 +252,16 @@ def assess_recording_quality(recording: Recording) -> dict:
         reasons.append("excitation_missing")
     else:
         counts = excitation.sample_counts
+        # 反復時にも実励振は1周期分を保存する。録音は全周期を通して診断し、
+        # 冒頭の無音と最終周期末尾の無音を比べる。
+        repetitions = acquisition.get("flags", {}).get(REPETITIONS_FLAG, "1")
         if (
             counts != excitation.measurement_config.sample_counts()
             or counts.total_samples != output.size
-            or expected != output.size
+            or not output.size
+            or expected is None
+            or expected % output.size
+            or repetitions != str(expected // output.size)
             or recording.sample_rate_hz != excitation.measurement_config.sample_rate_hz
         ):
             reasons.append("excitation_metadata_mismatch")
@@ -269,11 +276,7 @@ def assess_recording_quality(recording: Recording) -> dict:
             tail_reasons.append("post_silence_too_short")
         if not reasons and counts.pre_silence_samples >= width and np.any(output[:width] != 0):
             pre_reasons.append("planned_pre_window_not_zero")
-        if (
-            not reasons
-            and counts.post_silence_samples >= width
-            and np.any(output[tail_start:expected] != 0)
-        ):
+        if not reasons and counts.post_silence_samples >= width and np.any(output[-width:] != 0):
             tail_reasons.append("planned_tail_window_not_zero")
     report["windows"] = {
         "pre": _window(samples, 0, width, pre_reasons),
