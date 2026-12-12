@@ -1,5 +1,6 @@
 """読込検査済みの測定・校正を表示する。図と数値表は同じ表示点を使う。"""
 
+from dataclasses import dataclass
 from pathlib import Path
 
 from matplotlib import get_data_path
@@ -47,11 +48,27 @@ _STATES = {
     "stable_provisional": "暫定安定",
     "unstable": "不安定",
     "insufficient_count": "回数不足",
+    "additional_trials_required": "追加の試行が必要",
+    "representative_candidate": "代表候補あり",
+    "rejected": "代表候補なし",
 }
 
 
 def _state(value):
     return "記録なし" if value is None else _STATES.get(value, value)
+
+
+def _correction_state(doc):
+    """校正を選んだだけでは、保存結果に補正が適用されたとは限らない。"""
+    if doc.get("delay_analysis"):
+        if doc["delay_analysis"]["status"] == "applied":
+            return "主ピークの時間にI/O遅延の暫定補正を適用済み"
+        return "校正を選択・I/O遅延の補正は不成立"
+    if doc.get("calibration_selection"):
+        return "校正を選択・補正結果なし"
+    if "calibration_selection" not in doc:
+        return "I/O遅延の補正記録なし"
+    return "I/O遅延の補正なし（校正未選択）"
 
 
 def _delay(samples, seconds):
@@ -177,7 +194,7 @@ def _calibration_details(doc):
     bounded = doc.get("bounded")
     if doc["calibration_verified"] and bounded and bounded["assessment"]:
         assessment = bounded["assessment"]
-        lines.append(f"上限付き判定　{assessment['status']}")
+        lines.append(f"上限付き判定　{_state(assessment['status'])}")
         if assessment["representative_samples"] is not None:
             lines.append(
                 f"代表候補 {len(assessment['representative_trial_ids'])} / {doc['attempted_trials']} 回　"
@@ -258,6 +275,37 @@ class _Points(QAbstractTableModel):
         return super().headerData(section, orientation, role)
 
 
+@dataclass(frozen=True)
+class _Comparison:
+    """比較用に残すのは検査済みの表示点と識別情報。配列の再読込や再解析はしない。"""
+
+    session_id: str
+    path: str
+    description: str
+    plots: dict
+
+
+def _span(kind, series):
+    unit = "Hz" if kind in ("magnitude", "phase") else "秒"
+    x = series["x"]
+    return f"{x[0]:.6g} ～ {x[-1]:.6g} {unit}"
+
+
+def _plot_series(axes, kind, series, *, kept=False):
+    """別の録音の格子へ合わせず、各セッションの表示点を固有の座標で描く。"""
+    x, y = series["x"], series["y"]
+    if kind == "magnitude":
+        # 解析値の−∞も含め、グラフにだけ下限を適用する。
+        y = [max(value, -120) if value is not None else -120 for value in y]
+    color = "#ac4913" if kept else "#08648f"
+    label = "A（比較用）" if kept else "B（表示中）"
+    if kind == "phase" or (kind == "raw" and None in y) or len(x) == 1:
+        # wrapped位相の折返しや非有限録音の欠測区間を線で結ばない。
+        axes.plot(x, y, "x" if kept else ".", markersize=3, color=color, label=label)
+    else:
+        axes.plot(x, y, "--" if kept else "-", linewidth=1, color=color, label=label)
+
+
 class ResultsPage(QWidget):
     open_requested = Signal(str)
     spectrum_requested = Signal(str)
@@ -267,17 +315,36 @@ class ResultsPage(QWidget):
         super().__init__(parent)
         self._report = {}
         self._plots = {}
+        self._comparison: _Comparison | None = None
         self.open_button = QPushButton("セッションフォルダーを開く")
+        attach_help(self.open_button, "open-result")
         self.open_button.clicked.connect(self._choose)
-        self.summary = QLabel("セッションを選ぶと、取得状態と保存できたデータを確認できます。")
+        self.keep_button = QPushButton("比較用に残す")
+        attach_help(self.keep_button, "compare")
+        self.keep_button.clicked.connect(self._keep)
+        self.clear_button = QPushButton("比較を解除")
+        attach_help(self.clear_button, "compare")
+        self.clear_button.clicked.connect(self._clear)
+        actions = QHBoxLayout()
+        actions.addWidget(self.open_button)
+        actions.addWidget(self.keep_button)
+        actions.addWidget(self.clear_button)
+        actions.addStretch()
+        self.comparison_note = QLabel()
+        self.comparison_note.setTextFormat(Qt.TextFormat.PlainText)
+        self.comparison_note.setWordWrap(True)
+        self.comparison_note.setProperty("muted", True)
+        self.summary = QLabel(
+            "「session.json」が入っているフォルダーを選んでください。音は出ません。"
+        )
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         self.summary.setWordWrap(True)
         self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.plot_choice = QComboBox()
         self.plot_choice.setAccessibleName("表示する測定量")
-        attach_help(self.plot_choice, "P23")
+        attach_help(self.plot_choice, "plot")
         self.spectrum_button = QPushButton("全長IRの振幅・位相を表示")
-        attach_help(self.spectrum_button, "P26")
+        attach_help(self.spectrum_button, "spectrum")
         self.spectrum_button.clicked.connect(
             lambda: self.spectrum_requested.emit(self._report["path"])
         )
@@ -301,17 +368,29 @@ class ResultsPage(QWidget):
         self.table.setAccessibleName("グラフと同じ点の数値表")
         self.table.setModel(self.points)
         self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
+        # 2つの表の同じ行が同じ時刻・周波数とは限らないので、横に並べず切り替える。
+        self.table_source = QComboBox()
+        attach_help(self.table_source, "compare")
+        self.table_source.setAccessibleName("数値表に表示するセッション")
+        self.table_source.addItems(["B（表示中）", "A（比較用）"])
+        self.table_source.currentIndexChanged.connect(self._show_table)
+        tables = QWidget()
+        table_box = QVBoxLayout(tables)
+        table_box.setContentsMargins(0, 0, 0, 0)
+        table_box.addWidget(self.table_source, alignment=Qt.AlignmentFlag.AlignLeft)
+        table_box.addWidget(self.table)
         self.details = QPlainTextEdit()
         self.details.setReadOnly(True)
         self.details.setAccessibleName("取得・品質・保存の詳細")
         self.tabs = QTabWidget()
         self.tabs.addTab(self.canvas, "グラフ")
-        self.tabs.addTab(self.table, "数値表")
+        self.tabs.addTab(tables, "数値表")
         self.tabs.addTab(self.details, "取得・品質・保存の詳細")
         self.plot_note = QLabel()
         self.plot_note.setWordWrap(True)
         box = QVBoxLayout(self)
-        box.addWidget(self.open_button, alignment=Qt.AlignmentFlag.AlignLeft)
+        box.addLayout(actions)
+        box.addWidget(self.comparison_note)
         box.addWidget(self.summary)
         box.addLayout(choices)
         box.addWidget(self.tabs, 1)
@@ -330,6 +409,68 @@ class ResultsPage(QWidget):
         self.calibration_button.setEnabled(not busy)
         self.open_button.setEnabled(not busy)
         self.spectrum_button.setEnabled(not busy)
+        self.keep_button.setEnabled(not busy)
+        self.clear_button.setEnabled(not busy)
+
+    def _keep(self):
+        if not self._plots or self._comparison is not None:
+            return
+        doc = self._report["document"]
+        # この結果を開いている間に明示計算した振幅・位相も保持する。
+        # 次の読込みでは _plots ごと交換するので、別の測定結果が混入しない。
+        self._comparison = _Comparison(
+            doc["session_id"], self._report["path"], self._description, self._plots
+        )
+        self._draw()
+
+    def _clear(self):
+        self._comparison = None
+        self._draw()
+
+    def _comparison_series(self, kind):
+        """同じ測定量を持つ別セッションだけを重ね、表示できない場合も理由を示す。"""
+        kept = self._comparison
+        self.keep_button.setVisible(bool(self._plots) and kept is None)
+        self.clear_button.setVisible(kept is not None)
+        self.comparison_note.setVisible(bool(self._plots) or kept is not None)
+        if kept is None:
+            self.comparison_note.setText(
+                "「比較用に残す」を押してから別の結果を開くと、グラフを重ねて見られます。"
+            )
+            self.comparison_note.setToolTip("")
+            return None
+        self.comparison_note.setToolTip(kept.path)
+        prefix = f"A（比較用）　{kept.description}"
+        other = None
+        if kind is None:
+            message = "比較するにはグラフのある結果を開いてください。"
+        elif self._report["document"]["session_id"] == kept.session_id:
+            message = "別のセッションを開いてください。"
+            if "ir" in kept.plots and "magnitude" not in kept.plots:
+                if self._plots is kept.plots:
+                    message += "振幅・位相も比べる場合は、先に表示してください。"
+                else:
+                    message += "Aを更新するには比較を解除して、もう一度残してください。"
+        elif kind not in kept.plots:
+            message = f"Aに{_PLOTS[kind][0]}がないため、今の結果だけを表示しています。"
+            if kind in ("magnitude", "phase") and "ir" in kept.plots:
+                message += "比較を解除し、振幅・位相を表示してから残してください。"
+        else:
+            other = kept.plots[kind]
+            prefix += "　" + _span(kind, other)
+            message = f"B（表示中）　{self._description}　{_span(kind, self._plots[kind])}"
+        self.comparison_note.setText(prefix + "\n" + message)
+        return other
+
+    def _show_table(self):
+        kind = self.plot_choice.currentData()
+        if kind is None:
+            self.points.set_series("raw", {"x": [], "y": []})
+            return
+        if self.table_source.currentIndex() == 1 and not self.table_source.isHidden():
+            self.points.set_series(kind, self._comparison.plots[kind])
+        else:
+            self.points.set_series(kind, self._plots[kind])
 
     def open_failed(self, path: str, message: str):
         self._report = {}
@@ -380,21 +521,24 @@ class ResultsPage(QWidget):
             state += "　WAV 出力設定ON"
         if doc.get("raw_bundle") and not doc["result_bundle"]:
             state += "　原録音は検査済み"
-        if doc.get("delay_analysis"):
-            state += "　I/O遅延の暫定補正 " + (
-                "適用済み" if doc["delay_analysis"]["status"] == "applied" else "不成立"
-            )
+        if report["kind"] == "measure":
+            state += "　" + _correction_state(doc)
+        config = doc["settings"]["measurement"]
+        self._description = (
+            f"{Path(report['path']).name}（{config['sample_rate_hz']:g} Hz、{_state(doc['status'])}"
+            + ("、通知あり" if warnings else "")
+            + "）"
+        )
         self.summary.setText(
             f"{_OPERATIONS[report['kind']]}　{_state(doc['status'])}　{report['path']}\n{state}"
         )
         setup = [f"{key}　{value}" for key, value in (doc["setup"] or {}).items() if value]
-        config = doc["settings"]["measurement"]
         route = doc["settings"]["selection"]
         acquisition = [
             f"サンプルレート　{config['sample_rate_hz']:g} Hz",
             f"対数サインスイープ　{config['start_frequency_hz']:g} ～ {config['stop_frequency_hz']:g} Hz",
-            f"出力前無音 {config['pre_silence_s']:g} 秒 ／ スイープ {config['sweep_duration_s']:g} 秒 ／ 後無音 {config['post_silence_s']:g} 秒",
-            f"host API {route['host_api']} ／ 入力デバイス {route['input_device']} ch {route['input_channel']} ／ 出力デバイス {route['output_device']} ch {route['output_channel']}",
+            f"再生前の無音 {config['pre_silence_s']:g} 秒 ／ スイープ {config['sweep_duration_s']:g} 秒 ／ 再生後の録音 {config['post_silence_s']:g} 秒",
+            f"ホストAPI番号 {route['host_api']} ／ 入力デバイス {route['input_device']} ch {route['input_channel']} ／ 出力デバイス {route['output_device']} ch {route['output_channel']}",
         ]
         self.details.setPlainText("\n".join([*reasons, *warnings, *lines, *acquisition, *setup]))
         self._refresh_choices("ir" if "ir" in self._plots else "raw")
@@ -437,39 +581,48 @@ class ResultsPage(QWidget):
     def _draw(self):
         self.figure.clear()
         kind = self.plot_choice.currentData()
+        other = self._comparison_series(kind)
+        self.table_source.setVisible(other is not None)
+        if self.table_source.currentIndex() == 0:
+            self._show_table()
+        else:
+            self.table_source.setCurrentIndex(0)
         if kind is None:
-            self.points.set_series("raw", {"x": [], "y": []})
             self.plot_note.clear()
             self.canvas.draw_idle()
             return
         series = self._plots[kind]
-        self.points.set_series(kind, series)
-        x, y = series["x"], series["y"]
-        note = f"表示点 {len(x):,} ／ 全 {series['count']:,} 点。"
-        if len(x) < series["count"]:
-            note += "区間ごとの極値を実際の座標で示しています。"
+        note = f"表示点 {len(series['x']):,} ／ 全 {series['count']:,} 点。"
+        if other is not None:
+            note = f"表示点　A {len(other['x']):,} ／ 全 {other['count']:,} 点、"
+            note += f"B {len(series['x']):,} ／ 全 {series['count']:,} 点。"
+            note += " 時間やレベルは合わせていません。詳細はBの記録です。"
+        if any(len(data["x"]) < data["count"] for data in (series, other) if data):
+            note += " 点が多い場合は、区間ごとの最大・最小などを表示します。"
         axes = self.figure.subplots()
         if kind in ("magnitude", "phase"):
             axes.set_xscale("log")
             # 周波数は科学表記ではなく通常の数字で表示する。
             axes.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
             axes.xaxis.set_minor_formatter(NullFormatter())
-            note += " 評価帯域内。全長・矩形、ラグ0基準、I/O遅延は未補正。"
+            note += " 全長IRから計算し、評価帯域だけを表示します。"
+        if kind == "phase":
+            note += " 位相はラグ0基準でI/O遅延を含みます。"
         if kind == "magnitude":
-            # 解析値の−∞も含め、グラフにだけ下限を適用する。
-            y = [max(value, -120) if value is not None else -120 for value in y]
-            note += " 図の下限は −120 dB re 1。"
-        if kind == "phase" or (kind == "raw" and None in y) or len(x) == 1:
-            # wrapped位相の折返しや非有限録音の欠測区間を線で結ばない。
-            axes.plot(x, y, ".", markersize=2.5, color="#08648f")
-        else:
-            axes.plot(x, y, linewidth=0.9, color="#08648f")
+            note += " グラフだけ下限を −120 dB re 1 にしています。"
+        if kind == "ir":
+            note += " I/O遅延を含む元の波形です。"
+        _plot_series(axes, kind, series)
+        if other is not None:
+            _plot_series(axes, kind, other, kept=True)
         axes.set_xlabel(_PLOTS[kind][1])
         axes.set_ylabel(_PLOTS[kind][2])
         axes.grid(True, alpha=0.6, color="#c5d7e3")
         font = FontProperties(
             fname=str(plot_font_path()), size=max(10, self.font().pointSizeF() - 1)
         )
+        if other is not None:
+            axes.legend(prop=font, ncols=2)
         for label in (
             axes.xaxis.label,
             axes.yaxis.label,

@@ -194,3 +194,98 @@ assert 'sounddevice' not in sys.modules
     )
     assert result.returncode == 0, result.stderr
     assert "requirements-gui.lock" in result.stderr
+
+
+def test_connection_status_tracks_check_and_settings_without_starting_audio(qapp, apparatus):
+    _, inventory, _ = apparatus
+    jobs = QueuedJob()
+    window = MainWindow(jobs)
+    con = window.connection
+    prep = window.measurement.preparation
+    assert "デバイス情報を更新" in prep.connection.text()
+    con.set_inventory(inventory)
+    con.host.setCurrentIndex(0)
+    for route in (con.input, con.output):
+        route.device.setCurrentIndex(0)
+        route.channel.setCurrentIndex(0)
+    assert "選択済み" in prep.connection.text()
+    assert "未実施" in prep.test.text() and not jobs.requests
+    con.probe.click()
+    jobs.succeeded.emit(
+        "check",
+        {
+            "individual_input": {"status": "passed"},
+            "individual_output": {"status": "passed"},
+            "duplex_probe": {"status": "passed"},
+        },
+    )
+    assert "成功" in prep.test.text()
+    con.check.click()
+    jobs.failed.emit("check", "機器が応答しません")
+    assert "失敗" in prep.test.text()
+    con.blocksize.setText("-1")
+    assert "未実施" in prep.test.text() and "ブロック長" in prep.connection.text()
+    con.reset_button.click()
+    assert "選択済み" not in prep.connection.text()
+    assert [kind for kind, _ in jobs.requests] == ["check", "check"]
+    window.close()
+
+
+def test_main_window_shows_field_tip_and_opens_operation_help(qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pyrir.gui.common import help_topic
+    from pyrir.gui.guide import GuideDialog, guide_topics
+
+    jobs = QueuedJob()
+    window = MainWindow(jobs)
+    window.show()
+    window.activateWindow()
+    try:
+        refresh = window.connection.refresh
+        refresh.setFocus()
+        qapp.processEvents()
+        assert guide_topics()["refresh"].summary[0] in window.field_tip.text()
+        QTest.keyClick(refresh, Qt.Key.Key_F1)
+        qapp.processEvents()
+        dialog = window.findChild(GuideDialog)
+        assert dialog and "デバイス情報を更新" in dialog.body.toPlainText()
+        assert "JSON" not in dialog.body.toPlainText()
+        QTest.keyClick(dialog, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        window.navigation.button(1).click()
+        page = window.measurement
+        post = page.sweep["post_silence_s"]
+        post.setFocus()
+        qapp.processEvents()
+        tip = guide_topics()["p07"].summary[0]
+        assert tip in window.field_tip.text() and tip in post.toolTip()
+        assert help_topic(page.level) == "level-check"
+        assert help_topic(page.measure) == "measure"
+        assert help_topic(window.results.keep_button) == "compare"
+        assert not jobs.requests
+    finally:
+        window.close()
+
+
+def test_search_can_find_settings_and_actions_by_their_screen_names(qapp):
+    from PySide6.QtWidgets import QPushButton, QWidget
+
+    from pyrir.gui.guide import guide_topics, search_topics
+
+    window = MainWindow(QueuedJob())
+    topics = guide_topics()
+    try:
+        for field in window.findChildren(QWidget):
+            key = field.property("pyrirHelp")
+            if not key or field.property("helpButton"):
+                continue
+            label = field.accessibleName()
+            if not label and isinstance(field, QPushButton):
+                label = field.text()
+            if label:
+                matches = search_topics(label, topics)
+                assert matches and matches[0] is topics[key], label
+    finally:
+        window.close()
