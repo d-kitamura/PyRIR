@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ._comparison import ComparisonPanel
 from ._phase import PhaseControl, phase_reference
 from .common import attach_help, plot_font_path
 
@@ -339,13 +340,30 @@ class _Points(QAbstractTableModel):
 
 @dataclass(frozen=True)
 class _Comparison:
-    """比較用に残すのは検査済みの表示点と識別情報。配列の再読込や再解析はしない。"""
+    """Aの検査済みの記録と表示点。数値配列の正本はGUIへ持ち込まない。"""
 
-    session_id: str
-    path: str
+    report: dict
     description: str
     plots: dict
-    phase_reference: str
+
+    @property
+    def session_id(self):
+        return self.report["document"]["session_id"]
+
+    @property
+    def path(self):
+        return self.report["path"]
+
+
+def _check_origin(result: dict, spectrum: dict, *, side: str = ""):
+    """フォルダーを選んだ後とFFTの前で、測定・校正がすり替わっていないか確かめる。"""
+    doc = result.get("document", {})
+    if spectrum["path"] != result.get("path") or any(
+        spectrum.get(key) != doc.get(key)
+        for key in ("session_id", "result_bundle", "delay_analysis")
+    ):
+        source = f"表示中の{side}" if side else "表示中のセッション"
+        raise ValueError(f"{source}と周波数応答の取得元が異なります。")
 
 
 def _span(kind, series):
@@ -395,6 +413,7 @@ class _PlotCanvas(FigureCanvasQTAgg):
 class ResultsPage(QWidget):
     open_requested = Signal(str)
     spectrum_requested = Signal(str)
+    pair_spectrum_requested = Signal(dict)
     calibration_requested = Signal(dict)
 
     def __init__(self, parent=None):
@@ -403,6 +422,10 @@ class ResultsPage(QWidget):
         self._plots = {}
         self._comparison: _Comparison | None = None
         self._table_reference: dict | None = None
+        self.history_button = QPushButton("測定履歴")
+        self.history_button.setProperty("primary", True)
+        attach_help(self.history_button, "history")
+        self.history_button.setToolTip("Ctrl+H　" + self.history_button.toolTip())
         self.open_button = QPushButton("セッションフォルダーを開く")
         attach_help(self.open_button, "open-result")
         self.open_button.clicked.connect(self._choose)
@@ -413,6 +436,7 @@ class ResultsPage(QWidget):
         attach_help(self.clear_button, "compare")
         self.clear_button.clicked.connect(self._clear)
         actions = QHBoxLayout()
+        actions.addWidget(self.history_button)
         actions.addWidget(self.open_button)
         actions.addWidget(self.keep_button)
         actions.addWidget(self.clear_button)
@@ -422,7 +446,8 @@ class ResultsPage(QWidget):
         self.comparison_note.setWordWrap(True)
         self.comparison_note.setProperty("muted", True)
         self.summary = QLabel(
-            "「session.json」が入っているフォルダーを選んでください。音は出ません。"
+            "「測定履歴」で以前の測定を探したり、2件を選んで比べたりできます。\n"
+            "1件だけ見るときは、session.json があるフォルダーを直接開けます。音は出ません。"
         )
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         self.summary.setWordWrap(True)
@@ -432,9 +457,7 @@ class ResultsPage(QWidget):
         attach_help(self.plot_choice, "plot")
         self.spectrum_button = QPushButton("全長IRの振幅・位相を表示")
         attach_help(self.spectrum_button, "spectrum")
-        self.spectrum_button.clicked.connect(
-            lambda: self.spectrum_requested.emit(self._report["path"])
-        )
+        self.spectrum_button.clicked.connect(self._request_spectrum)
         self.calibration_button = QPushButton("この校正を測定画面で確認")
         attach_help(self.calibration_button, "P21")
         self.calibration_button.clicked.connect(
@@ -489,6 +512,8 @@ class ResultsPage(QWidget):
         self.tabs.addTab(graph, "グラフ")
         self.tabs.addTab(self.table, "数値表")
         self.tabs.addTab(self.details, "取得・品質・保存の詳細")
+        self.conditions = ComparisonPanel(self.tabs)
+        self.conditions.hide()
         self.tabs.currentChanged.connect(self._update_table_selector)
         box = QVBoxLayout(self)
         box.addLayout(actions)
@@ -508,30 +533,75 @@ class ResultsPage(QWidget):
             self.open_requested.emit(path)
 
     def set_busy(self, busy: bool):
+        self.history_button.setEnabled(not busy)
         self.calibration_button.setEnabled(not busy)
         self.open_button.setEnabled(not busy)
         self.spectrum_button.setEnabled(not busy)
         self.keep_button.setEnabled(not busy)
         self.clear_button.setEnabled(not busy)
 
+    @property
+    def reference_report(self) -> dict | None:
+        return self._comparison.report if self._comparison else None
+
     def _keep(self):
         if not self._plots or self._comparison is not None:
             return
-        doc = self._report["document"]
         # この結果を開いている間に明示計算した振幅・位相も保持する。
         # 次の読込みでは _plots ごと交換するので、別の測定結果が混入しない。
-        self._comparison = _Comparison(
-            doc["session_id"],
-            self._report["path"],
-            self._description,
-            self._plots,
-            phase_reference(doc),
-        )
+        self._comparison = _Comparison(self._report, self._description, self._plots)
         self._draw()
 
     def _clear(self):
         self._comparison = None
+        self._update_conditions()
+        self._update_spectrum_button()
         self._draw()
+
+    def _has_pair(self):
+        return (
+            self._comparison is not None
+            and bool(self._plots)
+            and self._comparison.session_id != self._report["document"]["session_id"]
+        )
+
+    def _update_conditions(self):
+        index = self.tabs.indexOf(self.conditions)
+        if self._has_pair():
+            self.conditions.show_pair(self._comparison.report, self._report)
+            if index < 0:
+                self.tabs.addTab(self.conditions, "条件を比較")
+        elif index >= 0:
+            if self.tabs.currentWidget() is self.conditions:
+                self.tabs.setCurrentIndex(0)
+            self.tabs.removeTab(index)
+            self.conditions.clear()
+
+    def _pending_spectra(self):
+        # 波形を重ねただけではFFTを行わない。両者に全長IRがあれば1操作で比べられる。
+        if not self._has_pair() or "ir" not in self._comparison.plots or "ir" not in self._plots:
+            return {}
+        paths = {}
+        if "magnitude" not in self._comparison.plots:
+            paths["A"] = self._comparison.path
+        if "magnitude" not in self._plots:
+            paths["B"] = self._report["path"]
+        return paths
+
+    def _update_spectrum_button(self):
+        pending = self._pending_spectra()
+        self.spectrum_button.setText(
+            "A・Bの振幅と位相を比較" if pending else "全長IRの振幅・位相を表示"
+        )
+        self.spectrum_button.setVisible(
+            bool(pending) or ("ir" in self._plots and "magnitude" not in self._plots)
+        )
+
+    def _request_spectrum(self):
+        if pending := self._pending_spectra():
+            self.pair_spectrum_requested.emit(pending)
+        else:
+            self.spectrum_requested.emit(self._report["path"])
 
     def _comparison_series(self, kind):
         """同じ測定量を持つ別セッションだけを重ね、表示できない場合も理由を示す。"""
@@ -541,7 +611,7 @@ class ResultsPage(QWidget):
         self.comparison_note.setVisible(bool(self._plots) or kept is not None)
         if kept is None:
             self.comparison_note.setText(
-                "「比較用に残す」を押してから別の結果を開くと、グラフを重ねて見られます。"
+                "この結果と比べるには「比較用に残す」を押して、次の結果を開きます。"
             )
             _set_path_hint(self.comparison_note, "")
             return None
@@ -551,12 +621,7 @@ class ResultsPage(QWidget):
         if kind is None:
             message = "比較するにはグラフのある結果を開いてください。"
         elif self._report["document"]["session_id"] == kept.session_id:
-            message = "別のセッションを開いてください。"
-            if "ir" in kept.plots and "magnitude" not in kept.plots:
-                if self._plots is kept.plots:
-                    message += "振幅・位相も比べる場合は、先に表示してください。"
-                else:
-                    message += "Aを更新するには比較を解除して、もう一度残してください。"
+            message = "「測定履歴」またはフォルダーから別のセッションを開いてください。"
         elif kind not in kept.plots:
             message = f"Aに{_PLOTS[kind][0]}がないため、今の結果だけを表示しています。"
             if kind == "phase_corrected" and "phase" in kept.plots:
@@ -564,7 +629,7 @@ class ResultsPage(QWidget):
                     "Aに補正後の位相がないため、Bだけを表示します。未補正なら両方を比較できます。"
                 )
             elif kind in _SPECTRA and "ir" in kept.plots:
-                message += "比較を解除し、振幅・位相を表示してから残してください。"
+                message += "「A・Bの振幅と位相を比較」を押してください。"
         else:
             other = kept.plots[kind]
             prefix += "　" + _span(kind, other)
@@ -600,13 +665,32 @@ class ResultsPage(QWidget):
         self.phase.reset()
         self._report = {}
         self._plots = {}
+        self._update_conditions()
         self._refresh_choices()
         self.details.clear()
         short = _short_path(self.summary, path)
         self.summary.setText(f"読込検査に失敗しました　{short}\n{message.replace(path, short)}")
         _set_path_hint(self.summary, f"{path}\n{message}")
 
-    def show_result(self, report: dict):
+    def _describe(self, report: dict):
+        doc = report["document"]
+        config = doc["settings"]["measurement"]
+        name = _short_path(self.comparison_note, Path(report["path"]).name)
+        warnings = doc["warnings"] or doc["bundle_warnings"] or report.get("source_warnings")
+        return (
+            f"{name}（{config['sample_rate_hz']:g} Hz、{_state(doc['status'])}"
+            + ("、通知あり" if warnings else "")
+            + "）"
+        )
+
+    def show_pair(self, first: dict, second: dict):
+        # 両方の検査が完了してから、直前の比較を置き換える。Aだけの画面を挟まない。
+        self._comparison = _Comparison(first, self._describe(first), dict(first["plots"]))
+        self.show_result(second)
+
+    def show_result(self, report: dict, *, keep_reference: bool = True):
+        if not keep_reference:
+            self._comparison = None
         self.phase.reset()
         self._report = report
         self._plots = dict(report["plots"])
@@ -650,16 +734,13 @@ class ResultsPage(QWidget):
         if report["kind"] == "measure":
             state += "　" + _correction_state(doc)
         self._summary_state = state
-        config = doc["settings"]["measurement"]
-        name = _short_path(self.comparison_note, Path(report["path"]).name)
-        self._description = (
-            f"{name}（{config['sample_rate_hz']:g} Hz、{_state(doc['status'])}"
-            + ("、通知あり" if warnings else "")
-            + "）"
-        )
+        self._description = self._describe(report)
         _set_path_hint(self.summary, report["path"])
         self._show_details(report, reasons + warnings)
-        self._refresh_choices("ir" if "ir" in self._plots else "raw")
+        self._update_conditions()
+        # 単発レベル確認と音響測定なら、最初から両方見える原録音を選ぶ。
+        common_ir = "ir" in self._plots and (not self._has_pair() or "ir" in self._comparison.plots)
+        self._refresh_choices("ir" if common_ir else "raw")
         self.tabs.setCurrentIndex(0 if self._plots else 2)
 
     def _show_summary(self, *, comparing: bool) -> None:
@@ -700,15 +781,32 @@ class ResultsPage(QWidget):
         _append_section(self.details, "機器と接続の記録", setup)
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
+    def show_pair_spectra(self, reports: dict):
+        # Aの更新後にBの不一致が判明して片側だけ変わることを避ける。
+        if not self._has_pair() or reports.keys() != self._pending_spectra().keys():
+            raise ValueError("比較する測定が変わりました。")
+        if "A" in reports:
+            _check_origin(self._comparison.report, reports["A"], side="A")
+        if "B" in reports:
+            _check_origin(self._report, reports["B"], side="B")
+        if "A" in reports:
+            self._comparison.plots.update(reports["A"]["plots"])
+        if "B" in reports:
+            self._add_spectrum(reports["B"])
+        self._refresh_choices("magnitude")
+        self.tabs.setCurrentIndex(0)
+
     def show_spectrum(self, report: dict):
-        doc = self._report.get("document", {})
-        if report["path"] != self._report.get("path") or any(
-            report.get(key) != doc.get(key)
-            for key in ("session_id", "result_bundle", "delay_analysis")
-        ):
-            raise ValueError("表示中のセッションと周波数応答の取得元が異なります")
+        _check_origin(self._report, report)
+        self._add_spectrum(report)
+        self._refresh_choices("magnitude")
+        self.tabs.setCurrentIndex(0)
+
+    def _add_spectrum(self, report: dict):
         self.phase.configure(
-            doc, available="phase_corrected" in report["plots"], issue=report.get("phase_issue")
+            self._report["document"],
+            available="phase_corrected" in report["plots"],
+            issue=report.get("phase_issue"),
         )
         # 再計算で補正ができなかった場合は、比較用に残した系列にも前回分を混ぜない。
         self._plots.pop("phase_corrected", None)
@@ -725,8 +823,6 @@ class ResultsPage(QWidget):
             "周波数応答の計算",
             lines,
         )
-        self._refresh_choices("magnitude")
-        self.tabs.setCurrentIndex(0)
 
     def _refresh_choices(self, preferred=None):
         self.plot_choice.blockSignals(True)
@@ -738,7 +834,7 @@ class ResultsPage(QWidget):
             self.plot_choice.setCurrentIndex(self.plot_choice.findData(preferred))
         self.plot_choice.blockSignals(False)
         self.plot_choice.setVisible(bool(self._plots))
-        self.spectrum_button.setVisible("ir" in self._plots and "magnitude" not in self._plots)
+        self._update_spectrum_button()
         self.tabs.setVisible(bool(self._report))
         self.empty_space.setVisible(not self._report)
         self.calibration_button.setVisible(
@@ -754,7 +850,9 @@ class ResultsPage(QWidget):
         kind = self._display_kind()
         other = self._comparison_series(kind)
         if kind in _PHASES:
-            self.phase.show_mode(self._comparison.phase_reference if other is not None else None)
+            self.phase.show_mode(
+                phase_reference(self._comparison.report["document"]) if other is not None else None
+            )
         else:
             self.phase.hide()
         self._show_summary(comparing=other is not None)

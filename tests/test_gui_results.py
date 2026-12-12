@@ -10,6 +10,7 @@ from PySide6.QtGui import QFont, QTextCursor
 
 from pyrir.excitation import generate_excitation
 from pyrir.gui import results_data
+from pyrir.gui.history_data import read_history
 from pyrir.gui.results import ResultsPage
 from pyrir.gui.results_data import read_result, read_spectrum
 from pyrir.storage import StoredExcitation
@@ -299,6 +300,9 @@ def test_compare_only_common_quantities_and_clear_after_open_error(
     page.show_result(read_result(level.path))
     page.keep_button.click()
     page.show_result(read_result(measure.path))
+    assert page.plot_choice.currentData() == "raw"
+    assert len(page.figure.axes[0].lines) == 2
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
     assert page.table_source.isHidden()
     assert "Aに全長インパルス応答がない" in page.comparison_note.text()
     assert len(page.figure.axes[0].lines) == 1
@@ -401,6 +405,8 @@ def test_old_measurement_without_quality_and_correction_fields(
     doc.pop("calibration_selection")
     doc["settings"].pop("delay")
     session.write_text(json.dumps(doc), encoding="utf-8")
+    (entry,) = read_history(tmp_path)["entries"]
+    assert entry["kind"] == "level_check" and entry["has_raw"]
     page.show_result(read_result(run.path))
     assert "品質診断の記録なし" in page.summary.text()
     assert "I/O遅延参照　記録なし" in page.details.toPlainText()

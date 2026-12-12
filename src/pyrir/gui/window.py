@@ -24,9 +24,11 @@ from PySide6.QtWidgets import (
 
 from pyrir.audio_devices import AudioInventory
 
+from ._activity import Activity, failure_hint
 from ._guide_topics import guide_topics
 from .common import attach_help, brand_icon, brand_widget, help_topic, show_help
 from .connection import ConnectionPage
+from .history import HistoryDialog
 from .measurement import MeasurementPage
 from .results import ResultsPage
 from .runner import JobRunner
@@ -38,6 +40,9 @@ _OPERATIONS = {
     "check": "接続を確認中",
     "inspect_excitation": "保存済みの測定信号を確認中",
     "open": "保存結果を検査中",
+    "history": "保存先から測定履歴を取得中",
+    "compare": "比較する2件を検査中",
+    "compare_spectrum": "比較する全長IRの振幅と位相を計算中",
     "spectrum": "全長IRの周波数応答を計算中",
     "monitor": "レベルモニター",
     "level_check": "単発レベル確認",
@@ -46,6 +51,8 @@ _OPERATIONS = {
 }
 # 通知は段階単位。取得後の保存を含む区間では進捗率や残り時間を推測しない。
 _PHASES = {
+    "compare_A": "A（比較用）",
+    "compare_B": "B（表示中）",
     "design_inverse": "逆フィルタを準備中",
     "acquire": "録再・原録音の保存中",
     "level_summary": "録音レベルを集計中",
@@ -56,6 +63,11 @@ _PHASES = {
     "save_initial": "初回の結果を保存中",
     "additional_trials": "追加の5試行を準備中",
 }
+
+
+def _selection(row: dict) -> dict:
+    """一覧の状態や通知数は渡さず、選択した記録の識別に必要な情報に絞る。"""
+    return {key: row[key] for key in ("path", "session_id", "kind")}
 
 
 class MainWindow(QMainWindow):
@@ -69,12 +81,14 @@ class MainWindow(QMainWindow):
         self.runner = runner if runner is not None else JobRunner(self)
         self._active: str | None = None
         self._open_path = ""
+        self._from_history = False
         self._source_warnings: list = []
         self._stopping = False
         self._closing = False
         self.connection = ConnectionPage()
         self.measurement = MeasurementPage()
         self.results = ResultsPage()
+        self.history = HistoryDialog(self)
         self.pages = QStackedWidget()
         self.title = QLabel()
         self.title.setObjectName("pageTitle")
@@ -82,13 +96,11 @@ class MainWindow(QMainWindow):
         self.route.setTextFormat(Qt.TextFormat.PlainText)
         self.route.setWordWrap(True)
         self.route.setProperty("muted", True)
-        self.notice = QLabel(
+        self.activity = Activity()
+        self.notice = self.activity.notice
+        self.activity.message(
             "「デバイス情報を更新」から始めます。保存済みの測定は「結果」で開けます。"
         )
-        self.notice.setTextFormat(Qt.TextFormat.PlainText)
-        self.notice.setWordWrap(True)
-        self.notice.setObjectName("statusMessage")
-        self.notice.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.stop = QPushButton("停止")
         self.stop.setProperty("danger", True)
         attach_help(self.stop, "stop")
@@ -103,11 +115,18 @@ class MainWindow(QMainWindow):
         self.measurement.start_requested.connect(self._capture)
         self.measurement.monitor.start_requested.connect(self._monitor)
         self.measurement.monitor.stop_requested.connect(self._cancel)
-        self.measurement.monitor.notice_changed.connect(self.notice.setText)
+        self.measurement.monitor.notice_changed.connect(self.activity.message)
         self.measurement.inspect_excitation_requested.connect(
             lambda source: self._start("inspect_excitation", source)
         )
         self.results.open_requested.connect(self.open_session)
+        self.results.history_button.clicked.connect(self._show_history)
+        self.history.scan_requested.connect(lambda path: self._start("history", {"path": path}))
+        self.history.open_requested.connect(self._open_history_entry)
+        self.history.compare_requested.connect(self._compare_history_entries)
+        self.results.pair_spectrum_requested.connect(
+            lambda paths: self._start("compare_spectrum", paths)
+        )
         self.results.calibration_requested.connect(self._review_calibration)
         self.results.spectrum_requested.connect(
             lambda path: self._start("spectrum", {"path": path})
@@ -115,7 +134,11 @@ class MainWindow(QMainWindow):
         self.runner.progress.connect(self._progress)
         self.runner.succeeded.connect(self._finished)
         self.runner.failed.connect(self._failed)
-        for key, callback in (("F1", self._help), ("Escape", self._cancel)):
+        for key, callback in (
+            ("F1", self._help),
+            ("Escape", self._cancel),
+            ("Ctrl+H", self._show_history),
+        ):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(callback)
         QApplication.instance().focusChanged.connect(self._focus_changed)
@@ -181,7 +204,7 @@ class MainWindow(QMainWindow):
         content.addLayout(header)
         content.addWidget(self.pages, 1)
         footer = QHBoxLayout()
-        footer.addWidget(self.notice, 1)
+        footer.addWidget(self.activity, 1)
         footer.addWidget(self.stop)
         content.addLayout(footer)
         shell.addLayout(content, 1)
@@ -218,7 +241,7 @@ class MainWindow(QMainWindow):
         self.route.setText(self.connection.route_summary())
         problem = self._update_preparation()
         if self._active is None and self.pages.currentIndex() == 0:
-            self.notice.setText(
+            self.activity.message(
                 problem
                 or "「接続テスト」で設定を確認するか、「測定」で信号と保存先を選んでください。"
             )
@@ -239,7 +262,12 @@ class MainWindow(QMainWindow):
         try:
             payload = make_payload()
         except (ValueError, TypeError, OSError) as error:
-            self.notice.setText(str(error))
+            message = str(error)
+            hint = failure_hint(kind, message)
+            if hint == message:
+                self.activity.message(hint)
+            else:
+                self.activity.problem(hint, message)
         else:
             self._start(kind, payload)
 
@@ -297,12 +325,29 @@ class MainWindow(QMainWindow):
         self._source_warnings = []
         self._start("open", {"path": path})
 
+    def _show_history(self) -> None:
+        if self._active or self._closing:
+            return
+        if self.pages.currentWidget() is not self.results:
+            self._navigate(2)
+        self.history.set_reference(self.results.reference_report)
+        self.history.open()
+
+    def _open_history_entry(self, row: dict) -> None:
+        self._source_warnings = []
+        self._start("open", _selection(row))
+
+    def _compare_history_entries(self, first: dict, second: dict) -> None:
+        self._start("compare", {"A": _selection(first), "B": _selection(second)})
+
     def _start(self, kind: str, payload: dict) -> None:
         if self._active or self._closing:
             return
         if kind == "open":
             self._open_path = payload["path"]
+            self._from_history = "session_id" in payload
         self._active = kind
+        self.activity.start()
         if kind in _CAPTURE:
             self.measurement.clear_level()
         self._stopping = False
@@ -310,7 +355,8 @@ class MainWindow(QMainWindow):
         if kind == "monitor":
             self.measurement.monitor.begin(payload["repeat"])
         else:
-            self.notice.setText(_OPERATIONS[kind])
+            stage = "　準備中" if kind in _CAPTURE else ""
+            self.activity.message(_OPERATIONS[kind] + stage)
         try:
             self.runner.start(kind, payload)
         except (ValueError, RuntimeError, OSError) as error:
@@ -320,6 +366,7 @@ class MainWindow(QMainWindow):
         self.connection.set_busy(busy)
         self.measurement.set_busy(busy, monitoring=self._active == "monitor")
         self.results.set_busy(busy)
+        self.history.set_busy(busy)
         self.stop.setEnabled(busy and self._active in _STOPPABLE and not self._stopping)
 
     def _progress(self, event: dict) -> None:
@@ -331,11 +378,12 @@ class MainWindow(QMainWindow):
             elif event.get("phase") == "monitor":
                 self.measurement.monitor.update_levels(event)
             return
-        stage = _PHASES.get(event.get("phase"), _OPERATIONS[self._active])
+        operation = _OPERATIONS[self._active]
+        stage = _PHASES.get(event.get("phase"), "")
         trial = event.get("trial")
         if trial is not None:
             stage = f"試行 {trial} / {event['planned_trials']}　{stage}"
-        self.notice.setText(stage)
+        self.activity.message(f"{operation}　{stage}".rstrip())
 
     def _cancel(self) -> None:
         if self._active in _STOPPABLE and not self._stopping:
@@ -343,14 +391,15 @@ class MainWindow(QMainWindow):
             self.stop.setEnabled(False)
             if self._active == "monitor":
                 self.measurement.monitor.stopping()
-                self.notice.setText("モニターを停止し、機器の解放を待っています。")
+                self.activity.message("モニターを停止し、機器の解放を待っています。")
             else:
-                self.notice.setText(
+                self.activity.message(
                     "停止を要求しました。取得済みのデータの保存と終了処理を待っています。"
                 )
             self.runner.cancel()
 
     def _idle(self) -> None:
+        self.activity.finish()
         self._active = None
         self._busy(False)
         if self._closing:
@@ -362,38 +411,73 @@ class MainWindow(QMainWindow):
             return
         if kind == "inventory":
             self.connection.set_inventory(AudioInventory.from_dict(report))
-            self.notice.setText(self.connection.inventory_status.text())
+            self.activity.message(self.connection.inventory_status.text())
         elif kind == "check":
             self.connection.set_check_result(report)
             self._update_preparation()
-            self.notice.setText(
-                "接続確認が終了しました。「接続確認」欄に各操作の結果を表示しました。"
-            )
+            # 操作が完了しても、形式の照会や機器の解放が成功したとは限らない。
+            if any(
+                report[key]["status"] == "failed"
+                for key in ("individual_input", "individual_output", "duplex_probe")
+            ):
+                self.activity.problem(
+                    "接続テストに失敗しました。入出力の選択とサンプルレートを確認してください。",
+                    self.connection.check_status.text(),
+                )
+            else:
+                self.activity.message(self.connection.test_summary)
         elif kind == "inspect_excitation":
             self.measurement.set_excitation(report)
-            self.notice.setText("保存済みの測定信号の条件を読み込みました。")
-        elif kind == "open":
-            self.results.show_result({**report, "source_warnings": self._source_warnings})
-            doc = report["document"]
-            status = {"completed": "完了", "cancelled": "中断", "failed": "失敗"}.get(
-                doc["status"], doc["status"]
+            self.activity.message("保存済みの測定信号の条件を読み込みました。")
+        elif kind == "history":
+            self.history.show_history(report)
+            self.activity.message(
+                f"測定履歴に{len(report['entries'])}件の記録を読み込みました。" + report["notice"]
             )
+        elif kind == "compare":
+            first, second = report["A"], report["B"]
+            self.history.add_result(first)
+            self.history.add_result(second)
+            self.results.show_pair(first, second)
+            self.activity.message(
+                "2件を開きました。「条件を比較」で設定と録音の違いを確認できます。"
+            )
+        elif kind == "open":
+            self.history.add_result(report)
+            self.results.show_result(
+                {**report, "source_warnings": self._source_warnings},
+                keep_reference=not self._from_history,
+            )
+            doc = report["document"]
+            status = {
+                "completed": "完了",
+                "cancelled": "中断",
+                "failed": "失敗",
+                "running": "途中の記録",
+            }.get(doc["status"], doc["status"])
             warnings = doc.get("warnings") or doc.get("bundle_warnings") or self._source_warnings
             attention = "　警告あり" if warnings else ""
-            self.notice.setText(f"実行状態：{status}{attention}　読込済み：{report['path']}")
-        elif kind == "spectrum":
+            # 長いパスは「取得・品質・保存の詳細」で全文を確認できる。
+            note = f"保存結果を開きました。実行状態　{status}{attention}"
+            if warnings or doc["status"] != "completed":
+                note += "。「結果」の「取得・品質・保存の詳細」を確認してください。"
+            self.activity.message(note)
+        elif kind in ("spectrum", "compare_spectrum"):
             try:
-                self.results.show_spectrum(report)
+                if kind == "compare_spectrum":
+                    self.results.show_pair_spectra(report)
+                else:
+                    self.results.show_spectrum(report)
             except ValueError as error:
                 # 表示後に同じパスが別のセッションへ交換された場合は元の図を保持する。
-                self.notice.setText(f"{error} セッションを開き直してください。")
+                self.activity.message(f"{error} セッションを開き直してください。")
             else:
-                self.notice.setText(
+                self.activity.message(
                     "全長IRから振幅と位相を計算しました。表示する測定量を選べます。"
                 )
         elif kind == "monitor":
             self.measurement.monitor.finish(report)
-            self.notice.setText("レベルモニターを停止しました。録音は保存していません。")
+            self.activity.message("レベルモニターを停止しました。録音は保存していません。")
         elif kind in _CAPTURE:
             self._capture_finished(kind, report)
 
@@ -414,16 +498,22 @@ class MainWindow(QMainWindow):
         self._idle()
         if self._closing:
             return
-        if kind == "inventory" or "audio catalog changed" in message:
-            self.connection.inventory_failed(message)
+        hint = failure_hint(kind, message)
+        if kind == "inventory" or (
+            (kind == "check" or kind in _STOPPABLE) and "audio catalog changed" in message
+        ):
+            self.connection.inventory_failed(hint)
         elif kind == "check":
-            self.connection.check_failed(message)
+            self.connection.check_failed(hint)
             self._update_preparation()
-        if kind == "open":
-            self.results.open_failed(self._open_path, message)
+        if kind == "history":
+            self.history.scan_failed(hint)
+        elif kind == "open":
+            self.results.open_failed(self._open_path, hint)
+            message = f"{self._open_path}\n{message}"
         elif kind == "monitor":
-            self.measurement.monitor.finish(error=message)
-        self.notice.setText(f"{_OPERATIONS[kind]}：{message}")
+            self.measurement.monitor.finish(error=hint)
+        self.activity.problem(hint, message)
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._active is None:
@@ -449,4 +539,4 @@ class MainWindow(QMainWindow):
         elif self._active in _STOPPABLE:
             self._cancel()
         else:
-            self.notice.setText("現在の処理が終わったらPyRIRを閉じます。")
+            self.activity.message("現在の処理が終わったらPyRIRを閉じます。")

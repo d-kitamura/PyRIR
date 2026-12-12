@@ -70,6 +70,11 @@ def test_installed_topic_anchors_match_guide():
         ("音量", "p05"),
         ("音が小さい　dBFS", "p05"),
         ("Npost", "p07"),
+        ("測定履歴", "history"),
+        ("Aに指定", "history"),
+        ("条件を比較", "compare-conditions"),
+        ("違い・不明のみ", "compare-conditions"),
+        ("A・Bの振幅と位相を比較", "spectrum"),
     ],
 )
 def test_search_prioritizes_controls_and_everyday_words(query, first):
