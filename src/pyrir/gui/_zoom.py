@@ -7,6 +7,8 @@ from matplotlib.backend_bases import MouseButton
 from matplotlib.ticker import MaxNLocator, NullFormatter, ScalarFormatter
 from PySide6.QtCore import QObject, Qt, Signal
 
+from ._gate_handles import GateHandles
+
 _PHASES = ("phase", "phase_corrected")
 # 両端だけでなく上限 / 下限も浮動小数点で表せる範囲に収める。
 _LOG_LIMIT = math.log(sys.float_info.max) / 2
@@ -54,10 +56,13 @@ class PlotZoom(QObject):
     """1つのキャンバスで軸を作り直しても、マウス操作の接続は一度だけ行う。"""
 
     changed = Signal()
+    gate_moved = Signal(float, float)
+    gate_released = Signal(float, float)
 
     def __init__(self, canvas):
         super().__init__(canvas)
         self.canvas = canvas
+        self._gate = None
         if canvas.figure.get_constrained_layout():
             # 拡大時も枠の位置を保てるよう、小数の桁や指数表示が増える分を
             # 最初から左右と上下に確保する。余白の単位はインチ。
@@ -70,19 +75,22 @@ class PlotZoom(QObject):
         canvas.mpl_connect("button_release_event", self._release)
         canvas.mpl_connect("figure_leave_event", self._leave)
 
-    def clear(self):
+    def clear(self, *, keep_limits=False):
+        self.clear_gate()
         self._drag = None
         self.canvas.unsetCursor()
         self._axes = None
-        self._kind = None
         self._reports = ()
         self._points = {}
-        self._limits = None
         self._ticks = None
+        # FFTを待つ間は古い系列を破棄し、同じ周波数帯を見比べるための倍率と位置だけ残す。
+        if not keep_limits:
+            self._kind = None
+            self._limits = None
 
     @property
     def active(self):
-        return self._limits is not None
+        return self._axes is not None and self._limits is not None
 
     def bind(self, axes, kind: str, reports, *, keep=False):
         """描画直後の範囲を記憶する。reportsは描画線と同順。位相の切替時は範囲を保てる。"""
@@ -99,6 +107,34 @@ class PlotZoom(QObject):
         }
         if limits is not None:
             self._apply(limits)
+
+    def set_gate(
+        self,
+        start_seconds: float,
+        stop_seconds: float,
+        *,
+        bounds: tuple[float, float],
+        step: float,
+    ):
+        """IRの時間波形に標本境界を描く。終端は切り出しに含めない。"""
+        self.clear_gate()
+        if self._kind == "ir":
+            self._gate = GateHandles(self._axes, start_seconds, stop_seconds, bounds, step)
+            self.canvas.draw_idle()
+
+    def focus_gate(self):
+        """両端の外も見えるようにして、切り出し境界の前後を確認する。"""
+        if self._gate is not None:
+            start, stop = self._gate.seconds
+            margin = (stop - start) * 0.2
+            self._update(((start - margin, stop + margin), self._home[1]))
+
+    def clear_gate(self):
+        if self._gate is not None:
+            self._gate.remove()
+            self._gate = None
+            self.canvas.unsetCursor()
+            self.canvas.draw_idle()
 
     def update_vertical_range(self, bounds, *, scale_changed):
         """周波数軸の全域を更新する。尺度を変えたときは横方向の拡大・移動だけを保つ。"""
@@ -127,10 +163,12 @@ class PlotZoom(QObject):
         if self._axes is not None:
             self._axes.set_in_layout(True)
 
-    def _cursor(self, axes):
+    def _cursor(self, event):
         if self._drag is not None:
             shape = Qt.CursorShape.ClosedHandCursor
-        elif self._axes is not None and axes is self._axes:
+        elif self._gate and (self._gate.dragging or self._gate.hit(event) is not None):
+            shape = Qt.CursorShape.SizeHorCursor
+        elif self._axes is not None and event.inaxes is self._axes:
             shape = Qt.CursorShape.OpenHandCursor
         else:
             self.canvas.unsetCursor()
@@ -139,7 +177,8 @@ class PlotZoom(QObject):
             self.canvas.setCursor(shape)
 
     def _leave(self, event):
-        self._cursor(None)
+        if self._drag is None and not (self._gate and self._gate.dragging):
+            self.canvas.unsetCursor()
 
     def _relative_position(self, event):
         # Matplotlibのevent.x, yは整数。高DPIでも移動量を丸めないように、Qtのときは
@@ -151,27 +190,52 @@ class PlotZoom(QObject):
         # 注記の折返し等で枠の位置や大きさが変わっても、枠に対する比率で追従する。
         return self._axes.transAxes.inverted().transform((x, y))
 
+    def _gate_time(self, event):
+        # 軸外で離すとevent.xdataはNone。軸枠での相対位置から範囲外の時刻も求める。
+        left, right = self._axes.get_xlim()
+        return left + self._relative_position(event)[0] * (right - left)
+
     def _press(self, event):
         if self._axes is None or event.inaxes is not self._axes or event.button != MouseButton.LEFT:
             return
-        self._drag = self._relative_position(event), self._limits
-        self._cursor(event.inaxes)
+        edge = self._gate.hit(event) if self._gate else None
+        if edge is not None:
+            self._gate.press(edge, self._gate_time(event))
+        else:
+            self._drag = self._relative_position(event), self._limits
+        self._cursor(event)
+
+    def _move_gate(self, event, *, release=False):
+        gate = self._gate
+        if event is not None and gate.move(self._gate_time(event)):
+            self.canvas.draw_idle()
+            self.gate_moved.emit(*gate.seconds)
+        # ドラッグ中の表示更新と、確定時のFFTの要求を分ける。
+        if release and gate.release():
+            self.gate_released.emit(*gate.seconds)
 
     def _move(self, event):
-        if self._drag is not None:
-            # ウィンドウを切り替えたなどの理由でボタンを離した通知が届かなくても、
-            # 次の移動でグラフがポインタに付いてきてしまわないようにする。
-            if event.guiEvent is not None and MouseButton.LEFT not in event.buttons:
+        # ウィンドウを切り替えたなどの理由でボタンを離した通知が届かなくても、
+        # 次の移動でグラフや境界がポインタに付いてきてしまわないようにする。
+        lost = event.guiEvent is not None and MouseButton.LEFT not in event.buttons
+        if self._gate and self._gate.dragging:
+            self._move_gate(None if lost else event, release=lost)
+        elif self._drag is not None:
+            if lost:
                 self._drag = None
             else:
                 self._pan(event)
-        self._cursor(event.inaxes)
+        self._cursor(event)
 
     def _release(self, event):
-        if self._drag is not None and event.button == MouseButton.LEFT:
+        if event.button != MouseButton.LEFT:
+            return
+        if self._gate and self._gate.dragging:
+            self._move_gate(event, release=True)
+        elif self._drag is not None:
             self._pan(event)
             self._drag = None
-            self._cursor(event.inaxes)
+        self._cursor(event)
 
     def _pan(self, event):
         # 直前の移動からの差を積み上げず、押した時点の範囲と位置を使い続ける。
@@ -189,6 +253,8 @@ class PlotZoom(QObject):
             self._update((xlim, ylim))
 
     def _scroll(self, event):
+        if self._gate and self._gate.dragging:
+            return
         if self._axes is None or event.inaxes is not self._axes or self._drag is not None:
             return
         if event.xdata is None or event.ydata is None:
@@ -221,6 +287,11 @@ class PlotZoom(QObject):
             self._update((xlim, ylim))
 
     def reset(self):
+        if self._axes is None:
+            self._limits = None
+            return
+        if self._gate and self._gate.dragging:
+            self._move_gate(None, release=True)
         self._drag = None
         self.canvas.unsetCursor()
         self._update(None)
@@ -259,6 +330,8 @@ class PlotZoom(QObject):
         axes = self._axes
         axes.set_xlim(xlim)
         axes.set_ylim(ylim)
+        if self._gate:
+            self._gate.update_visibility()
         self._set_ticks(axes.xaxis, xlim)
         self._set_ticks(axes.yaxis, ylim)
         # 色で表す図の更新は、表示範囲を確定した後のchanged通知で描画側に任せる。

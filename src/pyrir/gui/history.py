@@ -317,6 +317,14 @@ class HistoryPanel(QWidget):
     def checked_rows(self) -> list[dict]:
         return [self._rows[i] for i in self._selected]
 
+    def focus_checked(self, path: str) -> None:
+        """範囲を調整する測定と一覧の強調をそろえ、比較順は保つ。"""
+        for row in self._selected:
+            if Path(self._rows[row]["path"]) == Path(path):
+                if row != self._current:
+                    self._select(self._selected, row)
+                return
+
     def set_single(self, enabled: bool) -> None:
         """スペクトログラムの間だけAを選ぶ。表示順ではなくチェック順で復元する。"""
         if enabled == self._single:

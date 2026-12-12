@@ -112,33 +112,14 @@ def prepare_impulse_response(
     if not all(math.isfinite(lag / sample_rate_hz) for lag in (first_lag, stop_lag - 1)):
         raise ValueError("selected time coordinates cannot be represented as finite float64")
 
-    estimate = 64 * source.samples.size + 64 * selected_samples
-    if estimate > sys.maxsize:
-        raise MemoryError("IR windowing workspace exceeds platform array byte limits")
-    if estimate > budget:
-        raise WindowingMemoryError(estimate, budget)
-
     start_index = first_lag + offset
     stop_index = stop_lag + offset
-    samples = np.array(source.samples[start_index:stop_index], dtype=np.float64, copy=True)
-    if 0 < config.taper_alpha * (selected_samples - 1) <= 2:
-        # 端から1標本以内の半余弦区間には、端点以外のテーパー標本がない。
-        # この場合の厳密な離散窓を使う。極小alphaをSciPy 1.17の一般式へ
-        # 渡すと、右端で1/alphaの差の桁落ち・overflowが起き得る。
-        weights = np.ones(selected_samples, dtype=np.float64)
-        weights[0] = weights[-1] = 0.0
-    else:
-        weights = np.array(
-            windows.tukey(selected_samples, alpha=config.taper_alpha, sym=True),
-            dtype=np.float64,
-            copy=True,
-        )
-    if not np.all(np.isfinite(weights)) or np.any(weights < 0) or np.any(weights > 1):
-        raise ValueError("IR window weights must be finite and lie within [0, 1]")
+    samples, weights, estimate = _windowed_samples(
+        source.samples, start_index, stop_index, config.taper_alpha, budget
+    )
     times_s = np.arange(selected_samples, dtype=np.float64)
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise", under="ignore"):
-            samples *= weights
             times_s += first_lag
             times_s /= sample_rate_hz
             if start_index == 0 and stop_index == source.samples.size and config.taper_alpha == 0:
@@ -168,3 +149,34 @@ def prepare_impulse_response(
         modification_l2_norm=difference_l2,
         estimated_workspace_bytes=estimate,
     )
+
+
+def _windowed_samples(
+    source: Float64Array, start_index: int, stop_index: int, taper_alpha: float, budget: int
+) -> tuple[Float64Array, Float64Array, int]:
+    """検査済みの添字で切り出す。表示用にも同じ予算と離散Tukey窓を適用する。"""
+    selected_samples = stop_index - start_index
+    estimate = 64 * source.size + 64 * selected_samples
+    if estimate > sys.maxsize:
+        raise MemoryError("IR windowing workspace exceeds platform array byte limits")
+    if estimate > budget:
+        raise WindowingMemoryError(estimate, budget)
+
+    samples = np.array(source[start_index:stop_index], dtype=np.float64, copy=True)
+    if 0 < taper_alpha * (selected_samples - 1) <= 2:
+        # 端から1標本以内の半余弦区間には、端点以外のテーパー標本がない。
+        # この場合の厳密な離散窓を使う。極小alphaをSciPy 1.17の一般式へ
+        # 渡すと、右端で1/alphaの差の桁落ち・overflowが起き得る。
+        weights = np.ones(selected_samples, dtype=np.float64)
+        weights[0] = weights[-1] = 0.0
+    else:
+        weights = np.array(
+            windows.tukey(selected_samples, alpha=taper_alpha, sym=True),
+            dtype=np.float64,
+            copy=True,
+        )
+    if not np.all(np.isfinite(weights)) or np.any(weights < 0) or np.any(weights > 1):
+        raise ValueError("IR window weights must be finite and lie within [0, 1]")
+    with np.errstate(under="ignore"):
+        samples *= weights
+    return samples, weights, estimate

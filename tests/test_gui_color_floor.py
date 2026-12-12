@@ -1,4 +1,4 @@
-"""スペクトログラムのカラー下限をQtから変更し、実際に描画する色と目盛を確かめる。"""
+"""スペクトログラムのカラー上下限をQtから変更し、実際に描画する色と目盛を確かめる。"""
 
 from unittest.mock import Mock
 
@@ -40,24 +40,28 @@ def view(qapp):
         qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
-def _enter(view, text, key=Qt.Key.Key_Return):
-    field = view.color_floor
+def _enter(view, text, key=Qt.Key.Key_Return, *, upper=False):
+    field = view.color_ceiling if upper else view.color_floor
     field.setFocus()
     field.selectAll()
-    QTest.keyClicks(field, text)
+    if text:
+        QTest.keyClicks(field, text)
+    else:
+        QTest.keyClick(field, Qt.Key.Key_Backspace)
     QTest.keyClick(field, key)
     _wait(view)
 
 
-def _check_scale(view, floor):
+def _check_scale(view, floor, ceiling=0):
     assert view.color_floor.text() == str(floor)
-    assert view._mesh.get_clim() == (floor, 0)
+    assert view.color_ceiling.text() == str(ceiling)
+    assert view._mesh.get_clim() == (floor, ceiling)
     bar = view._bar.ax
-    assert bar.get_ylim() == (floor, 0)
+    assert bar.get_ylim() == (floor, ceiling)
     ticks = bar.get_yticks()
-    assert ticks[0] == floor and ticks[-1] == 0 and np.all(np.diff(ticks) > 0)
+    assert ticks[0] == floor and ticks[-1] == ceiling and np.all(np.diff(ticks) > 0)
     labels = [label.get_text().replace("−", "-") for label in bar.get_yticklabels()]
-    assert float(labels[0]) == floor and float(labels[-1]) == 0
+    assert float(labels[0]) == floor and float(labels[-1]) == ceiling
 
 
 def test_floor_recolors_cells_reversibly_without_fft_or_zoom_change(qapp, view, monkeypatch):
@@ -96,9 +100,11 @@ def test_floor_recolors_cells_reversibly_without_fft_or_zoom_change(qapp, view, 
 
 
 def test_unsigned_entry_on_focus_change_survives_settings_and_reset(qapp, view):
+    _enter(view, "20", Qt.Key.Key_Tab, upper=True)
+    assert view.color_floor.hasFocus()
     _enter(view, "65", Qt.Key.Key_Tab)
     assert not view.color_floor.hasFocus()
-    _check_scale(view, -65)
+    _check_scale(view, -65, -20)
     _wheel(qapp, view.canvas, view._axes.transAxes.transform((0.5, 0.5)))
     _wait(view)
     view.controls.fft.setCurrentIndex(1)
@@ -108,7 +114,7 @@ def test_unsigned_entry_on_focus_change_survives_settings_and_reset(qapp, view):
     view.reset_zoom.click()
     _wait(view)
     assert not view.zoom.active
-    _check_scale(view, -65)
+    _check_scale(view, -65, -20)
     # 別の測定でカラーバーを新しく作るときにも、比較の基準を揃える。
     view.select(
         {
@@ -120,17 +126,78 @@ def test_unsigned_entry_on_focus_change_survives_settings_and_reset(qapp, view):
         True,
     )
     _wait(view)
-    _check_scale(view, -65)
+    _check_scale(view, -65, -20)
 
 
 def test_invalid_floor_restores_previous_value_and_warns(view):
     _enter(view, "-65")
     for text in ("0", "nan", "abc"):
         _enter(view, text)
-        assert view._floor_warning.isVisible()
+        assert view._color_warning.isVisible()
         _check_scale(view, -65)
     _enter(view, "65.125")
     _check_scale(view, -65.125)
     _enter(view, "90")
-    assert not view._floor_warning.isVisible()
+    assert not view._color_warning.isVisible()
     _check_scale(view, -90)
+
+
+def test_ceiling_recolors_clipped_peaks_reversibly_without_fft_or_zoom_change(
+    qapp, view, monkeypatch
+):
+    (label,) = [item for item in view.findChildren(QLabel) if item.buddy() is view.color_ceiling]
+    assert label.text() == view.color_ceiling.accessibleName() == "カラー上限"
+    axes = view._axes
+    _wheel(qapp, view.canvas, axes.transAxes.transform((0.5, 0.5)), ctrl=True)
+    _wait(view)
+    limits = axes.get_xlim(), axes.get_ylim()
+    transform = Mock(wraps=_stft.spectrogram)
+    monkeypatch.setattr(_stft, "spectrogram", transform)
+    _enter(view, "-65")
+    original = view._mesh.get_facecolors().copy()
+    # −30 dBの音は、上限−20 dBではまだ強弱が読める。−40 dBに下げると上端の色になる。
+    levels = view._mesh.get_array()
+    peak = np.argmax(levels)
+    yellow = view._mesh.get_cmap()(1.0)
+    _enter(view, "-20", upper=True)
+    _check_scale(view, -65, -20)
+    colors = view._mesh.get_facecolors()
+    assert not np.array_equal(colors[peak], original[peak])
+    assert not np.array_equal(colors[peak], yellow)
+    _enter(view, "40", upper=True)
+    _check_scale(view, -65, -40)
+    np.testing.assert_array_equal(view._mesh.get_facecolors()[peak], yellow)
+    _enter(view, "0", upper=True)
+    _check_scale(view, -65)
+    np.testing.assert_array_equal(view._mesh.get_facecolors(), original)
+    assert view.zoom.active and (axes.get_xlim(), axes.get_ylim()) == limits
+    transform.assert_not_called()
+
+
+def test_invalid_range_keeps_both_limits_and_all_cell_colors(view):
+    _enter(view, "65")
+    _enter(view, "20", upper=True)
+    colors = view._mesh.get_facecolors().copy()
+    for upper, text in (
+        (True, "-65"),
+        (True, "90"),
+        (False, "20"),
+        (False, "-12"),
+        (True, "-64.99999999999999"),
+        (True, "inf"),
+        (True, "1e-500"),
+        (True, "_1_2"),
+        (True, "abc"),
+        (True, ""),
+    ):
+        _enter(view, text, upper=upper)
+        assert view._color_warning.isVisible()
+        _check_scale(view, -65, -20)
+        np.testing.assert_array_equal(view._mesh.get_facecolors(), colors)
+    view.color_ceiling.setText("－２１．１２５")
+    QTest.keyClick(view.color_ceiling, Qt.Key.Key_Return)
+    _wait(view)
+    assert not view._color_warning.isVisible()
+    _check_scale(view, -65, -21.125)
+    _enter(view, "-0", upper=True)
+    _check_scale(view, -65)

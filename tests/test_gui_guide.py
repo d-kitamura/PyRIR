@@ -4,7 +4,7 @@ import sys
 
 import matplotlib.font_manager as fm
 import pytest
-from PySide6.QtCore import Qt, QUrl
+from PySide6.QtCore import QEvent, Qt, QUrl
 from PySide6.QtGui import QFontDatabase, QFontInfo, QRawFont
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QComboBox, QLineEdit, QSpinBox, QVBoxLayout, QWidget
@@ -23,7 +23,7 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
-    assert {f"p{i:02d}" for i in range(1, 59)} <= topics.keys()
+    assert {f"p{i:02d}" for i in range(1, 60)} <= topics.keys()
     assert topics["p37"] is topics["p38"]
     assert topics["p37"].numbers == "P37 / P38"
     assert not topics["plot"].numbers
@@ -91,6 +91,8 @@ def test_installed_topic_anchors_match_guide():
         ("シフト長", "p58"),
         ("窓関数", "p58"),
         ("周波数軸", "p58"),
+        ("カラー上限", "p58"),
+        ("色の上限", "p58"),
         ("カラー下限", "p58"),
         ("カラーバー", "p58"),
         ("色の下限", "p58"),
@@ -106,6 +108,15 @@ def test_installed_topic_anchors_match_guide():
         ("STFT", "p58"),
         ("色の意味", "p58"),
         ("短時間フーリエ変換", "p58"),
+        ("基本波応答を切り出してFFT", "p59"),
+        ("高調波ひずみ", "p59"),
+        ("高調波歪み", "p59"),
+        ("切り出し範囲", "p59"),
+        ("範囲を調整", "p59"),
+        ("調整する測定", "p59"),
+        ("切り出しの開始時刻（秒）", "p59"),
+        ("切り出しの終了時刻（秒）", "p59"),
+        ("自動に戻す", "p59"),
         ("振幅応答", "spectrum"),
         ("ズームをリセット", "plot"),
         ("ホイール", "plot"),
@@ -126,7 +137,7 @@ def test_search_prioritizes_controls_and_everyday_words(query, first):
 
 def test_number_search_ignores_cross_references():
     topics = guide_topics()
-    for number in range(1, 59):
+    for number in range(1, 60):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
     assert search_topics("P 38", topics) == [topics["p37"]]
@@ -171,6 +182,54 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "時間波形" in plot and "スペクトログラム" in plot
 
 
+def test_fundamental_fft_help_explains_default_range_editing_and_time_reference(qapp):
+    window = QWidget()
+    dialog = open_guide(window, "spectrum")
+    try:
+        topics = guide_topics()
+        for key in ("plot", "spectrum", "compare"):
+            assert "p59" in topics[key].related
+        assert topics["p59"].title in dialog.body.toPlainText()
+        assert "#p59" in topics["p22"].markdown and "#p59" in topics["p58"].markdown
+        dialog.body.anchorClicked.emit(QUrl("#p59"))
+        short = dialog.body.toPlainText()
+        assert "初めはインパルス応答の全長" in short and "チェックを外す" in short
+        assert "時間波形" in short and "範囲を調整" in short
+        assert "ドラッグ" in short and "秒数" in short and "自動に戻す" in short
+        dialog.details.click()
+        details = dialog.body.toPlainText()
+        assert "調整する測定" in details and "比較中の測定に共通" in details
+        assert "第2高調波" in details and "その影響は残ります" in details
+        assert "終了のサンプルは含みません" in details and "最短は2サンプル" in details
+        assert "元のIRの0秒" in details and "未補正ラグ" in details
+        assert "I/O遅延の補正" in details and "Tukey窓" in details
+        assert "数値表" in details and "全長を使います" in details
+    finally:
+        dialog.close()
+        window.close()
+
+
+def test_gate_controls_link_to_the_same_gui_help(qapp):
+    from pyrir.gui.results import ResultsPage
+
+    page = ResultsPage()
+    try:
+        panel = page.gate
+        topic = guide_topics()["p59"]
+        assert not panel.toggle.isChecked()
+        assert panel.toggle.text() == topic.title
+        for field in (panel.toggle, panel.target, panel.start, panel.stop, panel.reset, panel.edit):
+            assert help_topic(field) == "p59"
+            assert topic.summary[0] in field.accessibleDescription()
+        for label in (panel.edit.text(), panel.reset.text(), panel.target.accessibleName()):
+            assert label and label in topic.markdown
+        for field in (panel.start, panel.stop):
+            assert search_topics(field.accessibleName(), guide_topics())[0] is topic
+    finally:
+        page.deleteLater()
+        qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
 def test_spectrogram_help_links_overview_to_calculation_details(qapp):
     window = QWidget()
     dialog = open_guide(window, "plot")
@@ -183,6 +242,7 @@ def test_spectrogram_help_links_overview_to_calculation_details(qapp):
         assert "横は時間" in summary and "黄色" in summary and "紫色" in summary
         assert "1件ずつ" in summary and "最初にチェックしたA" in summary
         assert "名前かチェック欄" in summary and "元のチェック" in summary
+        assert "カラー上限" in summary and "−20 dB" in summary
         assert "カラー下限" in summary and "−120 dB" in summary and "−65 dB" in summary
         assert "FFT長" in summary and "シフト長" in summary and "窓関数" in summary
         assert "周波数軸" in summary and "対数" in summary and "線形" in summary
@@ -212,16 +272,17 @@ def test_spectrogram_help_distinguishes_comparison_from_single_selection():
     assert "最後に選んだ1件" in details and "表の上で対象を選べます" in details
 
 
-def test_spectrogram_color_floor_help_covers_entry_and_effect():
+def test_spectrogram_color_limits_help_covers_entry_and_effect():
     topics = guide_topics()
     assert "#p58" in topics["p28"].markdown
     details = topics["p58"].markdown
-    assert "上限は0 dBで固定" in details and "0以外の有限な数値" in details
+    assert "上限が0 dB" in details and "上限は下限より大きい値" in details
+    assert "`20`" in details and "`-20`" in details and "0を使えるのは上限だけ" in details
     assert "`65`" in details and "`-65`" in details and "65.5" in details
     assert "Enter" in details and "別の欄" in details
     assert "空欄" in details and "直前の値に戻します" in details
     assert "拡大・移動した範囲も保ちます" in details
-    assert "同じ下限" in details and "#p28" in details
+    assert "同じ上下限" in details and "#p28" in details
 
 
 def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
@@ -233,6 +294,9 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
         controls.configure(48000)
         topic = guide_topics()["p58"]
         details = topic.markdown
+        ceiling = view.color_ceiling
+        assert ceiling.accessibleName() == "カラー上限" and help_topic(ceiling) == "p58"
+        assert ceiling.text() == "0" and "上限が0 dB" in details
         floor = view.color_floor
         assert floor.accessibleName() == "カラー下限" and help_topic(floor) == "p58"
         assert floor.text() == "-120" and "−120 dB" in details
@@ -241,6 +305,10 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
             floor.setText(text)
             floor.editingFinished.emit()
             assert floor.text() == expected
+        for text, expected in (("20", "-20"), ("0", "0"), ("-20", "-20"), ("70", "-20")):
+            ceiling.setText(text)
+            ceiling.editingFinished.emit()
+            assert ceiling.text() == expected
         fields = {box.accessibleName(): box for box in controls.findChildren(QComboBox)}
         assert set(fields) == {"FFT長", "シフト長", "窓関数", "周波数軸"}
         for field in fields.values():
@@ -268,7 +336,7 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
         controls.configure(96000)
         assert controls.fft.currentData() == 4096 and "96 kHz" in details
         assert axis.currentText() == "線形"
-        assert floor.text() == "-65.5"
+        assert floor.text() == "-65.5" and ceiling.text() == "-20"
     finally:
         view.close()
 

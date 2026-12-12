@@ -150,6 +150,7 @@ class MainWindow(QMainWindow):
         )
         self.history.scan_requested.connect(self._scan_history)
         self.history.selection_changed.connect(self.display.select)
+        self.results.gate.target_chosen.connect(self.history.focus_checked)
         self.history.details_requested.connect(self.results.leave_spectrogram)
         self.results.spectrogram_mode_changed.connect(self._spectrogram_mode_changed)
         self.display.changed.connect(self._display_changed)

@@ -11,7 +11,7 @@ from dataclasses import dataclass
 import numpy as np
 from numpy.typing import NDArray
 
-from pyrir.analysis import FrequencyResponse
+from pyrir.analysis import FrequencyResponse, _SpectrumArrays
 from pyrir.arrays import Float64Array
 from pyrir.calibration import (
     DELAY_PATH_POLICY,
@@ -115,8 +115,7 @@ class CorrectedFrequencyResponse:
         return self.response.passband_mask
 
 
-def _check_budget(view: IRView, estimate: int) -> None:
-    budget = view.source.design.inverse_config.memory_budget_bytes
+def _check_budget(budget: int, estimate: int) -> None:
     if estimate > budget:
         raise CorrectionMemoryError(estimate, budget)
 
@@ -179,7 +178,7 @@ def apply_delay_correction(
     if not math.isfinite(residual) or not math.isfinite(residual_s):
         raise CorrectionError("residual delay must be finite", compatibility)
     workspace = 32 * view.samples.size
-    _check_budget(view, workspace)
+    _check_budget(view.source.design.inverse_config.memory_budget_bytes, workspace)
     try:
         with np.errstate(over="raise", invalid="raise", under="ignore"):
             times = np.asarray(view.times_s, dtype=np.float64) - delay
@@ -217,7 +216,18 @@ def correct_frequency_response(
         )
     if response.view is not correction.view:
         raise CorrectionError("frequency response and correction must refer to the same IRView")
-    delay_samples = _finite_real("correction_samples", correction.correction_samples)
+    budget = response.view.source.design.inverse_config.memory_budget_bytes
+    values, phase, workspace = _correct_frequency_arrays(
+        response, correction.correction_samples, budget
+    )
+    return CorrectedFrequencyResponse(response, correction, values, phase, workspace)
+
+
+def _correct_frequency_arrays(
+    response: FrequencyResponse | _SpectrumArrays, correction_samples: float, budget: int
+) -> tuple[NDArray[np.complex128], Float64Array, int]:
+    """同一測定で照合済みの参照値を、その表示に使うFFT格子で適用する。"""
+    delay_samples = _finite_real("correction_samples", correction_samples)
     integer = math.floor(delay_samples)
     fraction = delay_samples - integer
     length = response.fft_length
@@ -225,7 +235,7 @@ def correct_frequency_response(
     if (length // 2) * remainder > np.iinfo(np.int64).max:
         raise CorrectionError("phase index product exceeds exact int64 arithmetic")
     workspace = 128 * response.values.size
-    _check_budget(response.view, workspace)
+    _check_budget(budget, workspace)
     indices = np.arange(response.values.size, dtype=np.int64)
     cycles = ((indices * remainder) % length).astype(np.float64) / length
     cycles += (indices / length) * fraction
@@ -240,4 +250,4 @@ def correct_frequency_response(
         raise CorrectionError("phase correction cannot be evaluated in float64") from exc
     values.setflags(write=False)
     phase.setflags(write=False)
-    return CorrectedFrequencyResponse(response, correction, values, phase, workspace)
+    return values, phase, workspace

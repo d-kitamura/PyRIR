@@ -2,6 +2,7 @@
 
 import math
 import unicodedata
+from decimal import Decimal, InvalidOperation
 
 import numpy as np
 from matplotlib.cm import ScalarMappable
@@ -170,11 +171,26 @@ def _bands(data, limits, logarithmic):
     return frequencies, levels
 
 
-def _color_ticks(floor_db: float) -> list[float]:
-    """入力した下限と0を必ず表示し、下限のすぐ隣に目盛が重なるのを避ける。"""
-    ticks = MaxNLocator(nbins=7, steps=[1, 2, 2.5, 5, 10]).tick_values(floor_db, 0)
-    spacing = ticks[1] - ticks[0]
-    return [floor_db, *(v for v in ticks if floor_db + 0.6 * spacing < v < 0), 0.0]
+def _color_ticks(floor_db: float, ceiling_db: float) -> list[float]:
+    """入力した上下限を必ず表示し、そのすぐ隣に別の目盛が重なるのを避ける。"""
+    ticks = MaxNLocator(nbins=7, steps=[1, 2, 2.5, 5, 10]).tick_values(floor_db, ceiling_db)
+    margin = 0.6 * (ticks[1] - ticks[0])
+    interior = (v for v in ticks if floor_db + margin < v < ceiling_db - margin)
+    return [floor_db, *interior, ceiling_db]
+
+
+def _color_limit_db(text: str) -> float:
+    """正負どちらの入力も負のdB値にそろえ、0だけは符号なしにする。"""
+    normalized = unicodedata.normalize("NFKC", text).replace("−", "-")
+    # 0 dBと、floatでは0に丸まるほど小さな入力を区別してから変換する。
+    if "_" in normalized:  # Decimalは文字列中の下線を場所に関係なく無視する。
+        raise ValueError
+    value = Decimal(normalized).copy_abs()
+    if value.is_zero():
+        return 0.0
+    if not value.is_finite() or not Decimal("1e-250") <= value <= Decimal("1e250"):
+        raise ValueError
+    return -float(value)
 
 
 class SpectrogramView(PlotArea):
@@ -186,8 +202,8 @@ class SpectrogramView(PlotArea):
         self.widget().layout().insertWidget(0, self.controls)
         self.controls.changed.connect(self._recalculate)
         self.controls.frequency.currentIndexChanged.connect(self._switch_axis)
-        self._floor_db = -120.0
-        self._setup_color_floor()
+        self._floor_db, self._ceiling_db = -120.0, 0.0
+        self._setup_color_range()
         self._delivery = _Delivery()
         self._delivery.ready.connect(self._accept)
         self._running = False
@@ -199,50 +215,80 @@ class SpectrogramView(PlotArea):
         self.zoom.changed.connect(self._moved)
         self.clear()
 
-    def _setup_color_floor(self):
-        # Qtの入力欄を図の右下に置き、描画し直しても編集中の文字を保つ。
-        label = QLabel("カラー下限")
-        self.color_floor = QLineEdit("-120")
-        self.color_floor.setAccessibleName(label.text())
-        self.color_floor.setFixedWidth(self.fontMetrics().horizontalAdvance("−120.00") + 28)
-        label.setBuddy(self.color_floor)
-        attach_help(self.color_floor, "p58")
-        self.footer.addWidget(label)
-        self.footer.addWidget(self.color_floor)
-        self.footer.addWidget(QLabel("dB"))
-        self._floor_warning = QLabel()
-        self._floor_warning.setProperty("attention", True)
-        self._floor_warning.setWordWrap(True)
-        self._floor_warning.hide()
-        self.widget().layout().addWidget(self._floor_warning)
-        self.color_floor.textEdited.connect(self._floor_warning.hide)
-        self.color_floor.editingFinished.connect(self._apply_color_floor)
+    def _setup_color_range(self):
+        # カラーバーと同じ順に並べる。Qt側に置くので再描画中も入力を続けられる。
+        grid = QGridLayout()
+        grid.setVerticalSpacing(2)
+        self.footer.addLayout(grid)
+        self._color_warning = QLabel()
+        self._color_warning.setProperty("attention", True)
+        self._color_warning.setWordWrap(True)
+        self.widget().layout().addWidget(self._color_warning)
 
-    def _apply_color_floor(self):
-        # 上限は常に0 dB。符号を省いても、数字はそこからの幅を意味する。
-        text = unicodedata.normalize("NFKC", self.color_floor.text()).replace("−", "-")
+        def add_field(row, title, value):
+            label = QLabel(title)
+            field = QLineEdit(str(value).removesuffix(".0"))
+            field.setAccessibleName(title)
+            field.setFixedWidth(self.fontMetrics().horizontalAdvance("−120.00") + 28)
+            label.setBuddy(field)
+            attach_help(field, "p58")
+            grid.addWidget(label, row, 0)
+            grid.addWidget(field, row, 1)
+            grid.addWidget(QLabel("dB"), row, 2)
+            field.textEdited.connect(self._color_warning.hide)
+            field.editingFinished.connect(lambda: self._apply_color_limit(field))
+            return field
+
+        self.color_ceiling = add_field(0, "カラー上限", self._ceiling_db)
+        self.color_floor = add_field(1, "カラー下限", self._floor_db)
+
+    def _apply_color_limit(self, field: QLineEdit):
+        # 一方を変更しても他方を動かさず、矛盾する場合は編集した値だけを戻す。
+        upper = field is self.color_ceiling
+        floor, ceiling = self._floor_db, self._ceiling_db
         try:
-            value = -abs(float(text))
-            # 0と区別できない範囲や無限大は目盛の計算に渡さない。
-            if not math.isfinite(value) or not 1e-250 <= -value <= 1e250:
-                raise ValueError
-        except ValueError:
-            self._floor_warning.setText(
-                "カラー下限は「-65」のように0以外の数値を入力してください。前の値に戻しました。"
-            )
-            self._floor_warning.show()
+            value = _color_limit_db(field.text())
+        except (ValueError, InvalidOperation):
+            example = "-20" if upper else "-65"
+            error = f"{field.accessibleName()}は「{example}」のような数値を入力してください。"
         else:
-            self._floor_warning.hide()
-            if self._floor_db != value:
-                self._floor_db = value
-                if self._scale is not None:
-                    # 減衰の深い成分も再表示できるよう、切り詰め前の表示データを使う。
-                    self._scale.set_clim(value, 0)
-                    self._bar.set_ticks(_color_ticks(value))
-                    self.style_axes(self._bar.ax)
-                    if self._overview is not None:
-                        self._draw_data(self._visible)
-        self.color_floor.setText(str(self._floor_db).removesuffix(".0"))
+            if upper:
+                ceiling = value
+            else:
+                floor = value
+            if floor >= ceiling:
+                error = (
+                    "カラー上限は下限より大きい値にしてください。"
+                    if upper
+                    else "カラー下限は上限より小さい値にしてください。"
+                )
+            elif math.isclose(floor, ceiling, rel_tol=1e-9):
+                # 有効数字10桁の目盛で上下限が同じ表示になるような範囲を避ける。
+                error = "カラー上限と下限が近すぎます。差を広げてください。"
+            else:
+                error = ""
+
+        if error:
+            self._color_warning.setText(error + "前の値に戻しました。")
+            self._color_warning.show()
+            value = self._ceiling_db if upper else self._floor_db
+        else:
+            self._color_warning.hide()
+            self._set_color_range(floor, ceiling)
+        field.setText(str(value).removesuffix(".0"))
+
+    def _set_color_range(self, floor: float, ceiling: float):
+        if (floor, ceiling) == (self._floor_db, self._ceiling_db):
+            return
+        self._floor_db, self._ceiling_db = floor, ceiling
+        if self._scale is None:
+            return
+        # 上下限を戻せば細かな強弱も戻るよう、切り詰め前の表示データを使う。
+        self._scale.set_clim(floor, ceiling)
+        self._bar.set_ticks(_color_ticks(floor, ceiling))
+        self.style_axes(self._bar.ax)
+        if self._overview is not None:
+            self._draw_data(self._visible)
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
@@ -258,7 +304,7 @@ class SpectrogramView(PlotArea):
         self._settled.stop()
         self._report = self._kind = None
         self._samples = self._scale = self._bar = None
-        self._floor_warning.hide()
+        self._color_warning.hide()
         self._overview = self._visible = self._mesh = self._axes = None
         self.zoom.clear()
         self.update_reset()
@@ -376,12 +422,14 @@ class SpectrogramView(PlotArea):
         axes.set_xlabel("録音開始からの時間 [s]" if raw else "未補正ラグ [s]")
         axes.set_ylabel("周波数 [Hz]")
         # 測定を切り替えても同じ色の範囲を使う。無音の−∞は描画時だけ下端の色にする。
-        self._scale = ScalarMappable(norm=Normalize(self._floor_db, 0, clip=True), cmap="viridis")
+        self._scale = ScalarMappable(
+            norm=Normalize(self._floor_db, self._ceiling_db, clip=True), cmap="viridis"
+        )
         bar = self._bar = self.figure.colorbar(
             self._scale,
             ax=axes,
             pad=0.025,
-            ticks=_color_ticks(self._floor_db),
+            ticks=_color_ticks(self._floor_db, self._ceiling_db),
             # 等間隔の目盛に合わせた自動の小数桁数では、端の−65.125などが丸まる。
             format=StrMethodFormatter("{x:.10g}"),
         )
@@ -400,7 +448,7 @@ class SpectrogramView(PlotArea):
             self._mesh = self._axes.pcolormesh(
                 data.time_edges,
                 frequencies,
-                np.maximum(levels, self._scale.norm.vmin),
+                np.clip(levels, self._floor_db, self._ceiling_db),
                 shading="flat",
                 cmap=self._scale.cmap,
                 norm=self._scale.norm,

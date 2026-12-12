@@ -2,6 +2,8 @@
 
 import json
 import math
+import sys
+from dataclasses import dataclass
 from pathlib import Path
 from weakref import WeakValueDictionary
 
@@ -9,13 +11,15 @@ import numpy as np
 
 from pyrir._measurement_session import _INDEX_LIMIT, FORMAT, _inspect_measurement_session
 from pyrir._storage_io import _open_member
-from pyrir.analysis import frequency_response
-from pyrir.correction import CorrectionError, correct_frequency_response
+from pyrir.analysis import _frequency_response_arrays, frequency_response
+from pyrir.config import MeasurementConfig, SpectrumConfig, _integer
+from pyrir.correction import CorrectionError, _correct_frequency_arrays, correct_frequency_response
+from pyrir.fundamental import taper_alpha
 from pyrir.loopback import load_loopback_session
 from pyrir.storage import StorageError
-from pyrir.windowing import prepare_impulse_response
+from pyrir.windowing import _windowed_samples, prepare_impulse_response
 
-# 描画用の点だけを間引く。FFTには常に元の全長IRを渡す。
+# 描画用の点だけを間引く。FFTは全長でも切り出しでも、元の標本列から計算する。
 # 細いピークを見落とさずに拡大できるよう、表示範囲ごとに極値を選び直す。
 _DISPLAY_BINS = 1024
 _WAV_LABELS = {
@@ -33,8 +37,17 @@ _WAV_LABELS = {
 _FREQUENCIES: WeakValueDictionary[tuple, np.ndarray] = WeakValueDictionary()
 
 
-def _shared_grid(frequency, response, fft_length):
-    key = (response.sample_rate_hz, fft_length, float(frequency[0]), frequency.size)
+@dataclass(frozen=True, slots=True)
+class _FFTSource:
+    """検査した測定から、範囲を選び直したときに使う条件と参照値だけを保持する。"""
+
+    measurement: MeasurementConfig
+    budget: int
+    correction_samples: float | None
+
+
+def _shared_grid(frequency, sample_rate_hz, fft_length):
+    key = (sample_rate_hz, fft_length, float(frequency[0]), frequency.size)
     frequency.setflags(write=False)
     candidate = _FREQUENCIES.setdefault(key, frequency)
     return (
@@ -200,6 +213,11 @@ def _read_result(path, *, display: bool):
         if response is not None:
             detail["ir"] = response.samples
             correction = inspected.correction
+            report["_fft_source"] = _FFTSource(
+                response.design.measurement_config,
+                response.design.inverse_config.memory_budget_bytes,
+                correction.correction_samples if correction is not None else None,
+            )
             del inspected, raw
             try:
                 spectrum = _spectrum(response, correction, detail)
@@ -247,6 +265,75 @@ def _spectrum(response, correction, detail=None):
     # 一度だけ +2πfτ を加える。ピーク時刻の差や現在の機器設定を補正量に使わない。
     view = correction.view if correction is not None else prepare_impulse_response(response)
     spectrum = frequency_response(view)
+
+    def corrected_phase():
+        return correct_frequency_response(spectrum, correction).phase_rad
+
+    return _spectrum_plots(
+        spectrum,
+        response.sample_rate_hz,
+        detail,
+        corrected_phase if correction is not None else None,
+    )
+
+
+def cropped_spectrum(
+    report: dict, start_lag: int, stop_lag: int, peak_lag_samples: int | None = None
+) -> dict:
+    """未補正の整数ラグ[start_lag, stop_lag)から振幅と位相を再計算する。
+
+    波形は全長のまま共有し、振幅と位相の図・拡大用配列だけを新しくする。
+    境界を何度動かしても窓は元のIRに一度だけ掛け、主ピークに時間原点を移さない。
+    """
+    source = report.get("_fft_source")
+    samples = report.get("_zoom", {}).get("ir")
+    if source is None or samples is None:
+        raise ValueError("切り出しには全長のインパルス応答が必要です。")
+    offset = report["offset_samples"]
+    first = _integer("start_lag", start_lag, minimum=-sys.maxsize)
+    stop = _integer("stop_lag", stop_lag, minimum=-sys.maxsize)
+    if first < -offset or stop + offset > samples.size or stop - first < 2:
+        raise ValueError("インパルス応答の範囲内で2標本以上を選んでください。")
+
+    rate = source.measurement.sample_rate_hz
+    if peak_lag_samples is None:
+        # 主ピークを指定しない場合も、選択区間内で最も強い標本を窓で弱めない。
+        region = samples[first + offset : stop + offset]
+        # 大きな区間でも絶対値配列を確保せず、正負それぞれの極値だけを比べる。
+        low, high = int(region.argmin()), int(region.argmax())
+        peak_lag_samples = first + (low if abs(region[low]) > abs(region[high]) else high)
+    alpha = taper_alpha(first, stop, rate, peak_lag_samples)
+    selected = _windowed_samples(samples, first + offset, stop + offset, alpha, source.budget)[0]
+    spectrum = _frequency_response_arrays(
+        selected, first, source.measurement, source.budget, SpectrumConfig()
+    )
+    if not spectrum.passband_mask.any():
+        raise ValueError("評価帯域にFFTの点がありません。切り出し範囲を広げてください。")
+
+    def corrected_phase():
+        # 全長の位相を補間せず、同じ検査済みの参照値を新たな周波数格子で適用する。
+        return _correct_frequency_arrays(spectrum, source.correction_samples, source.budget)[1]
+
+    detail = {}
+    result = _spectrum_plots(
+        spectrum, rate, detail, corrected_phase if source.correction_samples is not None else None
+    )
+    for array in detail.values():
+        array.setflags(write=False)
+    # 今回求まらなかった系列に、以前の格子の補正位相などを混ぜない。
+    for kind in ("raw", "ir"):
+        if kind in report["_zoom"]:
+            detail[kind] = report["_zoom"][kind]
+            result["plots"][kind] = report["plots"][kind]
+    cropped = {**report, **result, "_zoom": detail}
+    cropped.pop("spectrum_error", None)
+    cropped["_crop"] = (first, stop)
+    cropped["_taper_alpha"] = alpha
+    return cropped
+
+
+def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
+    """全長でも切り出しでも、同じ評価帯域と位相の定義で表示点を選ぶ。"""
     band = spectrum.passband_mask
     frequency = spectrum.frequencies_hz[band]
     if not frequency.size:
@@ -261,12 +348,12 @@ def _spectrum(response, correction, detail=None):
     phase = spectrum.phase_rad[band]
     corrected = None
     issue = None
-    if correction is not None:
+    if corrected_phase is not None:
         if not np.isfinite(phase).any():
             issue = "評価帯域に位相を表示できる点がありません。"
         else:
             try:
-                corrected = correct_frequency_response(spectrum, correction).phase_rad[band]
+                corrected = corrected_phase()[band]
             except MemoryError:
                 issue = "位相の補正に必要なメモリが足りません。未補正の位相を表示します。"
             except CorrectionError as error:
@@ -277,7 +364,7 @@ def _spectrum(response, correction, detail=None):
         plots["phase_corrected"] = _series(frequency[idx], np.rad2deg(corrected[idx]), count)
     if detail is not None:
         detail.update(
-            frequency=_shared_grid(frequency, response, spectrum.fft_length),
+            frequency=_shared_grid(frequency, sample_rate_hz, spectrum.fft_length),
             magnitude=magnitude,
             phase=phase,
         )
@@ -287,7 +374,7 @@ def _spectrum(response, correction, detail=None):
         "phase_issue": issue,
         "plots": plots,
         "fft_length": spectrum.fft_length,
-        "spacing_hz": spectrum.frequency_spacing_hz,
+        "spacing_hz": sample_rate_hz / spectrum.fft_length,
     }
 
 

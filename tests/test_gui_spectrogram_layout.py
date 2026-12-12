@@ -22,6 +22,12 @@ def test_fields_stay_in_pairs_when_maximized_and_reflow_when_narrow(qapp):
         qapp.sendPostedEvents(None, QEvent.Type.LayoutRequest)
         qapp.processEvents()
         assert not view.horizontalScrollBar().isVisible()
+        # 画面幅を変えてもカラーバーと同じ上下順を保ち、窓長の注記と重ねない。
+        upper, lower = view.color_ceiling.geometry(), view.color_floor.geometry()
+        assert view.canvas.geometry().bottom() < upper.top()
+        assert upper.bottom() < lower.top()
+        assert view.note.geometry().right() < upper.left() == lower.left()
+        assert upper.width() == lower.width()
 
     try:
         view.show()

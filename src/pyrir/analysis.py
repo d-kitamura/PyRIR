@@ -7,13 +7,14 @@ H(f)=Σ v[m] exp(-j 2π f (a+m)/fs)、aは派生IRの先頭の整数ラグ。
 
 import sys
 from dataclasses import dataclass
+from typing import NamedTuple
 
 import numpy as np
 from numpy.typing import NDArray
 from scipy import fft
 
 from pyrir.arrays import Float64Array, _check_float_samples
-from pyrir.config import SpectrumConfig, _finite_real, _integer
+from pyrir.config import MeasurementConfig, SpectrumConfig, _finite_real, _integer
 from pyrir.windowing import IRView
 
 
@@ -43,6 +44,19 @@ class FrequencyResponse:
     def frequency_spacing_hz(self) -> float:
         """FFT格子の間隔。情報としての周波数分解能とは区別する。"""
         return self.view.sample_rate_hz / self.fft_length
+
+
+class _SpectrumArrays(NamedTuple):
+    """全長・切り出しに共通の数値結果。元の逆フィルタや校正用配列を参照しない。"""
+
+    frequencies_hz: Float64Array
+    values: NDArray[np.complex128]
+    magnitude_db: Float64Array
+    phase_rad: Float64Array
+    phase_defined: NDArray[np.bool_]
+    passband_mask: NDArray[np.bool_]
+    fft_length: int
+    estimated_workspace_bytes: int
 
 
 class SpectrumMemoryError(MemoryError):
@@ -79,11 +93,30 @@ def frequency_response(view: IRView, config: SpectrumConfig | None = None) -> Fr
     if not isinstance(config, SpectrumConfig):
         raise TypeError("config must be a SpectrumConfig")
     _check_float_samples(view.samples, "view.samples")
-    size = view.samples.size
     first_lag = _integer("first_lag_samples", view.first_lag_samples, minimum=-sys.maxsize)
-    if first_lag > sys.maxsize or view.stop_lag_samples - first_lag != size:
+    if first_lag > sys.maxsize or view.stop_lag_samples - first_lag != view.samples.size:
         raise ValueError("IRView lag interval must match its sample count")
-    sample_rate = _finite_real("sample_rate_hz", view.sample_rate_hz)
+    design = view.source.design
+    arrays = _frequency_response_arrays(
+        view.samples,
+        first_lag,
+        design.measurement_config,
+        design.inverse_config.memory_budget_bytes,
+        config,
+    )
+    return FrequencyResponse(view, config, *arrays)
+
+
+def _frequency_response_arrays(
+    samples: Float64Array,
+    first_lag: int,
+    measurement: MeasurementConfig,
+    budget: int,
+    config: SpectrumConfig,
+) -> _SpectrumArrays:
+    """検査済みの解析条件を使い、切り出した列でも元の整数ラグでFFTを評価する。"""
+    size = samples.size
+    sample_rate = _finite_real("sample_rate_hz", measurement.sample_rate_hz)
     if sample_rate <= 0:
         raise ValueError("sample_rate_hz must be positive")
 
@@ -93,7 +126,6 @@ def frequency_response(view: IRView, config: SpectrumConfig | None = None) -> Fr
     if length > sys.maxsize // 8 or length // 2 + 1 > sys.maxsize // 16:
         raise MemoryError("spectrum arrays exceed the platform byte limit")
     estimated = 96 * length + 32 * size
-    budget = view.source.design.inverse_config.memory_budget_bytes
     if estimated > budget:
         raise SpectrumMemoryError(estimated, budget)
 
@@ -101,8 +133,8 @@ def frequency_response(view: IRView, config: SpectrumConfig | None = None) -> Fr
     work = np.zeros(length, dtype=np.float64)
     shift = first_lag % length
     first_part = min(size, length - shift)
-    work[shift : shift + first_part] = view.samples[:first_part]
-    work[: size - first_part] = view.samples[first_part:]
+    work[shift : shift + first_part] = samples[:first_part]
+    work[: size - first_part] = samples[first_part:]
     try:
         with np.errstate(over="raise", invalid="raise", divide="raise", under="ignore"):
             values = fft.rfft(work, n=length)
@@ -124,15 +156,12 @@ def frequency_response(view: IRView, config: SpectrumConfig | None = None) -> Fr
     except FloatingPointError as exc:
         raise ValueError("frequency response cannot be evaluated in float64") from exc
 
-    measurement = view.source.design.measurement_config
     passband = (frequencies >= measurement.passband_start_hz) & (
         frequencies <= measurement.passband_stop_hz
     )
     for array in (frequencies, values, magnitude_db, phase, phase_defined, passband):
         array.setflags(write=False)
-    return FrequencyResponse(
-        view,
-        config,
+    return _SpectrumArrays(
         frequencies,
         values,
         magnitude_db,

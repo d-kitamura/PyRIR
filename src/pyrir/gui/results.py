@@ -31,6 +31,7 @@ from PySide6.QtWidgets import (
 )
 
 from ._comparison import ComparisonPanel
+from ._gate_panel import GatePanel
 from ._phase import PhaseControl, phase_reference
 from ._plot_area import PlotArea
 from ._spectrogram import SpectrogramView
@@ -423,6 +424,9 @@ class ResultsPage(QWidget):
         self.graph = PlotArea("選択した測定量のグラフ", "plot")
         self.figure = self.graph.figure
         self.zoom = self.graph.zoom
+        self.gate = GatePanel(self.zoom)
+        self.gate.edit.clicked.connect(self._edit_gate)
+        self.gate.changed.connect(self._gate_changed)
         self.canvas = self.graph.canvas
         self.reset_zoom = self.graph.reset_zoom
         self.plot_note = self.graph.note
@@ -441,7 +445,7 @@ class ResultsPage(QWidget):
         self.table_source.setMinimumContentsLength(9)
         self.table_source.setAccessibleName("数値表に表示する測定")
         attach_help(self.table_source, "compare")
-        self.table_source.currentIndexChanged.connect(self._show_table)
+        self.table_source.currentIndexChanged.connect(self._choose_table_source)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
         self.details.setAcceptRichText(False)
@@ -470,6 +474,7 @@ class ResultsPage(QWidget):
         views = QVBoxLayout(panel)
         views.setSpacing(4)
         views.setContentsMargins(8, 4, 8, 6)
+        views.addWidget(self.gate)
         views.addWidget(self.phase)
         views.addWidget(self.comparison_note)
         views.addWidget(self.table_source)
@@ -501,10 +506,12 @@ class ResultsPage(QWidget):
     def clear(self, *, loading=False):
         self.leave_spectrogram()
         self._selected = []
+        self._table_target = None
         self._report = {}
         self._plots = {}
         self._plotted = {}
         self.phase.reset()
+        self.gate.select([], None)
         self._set_child_tabs(None)
         self.spectrogram.clear()
         self.zoom.clear()
@@ -552,7 +559,9 @@ class ResultsPage(QWidget):
         changed = self._report is not report
         self._report = report
         self._plots = report["plots"]
-        available = set().union(*(r["plots"] for _, r in selected))
+        if not self._map_mode:
+            self.gate.select(selected, report if changed else None)
+        available = self._available_quantities()
         keep_view = shared or self._map_mode or self._changing_mode
         if keep_view and previous in available:
             preferred = previous
@@ -561,17 +570,8 @@ class ResultsPage(QWidget):
         else:
             preferred = "raw" if "raw" in available else "ir"
         self.plot_choice.select_available(available, preferred)
-        self.phase.configure(
-            report["document"],
-            available="phase_corrected" in self._plots,
-            issue=report.get("phase_issue"),
-        )
+        self._configure_phase(available, keep_phase)
         self._show_overview(report)
-        if "phase_corrected" in available:
-            self.phase.toggle.setEnabled(True)
-            if keep_phase:
-                with QSignalBlocker(self.phase.toggle):
-                    self.phase.toggle.setChecked(True)
         self._update_conditions()
         self.calibration_button.setVisible(
             report["kind"] == "calibrate" and report["document"]["calibration_verified"]
@@ -586,6 +586,32 @@ class ResultsPage(QWidget):
         self.panel.show()
         self.empty_space.hide()
         self._draw(keep=shared, follow_current=changed)
+
+    def _available_quantities(self):
+        # 全長FFTがメモリ不足でも、短い区間なら表示できる場合がある。
+        available = set().union(*(r["plots"] for _, r in self._selected))
+        if self.gate.active:
+            available.discard("phase_corrected")
+            for item in self.gate.analysis.entries.values():
+                if item.result is not None:
+                    available.update(item.result["plots"])
+                elif item.pending and "phase_corrected" in item.source["plots"]:
+                    # 計算中にチェックを失わない。表示できる点は計算後に再評価する。
+                    available.add("phase_corrected")
+        return available
+
+    def _configure_phase(self, available, keep_phase):
+        reference = self.gate.spectrum(self._report) or self._report
+        self.phase.configure(
+            self._report["document"],
+            available="phase_corrected" in available and "phase_corrected" in reference["plots"],
+            issue=reference.get("phase_issue"),
+        )
+        if "phase_corrected" in available:
+            self.phase.toggle.setEnabled(True)
+            if keep_phase:
+                with QSignalBlocker(self.phase.toggle):
+                    self.phase.toggle.setChecked(True)
 
     def _show_overview(self, report):
         doc = report["document"]
@@ -638,20 +664,32 @@ class ResultsPage(QWidget):
         self.summary.setText(f"{badge}{operation}　{_state(doc['status'])}　{name}\n{state}")
         _set_path_hint(self.summary, report["path"])
         self._show_details(report, reasons + warnings)
-        if "fft_length" in report:
-            _append_section(
-                self.details,
-                "周波数応答の計算",
-                [
-                    f"全長・矩形のFFT　{report['fft_length']} 点、格子間隔 {report['spacing_hz']:.9g} Hz",
-                    (
-                        "位相表示の暫定参照値　" + self.phase.reference
-                        if self.phase.toggle.isEnabled()
-                        else "位相は未補正のみ。 " + self.phase.reason
-                    ),
-                ],
+        spectrum = self.gate.spectrum(report)
+        if spectrum is not None and "fft_length" in spectrum:
+            lines = []
+            method = "全長・矩形"
+            if "_crop" in spectrum:
+                start, stop = spectrum["_crop"]
+                alpha = spectrum["_taper_alpha"]
+                method = "切り出し"
+                lines.append(f"未補正のラグ　{start} 標本以上 {stop} 標本未満")
+                lines.append(f"対称Tukey窓　α = {alpha:.9g}" if alpha else "矩形窓")
+            lines.append(
+                f"{method}のFFT　{spectrum['fft_length']} 点、格子間隔 {spectrum['spacing_hz']:.9g} Hz"
             )
-        if report.get("spectrum_error"):
+            lines.append(
+                "位相表示の暫定参照値　" + self.phase.reference
+                if "phase_corrected" in spectrum["plots"]
+                else "位相は未補正のみ。 " + (spectrum.get("phase_issue") or self.phase.reason)
+            )
+            _append_section(self.details, "周波数応答の計算", lines)
+        elif spectrum is None and "ir" in report["plots"]:
+            gate = self.gate.analysis.entries.get(id(report))
+            message = gate.error if gate else self.gate.analysis.failures.get(id(report))
+            _append_section(
+                self.details, "周波数応答の計算", [message or "切り出し後のFFTを計算中…"]
+            )
+        elif report.get("spectrum_error"):
             _append_section(self.details, "周波数応答の計算", [report["spectrum_error"]])
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
@@ -701,6 +739,29 @@ class ResultsPage(QWidget):
         if self._map_mode:
             self.tabs.setCurrentWidget(self.graph)
 
+    def _edit_gate(self):
+        self.plot_choice.setCurrentIndex(self.plot_choice.findData("ir"))
+        self.tabs.setCurrentWidget(self.graph)
+        self.gate.start.setFocus()
+
+    def _gate_changed(self):
+        # 裏でFFTが終わっても、ドラッグ中の縦線や入力途中の秒数はそのままにする。
+        if not self._selected or self._map_mode:
+            return
+        previous = self.plot_choice.currentData()
+        available = self._available_quantities()
+        preferred = previous if previous in available else "ir"
+        self.plot_choice.select_available(available, preferred)
+        self._configure_phase(available, self.phase.toggle.isChecked())
+        if previous != preferred or self._display_kind() in _SPECTRA:
+            self._draw(keep=True)
+        else:
+            self.gate.show_for(
+                self._display_kind(), waveform=self.tabs.currentWidget() is self.graph
+            )
+        if self.tabs.currentWidget() is self.details:
+            self._show_overview(self._report)
+
     def _select_quantity(self):
         # 子タブを取り外す前に元の比較へ戻す。録音とIRの間は単独表示を保つ。
         if self._display_kind() not in ("raw", "ir"):
@@ -718,10 +779,17 @@ class ResultsPage(QWidget):
                 self.spectrogram_mode_changed.emit(single)
             finally:
                 self._changing_mode = False
+            if not single:
+                # 単独表示中に一時的に外れた系列の手動範囲をここで復帰させる。
+                self.gate.select(self._selected, self._report)
         self._update_table_selector()
+        self.gate.draw_gate()
+        if self.tabs.currentWidget() is self.details and self._report:
+            self._show_overview(self._report)
 
     def _update_table_selector(self):
         view = self.tabs.currentWidget()
+        self.gate.show_for(self._display_kind(), waveform=view is self.graph)
         self.table_source.setVisible(view is self.table and len(self._plotted) > 1)
         self.spectrogram.select(
             self._plotted.get("A"), self._display_kind(), view is self.spectrogram
@@ -731,10 +799,12 @@ class ResultsPage(QWidget):
         """単独表示の読込中や失敗時に、前の測定の図を残さず他のタブへ戻れるようにする。"""
         # 読込中に録音とIRを切り替えても、直前のデータから図を作り直さない。
         self._selected = []
+        self._table_target = None
         self._report = {}
         self._plots = {}
         self._plotted = {}
         self.spectrogram.clear()
+        self.gate.hide()
         self.summary.setText(message)
         _set_path_hint(self.summary, "")
         self.comparison_note.hide()
@@ -743,11 +813,20 @@ class ResultsPage(QWidget):
         kind = self.plot_choice.currentData()
         return "phase_corrected" if kind == "phase" and self.phase.toggle.isChecked() else kind
 
+    def _choose_table_source(self):
+        # 全長と切り出しでFFT結果のオブジェクトは異なる。計算待ちも元の測定を覚えておく。
+        letter = self.table_source.currentData()
+        self._table_target = next(
+            (r for i, r in self._selected if series_style(i)[0] == letter), None
+        )
+        self._show_table()
+
     def _show_table(self):
         self.reset_zoom.setEnabled(self.zoom.active)
         kind = self._display_kind()
         report = self._plotted.get(self.table_source.currentData())
         if report is None or not kind:
+            self.plot_note.clear()
             self.points.set_series("raw", {"x": [], "y": []})
             return
         series = self.zoom.series(report, kind)
@@ -774,16 +853,18 @@ class ResultsPage(QWidget):
         ):
             note += " 複数回の測定は平均した1回分を表示します。"
         if kind in _SPECTRA:
+            note += " 切り出し後のFFT。" if self.gate.active else " 全長IRのFFT。"
             note += " 評価帯域だけを表示します。"
         self.plot_note.setText(note)
 
     def _draw(self, *, keep=False, follow_current=False):
         # チェックを外すと記号が詰まる。数値表は同じ測定を追い、名前の選択時はその測定に移る。
-        source = (
-            self._plotted.get(self.table_source.currentData())
-            if keep and not follow_current
-            else None
-        )
+        if (
+            not keep
+            or follow_current
+            or not any(r is self._table_target for _, r in self._selected)
+        ):
+            self._table_target = None
         kind = self._display_kind()
         self.figure.clear()
         if not kind:
@@ -796,10 +877,19 @@ class ResultsPage(QWidget):
             return
         self._set_child_tabs(kind)
         labels = {series_style(i)[0]: r for i, r in self._selected}
-        self._plotted = {key: r for key, r in labels.items() if kind in r["plots"]}
-        skipped = [key for key in labels if key not in self._plotted]
+        # グラフ、数値表、拡大表示には同じFFTの格子を渡す。波形と保存物は常に全長。
+        self._plotted = {}
+        skipped = []
+        for key, original in labels.items():
+            series_report = self.gate.spectrum(original) if kind in _SPECTRA else original
+            if series_report is not None and kind in series_report["plots"]:
+                self._plotted[key] = series_report
+            elif kind not in original["plots"] or series_report is not None:
+                skipped.append(key)
         warnings = [
-            f"{key}　{r['spectrum_error']}" for key, r in labels.items() if r.get("spectrum_error")
+            f"{key}　{r['spectrum_error']}"
+            for key, r in labels.items()
+            if r.get("spectrum_error") and not self.gate.active
         ]
         if skipped:
             warnings.append(f"{'・'.join(skipped)} は{_PLOTS[kind][0]}がないため表示できません。")
@@ -811,7 +901,7 @@ class ResultsPage(QWidget):
             note += "表示できない測定量があります。各測定の詳細を確認してください。"
         self.comparison_note.setText(note)
         self.comparison_note.setVisible(bool(warnings))
-        if kind in _PHASES:
+        if kind in _PHASES and self._plotted:
             self.phase.show_mode(
                 {key: phase_reference(r["document"]) for key, r in self._plotted.items()},
                 multiple=len(labels) > 1,
@@ -820,9 +910,9 @@ class ResultsPage(QWidget):
             self.phase.hide()
 
         # 時刻・周波数の異なる結果を同じ行に並べない。比較中も表は選んだ1件を示す。
-        key = next((k for k, r in self._plotted.items() if r is source), None)
+        key = next((k for k in self._plotted if labels[k] is self._table_target), None)
         if key not in self._plotted:
-            key = next((k for k, r in self._plotted.items() if r is self._report), None)
+            key = next((k for k in self._plotted if labels[k] is self._report), None)
         with QSignalBlocker(self.table_source):
             self.table_source.clear()
             for letter, r in self._plotted.items():
@@ -837,13 +927,14 @@ class ResultsPage(QWidget):
         if kind == "magnitude":
             # 平坦な応答でも、差分だけでなく実際のdB値を各目盛に示す。
             axes.ticklabel_format(axis="y", useOffset=False)
-        if kind in _PHASES:
+        if kind in _PHASES and self._plotted:
             axes.set_yticks([-180, -90, 0, 90, 180])
             axes.set_ylim(-185, 185)
         # 先に実線、後から破線を描くことで値が重なった場合も見分けやすくする。
         reports = []
-        for i, r in reversed(self._selected):
-            if kind in r["plots"]:
+        for i, _ in reversed(self._selected):
+            r = self._plotted.get(series_style(i)[0])
+            if r is not None:
                 _plot_series(axes, kind, r["plots"][kind], i, len(labels) > 1)
                 reports.append(r)
         axes.set_xlabel(_PLOTS[kind][1])
@@ -851,7 +942,7 @@ class ResultsPage(QWidget):
         axes.grid(True, alpha=0.6, color="#c5d7e3")
         font = self.graph.plot_font()
         # 多数の凡例でプロットが隠れないよう、多数の場合は左の同色の記号を凡例とする。
-        if 1 < len(labels) <= 8:
+        if reports and 1 < len(labels) <= 8:
             axes.legend(
                 prop=font,
                 ncols=min(4, len(reports)),
@@ -861,6 +952,11 @@ class ResultsPage(QWidget):
                 handlelength=1.6,
             )
         self.graph.style_axes(axes)
-        self.zoom.bind(axes, kind, reports, keep=keep)
+        if reports:
+            self.zoom.bind(axes, kind, reports, keep=keep)
+            self.gate.draw_gate()
+        else:
+            self.zoom.clear(keep_limits=keep and kind in _SPECTRA)
+            axes.set_axis_off()
         self._show_table()
         self.canvas.draw_idle()

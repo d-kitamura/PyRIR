@@ -5,6 +5,8 @@ Pythonの数値処理・測定API、CLIと、Windows 11向けのPySide6 GUIを�
 
 **GUIを起動するには**、開発環境を更新して `.\.venv\Scripts\python.exe -m pyrir gui` を実行します。音声機器を用意する前に、保存した音響測定・校正を「結果」から開けます。[WindowsでGUIを起動し、最初の測定を行う](docs/gui-quickstart.md)
 
+**保存した測定を「結果」で見比べられます。** 振幅と位相は初めに全長のインパルス応答から計算します。先行する高調波の影響を調べるには、[基本波応答を切り出してFFT](docs/gui-quickstart.md#fundamental)を選び、時間波形で範囲を確認してください。[スペクトログラム](docs/gui-quickstart.md#spectrogram)では色の上限と下限を調整できます。
+
 **測定前にマイクの反応を確認できます。** 「測定」→「レベルモニター」→「無音で開始」で、測定音を鳴らさずに入力を確認できます。出力も確認したいときは一度停止し、機器の音量を下げてから「測定信号を反復（音が出ます）」を押します。[使い方と画面例](docs/gui-quickstart.md#monitor)／[測定値の定義](docs/level-monitor.md)
 
 **研究室内で使う最初のソース版候補をまとめました。** Windows 11で相対インパルス応答を録音し、全長IRの保存・再解析まで進められます。検証報告には、どの条件でどの程度の反復差が観測されたか、MATLABとの比較、使用上の制約をまとめています。[Windowsで初めて測定する](docs/source-measurement-guide.md)／[ソース版の検証報告（P6.4）](docs/source-validation-report.md)／[機器・モード別の確認範囲](docs/audio-support-matrix.md)
