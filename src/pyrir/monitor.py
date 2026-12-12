@@ -229,6 +229,7 @@ def monitor_levels(
     ゼロはstate="zero"、未取得は"missing"とし、対応するdB値はNoneとする。
     on_startupを指定すると同じスレッドで機器確認（devices）、接続（open）、
     入出力開始（start）、初回集計待ち（samples）に入るときに通知する。
+    ASIOでは機器一覧を照合した後、実際に使う入出力を同時に開いて形式を確かめる。
 
     別スレッドやprogressからcontrol.cancel()で即時停止要求、request_stop()で
     提出済み出力の再生を待つ停止要求を出す。終了時は機器を閉じて末尾端数まで
@@ -262,20 +263,32 @@ def monitor_levels(
     window, capacity, signal = _prepare(selection, config, excitation)
     if not begin_stage("devices"):
         return _initial_report()
-    check = audio_devices.check_audio_configuration(inventory, selection, enable_asio=enable_asio)
-    for direction, result in (("入力", check.individual_input), ("出力", check.individual_output)):
-        if result.status != "passed":
-            raise AudioBackendError(f"{direction}形式の確認に失敗しました。{result.message}")
-    backend = audio_devices._load_sounddevice(enable_asio=enable_asio)
-    transport = replace(
-        check.transport, blocksize=config.blocksize, requested_latency=config.latency
+    backend, _, transport, extras = audio_devices._prepare_device_settings(
+        inventory, selection, enable_asio=enable_asio
     )
-    extras = audio_devices._extra_settings(backend, check.inventory, selection, transport)
+    # ASIOでは片方向の形式照会ごとにドライバの読込みと解放が起こり得る。
+    # 実際に使う全二重ストリームを未開始で開き、報告値を検査してから開始する。
+    # ASIO対応DLLで他の方式を使う場合と区別する。ch 1のselectorは0。
+    asio = transport.input_asio_selector is not None
+    if not asio:
+        checks = audio_devices._check_individual_formats(backend, selection, transport, extras)
+        for direction, result in zip(("入力", "出力"), checks, strict=True):
+            if result.status != "passed":
+                raise AudioBackendError(f"{direction}形式の確認に失敗しました。{result.message}")
+    transport = replace(transport, blocksize=config.blocksize, requested_latency=config.latency)
     buffer = _MonitorBuffer(window, capacity, signal, transport, control, backend)
     finished = Event()
     if not begin_stage("open"):
         return buffer.report
-    stream = _open_stream(backend, selection, transport, extras, buffer, finished.set)
+    try:
+        stream = _open_stream(backend, selection, transport, extras, buffer, finished.set)
+    except backend.PortAudioError as exc:
+        if not asio:
+            raise
+        raise AudioBackendError(
+            "ASIOの入出力を同時に開けませんでした。「接続」画面の「接続テスト」で"
+            f"入力と出力を個別に確認してください。\n{exc}"
+        ) from exc
     try:
         _StreamProperties().read(stream, selection.sample_rate_hz)
         if begin_stage("start"):

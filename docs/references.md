@@ -127,3 +127,11 @@ P1.4ではR17の直結・開始ずれ・クロストーク、S07の相関符号�
 ## P4.1の採用版・音声照会の追加確認
 
 2026-11-11にsounddevice 0.5.6の公開ドキュメント・PyPIメタデータ・Windows amd64配布物とPortAudio公開契約を照合した。0.5.3を参照したP1.3の履歴を保持し、採用版の条件は[音声照会の公開資料確認](research/p4-1-audio-sources.md)へ分ける。ASIOのimport前有効化、selectorとstream数、WASAPIの形式・レート変換条件、未開始open、公開APIで取得不能な機器情報を実装へ反映する。物理的な同期・録再の確認ではない。
+
+<a name="monitor-asio"></a>
+
+## P7.2aのASIOモニターでの形式照会と接続（2026-12-12）
+
+1. [sounddevice 0.5.6](https://github.com/spatialaudio/python-sounddevice/blob/0.5.6/src/sounddevice.py#L668-L708) の `check_input_settings` と `check_output_settings` は、それぞれ一方向だけで `Pa_IsFormatSupported` を呼ぶ。ストリームの[作成](https://github.com/spatialaudio/python-sounddevice/blob/0.5.6/src/sounddevice.py#L915)と[開始](https://github.com/spatialaudio/python-sounddevice/blob/0.5.6/src/sounddevice.py#L1128)は別の呼出し。
+2. PortAudio v19.7.0の[共通処理](https://github.com/PortAudio/portaudio/blob/v19.7.0/src/common/pa_front.c#L1034-L1261)では、形式照会と接続の両方で `ValidateOpenStreamParameters` を実行する。[ASIOの形式照会](https://github.com/PortAudio/portaudio/blob/v19.7.0/src/hostapi/asio/pa_asio.cpp#L1492-L1555)は、機器がまだ開いていない場合にドライバを読み込み、対応チャンネル数や標本周波数を確認して解放する。[ASIOの接続](https://github.com/PortAudio/portaudio/blob/v19.7.0/src/hostapi/asio/pa_asio.cpp#L2045-L2176)では同一機器、チャンネルの選択と数を確認し、実際の標本周波数を検証・設定する。
+3. [学校PCで以前取得した一覧](research/school-p63-devices-02.json)は `PortAudio V19.7.0-devel, revision unknown`。上記公開版と今回使われたDLLとの完全一致やメーカー内部の処理時間は未確認。呼出しを減らせる根拠と、実機での短縮幅は区別する。[D068](decisions.md#d068)

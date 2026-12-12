@@ -310,6 +310,51 @@ def _probe(backend, selection, transport, extras) -> DuplexProbe:
     )
 
 
+def _prepare_device_settings(
+    inventory: AudioInventory,
+    selection: AudioSelection,
+    *,
+    enable_asio: bool,
+) -> tuple[ModuleType, AudioInventory, AudioTransport, tuple[object, object]]:
+    """毎回、機器一覧と選択を照合し、形式照会と実際の接続に共通の設定を作る。"""
+    # 保存記述に対する要求不正は、ドライバ照会やopenより先に拒否する。
+    transport = _transport(inventory, selection)
+    backend = _load_sounddevice(enable_asio=enable_asio)
+    current = _inventory(backend)
+    if current.catalog_fingerprint != inventory.catalog_fingerprint:
+        raise AudioConfigurationError(
+            "audio catalog changed; enumerate again and explicitly reselect devices"
+        )
+    try:
+        extras = _extra_settings(backend, current, selection, transport)
+    except Exception as exc:
+        raise AudioBackendError(f"could not prepare host API settings: {exc}") from exc
+    return backend, current, transport, extras
+
+
+def _check_individual_formats(
+    backend, selection: AudioSelection, transport: AudioTransport, extras
+) -> tuple[AudioOperationCheck, AudioOperationCheck]:
+    """入力単独・出力単独の対応を照会する。同時に開けるかは別に確認する。"""
+    input_check = _individual_check(
+        backend.check_input_settings,
+        device=selection.input_device,
+        channels=transport.input_stream_channels,
+        dtype="float32",
+        samplerate=selection.sample_rate_hz,
+        extra_settings=extras[0],
+    )
+    output_check = _individual_check(
+        backend.check_output_settings,
+        device=selection.output_device,
+        channels=transport.output_stream_channels,
+        dtype="float32",
+        samplerate=selection.sample_rate_hz,
+        extra_settings=extras[1],
+    )
+    return input_check, output_check
+
+
 def check_audio_configuration(
     inventory: AudioInventory,
     selection: AudioSelection,
@@ -330,34 +375,10 @@ def check_audio_configuration(
         raise AudioConfigurationError(
             "duplex probe requires declared same-interface/common-clock evidence"
         )
-    # 保存記述に対する要求不正は、ドライバ照会やopenより先に拒否する。
-    transport = _transport(inventory, selection)
-    backend = _load_sounddevice(enable_asio=enable_asio)
-    current = _inventory(backend)
-    if current.catalog_fingerprint != inventory.catalog_fingerprint:
-        raise AudioConfigurationError(
-            "audio catalog changed; enumerate again and explicitly reselect devices"
-        )
-    try:
-        extras = _extra_settings(backend, current, selection, transport)
-    except Exception as exc:
-        raise AudioBackendError(f"could not prepare host API settings: {exc}") from exc
-    input_check = _individual_check(
-        backend.check_input_settings,
-        device=selection.input_device,
-        channels=transport.input_stream_channels,
-        dtype="float32",
-        samplerate=selection.sample_rate_hz,
-        extra_settings=extras[0],
+    backend, current, transport, extras = _prepare_device_settings(
+        inventory, selection, enable_asio=enable_asio
     )
-    output_check = _individual_check(
-        backend.check_output_settings,
-        device=selection.output_device,
-        channels=transport.output_stream_channels,
-        dtype="float32",
-        samplerate=selection.sample_rate_hz,
-        extra_settings=extras[1],
-    )
+    input_check, output_check = _check_individual_formats(backend, selection, transport, extras)
     probe = DuplexProbe("not_requested")
     if probe_duplex:
         probe = DuplexProbe("not_attempted")

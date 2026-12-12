@@ -27,6 +27,36 @@ def _supply(backend, samples, blocks):
         offset += frames
 
 
+@pytest.mark.parametrize("repeat", [False, True])
+def test_asio_ch1_checks_catalog_but_opens_only_the_monitor_stream(setup, repeat):
+    backend, inventory, selection, excitation = setup
+    # 学校の構成に合わせたch 1のselectorは0。未指定（None）と区別する。
+    selection = replace(selection, input_channel=1, output_channel=1)
+    _supply(backend, np.zeros(4800, dtype=np.float32), [4800])
+    control = AcquisitionControl()
+    monitor_levels(
+        inventory,
+        selection,
+        excitation=excitation if repeat else None,
+        control=control,
+        progress=lambda _: control.cancel(),
+    )
+    assert backend.events == ["open", "start", "abort", "close"]
+    (args,) = backend.stream_calls
+    assert args["device"] == (0, 0) and args["channels"] == (1, 1)
+    assert [s.channel_selectors for s in args["extra_settings"]] == [(0,), (0,)]
+    assert not backend.input_calls and not backend.output_calls
+    submitted = backend.streams[0].outputs[0][:, 0]
+    expected = np.tile(excitation.samples, 480) if repeat else np.zeros(4800)
+    np.testing.assert_array_equal(submitted, expected)
+
+    # 直前に開けても、同じ番号の機器が変わっていれば次の開始を拒否する。
+    backend.devices[0]["name"] = "changed"
+    with pytest.raises(AudioConfigurationError, match="catalog changed"):
+        monitor_levels(inventory, selection, progress=pytest.fail)
+    assert len(backend.stream_calls) == 1
+
+
 def test_silent_output_and_levels_across_variable_blocks_with_tail(setup):
     backend, inventory, selection, _ = setup
     samples = np.zeros(4 * 4800 + 3, dtype=np.float32)
@@ -147,6 +177,7 @@ def test_repeat_owns_waveform_and_uses_selected_wasapi_channels_only(setup):
     report = monitor_levels(
         inventory, selection, excitation=excitation, control=control, progress=receive
     )
+    assert len(backend.input_calls) == len(backend.output_calls) == 1
     sent = np.concatenate(backend.streams[0].outputs)
     assert not sent[:, [0, 1, 3]].any()
     expected = np.resize(values, 9600)
@@ -261,8 +292,9 @@ def test_cancel_during_startup_skips_next_operation_and_releases_stream(
     )
     order = ["devices", "open", "start", "samples"]
     assert stages == order[: order.index(cancel_at) + 1]
-    assert bool(backend.input_calls) == (cancel_at != "devices")
+    assert not backend.input_calls and not backend.output_calls
     assert backend.events == operations
+    assert all(stream.closed and not stream.outputs for stream in backend.streams)
     assert (
         report["frames"] == 0 and report["input"]["state"] == report["output"]["state"] == "missing"
     )
@@ -321,6 +353,10 @@ def test_reject_invalid_configuration_and_signal_before_open(setup):
         monitor_levels(inventory, selection, progress=pytest.fail, on_startup=False)
     with pytest.raises(AudioConfigurationError, match="共通クロック"):
         monitor_levels(inventory, replace(selection, clock_evidence=None), progress=pytest.fail)
+    with pytest.raises(AudioConfigurationError, match="same device"):
+        monitor_levels(inventory, replace(selection, output_device=2), progress=pytest.fail)
+    with pytest.raises(AudioConfigurationError, match="maximum"):
+        monitor_levels(inventory, replace(selection, input_channel=5), progress=pytest.fail)
     with pytest.raises(MemoryError):
         monitor_levels(
             inventory,
@@ -338,14 +374,31 @@ def test_reject_invalid_configuration_and_signal_before_open(setup):
     invalid = replace(excitation, samples=np.full(10, 1.1, dtype=np.float32))
     with pytest.raises(ValueError, match="out-of-range"):
         monitor_levels(inventory, selection, excitation=invalid, progress=pytest.fail)
-    assert not backend.input_calls
-    backend.input_failure = True
-    with pytest.raises(AudioBackendError, match="入力形式"):
-        monitor_levels(inventory, selection, progress=pytest.fail)
-    backend.devices[0]["name"] = "changed"
-    with pytest.raises(AudioConfigurationError, match="catalog changed"):
-        monitor_levels(inventory, selection, progress=pytest.fail)
+    assert not backend.input_calls and not backend.output_calls and not backend.stream_calls
+
+
+@pytest.mark.parametrize("direction,reason", [("input", "入力形式"), ("output", "出力形式")])
+def test_wasapi_still_rejects_individual_format_failures(setup, direction, reason):
+    backend, inventory, selection, _ = setup
+    selection = replace(
+        selection, host_api=1, input_device=1, output_device=2, wasapi_mode="shared"
+    )
+    setattr(backend, direction + "_failure", True)
+    # ASIO対応版で列挙しても、実際に選んだAPIがWASAPIなら個別に形式を確認する。
+    with pytest.raises(AudioBackendError, match=reason):
+        monitor_levels(inventory, selection, enable_asio=True, progress=pytest.fail)
+    assert len(backend.input_calls) == len(backend.output_calls) == 1
     assert not backend.stream_calls
+
+
+def test_asio_open_error_keeps_driver_message_and_does_not_retry(setup):
+    backend, inventory, selection, excitation = setup
+    backend.open_failure = True
+    with pytest.raises(AudioBackendError, match="接続テスト") as caught:
+        monitor_levels(inventory, selection, excitation=excitation, progress=pytest.fail)
+    assert "open failed" in str(caught.value)
+    assert backend.events == ["open"] and not backend.streams
+    assert not backend.input_calls and not backend.output_calls
 
 
 @pytest.mark.parametrize(
@@ -389,3 +442,5 @@ def test_stream_or_observer_failures_propagate_and_close_stream(setup, cause):
         )
     assert backend.events[-1] == "close"
     assert ("abort" in backend.events) == (cause != "rate")
+    if cause == "rate":
+        assert backend.events == ["open", "close"] and not backend.streams[0].outputs
