@@ -28,20 +28,20 @@ def _parser() -> argparse.ArgumentParser:
     install_parser(commands)
     commands.add_parser("gui", help="PyRIRのデスクトップ測定画面を開く（GUI依存が必要）")
     inspect = commands.add_parser("inspect", help="正本を検査し、結果IDと種類をJSONで表示")
-    inspect.add_argument("input", help="保存済み正本フォルダー")
+    inspect.add_argument("input", help="保存済み正本フォルダ")
     assess = commands.add_parser(
         "assess-loopback",
         help="保存した電気ループバック全試行から代表遅延候補を判定し、新しい正本へ保存",
         description="入力の校正recordを指定します。元の録音・全試行・全体の統計も保存します。",
         epilog="終了コード0は判定結果の保存成功です。補正への利用可否はstatusで確認します。",
     )
-    assess.add_argument("input", help="校正を含む正本フォルダー")
+    assess.add_argument("input", help="校正を含む正本フォルダ")
     assess.add_argument("output", help="新しい保存先")
     assess.add_argument("--record", required=True, help="評価対象のloopback_calibrationのID")
     assess.add_argument("--no-wav", action="store_true", help="交換用WAVの書出しを省略")
     analyze = commands.add_parser(
         "reanalyze",
-        help="結果IDを指定して再解析し、新しい正本フォルダーへ保存",
+        help="結果IDを指定して再解析し、新しい正本フォルダへ保存",
         description=(
             "未指定の条件は選択した結果の保存値を引き継ぎます。"
             "元の入力・結果を保持し、計算結果と比較情報を追加します。"
@@ -52,8 +52,8 @@ def _parser() -> argparse.ArgumentParser:
             "②のループバック遅延を除去するWAV変換は未実装です。"
         ),
     )
-    analyze.add_argument("input", help="保存済み正本フォルダー")
-    analyze.add_argument("output", help="新しい保存先（既存のファイル・フォルダーは上書き不可）")
+    analyze.add_argument("input", help="保存済み正本フォルダ")
+    analyze.add_argument("output", help="新しい保存先（既存のファイル・フォルダは上書き不可）")
     analyze.add_argument("--record", required=True, help="再解析する結果ID。inspectで確認")
     analyze.add_argument(
         "--inverse-mode",

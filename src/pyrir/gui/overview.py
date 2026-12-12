@@ -123,7 +123,7 @@ class MeasurementOverview(QWidget):
         after = counts.post_silence_samples
         # 信号生成時と同じ丸め済みの標本数を使用。フェードはスイープに含まれる。
         self._times = (
-            f"再生前の無音 {_duration(before / rate)}",
+            f"1回分　再生前の無音 {_duration(before / rate)}",
             f"→　■ スイープ {_duration(sweep / rate)}",
             f"→　再生後の録音 {_duration(after / rate)}",
         )

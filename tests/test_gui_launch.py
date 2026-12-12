@@ -40,17 +40,21 @@ def test_installed_gui_opens_help_saved_ir_and_spectrum_before_exit(
             guide.reject()
             window.navigation.button(2).click()
 
-            def on_completed(kind, report):
-                observed.append(kind)
-                if kind == "open":
-                    assert "ir" in report["plots"]
-                    QTimer.singleShot(0, window.results.spectrum_button.click)
-                elif kind == "spectrum":
-                    assert window.results.plot_choice.currentData() == "magnitude"
-                    assert report["plots"]["phase"]["y"]
+            def show_response():
+                try:
+                    assert window.display.pending == 0
+                    report = window.display.current
+                    assert "ir" in report["plots"] and report["plots"]["phase"]["y"]
+                    tabs = window.results.plot_choice
+                    tabs.setCurrentIndex(tabs.findData("magnitude"))
+                    assert tabs.currentData() == "magnitude"
+                    assert window.results.points.series == report["plots"]["magnitude"]
+                    observed.append("spectrum")
+                finally:
                     QTimer.singleShot(0, window.close)
 
-            window.runner.succeeded.connect(on_completed)
+            window.runner.succeeded.connect(lambda kind, report: observed.append(kind))
+            window.display.finished.connect(show_response)
             window.open_session(path)
 
         def operate(app):

@@ -66,7 +66,7 @@ saved = save_derived_bundle(
 print(assessment.status, assessment.calibration.status)
 ```
 
-IDは入力bundleのrecord一覧で確認し、出力は存在しないフォルダーを指定する。派生保存では元の全record・配列・取得履歴を保ち、参照校正と全試行をassessmentの親として含める。元フォルダーを更新しない。保存するkindは`bounded_calibration_assessment`、候補recordは1.2.0から対応する。P7.1aのゲインを照合から除く新規校正・補正を含む数値bundleは1.3.0となる。旧1.0.0〜1.2.0も当時の規則に従って読み込む。[版の選択条件](storage.md)
+IDは入力bundleのrecord一覧で確認し、出力は存在しないフォルダを指定する。派生保存では元の全record・配列・取得履歴を保ち、参照校正と全試行をassessmentの親として含める。元フォルダを更新しない。保存するkindは`bounded_calibration_assessment`、候補recordは1.2.0から対応する。P7.1aのゲインを照合から除く新規校正・補正を含む数値bundleは1.3.0となる。旧1.0.0〜1.2.0も当時の規則に従って読み込む。[版の選択条件](storage.md)
 
 CLIでは次のように明示する。
 

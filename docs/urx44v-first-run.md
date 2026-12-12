@@ -36,8 +36,8 @@ Python 3.12と`64`が表示されれば、その環境から専用venvを作る�
 ## 3. 最新版PyRIRを取得し、専用環境を作る
 
 1. 学校PCのブラウザでGitHubへログインし、[PyRIR](https://github.com/d-kitamura/PyRIR)の`main`を開く。
-2. 「Code」→「Download ZIP」で取得し、新しい作業フォルダーへ「すべて展開」する。
-3. `pyproject.toml`、`requirements-dev.lock`、`src`が直接入っているフォルダーでPowerShellを開く。ZIPの中から直接実行しない。
+2. 「Code」→「Download ZIP」で取得し、新しい作業フォルダへ「すべて展開」する。
+3. `pyproject.toml`、`requirements-dev.lock`、`src`が直接入っているフォルダでPowerShellを開く。ZIPの中から直接実行しない。
 4. 以下を1行ずつ実行する。エラーが出た行で止まり、その表示を確認する。最後の`.`もコマンドの一部。
 
 ```powershell
@@ -51,7 +51,7 @@ py -3.12 -m venv .venv
 
 ## 4. URX44Vの新しい一覧を保存する
 
-同じPowerShell・フォルダーで次を実行する。
+同じPowerShell・フォルダで次を実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-audio-devices-01.json
@@ -75,7 +75,7 @@ py -3.12 -m venv .venv
 
 電気的ループバックでは適切なライン出力を同じURX44Vのライン入力へつなぐ。端子の許容レベル・入力モード・ファンタム電源を機種に合わせ、入力を出力へ戻すモニター経路や、PC再生を録音へ直接混ぜる配信用ループバックを使わない。DSPのEQ・COMP・リバーブ等も経路ごとに確認する。これらは現在の設定と端子の確認後に具体化し、既存シーンの一律リセットで済ませない。
 
-初回録再の後は、出力bundleフォルダー全体をZIPにして共有する。JSONだけでは原波形・振幅・末尾を確認できない。結果を見てから同条件5回の反復へ進む。長時間連続取得は別に条件を定義する。今回の準備だけでP4.3を完了、URX44Vを対応検証済みとはしない。
+初回録再の後は、出力bundleフォルダ全体をZIPにして共有する。JSONだけでは原波形・振幅・末尾を確認できない。結果を見てから同条件5回の反復へ進む。長時間連続取得は別に条件を定義する。今回の準備だけでP4.3を完了、URX44Vを対応検証済みとはしない。
 
 ## 公式資料の確認範囲
 
@@ -101,7 +101,7 @@ py -3.12 -m venv .venv
 
 2026-11-17に一覧02を受領し、ASIO host API `2`／device `28`が引き続きYamaha Steinberg USB ASIOを指すと確認した。ASIO entryの報告既定レートは44.1 kHzのままだが、対応レート一覧や現在の物理レートを証明する項目ではない。今回48 kHzを明示して形式照会と未開始openを行い、開いたstreamの報告値を確認する。
 
-同じ1台のURX44Vを接続し、Mode Standard／Buffer Size 512 Samplesのまま、DAW・通話アプリ等を終了する。ループバックケーブルの配線はまだ不要。同じPowerShell・プロジェクトフォルダーで次を実行する。
+同じ1台のURX44Vを接続し、Mode Standard／Buffer Size 512 Samplesのまま、DAW・通話アプリ等を終了する。ループバックケーブルの配線はまだ不要。同じPowerShell・プロジェクトフォルダで次を実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-audio-devices-02.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --probe-duplex --output school-audio-check-01.json
@@ -209,7 +209,7 @@ HA約−3.2でメーターが落ち着いたという以前の値を固定の正
 
 ### 励振を準備する（この操作は再生しない）
 
-現在インストール済みのPyRIRで実行でき、ソフトの更新・新しいスクリプトの取得は不要。同じPowerShell・プロジェクトフォルダーで次を実行する。各ブロックでエラーが出たらその段階で止める。
+現在インストール済みのPyRIRで実行でき、ソフトの更新・新しいスクリプトの取得は不要。同じPowerShell・プロジェクトフォルダで次を実行する。各ブロックでエラーが出たらその段階で止める。
 
 ```powershell
 $PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.config import MeasurementConfig; from pyrir.excitation import generate_excitation; from pyrir.storage import StoredExcitation,save_bundle,load_bundle; c=MeasurementConfig(); r=save_bundle('school-excitation-01',[StoredExcitation(generate_excitation(c),c)]); print(load_bundle(r.path).manifest['roots'][0])"
@@ -233,19 +233,19 @@ $PyrirExcitationId
 
 通常完了後は原励振・原録音・取得診断のJSON＋NPY正本とfloat32 WAVを`school-loopback-01`へ保存する。今回の取得コマンドはIRや校正を自動作成しない。メーターが振り切れる等の異常があればCtrl+Cで中断し、状況と部分結果を残す。停止操作でも信号が止まらない場合はケーブルを外す。
 
-終了値0は有効な取得と保存、3は中断等で無効な取得を保存したことを示す。どちらも保存フォルダーがあれば次で共有する。JSON表示のstatus/outcome/quality/warningsも確認する。エラーで保存物がない場合は表示を共有し、同じ試行を削除して再実行しない。`audio catalog changed`の場合は録再前に止まるので、新一覧を取得してIDを再確認する。
+終了値0は有効な取得と保存、3は中断等で無効な取得を保存したことを示す。どちらも保存フォルダがあれば次で共有する。JSON表示のstatus/outcome/quality/warningsも確認する。エラーで保存物がない場合は表示を共有し、同じ試行を削除して再実行しない。`audio catalog changed`の場合は録再前に止まるので、新一覧を取得してIDを再確認する。
 
-### フォルダー全体を共有する
+### フォルダ全体を共有する
 
 ```powershell
 Compress-Archive -LiteralPath .\school-loopback-01 -DestinationPath .\school-loopback-01.zip
 ```
 
-`school-loopback-01.zip`を添付し、実行時のCH1 HA/A.Gainの値も伝える。波形確認にNPYが必要なので、manifest.jsonだけを送る形にしない。ZIPは別ファイルとして作り、元の保存フォルダーを保持する。取得成功でもクリップ候補・レベル・尾部・欠損・時刻・正本の整合を受領後に確認し、それから同条件の反復へ進む。
+`school-loopback-01.zip`を添付し、実行時のCH1 HA/A.Gainの値も伝える。波形確認にNPYが必要なので、manifest.jsonだけを送る形にしない。ZIPは別ファイルとして作り、元の保存フォルダを保持する。取得成功でもクリップ候補・レベル・尾部・欠損・時刻・正本の整合を受領後に確認し、それから同条件の反復へ進む。
 
 ### 手順のオフライン確認
 
-クラウドで上記Python準備処理を一時フォルダーに対して実行し、唯一のroot ID、float32・720,000標本、保存・再読込み、warningsなしを確認した。取得コマンドはCLI引数と一覧02に対する選択・transportを検査した。学校の実機録再とPowerShellでの実行は未確認で、クラウドでPortAudioを開いて代行したものではない。製品コード・依存・既定値は変更していない。
+クラウドで上記Python準備処理を一時フォルダに対して実行し、唯一のroot ID、float32・720,000標本、保存・再読込み、warningsなしを確認した。取得コマンドはCLI引数と一覧02に対する選択・transportを検査した。学校の実機録再とPowerShellでの実行は未確認で、クラウドでPortAudioを開いて代行したものではない。製品コード・依存・既定値は変更していない。
 
 ## 11. 初回成功後、同条件の残り4回を取得する
 
@@ -255,7 +255,7 @@ Compress-Archive -LiteralPath .\school-loopback-01 -DestinationPath .\school-loo
 
 初回から配線、CH1のHA−8、CH3/STEREOのゲインと送り、音声処理、driver設定・48 kHz・512 Samplesを変えていなければ、初回を5回中の1回に含める。変更・再接続・機器再起動があった場合はその内容を共有し、同条件群に混ぜない。変化がなければソフトの更新や励振の再生成は不要。
 
-PowerShellの複数行貼付け確認を避けるため、以下は各ブロックが1行。行末にバックスラッシュを付けない。同じプロジェクトフォルダー・PowerShellで順番に実行し、エラーが出たら次へ進まない。
+PowerShellの複数行貼付け確認を避けるため、以下は各ブロックが1行。行末にバックスラッシュを付けない。同じプロジェクトフォルダ・PowerShellで順番に実行し、エラーが出たら次へ進まない。
 
 まず作成済み励振のIDを読み出す（音は出ない。前のPowerShell変数が消えていても復元できる）。
 
@@ -269,7 +269,7 @@ $PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import lo
 2..5 | ForEach-Object { if (-not $PyrirExcitationId) { throw "励振IDがありません。前の読み出し結果を確認してください。" }; .\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-01 --excitation-record $PyrirExcitationId --inventory school-audio-devices-02.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output ("school-loopback-{0:D2}" -f $_); if ($LASTEXITCODE -ne 0) { throw "録再を停止しました。表示と保存結果を残してください。" } }
 ```
 
-正常に4回終わったら次でZIPを作り、`school-loopback-02-05.zip`を共有する。途中で停止した場合はこのZIPコマンドへ進まず、エラー表示と作成済みフォルダーを残して共有する。既存結果を削除・上書きして繰り返さない。
+正常に4回終わったら次でZIPを作り、`school-loopback-02-05.zip`を共有する。途中で停止した場合はこのZIPコマンドへ進まず、エラー表示と作成済みフォルダを残して共有する。既存結果を削除・上書きして繰り返さない。
 
 ```powershell
 Compress-Archive -LiteralPath .\school-loopback-02,.\school-loopback-03,.\school-loopback-04,.\school-loopback-05 -DestinationPath .\school-loopback-02-05.zip
@@ -311,7 +311,7 @@ $PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import lo
 2..5 | ForEach-Object { if (-not $PyrirExcitationId) { throw "励振IDがありません。前の読み出し結果を確認してください。" }; .\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-01 --excitation-record $PyrirExcitationId --inventory school-audio-devices-03.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output ("school-loopback-{0:D2}" -f $_); if ($LASTEXITCODE -ne 0) { throw "録再を停止しました。表示と保存結果を残してください。" } }
 ```
 
-02〜05がすでに存在する場合は削除・上書きしない。既存の成功／失敗と再開先を確認するため表示とフォルダー名を共有する。再び一覧不一致なら、その時点の状態を記録し、照合を回避せず確認する。
+02〜05がすでに存在する場合は削除・上書きしない。既存の成功／失敗と再開先を確認するため表示とフォルダ名を共有する。再び一覧不一致なら、その時点の状態を記録し、照合を回避せず確認する。
 
 4回とも正常終了したらZIPを作り、`school-loopback-02-05.zip`を添付する。途中で止まった場合はZIP作成へ進まず、表示と保存物を残す。
 
@@ -331,7 +331,7 @@ Audacity等は終了したまま、Windows再生先・URX本体48 kHz・driver51
 
 既定blocksize0/high、callback容量10,000、取得予算256 MiBで、2,880,000標本の管理領域は87,040,000 byte。既に観測した512 frameが続く場合のcallback数は5,625。可変blockなので保証ではなく、実際の長さと診断を結果で確認する。待機期限は既定70秒。今回は添付サイズを抑えるため、励振準備・録音保存でWAVだけを省き、NPY正本・JSON・取得診断を保持する。製品のWAV保存の既定onは変更しない。
 
-各ブロックは1行。①でエラーが出たら②へ進まず、保存済みの同名フォルダーを削除しない。
+各ブロックは1行。①でエラーが出たら②へ進まず、保存済みの同名フォルダを削除しない。
 
 ① 新しい60秒の信号を準備する。この操作では音は出ない。
 
@@ -345,7 +345,7 @@ $PyrirLongExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.config import
 .\.venv\Scripts\python.exe -m pyrir audio acquire --excitation-bundle school-excitation-long-01 --excitation-record $PyrirLongExcitationId --inventory school-audio-devices-03.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --no-wav --output school-loopback-long-01
 ```
 
-③ 保存フォルダーができたらZIPを作り、`school-loopback-long-01.zip`を添付する。無効取得でも結果を削除せず保持し、表示内容を共有する。入力エラー等でフォルダーがない場合はZIP作成へ進まない。
+③ 保存フォルダができたらZIPを作り、`school-loopback-long-01.zip`を添付する。無効取得でも結果を削除せず保持し、表示内容を共有する。入力エラー等でフォルダがない場合はZIP作成へ進まない。
 
 ```powershell
 Compress-Archive -LiteralPath .\school-loopback-long-01 -DestinationPath .\school-loopback-long-01.zip
@@ -387,7 +387,7 @@ $PyrirLongExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage impor
 
 この試験では`invalid`は予定どおりの表示であり、完全な測定として利用できない部分データを区別している。コマンド直後に`$LASTEXITCODE`と入力すると、終了値は`3`になる想定。ただし、3はタイムアウト等の無効取得でも返るため、上のJSONと併せて確認する。`quality`や`warnings`に通知がある場合も残す。
 
-`completed`になった場合は通常取得が終わっており、今回の中断試験は成立していない。入力・保存エラー、別の`outcome`、他のエラー理由、保存先なし、入力待ちへ戻らない等の場合も、④へ進まず表示と残存データを共有する。同名フォルダーを削除してやり直さない。一覧不一致は照合を回避せず、新一覧と選択を確認する。
+`completed`になった場合は通常取得が終わっており、今回の中断試験は成立していない。入力・保存エラー、別の`outcome`、他のエラー理由、保存先なし、入力待ちへ戻らない等の場合も、④へ進まず表示と残存データを共有する。同名フォルダを削除してやり直さない。一覧不一致は照合を回避せず、新一覧と選択を確認する。
 
 ④ ③が予定どおりなら、元の15秒励振のIDを読み直す。読込エラーが出た場合は⑤へ進まない。
 
@@ -403,7 +403,7 @@ $PyrirExcitationId = .\.venv\Scripts\python.exe -c "from pyrir.storage import lo
 
 期待する結果は`status: "valid"`、`outcome: "completed"`、`captured_samples: 720000`、`submitted_samples: 720000`、`playback_completed: true`、終了値0。JSONとPowerShellの入力待ちが戻るまで待つ。異なる結果や通知が出た場合も、結果を削除せず表示とともに共有する。
 
-⑥ 両方の保存フォルダーができたら、まとめてZIPにする。中断結果もフォルダー全体を含める。フォルダーがない場合はZIPへ進まず表示を共有する。
+⑥ 両方の保存フォルダができたら、まとめてZIPにする。中断結果もフォルダ全体を含める。フォルダがない場合はZIPへ進まず表示を共有する。
 
 ```powershell
 Compress-Archive -LiteralPath .\school-loopback-cancel-01,.\school-loopback-reopen-01 -DestinationPath .\school-loopback-cancel-reopen-01.zip

@@ -26,7 +26,7 @@ P5.1では単発のレベル確認・音響測定を実装しました。[音響
 同一インターフェース・共通クロックの範囲を対象とする汎用アプリであり、特定機種・固定device ID・機種固有の遅延へ依存しません。URX44Vは今回の検証機器の一例です。学校ではLINE L→小型ギターアンプ→マイクの構成でレベルを確認しました。前回の電気ループバックと同じ音響経路・入力設定とはみなさず、校正値を自動流用しません。
 
 P4.3では学校のWindows 11＋URX44V／ASIO／48 kHz／driver 512標本で[15秒×5回](docs/research/p4-3-school-loopback-repeats.md)、[60秒取得](docs/research/p4-3-school-loopback-long-01.md)、[中断・新規取得](docs/research/p4-3-school-loopback-cancel-reopen-01.md)を確認しました。P4.4は[校正02](docs/research/p4-4-school-calibration-02.md)で取得から保存物読込みまでを確認。[校正01](docs/research/p4-4-school-calibration-01.md)の約1標本差の原因と、再起動をまたぐ物理遅延の安定性は未確定です。同じブロック内での校正再利用は[P6.3の検証](docs/research/p6-3-calibration-reuse.md)に記録しました。
-[再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダーへ保存します。
+[再解析の使用例](docs/reanalysis.md)から、保存した結果をIDで選び、逆フィルタの再利用・再設計、窓・周波数解析・遅延探索範囲の変更を実行できます。元データと以前の結果を保持し、新しい結果・比較・失敗理由を別フォルダへ保存します。
 [保存API](docs/storage.md)はJSON＋NPY正本の値と共有参照を復元し、交換用float32 WAVも既定で保存します。IRごとに全長または計算上のオフセットを除いた1種類を選べ、WAVだけの失敗は正本保存と分けて警告します。
 数値コアはP2.5まで実装済みで、実float32励振から全長IR・指定範囲の主ピーク遅延・暫定校正による時間／位相の補正を計算できます。原録音・IR・尺度を保持し、静的な図も作れます。CPython 3.12向けの依存を固定し、Linux/Windows CIを用意しています。検証状況は[現在地](docs/status.md)を参照してください。音響実機評価とGUIは段階を分けて進めます。
 P1.1–P1.4の仕様定義・限定した数値確認は完了しています。D015の測定既定値とDC方針、D016の事前5回・暫定補正・主ピーク遅延を維持します。[D029–D031](docs/decisions.md)には、WAVだけの失敗を警告として正本保存を完了する方針、全長NPYを維持してIRごとのWAVを1種類選ぶ保存形式（全長既定／計算遅延除去／計算遅延＋事前ループバック遅延除去）と、ループバック遅延が未計測ならその除去形式を選択不可にして理由を表示するヘルプ方針を記録しています。I/O校正を波形へ反映する数値方式は別の小工程で具体化します。
@@ -39,7 +39,7 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 
 測定時にI/O遅延の補正が成立していれば、「結果」の「位相応答」で[補正前後のグラフと数値表](docs/gui-quickstart.md#phase)を切り替えられます。保存した結果を使うので再測定は不要です。
 
-Windows向けGUIでは「接続」「測定」「結果」を自由に切り替えられます。設定を選ぶと短い説明が出ます。「?」かF1で手順を開き、「残響」「音量」などの言葉で検索できます。2回の測定を比べるには、最初の結果を開いて「比較用に残す」を押します。[実際の画面と操作手順](docs/gui-quickstart.md)／[画面案と操作見本](docs/gui-design.md)／[画面構成とライブラリの採用理由](docs/decisions.md#d017-gui)
+Windows向けGUIでは「接続」「測定」「結果」を自由に切り替えられます。設定を選ぶと短い説明が出ます。「?」かF1で手順を開き、「残響」「音量」などの言葉で検索できます。「結果」では[測定履歴](docs/gui-quickstart.md#history)にチェックを付けると、複数のグラフが重なります。ホイールで横軸、Ctrlとホイールで両軸を拡大できます。「測定」では[本測定のスイープ回数](docs/gui-quickstart.md#repetitions)を1以上の整数で指定できます。[実際の画面と操作手順](docs/gui-quickstart.md)／[画面案と操作見本](docs/gui-design.md)／[画面構成とライブラリの採用理由](docs/decisions.md#d017-gui)
 
 ## 開発文書
 
@@ -125,11 +125,11 @@ python3.12 -m venv .venv
 
 Windows PowerShellの手順、ビルド方法・依存更新は[依存管理](docs/dependencies.md)へ記載します。現在のテストは設定・励振生成・逆設計・IR推定・派生解析・描画・遅延と校正・保存復元・再解析・機器照会・録再・校正・単発音響測定統合境界のソフトウェア確認です。新しい校正APIは取得診断と利用者申告を分けて保存します。申告する機器設定の一致だけで物理構成や再利用の有効性を保証せず、Windows 11実機・音響精度の検証とは区別します。
 
-導入後は`python -m pyrir inspect 保存フォルダー`で結果IDを確認し、`python -m pyrir reanalyze 保存フォルダー 新しい保存先 --record 結果ID`で再解析できます。設定変更・出力状態・終了コードは[再解析ガイド](docs/reanalysis.md)を参照してください。
+導入後は`python -m pyrir inspect 保存フォルダ`で結果IDを確認し、`python -m pyrir reanalyze 保存フォルダ 新しい保存先 --record 結果ID`で再解析できます。設定変更・出力状態・終了コードは[再解析ガイド](docs/reanalysis.md)を参照してください。
 
 音声機器の一覧は`python -m pyrir audio devices --output audio-devices-01.json`で保存できます。WindowsのASIOを要求する場合は`--enable-asio`を付け、[照会ガイド](docs/audio-devices.md)に従って機器とチャンネルを明示します。
 
-電気的ループバック校正は`python -m pyrir audio calibrate --help`から設定を確認できます。実際に音を出すコマンドなので、[校正ガイド](docs/loopback-calibration.md)の配線・設定確認から進めてください。保存したセッションの確認は`python -m pyrir audio calibration-info 校正フォルダー`で行います。
+電気的ループバック校正は`python -m pyrir audio calibrate --help`から設定を確認できます。実際に音を出すコマンドなので、[校正ガイド](docs/loopback-calibration.md)の配線・設定確認から進めてください。保存したセッションの確認は`python -m pyrir audio calibration-info 校正フォルダ`で行います。
 
 MathWorks 製品の公開機能を要件検討の参考にしますが、内部実装や独自素材を流用せず、公開理論に基づいて独立実装します。
 当面は個人・研究室内利用です。リポジトリは非公開とのユーザー申告に基づき運用し、公開配布用ライセンスの選定は将来の方針変更時に検討します。

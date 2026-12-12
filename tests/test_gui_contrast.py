@@ -11,7 +11,7 @@ from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox
 
 from pyrir.gui.common import install_theme
 from pyrir.gui.results import ResultsPage
-from pyrir.gui.results_data import read_result, read_spectrum
+from pyrir.gui.results_data import read_display
 from tests.test_measurement import _install_capture, _run
 from tests.test_measurement import apparatus as apparatus
 
@@ -41,15 +41,15 @@ def _assert_readable(widget, rect, *, contrast=4.5, ink_pixels=8):
     return background
 
 
-def test_spectrum_controls_have_legible_text_and_arrow_with_dark_system(
+def test_spectrum_tabs_and_table_selector_are_readable_with_dark_system(
     monkeypatch, tmp_path, apparatus
 ):
     _install_capture(monkeypatch)
-    saved = _run(tmp_path / "スペクトルの表示", apparatus)
+    sessions = [_run(tmp_path / name, apparatus, wav=False) for name in ("測定1", "測定2")]
     # OSの配色とQApplicationはプロセス全体で共有する。既存GUI試験の
     # ウィジェット・遅延破棄イベントを巻き込まず、暗いOSからの初回起動を再現する。
     result = subprocess.run(
-        [sys.executable, "-m", "tests.test_gui_contrast", str(saved.path)],
+        [sys.executable, "-m", "tests.test_gui_contrast", *(str(s.path) for s in sessions)],
         cwd=Path(__file__).resolve().parents[1],
         capture_output=True,
         timeout=45,
@@ -57,7 +57,21 @@ def test_spectrum_controls_have_legible_text_and_arrow_with_dark_system(
     assert result.returncode == 0, result.stderr.decode(errors="replace")
 
 
-def _render_result(session):
+def _assert_tab_contrast(page):
+    # 選択中の測定量だけが濃色。子タブは選択中も白地に濃い文字で、階層を区別できる。
+    parent = page.plot_choice
+    for i in range(parent.count()):
+        background = _assert_readable(parent, parent.tabRect(i).adjusted(5, 4, -6, -4))
+        if i == parent.currentIndex():
+            assert background < 0.3
+        else:
+            assert background > 0.6
+    child = page.tabs.tabBar()
+    for i in range(child.count()):
+        assert _assert_readable(child, child.tabRect(i).adjusted(4, 3, -4, -4)) > 0.6
+
+
+def _render_result(*sessions):
     qapp = QApplication([])
     style_hints = qapp.styleHints()
     accessibility = style_hints.accessibility()
@@ -77,12 +91,25 @@ def _render_result(session):
     page.resize(850, 580)
     try:
         page.show()
-        page.show_result(read_result(session))
-        page.show_spectrum(read_spectrum(session))
-        combo = page.plot_choice
-        assert combo.currentData() == "magnitude"
+        reports = [read_display(path) for path in sessions]
+        page.show_results(list(enumerate(reports)), reports[0])
+        parent = page.plot_choice
+        parent.setCurrentIndex(parent.findData("magnitude"))
+        parent.setFocus()
+        qapp.processEvents()
+        assert parent.currentData() == "magnitude"
+        _assert_tab_contrast(page)
+        reset = page.reset_zoom
+        assert reset.isVisible()
+        assert _assert_readable(reset, reset.rect().adjusted(5, 3, -5, -3)) > 0.6
+
+        # 測定量の切替は親タブ。複数件を重ねた数値表では対象をプルダウンで切り替える。
+        page.tabs.setCurrentWidget(page.table)
+        combo = page.table_source
         combo.setFocus()
         qapp.processEvents()
+        assert combo.isVisible() and combo.count() == len(reports)
+        _assert_tab_contrast(page)
         option = QStyleOptionComboBox()
         combo.initStyleOption(option)
         style = combo.style()
@@ -95,11 +122,6 @@ def _render_result(session):
         assert _assert_readable(combo, text) > 0.6
         _assert_readable(combo, arrow, contrast=3, ink_pixels=2)
 
-        bar = page.tabs.tabBar()
-        for i in range(bar.count()):
-            assert _assert_readable(bar, bar.tabRect(i).adjusted(4, 3, -4, -4)) > 0.6
-        page.tabs.setCurrentIndex(1)
-        qapp.processEvents()
         header = page.table.horizontalHeader()
         section = QRect(0, 0, header.sectionSize(0), header.height()).adjusted(5, 3, -5, -3)
         assert _assert_readable(header.viewport(), section) > 0.6
@@ -126,6 +148,7 @@ def _render_result(session):
         assert qapp.styleSheet() == ""
         accessibility.contrastPreferenceChanged.emit(Qt.ContrastPreference.NoPreference)
         qapp.processEvents()
+        _assert_tab_contrast(page)
         assert _assert_readable(combo, text) > 0.6
     finally:
         page.close()
@@ -134,4 +157,4 @@ def _render_result(session):
 
 
 if __name__ == "__main__":
-    _render_result(sys.argv[1])
+    _render_result(*sys.argv[1:])

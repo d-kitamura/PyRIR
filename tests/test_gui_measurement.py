@@ -6,6 +6,7 @@ from pathlib import Path
 import pytest
 
 from pyrir.config import MeasurementConfig
+from pyrir.gui.common import help_topic
 from pyrir.gui.measurement import MeasurementPage
 
 
@@ -27,12 +28,79 @@ def test_default_measurement_without_reference_or_level_check(page):
     assert report["measurement"] == asdict(MeasurementConfig())
     assert report["reference"] is report["setup"] is None
     assert report["wav"] and report["ir_wav_format"] == "full"
+    assert report["repetitions"] == 1 and page.preparation.sweep_plan.isHidden()
     assert not Path(report["destination"]).exists()
     assert report["destination"] in page.path_label.text()
     assert "15 秒" in page.duration.text()
     assert not page.method.model().item(1).isEnabled()
     assert not page.wav_mode.model().item(2).isEnabled()
     assert "事前測定が必要" in page.wav_description.text()
+
+
+@pytest.mark.parametrize("count, seconds", [(2, 30), (3, 45), (5, 75), (7, 105), (12, 180)])
+def test_repetition_plan_is_independent_of_calibration_and_one_shot_checks(page, count, seconds):
+    declare_setup(page)
+    chooser = page.sweep_repetitions
+    assert help_topic(chooser) == "p57"
+    assert chooser.text() == "1"
+    page.repetitions.setText("4")
+    page.set_level(
+        {
+            "levels": {"input": {"state": "finite", "peak_dbfs": -9, "rms_dbfs": -20}},
+            "acquisition_status": "valid",
+        }
+    )
+    signal = page.monitor_signal.text()
+    chooser.setText(str(count))
+    assert page.parameters("measure", 48000)["repetitions"] == count
+    assert page.parameters("calibrate", 48000)["repetitions"] == 4
+    assert "repetitions" not in page.parameters("level_check", 48000)
+    assert "repetitions" not in page.excitation_parameters(48000)
+    assert page.monitor_signal.text() == signal and "15 秒／回" in signal
+    assert "-9.00 dBFS" in page.preparation.level.text()
+    assert f"15 秒 × {count}回 ＝ {seconds} 秒" in page.duration.text()
+    plan = page.preparation.sweep_plan
+    assert not plan.isHidden() and f"{count}回" in plan.text()
+    assert f"合計 {seconds} 秒" in plan.text() and "レベル確認は1回" in plan.text()
+    page.sweep["post_silence_s"].setText("-1")
+    assert plan.isHidden() and not plan.text()
+    page.sweep["post_silence_s"].setText("2")
+    assert f"合計 {13 * count} 秒" in plan.text()
+    chooser.setText("1")
+    assert plan.isHidden() and not plan.text() and "13 秒" in page.duration.text()
+
+
+@pytest.mark.parametrize("invalid", ["", "-1", "0", "2.7", "1e2", "1_0", "x", "9" * 100])
+def test_invalid_measurement_count_clears_plan_and_only_blocks_measurement(page, invalid):
+    declare_setup(page)
+    page.sweep_repetitions.setText("2")
+    assert "30 秒" in page.duration.text()
+    page.sweep_repetitions.setText(invalid)
+    assert "スイープ回数" in page.preparation.issue.text()
+    assert page.preparation.sweep_plan.isHidden() and not page.preparation.sweep_plan.text()
+    assert "30 秒" not in page.duration.text()
+    with pytest.raises(ValueError, match="スイープ回数"):
+        page.parameters("measure", 48000)
+    assert "repetitions" not in page.parameters("level_check", 48000)
+    assert page.parameters("calibrate", 48000)["repetitions"] == int(page.repetitions.text())
+    page.sweep_repetitions.setText("４")
+    assert page.parameters("measure", 48000)["repetitions"] == 4
+    assert page.preparation.issue.isHidden() and "60 秒" in page.duration.text()
+
+
+def test_repeated_duration_uses_rounded_samples_of_each_cycle(page):
+    # 各回の前後の無音を丸めると合計1標本、スイープは3標本。5回なら20標本。
+    page.sweep_repetitions.setText("5")
+    for field, value in (
+        ("pre_silence_s", 0.75 / 48000),
+        ("post_silence_s", 0.49 / 48000),
+        ("fade_in_s", 0),
+        ("fade_out_s", 0),
+        ("sweep_duration_s", 3.25 / 48000),
+    ):
+        page.sweep[field].setText(str(value))
+    assert f"{20 / 48000:g} 秒" in page.duration.text()
+    assert f"{20 / 48000:g} 秒" in page.preparation.sweep_plan.text()
 
 
 def test_new_destination_and_separate_actions(page):
@@ -131,7 +199,9 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
 
 def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
     page.sweep["output_level_dbfs"].setText("-24")
+    page.sweep_repetitions.setText("3")
     page.source_mode.setCurrentIndex(1)
+    assert page.preparation.sweep_plan.isHidden()
     assert (
         page.sweep["output_level_dbfs"].isReadOnly() and not page.sweep["output_level_dbfs"].text()
     )
@@ -155,6 +225,8 @@ def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
     assert "−37.25" in page.source_summary.text().replace("-", "−")
     assert float(page.sweep["output_level_dbfs"].text()) == -36
     result = page.parameters("measure", 48000)
+    assert result["repetitions"] == 3 and "45 秒" in page.duration.text()
+    assert "保存済み" in page.duration.text() and "-36 dBFS" in page.duration.text()
     assert result["measurement"] == asdict(config)
     assert result["excitation_source"] == {**inspected[0], "bundle_id": "b", "sample_sha256": "abc"}
     with pytest.raises(ValueError, match="接続設定"):
@@ -282,7 +354,7 @@ def test_preparation_tracks_edits_without_reserving_destination_or_leaving_old_v
     assert not page.overview.time_bar.isHidden()
     assert "再生後の録音 3 秒" in page.overview.time_label.text()
     page.use_reference.setChecked(True)
-    assert "校正結果のフォルダー" in page.preparation.issue.text()
+    assert "校正結果のフォルダ" in page.preparation.issue.text()
     page.use_reference.setChecked(False)
     assert page.preparation.issue.isHidden()
     page.name.setText("../new")

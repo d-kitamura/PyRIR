@@ -31,14 +31,14 @@ py -3.12 -c "import struct; print(struct.calcsize('P') * 8)"
 1. GitHubへログインして[PyRIR](https://github.com/d-kitamura/PyRIR)を開く。
 2. ブランチが`main`であることを確認し、緑色の「Code」から「Download ZIP」を選ぶ。
 3. ZIPを「すべて展開」する。ZIP内を直接開いた状態では実行しない。
-4. 展開された中で`pyproject.toml`、`requirements-dev.lock`、`src`が直接見えるフォルダーを開く。展開時に同名のフォルダーが二重になる場合は内側を使う。
-5. フォルダーの空白部分を右クリックし「ターミナルで開く」を選び、PowerShellを使用する。
+4. 展開された中で`pyproject.toml`、`requirements-dev.lock`、`src`が直接見えるフォルダを開く。展開時に同名のフォルダが二重になる場合は内側を使う。
+5. フォルダの空白部分を右クリックし「ターミナルで開く」を選び、PowerShellを使用する。
 
-GitHubの画面にCodeが出なければ、ログインと対象リポジトリのアクセス権を確認する。このZIP手順はGitコマンドの導入を前提にしない。更新時は新しいZIPを別フォルダーへ展開して環境を作るか、後からGitによる取得へ移行する。
+GitHubの画面にCodeが出なければ、ログインと対象リポジトリのアクセス権を確認する。このZIP手順はGitコマンドの導入を前提にしない。更新時は新しいZIPを別フォルダへ展開して環境を作るか、後からGitによる取得へ移行する。
 
 ## 4. PyRIR専用環境を作る
 
-上記フォルダーで、次を**1行ずつ**実行する。エラーが出た行で止まり、その表示を確認する。最後の`.`もコマンドの一部。
+上記フォルダで、次を**1行ずつ**実行する。エラーが出た行で止まり、その表示を確認する。最後の`.`もコマンドの一部。
 
 ```powershell
 py -3.12 -m venv .venv
@@ -47,7 +47,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip check
 ```
 
-`.venv`はこのフォルダー用のPython環境で、以後はそのPythonをパスで指定する。activateやPowerShellの実行ポリシー変更は不要。NumPy・SciPy・sounddevice等はlockに従ってまとめて導入されるため、別々の版を手作業で追加しない。最後に`No broken requirements found.`と表示されることを確認する。
+`.venv`はこのフォルダ用のPython環境で、以後はそのPythonをパスで指定する。activateやPowerShellの実行ポリシー変更は不要。NumPy・SciPy・sounddevice等はlockに従ってまとめて導入されるため、別々の版を手作業で追加しない。最後に`No broken requirements found.`と表示されることを確認する。
 
 ## 5. Volt 4の一覧を保存する
 
@@ -57,7 +57,7 @@ Volt 4を接続・電源onにして、同じPowerShellで実行する。
 .\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output volt4-devices-01.json
 ```
 
-同じフォルダーに`volt4-devices-01.json`ができる。既に同名ファイルがある場合は`volt4-devices-02.json`等の別名にする。これは列挙のみで、streamを開いたり録再したりしない。
+同じフォルダに`volt4-devices-01.json`ができる。既に同名ファイルがある場合は`volt4-devices-02.json`等の別名にする。これは列挙のみで、streamを開いたり録再したりしない。
 
 取得したJSONを共有し、実際のhost API・デバイスIDを確認してから個別の入出力照会コマンドを具体化する。公式アプリ設定例のASIO名は`Universal Audio Volt`だが、PyRIRでの名前・IDを事前に決め打ちしない。Voltが見つからなくてもJSONは診断に使える。コマンドがエラーになった場合はコマンドとエラー全文を共有する。
 
@@ -67,7 +67,7 @@ Volt 4を接続・電源onにして、同じPowerShellで実行する。
 
 2026-11-11にユーザーから受領した`volt4-devices-01.json`は正常に読め、ASIO host API `2`、デバイス`24`（`Universal Audio Volt`、最大4入力／4出力）を確認した。[確認記録](research/p4-1-volt4-checks.md)を参照。
 
-同じ接続・設定を維持し、§5と同じPowerShell・フォルダーで次を実行する。これは今回の一覧に対応する番号であり、他のPCや再列挙後に固定して使う値ではない。
+同じ接続・設定を維持し、§5と同じPowerShell・フォルダで次を実行する。これは今回の一覧に対応する番号であり、他のPCや再列挙後に固定して使う値ではない。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory volt4-devices-01.json --host-api 2 --input-device 24 --output-device 24 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --output volt4-check-01.json
@@ -83,7 +83,7 @@ Volt 4を接続・電源onにして、同じPowerShellで実行する。
 
 2026-11-11に受領した`volt4-check-01.json`では、ASIOの入力1・出力1、48 kHz／float32の個別形式照会が両方`passed`だった。次は同じ条件で全二重streamを開き、開始せず閉じられるか確認する。
 
-Volt 4を使うDAW・通話アプリ等を終了する。機器を開く操作は占有・レート設定を伴う場合がある。マイク・スピーカー・ループバックの配線はまだ不要。USB接続した同じ1台の初代Volt 4のASIO入出力を使う構成で、次を同じPowerShell・フォルダーから実行する。
+Volt 4を使うDAW・通話アプリ等を終了する。機器を開く操作は占有・レート設定を伴う場合がある。マイク・スピーカー・ループバックの配線はまだ不要。USB接続した同じ1台の初代Volt 4のASIO入出力を使う構成で、次を同じPowerShell・フォルダから実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory volt4-devices-01.json --host-api 2 --input-device 24 --output-device 24 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "USB接続した1台の初代Volt 4のASIO入力と出力を使用" --probe-duplex --output volt4-duplex-01.json
@@ -100,7 +100,7 @@ Volt 4を使うDAW・通話アプリ等を終了する。機器を開く操作�
 このエラーは保存した一覧と現在の一覧が異なることを意味し、その試行では個別形式照会・全二重openへ進む前に停止する。比較には全デバイスの既定レート・API報告遅延・既定デバイス等も含まれるため、IDの変更や機器の抜差しだけが原因ではない。結果JSONの削除はこの照合に影響しない。
 
 1. 通話を終え、Discordはタスクトレイのアイコンからも終了する。Voltを使用する他の音声アプリも終了する。
-2. 同じPowerShell・フォルダーで、現在の一覧を新しい名前で保存する。
+2. 同じPowerShell・フォルダで、現在の一覧を新しい名前で保存する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output volt4-devices-02.json

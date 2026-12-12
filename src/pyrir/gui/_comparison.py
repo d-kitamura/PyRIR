@@ -1,4 +1,4 @@
-"""読込検査を通った2件の記録から、設定と録音結果の表示上の違いを示す。"""
+"""読込検査を通った複数の記録から、設定と録音結果の表示上の違いを示す。"""
 
 from dataclasses import dataclass
 from html import escape
@@ -18,6 +18,7 @@ from PySide6.QtWidgets import (
 
 from ._phase import phase_reference
 from .common import attach_help, help_button
+from .history import series_style
 
 _RUN = {"completed": "完了", "cancelled": "中断", "failed": "失敗", "running": "途中状態"}
 _SETUP = {
@@ -95,6 +96,9 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
         "クリップ候補": clipping,
         "録音品質の通知": f"{len(quality['warnings'])} 件" if quality else _Missing(),
         "I/O遅延（保存時）": _delay(doc),
+        "本測定のスイープ回数": f"{doc.get('repetitions', 1)} 回"
+        if report["kind"] == "measure"
+        else "対象外",
         "録音の標本数": f"{doc['captured_samples']:,} 標本",
         "スイープ範囲": f"{values['start_frequency_hz']} ～ {values['stop_frequency_hz']} Hz",
         "評価帯域": f"{values['passband_start_hz']} ～ {values['passband_stop_hz']} Hz",
@@ -126,7 +130,7 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
 
 
 class ComparisonPanel(QWidget):
-    """親画面のグラフを変更せず、AとBの記録をキーボードでも見比べられる表。"""
+    """親画面のグラフを変更せず、複数の測定の記録をキーボードでも見比べられる表。"""
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -140,9 +144,8 @@ class ComparisonPanel(QWidget):
         header.addWidget(self.filter)
         header.addWidget(help_button(self, "compare-conditions"))
 
-        self.table = QTableWidget(0, 4)
+        self.table = QTableWidget()
         self.table.setAccessibleName("測定条件と録音結果の比較")
-        self.table.setHorizontalHeaderLabels(["項目", "A（比較用）", "B（表示中）", "表示値"])
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         self.table.setTabKeyNavigation(False)
@@ -150,11 +153,6 @@ class ComparisonPanel(QWidget):
         self.table.setWordWrap(False)
         self.table.setTextElideMode(Qt.TextElideMode.ElideMiddle)
         self.table.verticalHeader().hide()
-        columns = self.table.horizontalHeader()
-        columns.setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        for column in (0, 3):
-            columns.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
-
         # 長い保存先や機器のメモで列幅を広げず、選択セルの全文をコピーできるようにする。
         self.value = QLineEdit()
         self.value.setReadOnly(True)
@@ -183,35 +181,53 @@ class ComparisonPanel(QWidget):
             self.filter.setChecked(False)
 
     def show_pair(self, first_report: dict, second_report: dict) -> None:
+        self.show_many([(0, first_report), (1, second_report)])
+
+    def show_many(self, selected):
         self.clear()
-        first, second = _fields(first_report), _fields(second_report)
-        # 同じ機器番号でも再接続後に指す機器が変わり得る。比較は表示した値に限る。
+        names = [series_style(i)[0] for i, _ in selected]
+        count = len(selected) + 2
+        self.table.setColumnCount(count)
+        self.table.setHorizontalHeaderLabels(["項目", *names, "表示値"])
+        header = self.table.horizontalHeader()
+        for column in range(count):
+            if column in (0, count - 1):
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.ResizeToContents)
+            elif count <= 4:
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Stretch)
+            else:
+                header.setSectionResizeMode(column, QHeaderView.ResizeMode.Interactive)
+                header.resizeSection(column, self.fontMetrics().horizontalAdvance("あ" * 13))
+        fields = [_fields(r) for _, r in selected]
+        labels = dict.fromkeys(key for record in fields for key in record)
         different = unknown = 0
-        self._add("保存先", first_report["path"], second_report["path"], "—")
-        for label in first | second:
-            a, b = first.get(label, _Missing()), second.get(label, _Missing())
-            if isinstance(a, _Missing) or isinstance(b, _Missing):
-                status = "不明"
-                unknown += 1
-            elif a != b:
+        self._add("保存先", [r["path"] for _, r in selected], "—")
+        for label in labels:
+            values = [record.get(label, _Missing()) for record in fields]
+            # 分かっている値に差があれば、一部の記録不足があってもその差を隠さない。
+            known = {value for value in values if not isinstance(value, _Missing)}
+            if len(known) > 1:
                 status = "異なる"
                 different += 1
+            elif any(isinstance(value, _Missing) for value in values):
+                status = "不明"
+                unknown += 1
             else:
                 status = "同じ"
-            self._add(label, a, b, status)
+            self._add(label, values, status)
         self.summary.setText(f"表示値が異なる項目 {different} 件　不明 {unknown} 件")
         self.filter.setEnabled(bool(different or unknown))
         self.table.setCurrentCell(0, 1)
         self.table.scrollToTop()
 
-    def _add(self, label: str, a: str | _Missing, b: str | _Missing, status: str) -> None:
+    def _add(self, label, values, status):
         row = self.table.rowCount()
         self.table.insertRow(row)
-        for column, value in enumerate((label, a, b, status)):
+        for column, value in enumerate([label, *values, status]):
             text = value.reason if isinstance(value, _Missing) else value
             item = QTableWidgetItem(text)
             item.setToolTip(f"<qt>{escape(text)}</qt>")
-            if column == 3:
+            if column == self.table.columnCount() - 1:
                 item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
                 if status == "異なる":
                     font = item.font()
@@ -219,10 +235,10 @@ class ComparisonPanel(QWidget):
                     item.setFont(font)
             self.table.setItem(row, column, item)
 
-    def _filter_rows(self, checked: bool) -> None:
-        # 保存先はA/Bの識別用。条件を絞っても両方の場所を確認できるよう残す。
+    def _filter_rows(self, checked: bool):
+        last = self.table.columnCount() - 1
         for row in range(self.table.rowCount()):
-            self.table.setRowHidden(row, checked and self.table.item(row, 3).text() == "同じ")
+            self.table.setRowHidden(row, checked and self.table.item(row, last).text() == "同じ")
         if self.table.isRowHidden(self.table.currentRow()):
             self.table.setCurrentCell(0, 1)
         self.table.scrollToTop()

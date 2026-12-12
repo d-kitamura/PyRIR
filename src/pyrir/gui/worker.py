@@ -42,60 +42,16 @@ def _prepare_excitation(payload, sample_rate, acquisition):
     return excitation, provenance, warnings
 
 
-def _open_result(selection: dict) -> dict:
-    """履歴に出た後で同名のフォルダーが別の測定に入れ替わっていないか調べる。"""
-    from pyrir.gui.results_data import read_result
-
-    result = read_result(selection["path"])
-    doc = result["document"]
-    identity = doc["block_id"] if result["kind"] == "calibrate" else doc["session_id"]
-    if "session_id" in selection and (
-        selection["session_id"] != identity or selection["kind"] != result["kind"]
-    ):
-        raise ValueError("一覧の作成後に測定結果が変わりました。履歴を更新して選び直してください。")
-    return result
-
-
-def _compare(payload: dict, progress, *, spectra: bool) -> dict:
-    """A、Bの順に検査し、両方がそろってから画面へ渡す。全長の配列は同時に抱えない。"""
-    from pyrir.gui.results_data import read_spectrum
-
-    results = {}
-    for key in ("A", "B"):
-        if spectra and key not in payload:
-            # 表示済みの周波数応答は画面に残っている。未計算の側だけが対象。
-            continue
-        progress({"phase": "compare_" + key})
-        try:
-            result = read_spectrum(payload[key]) if spectra else _open_result(payload[key])
-        except (OSError, ValueError, MemoryError) as error:
-            raise ValueError(f"{key}を読み込めませんでした。\n{error}") from error
-        if not result["plots"]:
-            raise ValueError(f"{key}に表示できる波形がありません。別の測定を選んでください。")
-        results[key] = result
-    if not spectra:
-        first, second = results["A"], results["B"]
-        if first["document"]["session_id"] == second["document"]["session_id"]:
-            raise ValueError("同じ測定を選んでいます。別の測定を選んでください。")
-        if first["plots"].keys().isdisjoint(second["plots"]):
-            raise ValueError("共通する波形がありません。別の組み合わせを選んでください。")
-    return results
-
-
 def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> dict:
     """選択・設定はスナップショットから復元する。機器・出力先の再試行はしない。"""
     if kind == "history":
-        from pyrir.gui.history_data import read_history
+        from pyrir.gui.history_data import browse_history
 
-        return read_history(payload["path"])
+        return browse_history(payload["path"])
     if kind == "open":
-        return _open_result(payload)
-    if kind in ("compare", "compare_spectrum"):
-        return _compare(payload, progress, spectra=kind == "compare_spectrum")
-    if kind == "spectrum":
-        from pyrir.gui.results_data import read_spectrum
+        from pyrir.gui.results_data import read_result
 
-        return read_spectrum(payload["path"])
+        return read_result(payload["path"])
     if kind == "inspect_excitation":
         source, provenance, warnings = saved_excitation(payload["bundle"], payload["record_id"])
         levels = signal_levels(source.samples)
@@ -169,7 +125,7 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
             f"同名の保存先があります。新しいセッション名を指定してください。{payload['destination']}"
         ) from exc
     except FileNotFoundError as exc:
-        raise FileNotFoundError(f"保存先の親フォルダーが見つかりません。{exc.filename}") from exc
+        raise FileNotFoundError(f"保存先の親フォルダが見つかりません。{exc.filename}") from exc
 
     acquisition = AcquisitionConfig(**payload["acquisition"])
     source, provenance, warnings = _prepare_excitation(
@@ -197,6 +153,8 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
             **common,
         )
     else:
+        if kind == "measure":
+            common["repetitions"] = payload.get("repetitions", 1)
         reference = payload.get("reference")
         if reference is not None:
             common["calibration_selection"] = load_measurement_calibration(

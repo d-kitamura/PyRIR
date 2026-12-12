@@ -1,7 +1,7 @@
 """検査済みの位相を切り替える。測定時の校正の選択と、閲覧中の表示状態を分ける。"""
 
 from PySide6.QtCore import QSignalBlocker, Qt
-from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QWidget
+from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
 from .common import attach_help, help_button
 
@@ -47,13 +47,17 @@ class PhaseControl(QWidget):
         self.note = QLabel()
         self.note.setTextFormat(Qt.TextFormat.PlainText)
         self.note.setWordWrap(True)
-        layout = QHBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addWidget(self.toggle)
-        layout.addWidget(help_button(self.toggle, "p22"))
-        layout.addSpacing(4)
-        layout.addWidget(self.state)
-        layout.addWidget(self.note, 1)
+        row = QHBoxLayout()
+        row.addWidget(self.toggle)
+        row.addWidget(help_button(self.toggle, "p22"))
+        row.addSpacing(4)
+        row.addWidget(self.state)
+        row.addStretch()
+        layout = QVBoxLayout(self)
+        layout.setSpacing(3)
+        layout.setContentsMargins(0, 3, 0, 0)
+        layout.addLayout(row)
+        layout.addWidget(self.note)
         self.reset()
 
     def reset(self) -> None:
@@ -75,13 +79,19 @@ class PhaseControl(QWidget):
         else:
             self.reason = issue or _unavailable_reason(document)
 
-    def show_mode(self, other_reference: str | None) -> None:
+    def show_mode(self, references: dict[str, str], *, multiple: bool) -> None:
         self.state.setText("暫定補正" if self.toggle.isChecked() else "未補正")
+        # 何件表示してもグラフを押し出さないように、全件の参照値はツールチップにも残す。
         if not self.toggle.isEnabled():
             text = self.reason
-        elif other_reference:
-            text = f"参照値　A {other_reference} ／ B {self.reference}"
+        elif not multiple:
+            text = "参照値　" + next(iter(references.values()))
         else:
-            text = "参照値　" + self.reference
+            values = [f"{label} {value or '補正なし'}" for label, value in references.items()]
+            text = "参照値　" + " ／ ".join(values)
+        self.note.setToolTip(text)
+        self.note.setAccessibleDescription(text)
+        if len(references) > 3 and self.toggle.isEnabled():
+            text = "各測定の参照値は「条件を比較」で確認できます。"
         self.note.setText(text)
         self.show()

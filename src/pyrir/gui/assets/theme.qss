@@ -145,3 +145,27 @@ QScrollBar::handle:hover, QScrollBar::handle:pressed { background: #3b7290; }
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border: none; }
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
+
+/* 上段で測定量を選ぶ。下段の表示方法と図を、同じ白い面に収める。 */
+QTabBar#quantityTabs::tab {
+    background: #dfeef6; color: #254c64; font-weight: 700;
+    border: 2px solid transparent; border-top-left-radius: 7px; border-top-right-radius: 7px;
+    padding: 8px 9px; margin-right: 2px;
+}
+QTabBar#quantityTabs::tab:!selected:hover { background: #cce8f6; }
+QTabBar#quantityTabs::tab:selected { background: #08648f; color: white; }
+QTabBar#quantityTabs::tab:focus { border-color: #142f47; }
+QTabBar#quantityTabs::tab:disabled { background: #e9eff3; color: #526674; }
+QWidget#plotArea { background: white; }
+QFrame#resultPanel { background: white; border-top: 3px solid #08648f; }
+QTabBar#viewTabs::tab {
+    background: white; color: #465e70; padding: 5px 9px;
+    border: 2px solid transparent; border-bottom: 3px solid #d8e6ef;
+}
+QTabBar#viewTabs::tab:selected { color: #075c83; border-bottom-color: #08648f; font-weight: 700; }
+QTabBar#viewTabs::tab:focus { border-color: #08648f; }
+QTabBar#viewTabs::tab:!selected:hover { background: #e1f3fc; }
+QPushButton#resetZoom { padding: 4px 9px; }
+QPushButton#resetZoom:focus { padding: 3px 8px; }
+QSplitter::handle { background: #d8e6ef; }
+QSplitter::handle:hover { background: #08648f; }

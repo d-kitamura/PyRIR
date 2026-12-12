@@ -10,9 +10,9 @@ P5.4の最小範囲は、現在の条件確認、低出力のレベル確認1回
 
 ## 1. まず最新版と現在の一覧を確認する — 音は出さない
 
-GitHubからZIPを取得して使う場合は、`d-kitamura/PyRIR`の`main`で **Code → Download ZIP** を選び、新しいフォルダーへ展開する。以前のプログラム・`.venv`・測定データを上書きせず、旧フォルダーをそのまま保持する。展開した`pyproject.toml`のあるフォルダーでPowerShellを開き、下記の仮想環境作成へ進む。ZIPには通常`.git`がないため、次のGitコマンドは実行しない。ダウンロード日時と取得したmainのコミットIDも記録する。
+GitHubからZIPを取得して使う場合は、`d-kitamura/PyRIR`の`main`で **Code → Download ZIP** を選び、新しいフォルダへ展開する。以前のプログラム・`.venv`・測定データを上書きせず、旧フォルダをそのまま保持する。展開した`pyproject.toml`のあるフォルダでPowerShellを開き、下記の仮想環境作成へ進む。ZIPには通常`.git`がないため、次のGitコマンドは実行しない。ダウンロード日時と取得したmainのコミットIDも記録する。
 
-Gitでcloneした既存フォルダーを使う場合だけ、最初に作業状態を見る。
+Gitでcloneした既存フォルダを使う場合だけ、最初に作業状態を見る。
 
 ```powershell
 git status --short
@@ -36,7 +36,7 @@ git pull --ff-only
 git rev-parse --short HEAD
 ```
 
-新しいフォルダーへ取得する場合だけ、代わりに次を使う。既存の測定フォルダーへcloneしたり、以前の保存物を移動・上書きしたりしない。非公開リポジトリの認証は通常のGit認証を使う。
+新しいフォルダへ取得する場合だけ、代わりに次を使う。既存の測定フォルダへcloneしたり、以前の保存物を移動・上書きしたりしない。非公開リポジトリの認証は通常のGit認証を使う。
 
 ```powershell
 git clone https://github.com/d-kitamura/PyRIR.git
@@ -88,7 +88,7 @@ py -3.12 -m venv .venv
 
 学校PCの新しい一覧 `school-audio-devices-d044-3-01.json` を受領した。ASIO host 2、device 28（Yamaha Steinberg USB ASIO、12入力・12出力）を確認した。列挙上の既定値は44.1 kHz。利用者は学校PCの校正ヘルプに `--bounded` が表示されたことを確認した。[受領記録](history/2026-11-19.md)
 
-同じ学校PCのPyRIRフォルダーで、電気ループバックに使う入出力各ch 1の48 kHz／float32形式を照会する。この段階では配線の切替は不要。次の1行をPowerShellで実行する。
+同じ学校PCのPyRIRフォルダで、電気ループバックに使う入出力各ch 1の48 kHz／float32形式を照会する。この段階では配線の切替は不要。次の1行をPowerShellで実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output school-audio-check-d044-3-01.json
@@ -100,8 +100,8 @@ py -3.12 -m venv .venv
 
 利用者はドライバ（v2.1.11、48 kHz、Standard、512 Samples）、LINE OUT LからINPUT 1 XLRへの直結、48V・CH1の全SEND TO・PC入力モニターOFFを含む設定が前回の校正と同じと確認した。今回の設定ファイルにはこの申告を反映し、新しいブロック用の接続識別子を付けた。
 
-1. [今回の設定ファイル](research/school-loopback-setup-d044-3-01.json)をGitHubの「Download raw file」で保存し、学校PCで形式照会をしたPyRIRフォルダー（`.venv` と同じ階層）に同名で置く。
-2. 電気ループバックのまま、同フォルダーのPowerShellで次の1行を一度実行する。レベル確認01の保存済み励振（48 kHz、−30 dBFS、前1秒＋スイープ10秒＋後4秒）を使用する。
+1. [今回の設定ファイル](research/school-loopback-setup-d044-3-01.json)をGitHubの「Download raw file」で保存し、学校PCで形式照会をしたPyRIRフォルダ（`.venv` と同じ階層）に同名で置く。
+2. 電気ループバックのまま、同フォルダのPowerShellで次の1行を一度実行する。レベル確認01の保存済み励振（48 kHz、−30 dBFS、前1秒＋スイープ10秒＋後4秒）を使用する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio calibrate --bounded --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json school-loopback-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --output school-calibration-d044-3-01
@@ -111,7 +111,7 @@ py -3.12 -m venv .venv
 
 #### 新しいクローンで保存励振が見つからない場合
 
-学校PCでは旧作業フォルダーを削除したため、最初の実行は `school-acoustic-level-01/raw` の読込時に `StorageError`（WinError 2）で停止した。これは録再とsession作成より前の入力検査である。会話で共有済みの `school-acoustic-level-01-raw.zip` を新しいクローン直下（`.venv` と同じ階層）へダウンロードする。ZIP内には `raw/manifest.json`、実励振と原録音のNPY、WAV、および `session.json` がある。[受領原本の記録](research/p5-4-school-acoustic-level-01.md)
+学校PCでは旧作業フォルダを削除したため、最初の実行は `school-acoustic-level-01/raw` の読込時に `StorageError`（WinError 2）で停止した。これは録再とsession作成より前の入力検査である。会話で共有済みの `school-acoustic-level-01-raw.zip` を新しいクローン直下（`.venv` と同じ階層）へダウンロードする。ZIP内には `raw/manifest.json`、実励振と原録音のNPY、WAV、および `session.json` がある。[受領原本の記録](research/p5-4-school-acoustic-level-01.md)
 
 同名の展開先がまだない状態で、次の2行を上から1行ずつ実行する。展開または検査でエラーが出たら、その表示を確認する。
 
@@ -136,7 +136,7 @@ Expand-Archive -LiteralPath .\school-acoustic-level-01-raw.zip -DestinationPath 
 
 [受領した索引](research/p5-4-school-calibration-d044-3-02-session.json)は `completed`。初回5回すべてで720,000標本を取得し、遅延推定に成功した。採用5回・除外0回。中央値は1,623.488315標本（48 kHzで33.822673 ms）、最大と最小の差は約0.00000564標本だった。初回の範囲が基準の0.1標本以内なので、上限付き判定も `stable_provisional` で終了し、追加回数は0。今回の学校PCでは5回で終了する分岐を観測した。
 
-次は、同じPyRIRフォルダーのPowerShellで以下の1行を実行し、学校PC上の全5試行の原録音と最終結果を索引と照合する。読み込みに成功すると `school-calibration-d044-3-02-info.json` が作られるので、このファイルを共有する。読み込みエラーの場合は表示を共有する。
+次は、同じPyRIRフォルダのPowerShellで以下の1行を実行し、学校PC上の全5試行の原録音と最終結果を索引と照合する。読み込みに成功すると `school-calibration-d044-3-02-info.json` が作られるので、このファイルを共有する。読み込みエラーの場合は表示を共有する。
 
 ```powershell
 $report = .\.venv\Scripts\python.exe -m pyrir audio calibration-info .\school-calibration-d044-3-02; if ($LASTEXITCODE -eq 0) { $report | Out-File -FilePath .\school-calibration-d044-3-02-info.json -Encoding ascii -NoClobber -ErrorAction Stop }
@@ -150,7 +150,7 @@ $report = .\.venv\Scripts\python.exe -m pyrir audio calibration-info .\school-ca
 
 [一覧05原本](research/p5-4-school-audio-devices-05.json)でASIO host 2、device 28（Yamaha Steinberg USB ASIO、12入力・12出力）を確認した。ユーザーはdriver v2.1.11、48 kHz、Standard、512 Samplesを継続していると回答済み。一覧の`default_sample_rate_hz=44100`は列挙上の既定値で、現在のdriver設定値ではない。
 
-今回の一覧を保存したPyRIRフォルダーのPowerShellで実行したコマンドを以下に残す。照会03は受領・確認済みで、再実行は不要。この番号は今回の一覧に対応し、他の環境へ固定使用しない。
+今回の一覧を保存したPyRIRフォルダのPowerShellで実行したコマンドを以下に残す。照会03は受領・確認済みで、再実行は不要。この番号は今回の一覧に対応し、他の環境へ固定使用しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --output school-audio-check-03.json
@@ -170,7 +170,7 @@ CH1の全SEND TOは今回の回答ではまだ未確認。入力画面のMIC／L
 
 今回の初回確認では出力−30 dBFS、48 kHz、20–20000 Hz、スイープ10秒＋前1秒＋後4秒、前後10 msフェードを使う。製品既定−20 dBFSを変更せず、[既存ガイド](acoustic-measurement.md)の低出力例を今回のファイルへ明示保存する。設定内容の控えは[JSON](research/school-acoustic-level-config-01.json)を参照する。
 
-PyRIRフォルダーのPowerShellで実行した1行を以下に残す。ユーザーは`設定ファイルOK`の表示を確認済みで、再実行不要。音は出ず、音声機器の設定も変更しない。
+PyRIRフォルダのPowerShellで実行した1行を以下に残す。ユーザーは`設定ファイルOK`の表示を確認済みで、再実行不要。音は出ず、音声機器の設定も変更しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -c "import json; from dataclasses import asdict; from pyrir.config import MeasurementConfig; c=MeasurementConfig(output_level_dbfs=-30); f=open('school-acoustic-level-config-01.json','x',encoding='utf-8'); json.dump(asdict(c),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); print('設定ファイルOK')"
@@ -194,7 +194,7 @@ CH1全SEND TOがOFFという今回の明示回答はまだない。以下は確�
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --measurement-config school-acoustic-level-config-01.json --output school-acoustic-level-01
 ```
 
-終了後は`school-acoustic-level-01/session.json`を共有する。元フォルダーのraw・result等は一式を保持する。エラー時は表示内容と残った結果を共有し、自動的に再試行・削除しない。今回の機器申告は[履歴](history/2026-11-18.md)をこのsessionの実験メモとして保持し、初回簡易確認の`--setup-json`は省略する。校正や本測定の8項目申告を今回の省略から補完しない。
+終了後は`school-acoustic-level-01/session.json`を共有する。元フォルダのraw・result等は一式を保持する。エラー時は表示内容と残った結果を共有し、自動的に再試行・削除しない。今回の機器申告は[履歴](history/2026-11-18.md)をこのsessionの実験メモとして保持し、初回簡易確認の`--setup-json`は省略する。校正や本測定の8項目申告を今回の省略から補完しない。
 
 マイクを測定出力へ戻すモニター送りを無効にし、アンプ・出力側の音量を下げた状態から、既存の`audio level-check`で1回取得する。[音響測定ガイド](acoustic-measurement.md)の**−30 dBFSは低めの確認用の明示設定例**であり、製品既定の−20 dBFSを変更せず、音圧・機器への適切なレベルを保証する値でもない。必要な電源・許容入力・配線は使用機器の条件に従う。
 
@@ -214,7 +214,7 @@ CH1全SEND TOがOFFという今回の明示回答はまだない。以下は確�
 Compress-Archive -Path .\school-acoustic-level-01\session.json,.\school-acoustic-level-01\raw -DestinationPath .\school-acoustic-level-01-raw.zip
 ```
 
-ZIPのrawは完全bundleとして検査済み。resultを省いた抜粋なので、完全sessionの検査とは区別する。元のresultを含む全フォルダーは手元で保持する。
+ZIPのrawは完全bundleとして検査済み。resultを省いた抜粋なので、完全sessionの検査とは区別する。元のresultを含む全フォルダは手元で保持する。
 
 ユーザーはORANGE CRUSH MINIへの変更も提案した。接続する場合はURX44V LINE L→TS–TS→通常のINPUTとする。8Ω端子は外部スピーカー用出力であり、URXの入出力へつながない。NUXの01を残し、変更した条件は別名02の低出力レベル確認から始める。交換済み／良好と推測せず、アンプを替えただけで線形性や無歪みを認定しない。設定を固める前に以下の新規校正へ進まない。
 
@@ -224,7 +224,7 @@ ZIPのrawは完全bundleとして検査済み。resultを省いた抜粋なの�
 
 1. アンプの音量を下げてから、LINE LのTS–TSケーブルをCRUSH MINIの通常INPUTへつなぐ。8ΩのSPEAKER端子は使わない。マイクの距離・向きはなるべく同じにし、機種交換に伴う配置差は後で記録する。
 2. CRUSH MINIのGAIN・VOLUMEを低めにし、CH1全SEND TOとPC側入力モニターをOFFにする。URXは申告した48V OFF／HA表示＋35／LINE OUTフェーダー0から始める。変更が必要なら値を記録する。取得中の自動ゲイン・設定変更はしない。
-3. 前回の実xを保存した元フォルダーを残したまま、以下の1行を実行する。初回と同じ48 kHz／−30 dBFS／15秒で実際に音が出る。大きすぎる音やハウリング時はアンプ音量を下げ、Ctrl+Cを1回押して部分保存を待つ。
+3. 前回の実xを保存した元フォルダを残したまま、以下の1行を実行する。初回と同じ48 kHz／−30 dBFS／15秒で実際に音が出る。大きすぎる音やハウリング時はアンプ音量を下げ、Ctrl+Cを1回押して部分保存を待つ。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-audio-devices-05.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --output school-acoustic-level-02
@@ -244,7 +244,7 @@ ZIPのrawは完全bundleとして検査済み。resultを省いた抜粋なの�
 Compress-Archive -Path .\school-acoustic-level-02\session.json,.\school-acoustic-level-02\raw -DestinationPath .\school-acoustic-level-02-raw.zip
 ```
 
-ZIPから両実xのbit一致、原波形による全診断の再計算一致、raw／WAVの保存整合を確認した。元の01／02全フォルダーは保持し、result省略の検査範囲を区別する。ORANGEにNUXのような多数の目立つ折返し帯は同じ図の尺度では見当たらず、高調波は残る。無音窓の2–24 kHz帯パワーはNUXより約7–8 dB高く、ヒスの聴感と整合し得る。末尾警告は主に低域の変化と整合する。詳しい数値・図・限界は[02の確認記録](research/p5-4-school-acoustic-level-02.md)を参照する。
+ZIPから両実xのbit一致、原波形による全診断の再計算一致、raw／WAVの保存整合を確認した。元の01／02全フォルダは保持し、result省略の検査範囲を区別する。ORANGEにNUXのような多数の目立つ折返し帯は同じ図の尺度では見当たらず、高調波は残る。無音窓の2–24 kHz帯パワーはNUXより約7–8 dB高く、ヒスの聴感と整合し得る。末尾警告は主に低域の変化と整合する。詳しい数値・図・限界は[02の確認記録](research/p5-4-school-acoustic-level-02.md)を参照する。
 
 ### 実施済み：配線切替前の音響設定を記録する
 
@@ -278,7 +278,7 @@ CH3 D.Gain／STEREOフェーダーの共有は必須から外した後、利用�
 
 この実験時のCLIに必要だった8項目を、今回の電気接続用に`school-loopback-setup-02.json`へ新規作成する。[内容の控え](research/school-loopback-setup-02.json)を保存した。driver版・bufferは今回の既存回答、入力端子・HA−8・48V OFF・送りOFFは上の手順への完了申告、出力値は現在と先の明示回答を用いる。EQ・コンプレッサー等は**この実験記録で状態を確認していない**と記し、利用者が不明と回答したことや処理がOFFであることを捏造しない。この記載を含むファイルを作成することを明示する。
 
-PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前に`LoopbackSetup`で検査し、保存後にも読込みを確認する。`open(..., 'x')`なので既存ファイルは上書きしない。機器設定を操作せず、校正の録再も開始しない。
+PyRIRフォルダのPowerShellで、以下を1行で実行する。保存前に`LoopbackSetup`で検査し、保存後にも読込みを確認する。`open(..., 'x')`なので既存ファイルは上書きしない。機器設定を操作せず、校正の録再も開始しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -c "import json; from pathlib import Path; from pyrir.loopback import LoopbackSetup; s=LoopbackSetup(driver='Yamaha Steinberg USB Driver',driver_version='2.1.11',driver_buffer='ASIO Standard / 512 Samples',input_mode='INPUT 1 XLR; OUTPUT LINE LからTRS-XLRケーブルで接続; 48V OFF',input_gain='CH1 HA表示 -8',output_gain='CH3 D.Gain表示 0; STEREOフェーダー表示 0; LINE OUTフェーダー表示 0',dsp='CH1の全SEND TO OFF; USB DAW 1 -> CH3 -> STEREO -> OUTPUT LINE L; EQ・コンプレッサー等の状態はこの記録では未確認',connection_id='school-urx44v-p54-20261118-01'); p=Path('school-loopback-setup-02.json'); f=p.open('x',encoding='utf-8'); json.dump(s.to_dict(),f,ensure_ascii=False,indent=2,allow_nan=False); f.close(); LoopbackSetup.from_dict(json.loads(p.read_text(encoding='utf-8'))); print('校正用設定ファイルOK')"
@@ -302,7 +302,7 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 01/rawの保存実x `r_000002`（48 kHz、−30 dBFS、スイープ10秒＋前1秒＋後4秒）を再使用し、別生成や旧校正値の適用はしない。新規5回の録再は計75秒で、初回の逆設計・各回のIR解析・保存に追加時間がかかる。進行表示`design_inverse`／`analyze`等の間にも処理が続くので、録再75秒だけで終了すると見込まない。予定5回は自動で進むが、中断・無効取得・クリップ候補・処理失敗で次回の取得を止める。
 
-終了後は`school-calibration-03/session.json`を共有し、元フォルダー一式（各trialとresultを含む）は保持する。`completed`だけで安定校正と判断せず、校正状態と全試行をレビューする。必要な中断はCtrl+Cを1回押し、部分保存と終了を待つ。エラーや不安定結果でも削除・取り直しをせず、表示と残ったsessionを共有する。`audio catalog changed`なら一覧を再取得して確認する段階へ戻り、番号の推測や照合の迂回はしない。
+終了後は`school-calibration-03/session.json`を共有し、元フォルダ一式（各trialとresultを含む）は保持する。`completed`だけで安定校正と判断せず、校正状態と全試行をレビューする。必要な中断はCtrl+Cを1回押し、部分保存と終了を待つ。エラーや不安定結果でも削除・取り直しをせず、表示と残ったsessionを共有する。`audio catalog changed`なら一覧を再取得して確認する段階へ戻り、番号の推測や照合の迂回はしない。
 
 その後受領した[校正03の索引](research/p5-4-school-calibration-03-session.json)でsetup-03の内容一致と全5回valid／推定successを確認した。ただし2回目だけ約1標本早く、校正はunstableだった。索引の構造・統計の確認と原配列検査を分け、次の共有操作へ進む。上の校正コマンドを再実行しない。
 
@@ -310,13 +310,13 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 [確認記録](research/p5-4-school-calibration-03.md)に全5値と制約を整理した。全範囲1.0000066013標本は既定の≤0.1標本を超え、この校正を音響側へ通常適用できない。過去の校正01と似た2回目の差だが、今回の原録音で原因を切り分ける。旧校正02へ差し替えたり、安定するまで取得し直したりしない。
 
-以下は受領済みの共有用ZIPを作成した記録で、再実行は不要。session、5試行のmanifestと各2本のNPY、result manifestの17ファイルを、相対フォルダー構造を保って収める。WAVとresultの配列だけを共有対象から省く。元ファイルは削除・移動・上書きせず、同名ZIPも上書きしない。
+以下は受領済みの共有用ZIPを作成した記録で、再実行は不要。session、5試行のmanifestと各2本のNPY、result manifestの17ファイルを、相対フォルダ構造を保って収める。WAVとresultの配列だけを共有対象から省く。元ファイルは削除・移動・上書きせず、同名ZIPも上書きしない。
 
 ```powershell
 .\.venv\Scripts\python.exe -c "from pathlib import Path; from zipfile import ZipFile, ZIP_DEFLATED; root=Path('school-calibration-03'); trials=sorted(root.glob('trial-*')); assert len(trials)==5, 'Expected 5 trial folders'; files=[root/'session.json',root/'result'/'manifest.json']+[p for d in trials for p in [d/'manifest.json',*sorted((d/'arrays').glob('*.npy'))]]; assert len(files)==17 and all(p.is_file() for p in files), 'Required file missing or unexpected file count'; name='school-calibration-03-review.zip'; z=ZipFile(name,'x',compression=ZIP_DEFLATED); [z.write(p,p.relative_to(root.parent)) for p in files]; z.close(); print(name, round(Path(name).stat().st_size/2**20,2), 'MiB')"
 ```
 
-`school-calibration-03-review.zip`を受領し、全5原bundleの整合・取得診断・再解析を確認した。結果と検査範囲は[校正03の記録](research/p5-4-school-calibration-03.md)を参照。元の全フォルダーと配線・設定は保持する。このZIPは診断用の抜粋であり、完全なsessionのloaderへ渡すものではない。
+`school-calibration-03-review.zip`を受領し、全5原bundleの整合・取得診断・再解析を確認した。結果と検査範囲は[校正03の記録](research/p5-4-school-calibration-03.md)を参照。元の全フォルダと配線・設定は保持する。このZIPは診断用の抜粋であり、完全なsessionのloaderへ渡すものではない。
 
 利用者は「遅延のばらつき調査を先に続ける」を選択し、その後に調査続行と具体的な操作案内を依頼した。[別プロセス診断の手順](research/p5-4-school-loopback-process-diagnostic.md)に、同じ保存実x・機器設定で既存`audio acquire`を別Pythonプロセスから計5回実行する1行を準備した。新しい診断群`school-loopback-process-01`〜`05`として全試行を保持し、校正03を置換しない。新規保存先の事前確認、警告・失敗時の後続停止、原NPYとmanifestを共有するZIPの手順を含む。プロセス寿命に加えて試行間のIR解析と取得間隔も変わるため、安定しても原因を一つに確定しない。この手順を準備した時点では実機実行・結果受領は未実施であり、次節の音響測定へ進めないこととした。
 
@@ -346,7 +346,7 @@ PyRIRフォルダーのPowerShellで、以下を1行で実行する。保存前�
 
 利用者が音響配線への復帰を報告した。変更点の申告はなく、前回のレベル確認時の設定・配置を[今回の音響用設定](research/school-acoustic-setup-d044-3-01.json)に記録した。校正時と異なる入力経路・ゲイン等は `path_difference_reference_only` として記録される。
 
-1. 学校PCのクローン（`.venv` と `school-calibration-d044-3-02` があるフォルダー）で次の1行を実行し、音響用設定を取得する。
+1. 学校PCのクローン（`.venv` と `school-calibration-d044-3-02` があるフォルダ）で次の1行を実行し、音響用設定を取得する。
 
 ```powershell
 git pull --ff-only origin main
@@ -358,7 +358,7 @@ git pull --ff-only origin main
 .\.venv\Scripts\python.exe -m pyrir audio measure --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json docs/research/school-acoustic-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --calibration-bundle school-calibration-d044-3-02/result --calibration-record r_000001 --continue-block 9ddfabb1-2b09-4bae-b034-2c2da87b3bd6 --output school-acoustic-ir-01
 ```
 
-終了後は `school-acoustic-ir-01/session.json` を共有する。エラーの場合は表示を共有し、作成済みの測定フォルダーを保持する。警告も含めてこの1回をレビューしてから次の反復に進む。
+終了後は `school-acoustic-ir-01/session.json` を共有する。エラーの場合は表示を共有し、作成済みの測定フォルダを保持する。警告も含めてこの1回をレビューしてから次の反復に進む。
 
 新しい測定sessionの`raw`、未補正`result`、数値専用`delay-analysis`を保持する。`audio measurement-info`で保存整合を確認し、全体statusだけでなく取得状態・品質情報・`delay_analysis.status`・適合性・理由を読む。総主ピーク遅延、選択した参照値、正負を含む差分を別々に確認する。候補の主群中央値と、校正全体の中央値・範囲を混同しない。
 
@@ -376,7 +376,7 @@ git pull --ff-only origin main
 
 差分は電気ループバックを基準とした音響経路の主ピーク位置で、アンプ・スピーカー・マイクの応答や音響伝搬が寄与し得る。保存結果には経路差・事前校正・取得開始位置の不確かさが記録されている。
 
-品質警告は `recording_tail_level_elevated` が1件。先頭と末尾の各0.5秒のRMSは−81.25、−77.17 dBFS。末尾が4.08 dB高く、判定基準の3.01 dBを超えた。要約値だけでは応答尾部や背景雑音の変化の寄与を分離できない。次の2行は追加録再をせずに保存済みデータを確認する。学校PCのPyRIRフォルダーで1行ずつ実行し、エラー時は表示を共有する。
+品質警告は `recording_tail_level_elevated` が1件。先頭と末尾の各0.5秒のRMSは−81.25、−77.17 dBFS。末尾が4.08 dB高く、判定基準の3.01 dBを超えた。要約値だけでは応答尾部や背景雑音の変化の寄与を分離できない。次の2行は追加録再をせずに保存済みデータを確認する。学校PCのPyRIRフォルダで1行ずつ実行し、エラー時は表示を共有する。
 
 ```powershell
 $report = .\.venv\Scripts\python.exe -m pyrir audio measurement-info .\school-acoustic-ir-01; if ($LASTEXITCODE -ne 0) { throw "保存物の読込検査でエラーが出ました。" }; $report | Out-File -FilePath .\school-acoustic-ir-01-info.json -Encoding ascii -NoClobber -ErrorAction Stop
@@ -386,7 +386,7 @@ $report = .\.venv\Scripts\python.exe -m pyrir audio measurement-info .\school-ac
 Compress-Archive -LiteralPath .\school-acoustic-ir-01-info.json,.\school-acoustic-ir-01\raw -DestinationPath .\school-acoustic-ir-01-review.zip -ErrorAction Stop
 ```
 
-`school-acoustic-ir-01-review.zip` を共有する。学校PCでは測定フォルダー全体を保持する。このZIPで検査出力と原信号・原録音を照合し、先頭・末尾の時間変化を確認する。IRの再解析と同条件での反復比較は後続の段階で行う。
+`school-acoustic-ir-01-review.zip` を共有する。学校PCでは測定フォルダ全体を保持する。このZIPで検査出力と原信号・原録音を照合し、先頭・末尾の時間変化を確認する。IRの再解析と同条件での反復比較は後続の段階で行う。
 
 受領した[読込検査結果](research/p5-4-school-acoustic-ir-01-info.json)の索引部分は先の添付と全項目一致し、`result_verified=true`、`bundle_warnings=[]`。クラウドでは共有された `raw` から品質診断を再計算し、先頭・末尾のRMS差＋4.079 dB、入力クリップ候補0などが保存値と一致した。励振・録音ともWAVとNPYの全標本が一致した。学校PCで検査した全長IRと遅延解析の配列本体は、今回のZIPの対象外である。
 
@@ -394,7 +394,7 @@ Compress-Archive -LiteralPath .\school-acoustic-ir-01-info.json,.\school-acousti
 
 ## 5. 同条件で2回追加し、3回を個別に比較する
 
-学校PCのPyRIRフォルダーで、同じPowerShellへ次の1行を貼る。01のコマンドのうち保存先だけを引数にした。この行では録再は始まらない。
+学校PCのPyRIRフォルダで、同じPowerShellへ次の1行を貼る。01のコマンドのうち保存先だけを引数にした。この行では録再は始まらない。
 
 ```powershell
 function Measure-SchoolIR($Folder) { .\.venv\Scripts\python.exe -m pyrir audio measure --inventory school-audio-devices-d044-3-01.json --host-api 2 --input-device 28 --output-device 28 --input-channel 1 --output-channel 1 --sample-rate 48000 --enable-asio --clock-evidence "1台のURX44VのASIO入力と出力を使用" --setup-json docs/research/school-acoustic-setup-d044-3-01.json --excitation-bundle school-acoustic-level-01/raw --excitation-record r_000002 --calibration-bundle school-calibration-d044-3-02/result --calibration-record r_000001 --continue-block 9ddfabb1-2b09-4bae-b034-2c2da87b3bd6 --output $Folder }
@@ -410,7 +410,7 @@ Measure-SchoolIR school-acoustic-ir-02
 Measure-SchoolIR school-acoustic-ir-03
 ```
 
-両方終わったら各フォルダーを読み戻し、2つの検査出力を共有する。次の1行では再生・録音は行わない。
+両方終わったら各フォルダを読み戻し、2つの検査出力を共有する。次の1行では再生・録音は行わない。
 
 ```powershell
 foreach ($run in 'school-acoustic-ir-02','school-acoustic-ir-03') { $report = .\.venv\Scripts\python.exe -m pyrir audio measurement-info $run; if ($LASTEXITCODE -ne 0) { throw "$run の読込検査でエラーが出ました。" }; $report | Out-File -FilePath "$run-info.json" -Encoding ascii -NoClobber -ErrorAction Stop }
@@ -428,7 +428,7 @@ foreach ($run in 'school-acoustic-ir-02','school-acoustic-ir-03') { $report = .\
 
 ### 音響IR01のオフライン再解析
 
-01〜03の取得と読み戻しは完了した。ここからは録再不要。まず01の保存正本がある学校PCで、次の2行を1行ずつ実行する。いずれも新しい出力フォルダーに派生結果を保存し、比較結果のJSONをPyRIRフォルダー直下に書く。エラーが出たらそこで止め、表示と作成済みのフォルダーを残す。
+01〜03の取得と読み戻しは完了した。ここからは録再不要。まず01の保存正本がある学校PCで、次の2行を1行ずつ実行する。いずれも新しい出力フォルダに派生結果を保存し、比較結果のJSONをPyRIRフォルダ直下に書く。エラーが出たらそこで止め、表示と作成済みのフォルダを残す。
 
 1. 保存した録音に音響測定時と同じ逆フィルタをもう一度適用し、元の全長IRと比較する。
 
@@ -442,7 +442,7 @@ $r = .\.venv\Scripts\python.exe -m pyrir reanalyze .\school-acoustic-ir-01\resul
 $r = .\.venv\Scripts\python.exe -m pyrir reanalyze .\school-acoustic-ir-01\delay-analysis .\school-acoustic-ir-01-replay-delay --record r_000042 --calibration-record r_000001 --inverse-mode reuse_inverse --no-wav; if ($LASTEXITCODE -ne 0) { $r; throw "遅延補正の再解析でエラーが出ました。" }; $r | Out-File -FilePath .\school-acoustic-ir-01-replay-delay.json -Encoding ascii -NoClobber -ErrorAction Stop
 ```
 
-共有するのは `school-acoustic-ir-01-replay-ir.json` と `school-acoustic-ir-01-replay-delay.json` の2点。元の測定と新しい派生フォルダーはPCに保持する。`--no-wav` は再解析時の交換用WAVの書き出しを省く。比較結果の数値を確認した後、回間の波形・周波数特性の図と再解析の記録をまとめる。
+共有するのは `school-acoustic-ir-01-replay-ir.json` と `school-acoustic-ir-01-replay-delay.json` の2点。元の測定と新しい派生フォルダはPCに保持する。`--no-wav` は再解析時の交換用WAVの書き出しを省く。比較結果の数値を確認した後、回間の波形・周波数特性の図と再解析の記録をまとめる。
 
 - 未補正の`result`から`ImpulseResponse`を選び、保存実y・qを使う`reuse_inverse`で全長IRを再計算する。元結果との比較と処理履歴を新しい派生bundleへ保存する。
 - `delay-analysis`から今回の`DelayCorrection`を選び、同じ保存q・校正・探索設定で再解析する。元の校正5回を黙って再設計・再集計しない。元graph、原録音、全長IR、適合性と暫定状態を維持する。
@@ -451,7 +451,7 @@ $r = .\.venv\Scripts\python.exe -m pyrir reanalyze .\school-acoustic-ir-01\delay
 
 ### 3回の時間波形と周波数特性の比較
 
-学校PCのPyRIRフォルダーで以下を上から1行ずつ実行する。1行目で研究用の描画スクリプトを取得し、2行目で保存済みの `school-acoustic-ir-01`、`02`、`03` を読む。再録音や配線の変更は不要。
+学校PCのPyRIRフォルダで以下を上から1行ずつ実行する。1行目で研究用の描画スクリプトを取得し、2行目で保存済みの `school-acoustic-ir-01`、`02`、`03` を読む。再録音や配線の変更は不要。
 
 ```powershell
 git pull --ff-only

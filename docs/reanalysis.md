@@ -8,7 +8,7 @@ D044-2追加（2026-11-19）: 保存した代表候補assessment自体の再評�
 ## 1. できることと入力
 
 `load_bundle`は保存値の復元と整合性検査だけを行う。再計算は`pyrir.reanalysis.reanalyze`または`pyrir reanalyze`で明示的に開始する。
-入力はJSON＋NPYの保存フォルダーで、交換用WAVを解析の正本として読み直す機能ではない。
+入力はJSON＋NPYの保存フォルダで、交換用WAVを解析の正本として読み直す機能ではない。
 
 | 操作 | 使う逆フィルタと目的 |
 | --- | --- |
@@ -41,7 +41,7 @@ python -m pyrir inspect measurement-001
 python -m pyrir reanalyze measurement-001 analysis-001 --record RECORD_ID
 ```
 
-`RECORD_ID`は`inspect`の`records`に表示された対象の`id`へ置き換える。`kind`と`root`も確認できる。保存先`analysis-001`は存在しない名前とし、親フォルダーを用意する。
+`RECORD_ID`は`inspect`の`records`に表示された対象の`id`へ置き換える。`kind`と`root`も確認できる。保存先`analysis-001`は存在しない名前とし、親フォルダを用意する。
 
 例えば保存済みの`FrequencyResponse`を対象に、矩形窓へ変更して再解析する場合:
 

@@ -1,21 +1,30 @@
-"""保存した模擬測定を、一覧・2件比較・単独表示まで通して検査する。"""
+"""保存した模擬測定を履歴から開き、非同期の周波数解析と複数比較まで検査する。"""
 
 import shutil
+from pathlib import Path
+from types import SimpleNamespace
 
+import numpy as np
 import pytest
+from PySide6.QtCore import Qt
+from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog
 
+from pyrir.gui import _display_loader, results_data
+from pyrir.gui.history import series_style
 from pyrir.gui.window import MainWindow
-from tests.test_gui_workflow import QueuedJob
+from tests.test_acquisition import setup as setup
+from tests.test_gui_workflow import QueuedJob, wait_for_display
 from tests.test_measurement import _capture_delayed, _run
 from tests.test_measurement import apparatus as apparatus
 from tests.test_measurement import saved_calibration as saved_calibration
+from tests.test_measurement_repetitions import _audio_inputs
 
 
 @pytest.fixture
 def sessions(tmp_path, apparatus, saved_calibration, monkeypatch):
     _, selected, setup = saved_calibration
-    for name, delay in (("測定01", 8), ("測定02", 6)):
+    for name, delay in (("測定01", 8), ("測定02", 6), ("測定03", 4)):
         _capture_delayed(monkeypatch, delay)
         result = _run(
             tmp_path / name,
@@ -29,125 +38,238 @@ def sessions(tmp_path, apparatus, saved_calibration, monkeypatch):
 
 
 @pytest.fixture
-def window(qapp, sessions, monkeypatch):
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(sessions))
+def window(qapp, monkeypatch, tmp_path):
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(tmp_path))
     win = MainWindow(QueuedJob())
     win.show()
+    win.activateWindow()
+    qapp.processEvents()
     yield win
     win.close()
 
 
-def _select(history, name):
-    for row in range(history.table.rowCount()):
-        if history.table.item(row, 0).text() == name:
-            history.table.setCurrentCell(row, 0)
+def _click(history, name, column=0):
+    table = history.table
+    for row in range(table.rowCount()):
+        if table.item(row, 1).text().splitlines()[0] == name:
+            cell = table.visualItemRect(table.item(row, column))
+            QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=cell.center())
             return
     pytest.fail(f"{name} が履歴にありません。")
 
 
-def _request_pair(window):
+def _scan(window):
     history = window.history
-    window.results.history_button.click()
+    assert not history.isVisible()
+    QTest.keyClick(window, Qt.Key.Key_H, Qt.KeyboardModifier.ControlModifier)
+    assert history.isVisible() and history.search.hasFocus() and window.pages.currentIndex() == 2
     history.choose_button.click()
     assert window.runner.requests[-1][0] == "history"
     assert not history.choose_button.isEnabled()
     window.runner.complete()
-    assert history.table.rowCount() == 3
-    _select(history, "測定01")
-    history.pin_button.click()
-    _select(history, "測定02")
-    history.compare_button.click()
-    assert window.runner.requests[-1][0] == "compare"
-    assert not history.isVisible() and not window.results.history_button.isEnabled()
+    assert history.isVisible() and history.choose_button.isEnabled()
 
 
-def test_open_both_then_compute_and_switch_back_to_a_single_result(window, sessions):
+def test_three_checked_measurements_share_computed_graphs_and_tables(window, sessions, monkeypatch):
     before = {p: p.read_bytes() for p in sessions.rglob("*") if p.is_file()}
-    jobs, page, history = window.runner, window.results, window.history
-    progress = []
-    jobs.progress.connect(progress.append)
-    assert not jobs.requests and page.tabs.indexOf(page.conditions) < 0
-    _request_pair(window)
-    reports = jobs.complete()
-    assert [event["phase"] for event in progress] == ["compare_A", "compare_B"]
-    assert page.reference_report == reports["A"]
-    assert page.tabs.indexOf(page.conditions) >= 0
-    assert page.plot_choice.findData("phase") < 0
-    page.tabs.setCurrentWidget(page.conditions)
-    assert page.conditions.isVisible() and page.conditions.table.rowCount() > 0
-    page.spectrum_button.click()
-    assert [kind for kind, _ in jobs.requests] == ["history", "compare", "compare_spectrum"]
-    spectra = jobs.complete()
-    assert page.tabs.currentIndex() == 0 and page.spectrum_button.isHidden()
-    page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
-    page.phase.toggle.click()
-    assert len(page.figure.axes[0].lines) == 2
-    for key in ("A", "B"):
-        page.table_source.setCurrentIndex(page.table_source.findData(key))
-        assert page.points.series == spectra[key]["plots"]["phase_corrected"]
+    opened = []
+    read = results_data.read_display
 
-    page.history_button.click()
-    history.tabs.setCurrentIndex(0)
-    assert history.table.rowCount() == 2
-    _select(history, "測定02")
-    assert history.compare_button.isEnabled() and history.open_button.text() == "1件だけ開く"
-    history.open_button.click()
-    jobs.complete()
-    assert page.reference_report is None and page.tabs.indexOf(page.conditions) < 0
-    assert page.plot_choice.findData("phase") < 0
+    def track(path):
+        opened.append(Path(path).name)
+        return read(path)
+
+    monkeypatch.setattr(results_data, "read_display", track)
+    # 1測定を指定しても、同じ階層の測定・校正はすべて履歴に出る。
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: str(sessions / "測定01"))
+    jobs, page, history = window.runner, window.results, window.history
+    _scan(window)
+    wait_for_display(window)
+    assert opened == ["測定01"] and history.table.rowCount() == 4
+    assert page.tabs.indexOf(page.conditions) < 0
+    assert page.plot_choice.currentData() == "ir"
+    assert [page.plot_choice.tabText(i) for i in range(4)] == [
+        "録音信号",
+        "インパルス応答",
+        "振幅応答",
+        "位相応答",
+    ]
+    _click(history, "測定03")
+    _click(history, "測定02")
+    wait_for_display(window)
+    assert not window.display.errors
+    assert [Path(r["path"]).name for _, r in window.display.selected] == [
+        "測定01",
+        "測定03",
+        "測定02",
+    ]
+    assert page.tabs.indexOf(page.conditions) >= 0
+    page.tabs.setCurrentWidget(page.conditions)
+    conditions = page.conditions.table
+    assert page.conditions.isVisible() and conditions.rowCount() > 0
+    assert [conditions.horizontalHeaderItem(i).text() for i in (1, 2, 3)] == ["A", "B", "C"]
+    assert [Path(conditions.item(0, i).text()).name for i in (1, 2, 3)] == [
+        "測定01",
+        "測定03",
+        "測定02",
+    ]
+    page.tabs.setCurrentIndex(0)
+    for kind in ("raw", "ir", "magnitude", "phase"):
+        page.plot_choice.setCurrentIndex(page.plot_choice.findData(kind))
+        lines = page.figure.axes[0].lines
+        assert {line.get_label(): line.get_color() for line in lines} == dict(
+            series_style(i) for i in range(3)
+        )
+    page.phase.toggle.click()
+    page.tabs.setCurrentWidget(page.table)
+    for index, report in window.display.selected:
+        key = series_style(index)[0]
+        page.table_source.setCurrentIndex(page.table_source.findData(key))
+        assert page.points.series == report["plots"]["phase_corrected"]
+    _click(history, "測定01", 1)
+    assert page.table_source.currentData() == "A"
+    assert page.points.series == window.display.current["plots"]["phase_corrected"]
+    page.table_source.setCurrentIndex(page.table_source.findData("C"))
+    chosen_series = page.points.series
+    assert [kind for kind, _ in jobs.requests] == ["history"]
+    assert sorted(opened) == ["測定01", "測定02", "測定03"]
+    page.tabs.setCurrentWidget(page.conditions)
+    _click(history, "測定03")
+    # Bを外すとCがBに変わる。表示中の数値を別の測定にすり替えない。
+    assert page.table_source.currentData() == "B" and page.points.series == chosen_series
+    _click(history, "測定02")
+    assert window.display.pending == 0 and page.tabs.indexOf(page.conditions) < 0
+    assert page.tabs.currentIndex() == 0 and len(page.figure.axes[0].lines) == 1
+    history.clear_button.click()
+    assert not window.display.selected and not page.figure.axes and page.points.rowCount() == 0
+    _click(history, "測定01")
+    wait_for_display(window)
+    assert opened.count("測定01") == 2  # 選択解除した測定の大きな配列は保持しない。
+    previous = window.display.current
+    history.refresh_button.click()
+    jobs.failed.emit("history", "一覧を取得できませんでした。")
+    assert window.display.current is previous and len(page.figure.axes[0].lines) == 1
+    assert history.current_entry()["session_id"] == previous["document"]["session_id"]
     assert {p: p.read_bytes() for p in sessions.rglob("*") if p.is_file()} == before
 
 
-def test_stale_history_entry_does_not_replace_the_previous_result(window, sessions):
-    page, jobs = window.results, window.runner
-    window.open_session(str(sessions / "測定01"))
-    jobs.complete()
-    page.keep_button.click()
-    previous = page.reference_report
-    _request_pair(window)
-    # 一覧取得の後に、同名の別セッションに置き換わった。Aだけを表示してはいけない。
-    (sessions / "測定02").rename(sessions / "退避")
-    (sessions / "測定01").rename(sessions / "測定02")
-    (sessions / "退避").rename(sessions / "測定01")
-    with pytest.raises(ValueError, match="Aを読み込めません") as error:
-        jobs.complete()
-    assert "履歴を更新" in str(error.value)
-    jobs.failed.emit("compare", str(error.value))
-    assert page.reference_report is previous and page.tabs.indexOf(page.conditions) < 0
-    assert page.history_button.isEnabled()
+def test_replaced_session_never_contributes_mismatched_data(window, sessions):
+    _scan(window)
+    wait_for_display(window)
+    history, page = window.history, window.results
+    first = window.display.current
+    other = next(name for name in ("測定01", "測定02") if name != Path(first["path"]).name)
+    # 一覧作成後に同じ名前の別の測定に置き換わった。
+    (sessions / other).rename(sessions / "退避")
+    shutil.copytree(first["path"], sessions / other)
+    _click(history, other)
+    wait_for_display(window)
+    assert window.display.errors[0][0] == str(sessions / other)
+    assert "履歴を更新" in window.display.errors[0][1]
+    assert "開けません" in window.notice.text()
+    assert len(window.display.selected) == 1 and window.display.selected[0][1] is first
+    assert page.tabs.indexOf(page.conditions) < 0
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
+    assert len(page.figure.axes[0].lines) == 1 and page.points.series == first["plots"]["phase"]
+    history.refresh_button.click()
+    window.runner.complete()
+    wait_for_display(window)
+    assert not window.display.errors and len(history.checked_rows()) == 1
 
 
-def test_changed_spectrum_source_keeps_both_original_waveforms(window, sessions):
-    jobs, page = window.runner, window.results
-    _request_pair(window)
-    jobs.complete()
-    page.spectrum_button.click()
-    # FFTの直前にBだけが入れ替わった。次の操作でも両方を計算対象とする。
-    (sessions / "測定02").rename(sessions / "退避")
-    shutil.copytree(sessions / "測定01", sessions / "測定02")
-    jobs.complete()
-    assert "表示中のBと周波数応答の取得元が異なります" in window.notice.text()
-    assert page.plot_choice.findData("phase") < 0
-    assert len(page.figure.axes[0].lines) == 2
-    page.spectrum_button.click()
-    assert set(jobs.requests[-1][1]) == {"A", "B"}
-    jobs.failed.emit("compare_spectrum", "検査失敗")
+def test_refresh_and_deselection_discard_in_flight_results(window, sessions, monkeypatch):
+    # 処理を任意のタイミングで完了させ、更新の前後でパス・IDが同じ場合も検査する。
+    tasks = []
+    pool = SimpleNamespace(start=tasks.append)
+    monkeypatch.setattr(
+        _display_loader, "QThreadPool", SimpleNamespace(globalInstance=lambda: pool)
+    )
+    _scan(window)
+    assert window.display.pending == 1 and len(tasks) == 1
+    history = window.history
+    history.refresh_button.click()
+    window.runner.complete()
+    tasks.pop().run()
+    assert not window.display.selected and window.display.pending == 1
+    tasks.pop().run()
+    assert window.display.pending == 0 and len(window.display.selected) == 1
+    history.clear_button.click()
+    _click(history, "測定01")
+    _click(history, "測定02")
+    _click(history, "測定03")
+    assert window.display.pending == 3 and len(tasks) == 1
+    _click(history, "測定01")
+    _click(history, "測定02")
+    tasks.pop().run()
+    assert not window.display.selected and window.display.pending == 1
+    tasks.pop().run()
+    assert not tasks and window.display.pending == 0
+    assert Path(window.display.current["path"]) == sessions / "測定03"
+    assert len(window.results.figure.axes[0].lines) == 1
 
 
-def test_manual_pair_reuses_a_then_clears_conditions(window, sessions):
-    jobs, page = window.runner, window.results
-    window.open_session(str(sessions / "測定01"))
+def test_repeated_sweeps_contribute_one_average_to_history_and_plot(
+    window, tmp_path, setup, apparatus
+):
+    inputs = _audio_inputs(setup, apparatus)
+    signal = inputs[0].samples
+    periods = np.tile(np.pad(signal[:-4] / 2, (4, 0)), (3, 1))
+    periods[:, 2] = [0, -0.5, 0.25]
+    setup[0].blocks = [periods.size]
+    setup[0].input_mutations[0] = lambda data: data.__setitem__((slice(None), 0), periods.ravel())
+    result = _run(tmp_path / "平均", inputs, repetitions=3, wav=False)
+    assert result.status == "completed"
+    _scan(window)
+    wait_for_display(window)
+    assert window.history.table.rowCount() == 1
+    assert "3回平均" in window.history.table.item(0, 1).text()
+    page = window.results
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
+    assert len(page.figure.axes[0].lines) == 1
+    np.testing.assert_allclose(page.points.series["y"], periods.mean(axis=0, dtype=np.float64))
+    assert "平均" in page.plot_note.text()
+
+
+def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
+    window, setup, apparatus, tmp_path
+):
+    """回数欄から録再API、履歴への自動追加、平均波形の表示までつなぐ。"""
+    excitation, inventory, _ = _audio_inputs(setup, apparatus)
+    backend = setup[0]
+    con = window.connection
+    con.enable_asio = inventory.asio_requested
+    con.set_inventory(inventory)
+    con.host.setCurrentIndex(0)
+    for endpoint in (con.input, con.output):
+        endpoint.device.setCurrentIndex(0)
+        endpoint.channel.setCurrentIndex(endpoint.channel.findData(1))
+    config = excitation.measurement_config
+    con.rate.setText(str(config.sample_rate_hz))
+    window.navigation.button(1).click()
+    page = window.measurement
+    for name, field in page.sweep.items():
+        field.setText(str(getattr(config, name)))
+    page.directory.setText(str(tmp_path))
+    page.name.setText("模擬測定7回")
+    page.sweep_repetitions.setText("7")
+    periods = np.tile(excitation.samples, (7, 1))
+    periods[:, 3] = np.arange(7) / 32
+    backend.blocks = [periods.size]
+    backend.input_mutations[0] = lambda data: data.__setitem__((slice(None), 0), periods.ravel())
+    page.measure.click()
+    jobs = window.runner
+    kind, payload = jobs.requests[-1]
+    assert kind == "measure" and payload["repetitions"] == 7
+    assert payload["acquisition"]["max_callback_records"] == 30000
+    measured = jobs.complete()
+    assert measured["status"] == "completed" and measured["repetitions"] == 7
+    assert len(backend.streams) == 1
     jobs.complete()
-    page.spectrum_button.click()
-    jobs.complete()
-    page.keep_button.click()
-    window.open_session(str(sessions / "測定02"))
-    jobs.complete()
-    page.spectrum_button.click()
-    assert jobs.requests[-1] == ("compare_spectrum", {"B": str(sessions / "測定02")})
-    jobs.complete()
-    assert len(page.figure.axes[0].lines) == 2
-    page.tabs.setCurrentWidget(page.conditions)
-    page.clear_button.click()
-    assert page.tabs.currentIndex() == 0 and page.tabs.indexOf(page.conditions) < 0
-    assert page.reference_report is None and len(page.figure.axes[0].lines) == 1
+    wait_for_display(window)
+    assert window.history.table.rowCount() == 1
+    assert "7回平均" in window.results.summary.text()
+    assert "平均する前の全録音" in window.results.details.toPlainText()
+    window.results.plot_choice.setCurrentIndex(0)
+    np.testing.assert_array_equal(
+        window.results.points.series["y"], periods.mean(axis=0, dtype=np.float64)
+    )

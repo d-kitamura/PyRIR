@@ -54,7 +54,7 @@ def install_theme(app: QApplication) -> None:
     """Qtのポイントサイズ・高DPI対応を使い、OSの高コントラスト指定を尊重する。"""
     if app.property("pyrirThemeInstalled"):
         return
-    # スタイルシート中のSVGは、起動時の作業フォルダーに依存せず同梱先から読む。
+    # スタイルシート中のSVGは、起動時の作業フォルダに依存せず同梱先から読む。
     QDir.setSearchPaths("pyrir", [str(_ASSETS)])
     style_sheet = (_ASSETS / "theme.qss").read_text(encoding="utf-8")
     family = None

@@ -18,11 +18,8 @@ _NEXT_ACTION = {
     "check": "「接続」で入出力の機器、チャンネルとサンプルレートを確認してください。",
     "monitor": "レベルモニターを続けられません。「接続」で接続テストを行ってください。",
     "inspect_excitation": "測定信号を読み込めません。保存先と信号の識別子を確認してください。",
-    "history": "履歴を読み込めません。測定結果を保存したフォルダーを選び直してください。",
+    "history": "履歴を読み込めません。測定結果を保存したフォルダを選び直してください。",
     "open": "保存結果を確認できません。session.json と保存時のファイル一式が必要です。",
-    "compare": "比較できません。選んだ2件をそれぞれ開いて、保存内容を確認してください。",
-    "spectrum": "振幅と位相を計算できません。全長IRのある結果を開き直してください。",
-    "compare_spectrum": "振幅と位相を比較できません。両方の結果に全長IRがあるか確認してください。",
 }
 
 
@@ -38,23 +35,22 @@ def failure_hint(kind: str, message: str) -> str:
         return "ファイルへのアクセスが拒否されました。保存先の権限を確認してください。"
     if message.startswith("FileExistsError:") and kind in ("measure", "level_check", "calibrate"):
         return "同名の保存先があります。「測定」で新しいセッション名を指定してください。"
-    if message.startswith("FileNotFoundError: 保存先の親フォルダー"):
-        return "保存先が見つかりません。「測定」で親フォルダーを選び直してください。"
+    if message.startswith("FileNotFoundError: 保存先の親フォルダ"):
+        return "保存先が見つかりません。「測定」で親フォルダを選び直してください。"
     # 画面の入力検査やワーカーで既に日本語の案内を用意している場合は優先する。
     # 例外名・長いパス・ドライバの出力は選択してコピーできる詳細欄に残す。
     line = (
         message.partition("\n")[0].removeprefix("ValueError: ").removeprefix("AudioBackendError: ")
     )
-    # 2件同時に開く場合は、どちらを確認すればよいかも残す。
-    paired = kind in ("compare", "compare_spectrum") and line in (
-        "Aを読み込めませんでした。",
-        "Bを読み込めませんでした。",
-    )
+    if kind == "measure":
+        if "max_callback_records" in message or "manifest" in message and "budget" in message:
+            return (
+                "録音中の診断記録が上限を超えます。スイープ回数を減らすか、1回を短くしてください。"
+            )
+        if message.startswith("MemoryError:") or "memory budget" in message:
+            return "予定した録音がメモリの上限を超えます。スイープ回数を減らすか、1回を短くしてください。"
     if message.startswith("MemoryError:") or "memory budget" in message:
-        prefix = line if paired else "処理に必要なメモリを確保できません。"
-        return prefix + "使用メモリの上限と空き容量を確認してください。"
-    if paired:
-        return line + "履歴を更新して、該当する測定の保存内容を確認してください。"
+        return "処理に必要なメモリを確保できません。使用メモリの上限と空き容量を確認してください。"
     if len(line) > 72:
         # 帯域などの入力エラーは、設定方法を残し、入力した値の列は詳細へ送る。
         first, separator, _ = line.partition("。")

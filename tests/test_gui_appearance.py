@@ -12,7 +12,7 @@ from PySide6.QtWidgets import (
 
 from pyrir.gui.common import help_topic
 from pyrir.gui.guide import GuideDialog, guide_topics
-from pyrir.gui.results_data import read_result
+from pyrir.gui.results_data import read_display
 from tests.test_audio_devices import backend as backend
 from tests.test_audio_devices import inventory as inventory
 from tests.test_gui_connection import _wasapi
@@ -108,13 +108,46 @@ def test_dragging_scrollbars_moves_the_page_in_both_directions(qapp, window):
     assert area.widget().x() < 0 and area.widget().y() < 0
 
 
+def test_one_click_changes_quantity_without_switching_the_child_tab(
+    window, qapp, monkeypatch, tmp_path, apparatus
+):
+    _install_capture(monkeypatch)
+    window.resize(1320, 860)
+    window.navigation.button(2).click()
+    page = window.results
+    page.show_result(read_display(_run(tmp_path / "測定", apparatus, wav=False).path))
+    qapp.processEvents()
+    parent = page.plot_choice
+    child = page.tabs.tabBar()
+    # 親は上段、子はその下。表示だけでなく、実際にクリックできる位置を検査する。
+    assert (
+        parent.mapTo(page, parent.rect().bottomLeft()).y()
+        < child.mapTo(page, child.rect().topLeft()).y()
+    )
+    reset = page.reset_zoom
+    assert reset.geometry().bottom() < page.canvas.geometry().top()
+    assert reset.geometry().right() == page.canvas.geometry().right()
+    assert help_topic(reset) == help_topic(parent) == "plot"
+    QTest.mouseClick(child, Qt.MouseButton.LeftButton, pos=child.tabRect(1).center())
+    qapp.processEvents()
+    assert page.tabs.currentWidget() is page.table
+    for kind in ("magnitude", "phase", "raw", "ir"):
+        rect = parent.tabRect(parent.findData(kind))
+        assert parent.rect().contains(rect)
+        assert window.childAt(parent.mapTo(window, rect.center())) is parent
+        QTest.mouseClick(parent, Qt.MouseButton.LeftButton, pos=rect.center())
+        qapp.processEvents()
+        assert parent.currentData() == page.points.kind == kind
+        assert page.tabs.currentWidget() is page.table
+
+
 def test_small_plot_area_can_reach_axis_without_moving_stop(
     window, qapp, monkeypatch, tmp_path, apparatus
 ):
     _install_capture(monkeypatch)
     window.navigation.button(2).click()
     page = window.results
-    page.show_result(read_result(_run(tmp_path / "測定", apparatus).path))
+    page.show_result(read_display(_run(tmp_path / "測定", apparatus).path))
     # OSの最小ウィンドウ寸法に依存しないよう、グラフ表示領域の高さだけを制約する。
     page.tabs.setFixedHeight(page.tabs.tabBar().height() + page.canvas.minimumHeight() // 2)
     qapp.processEvents()

@@ -1,15 +1,15 @@
-"""測定履歴の選択・検索・比較。開くまで要求もファイル検査も発生しない。"""
+"""常設する測定履歴の一覧・絞り込み・チェック順と詳細の対象。"""
 
 from datetime import datetime
 
 import pytest
 from PySide6.QtCore import QEvent, Qt
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QFileDialog
+from PySide6.QtWidgets import QFileDialog, QPushButton
 
 from pyrir.gui.common import help_topic, install_theme
 from pyrir.gui.guide import GuideDialog
-from pyrir.gui.history import HistoryDialog
+from pyrir.gui.history import HistoryPanel, series_style
 from pyrir.gui.history_data import history_entry
 from pyrir.gui.results_data import read_result
 from tests.test_measurement import _install_capture, _run
@@ -17,10 +17,11 @@ from tests.test_measurement import apparatus as apparatus
 
 
 @pytest.fixture
-def dialog(qapp):
+def panel(qapp):
     install_theme(qapp)
-    view = HistoryDialog()
-    view.open()
+    view = HistoryPanel()
+    view.resize(220, 680)
+    view.show()
     view.activateWindow()
     qapp.processEvents()
     yield view
@@ -38,6 +39,7 @@ def _entry(name, **changes):
         "status": "completed",
         "sample_rate_hz": 48000,
         "warning_count": 0,
+        "repetitions": 1,
         "has_raw": True,
         "has_ir": True,
         "issue": "",
@@ -45,149 +47,191 @@ def _entry(name, **changes):
     }
 
 
-def _report(*entries, notice=""):
-    return {"path": "/測定", "entries": list(entries), "notice": notice}
+def _report(*entries, notice="", focus_path=None):
+    return {"path": "/測定", "entries": list(entries), "notice": notice, "focus_path": focus_path}
 
 
-def test_recent_results_reopen_by_id_after_search_and_enter(
-    qapp, dialog, monkeypatch, tmp_path, apparatus
+def _click(panel, row, col):
+    table = panel.table
+    cell = table.visualItemRect(table.item(row, col))
+    QTest.mouseClick(table.viewport(), Qt.MouseButton.LeftButton, pos=cell.center())
+
+
+def test_explicit_scan_keeps_last_selection_if_refresh_fails(panel, monkeypatch):
+    requests = []
+    panel.scan_requested.connect(requests.append)
+    assert not panel.refresh_button.isEnabled()
+    assert "フォルダを開く" in panel.empty.text()
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: "")
+    panel.choose_button.click()
+    assert not requests
+    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: "/測定")
+    panel.choose_button.click()
+    assert "確認しています" in panel.message.text()
+    panel.refresh_button.click()
+    panel.choose_button.click()
+    assert requests == ["/測定"]
+    row = _entry("測定")
+    panel.show_history(_report(row, notice="一部だけを表示しています。"))
+    assert "一部だけ" in panel.message.text() and panel.checked_rows() == [row]
+    panel.refresh_button.click()
+    assert requests == ["/測定", "/測定"]
+    assert not panel.table.isEnabled() and not panel.clear_button.isEnabled()
+    error = "読込失敗 <x>" + "a" * 1000
+    panel.scan_failed(error)
+    assert panel.refresh_button.isEnabled() and panel.checked_rows() == [row]
+    assert panel.message.accessibleDescription() == error
+    assert panel.minimumSizeHint().width() <= 160
+    panel.show_history(_report())
+    assert "ありません" in panel.empty.text() and not panel.checked_rows()
+
+
+def test_first_waveform_then_unlimited_checks_in_click_order(panel):
+    rows = [_entry(f"測定{i}") for i in range(30)]
+    changes = []
+    panel.selection_changed.connect(lambda selected, current: changes.append((selected, current)))
+    panel.show_history(_report(*rows))
+    assert changes == [([rows[0]], rows[0])]
+    _click(panel, 2, 0)
+    _click(panel, 1, 0)
+    assert changes[-1] == ([rows[0], rows[2], rows[1]], rows[1])
+    assert "詳細 C" in panel.count.text()
+    _click(panel, 2, 1)
+    assert changes[-1] == ([rows[0], rows[2], rows[1]], rows[2])
+    assert "詳細 B" in panel.count.text()
+    _click(panel, 0, 0)
+    assert changes[-1] == ([rows[2], rows[1]], rows[2])
+    _click(panel, 0, 1)
+    assert changes[-1] == ([rows[0]], rows[0])
+    for row in range(1, len(rows)):
+        panel.table.item(row, 0).setCheckState(Qt.CheckState.Checked)
+        assert not panel.table.item(row, 1).icon().isNull()
+    assert changes[-1] == (rows, rows[-1])
+    assert panel.table.rowCount() == 30 and "詳細 AD" in panel.count.text()
+    assert [series_style(i)[0] for i in (0, 1, 25, 26, 27)] == ["A", "B", "Z", "AA", "AB"]
+    assert len({series_style(i)[1] for i in range(3)}) == 3
+    panel.clear_button.click()
+    assert changes[-1] == ([], None) and not panel.clear_button.isEnabled()
+    assert all(panel.table.item(i, 1).icon().isNull() for i in range(len(rows)))
+
+
+def test_search_and_keyboard_do_not_drop_hidden_checks(qapp, panel):
+    a = _entry("音響Ａ", warning_count=2, repetitions=5)
+    b = _entry("音響Ｂ")
+    panel.show_history(_report(a, b))
+    item = panel.table.item(0, 1)
+    date = datetime.fromisoformat(a["created_at"]).astimezone().strftime("%Y-%m-%d %H:%M:%S")
+    assert date in item.toolTip() and "通知あり 2 件" in item.toolTip()
+    assert "5回平均" in item.text() and panel.table.rowCount() == 2
+    QTest.keyClick(panel, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
+    qapp.processEvents()
+    assert panel.search.hasFocus()
+    panel.search.setText("見つからない")
+    assert "一致" in panel.empty.text() and panel.checked_rows() == [a]
+    panel.search.setText("音響b　完了")
+    assert panel.table.isRowHidden(0) and not panel.table.isRowHidden(1)
+    QTest.keyClick(panel.search, Qt.Key.Key_Return)
+    assert panel.table.hasFocus() and panel.table.currentRow() == 1
+    QTest.keyClick(panel.table, Qt.Key.Key_Space)
+    assert panel.checked_rows() == [a, b] and panel.current_entry() == b
+    QTest.keyClick(panel.table, Qt.Key.Key_Space)
+    assert panel.checked_rows() == [a] and panel.current_entry() == a
+    QTest.keyClick(panel.table, Qt.Key.Key_Return)
+    assert panel.checked_rows() == [b] and panel.current_entry() == b
+
+
+def test_refresh_matches_path_and_id_and_explicit_folder_focus(panel):
+    a, b, c = (_entry(name) for name in ("中央", "左", "右"))
+    panel.show_history(_report(a, b, c, focus_path=b["path"]))
+    assert panel.checked_rows() == [b]
+    _click(panel, 2, 0)
+    _click(panel, 1, 1)
+    panel.search.setText("左")
+    panel.show_history(_report(c, b, a))
+    assert panel.checked_rows() == [b, c] and panel.current_entry() == b
+    assert panel.search.text() == "左"
+    panel.show_history(_report(c, {**b, "session_id": "別の測定"}, a))
+    assert panel.checked_rows() == [c] and panel.current_entry() == c
+    panel.show_history(_report(c, a, focus_path=b["path"]))
+    assert not panel.search.text() and not panel.checked_rows()
+    assert "開けません" in panel.message.text()
+    panel.show_history({"path": "/別の場所", "entries": [a]})
+    assert panel.checked_rows() == [a]
+    panel.clear_button.click()
+    panel.show_history({"path": "/別の場所", "entries": [a, b]})
+    assert not panel.checked_rows()
+
+
+def test_same_measurement_cannot_be_checked_twice(panel):
+    first, copy = _entry("基準"), _entry("複製", session_id="基準")
+    panel.show_history(_report(first, copy))
+    _click(panel, 1, 0)
+    assert panel.checked_rows() == [first] and "同じ測定" in panel.message.text()
+    assert panel.table.item(1, 0).checkState() == Qt.CheckState.Unchecked
+    _click(panel, 1, 1)
+    assert panel.checked_rows() == [copy]
+
+
+def test_opened_and_just_measured_sessions_share_the_same_list(
+    panel, monkeypatch, tmp_path, apparatus
 ):
     _install_capture(monkeypatch)
     first = read_result(_run(tmp_path / "音響Ａ", apparatus, wav=False).path)
     second = read_result(_run(tmp_path / "音響Ｂ", apparatus, wav=False).path)
-    opened = []
-    dialog.open_requested.connect(opened.append)
-    assert not dialog.open_button.isEnabled()
-    assert "保存先を選ぶ" in dialog.empty.text()
+    changes = []
+    panel.selection_changed.connect(lambda selected, current: changes.append((selected, current)))
     for report in (first, second, first):
-        dialog.add_result(report)
-    assert dialog.table.rowCount() == 2 and not opened
-    assert dialog.table.item(0, 0).text() == "音響Ｂ"
+        panel.add_result(report)
+    assert panel.table.rowCount() == 2 and len(changes) == 3
+    assert panel.table.item(0, 1).text().startswith("音響Ｂ\n")
     row = history_entry(first["path"], first["document"])
-    date = datetime.fromisoformat(row["created_at"]).astimezone().strftime("%Y-%m-%d %H:%M:%S")
-    QTest.keyClick(dialog, Qt.Key.Key_F, Qt.KeyboardModifier.ControlModifier)
-    qapp.processEvents()
-    assert dialog.search.hasFocus()
-    dialog.search.setText("見つからない")
-    assert "一致" in dialog.empty.text() and not dialog.open_button.isEnabled()
-    dialog.search.setText("音響a　完了")
-    assert dialog.table.rowCount() == 1 and dialog.table.item(0, 1).text() == date
-    assert dialog.table.item(0, 4).text() == f"{row['warning_count']} 件"
-    QTest.keyClick(dialog.search, Qt.Key.Key_Return)
-    assert not opened and dialog.table.hasFocus()
-    QTest.keyClick(dialog.table, Qt.Key.Key_Return)
-    assert opened == [row] and dialog.isHidden()
+    assert changes[-1] == ([row], row)
+    panel.add_result({**second, "path": str(tmp_path / "別室" / "音響Ｂ")})
+    assert panel.table.rowCount() == 1
 
 
-def test_scan_requires_explicit_choice_and_keeps_result_after_escape(dialog, monkeypatch):
-    requests = []
-    dialog.scan_requested.connect(requests.append)
-    dialog.tabs.setCurrentIndex(1)
-    assert not requests and not dialog.refresh_button.isEnabled()
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: "")
-    dialog.choose_button.click()
-    assert not requests
-    monkeypatch.setattr(QFileDialog, "getExistingDirectory", lambda *_: "/測定")
-    dialog.choose_button.click()
-    assert "確認しています" in dialog.empty.text()
-    dialog.refresh_button.click()
-    dialog.choose_button.click()
-    assert requests == ["/測定"]
-    QTest.keyClick(dialog, Qt.Key.Key_Escape)
-    dialog.show_history(_report(_entry("測定"), notice="一部だけを表示しています。"))
-    assert dialog.isHidden()
-    dialog.open()
-    assert "一部だけ" in dialog.hint.text() and "検査" in dialog.hint.text()
-    dialog.refresh_button.click()
-    assert requests == ["/測定", "/測定"]
-    assert not dialog.open_button.isEnabled() and dialog.table.rowCount() == 0
-    error = "読込失敗 <x>" + "a" * 1000
-    dialog.scan_failed(error)
-    assert "更新" in dialog.empty.text() and dialog.refresh_button.isEnabled()
-    assert dialog.empty.accessibleDescription() == error
-    assert dialog.minimumSizeHint().width() < 680
-    dialog.show_history(_report())
-    assert "ありません" in dialog.empty.text() and not dialog.empty.accessibleDescription()
-
-
-def test_pin_across_folders_and_search_keeps_explicit_order_and_identity(dialog):
-    first = _entry("基準")
-    second = _entry("2回目", kind="level_check", has_ir=False)
-    comparisons = []
-    dialog.compare_requested.connect(lambda a, b: comparisons.append((a, b)))
-    dialog.show_history(_report(first))
-    dialog.pin_button.click()
-    assert not dialog.compare_button.isEnabled()
-    assert dialog.pin.text() == first["path"] and dialog.open_button.text() == "1件だけ開く"
-    dialog.show_history(_report(_entry("複製", session_id="基準"), second))
-    assert not dialog.compare_button.isEnabled()
-    assert dialog.open_button.property("primary") and not dialog.compare_button.property("primary")
-    dialog.search.setText("レベル確認")
-    assert dialog.path.text() == second["path"]
-    assert dialog.compare_button.property("primary") and not dialog.open_button.property("primary")
-    assert "Bとして重ねます" in dialog.message.text()
-    dialog.set_busy(True)
-    dialog.compare_button.click()
-    assert not comparisons
-    dialog.set_busy(False)
-    dialog.compare_button.click()
-    assert comparisons == [(first, second)] and dialog.isHidden()
-
-
-def test_seeded_reference_does_not_force_a_comparison(dialog, monkeypatch, tmp_path, apparatus):
-    _install_capture(monkeypatch)
-    checked = read_result(_run(tmp_path / "比較対象", apparatus, wav=False).path)
-    dialog.set_reference(checked)
-    assert dialog.pin.text() == checked["path"]
-    opened = []
-    dialog.open_requested.connect(opened.append)
-    item = _entry("選択")
-    dialog.show_history(_report(item))
-    dialog.clear_button.click()
-    assert not dialog.compare_button.isEnabled() and dialog.pin.isHidden()
-    dialog.set_reference(checked)
-    assert dialog.compare_button.isEnabled()
-    dialog.open_button.click()
-    assert opened == [item]
-    dialog.set_reference(None)
-    assert dialog.pin.isHidden() and dialog.open_button.text() == "開く"
-
-
-def test_distinguish_incomplete_recordings_and_unreadable_indexes(dialog):
-    dialog.show_history(
+def test_calibration_incomplete_and_unreadable_indexes(panel):
+    calibration = _entry("校正", kind="calibrate", has_raw=False, has_ir=False)
+    recording = _entry("中断", status="cancelled", has_ir=False)
+    panel.show_history(
         _report(
-            _entry("校正", kind="calibrate", has_raw=False, has_ir=False),
-            _entry("中断", status="cancelled", has_ir=False),
+            calibration,
+            recording,
             _entry("途中", status="running", has_raw=False, has_ir=False),
             _entry("失敗", status="failed", has_ir=False),
             _entry("未対応", issue="読めない形式です。"),
         )
     )
-    for index, status in enumerate(("完了", "中断", "途中状態", "失敗", "読込不可")):
-        dialog.table.setCurrentCell(index, 0)
-        assert dialog.table.item(index, 3).text() == status
-        assert dialog.pin_button.isEnabled() == (index in (1, 3))
-        assert dialog.open_button.isEnabled() == (index != 4)
-    assert "読めない形式" in dialog.message.text()
-    assert dialog.message.textFormat() == Qt.TextFormat.PlainText
+    assert panel.checked_rows() == [recording]
+    for index, status in enumerate(("完了", "中断", "途中状態", "失敗", "読めない形式")):
+        assert status in panel.table.item(index, 1).toolTip()
+        checkable = panel.table.item(index, 0).flags() & Qt.ItemFlag.ItemIsUserCheckable
+        assert bool(checkable) == (index in (1, 3))
+    _click(panel, 0, 0)
+    assert panel.current_entry() == calibration
+    _click(panel, 1, 0)
+    assert panel.checked_rows() == [recording]
+    _click(panel, 4, 1)
+    assert panel.checked_rows() == [recording]
 
 
-def test_long_paths_and_help_remain_accessible_in_narrow_dialog(qapp, dialog):
+def test_long_paths_and_help_remain_accessible_in_narrow_panel(qapp, panel):
     entry = _entry("x" * 200 + "<a>")
-    dialog.show_history(_report(entry))
-    dialog.pin_button.click()
-    dialog.resize(650, 440)
+    panel.show_history({"path": "/" + "あ" * 200, "entries": [entry]})
+    panel.resize(160, 480)
     qapp.processEvents()
-    assert dialog.minimumSizeHint().width() < 650
-    assert dialog.path.text() == dialog.pin.text() == entry["path"]
-    assert "&lt;a&gt;" in dialog.table.item(0, 0).toolTip()
-    assert dialog.table.accessibleName() and dialog.search.accessibleName()
-    assert help_topic(dialog.search) == "history"
-    dialog.table.setFocus()
-    QTest.keyClick(dialog.table, Qt.Key.Key_F1)
+    assert panel.minimumSizeHint().width() <= 160
+    assert panel.path.text() != panel.path.accessibleDescription()
+    assert "&lt;a&gt;" in panel.table.item(0, 0).toolTip()
+    assert panel.table.accessibleName() and panel.search.accessibleName()
+    assert (
+        help_topic(panel.search) == "history" and help_topic(panel.choose_button) == "open-result"
+    )
+    button = next(b for b in panel.findChildren(QPushButton) if b.property("helpButton"))
+    button.click()
     qapp.processEvents()
-    guide = dialog.findChild(GuideDialog)
+    guide = panel.findChild(GuideDialog)
     assert guide.isVisible() and "測定履歴" in guide.body.toPlainText()
     QTest.keyClick(guide, Qt.Key.Key_Escape)
     qapp.processEvents()
-    assert dialog.isVisible()
+    assert panel.isVisible()

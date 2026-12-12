@@ -17,6 +17,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QScrollArea,
     QSizePolicy,
+    QSplitter,
     QStackedWidget,
     QVBoxLayout,
     QWidget,
@@ -25,10 +26,11 @@ from PySide6.QtWidgets import (
 from pyrir.audio_devices import AudioInventory
 
 from ._activity import Activity, failure_hint
+from ._display_loader import DisplayLoader
 from ._guide_topics import guide_topics
 from .common import attach_help, brand_icon, brand_widget, help_topic, show_help
 from .connection import ConnectionPage
-from .history import HistoryDialog
+from .history import HistoryPanel
 from .measurement import MeasurementPage
 from .results import ResultsPage
 from .runner import JobRunner
@@ -41,9 +43,6 @@ _OPERATIONS = {
     "inspect_excitation": "保存済みの測定信号を確認中",
     "open": "保存結果を検査中",
     "history": "保存先から測定履歴を取得中",
-    "compare": "比較する2件を検査中",
-    "compare_spectrum": "比較する全長IRの振幅と位相を計算中",
-    "spectrum": "全長IRの周波数応答を計算中",
     "monitor": "レベルモニター",
     "level_check": "単発レベル確認",
     "measure": "音響測定",
@@ -51,10 +50,8 @@ _OPERATIONS = {
 }
 # 通知は段階単位。取得後の保存を含む区間では進捗率や残り時間を推測しない。
 _PHASES = {
-    "compare_A": "A（比較用）",
-    "compare_B": "B（表示中）",
     "design_inverse": "逆フィルタを準備中",
-    "acquire": "録再・原録音の保存中",
+    "acquire": "録再・録音信号の保存中",
     "level_summary": "録音レベルを集計中",
     "quality_diagnostics": "録音の品質を確認中",
     "analyze": "IRの解析・結果の保存中",
@@ -63,11 +60,6 @@ _PHASES = {
     "save_initial": "初回の結果を保存中",
     "additional_trials": "追加の5試行を準備中",
 }
-
-
-def _selection(row: dict) -> dict:
-    """一覧の状態や通知数は渡さず、選択した記録の識別に必要な情報に絞る。"""
-    return {key: row[key] for key in ("path", "session_id", "kind")}
 
 
 class MainWindow(QMainWindow):
@@ -81,14 +73,15 @@ class MainWindow(QMainWindow):
         self.runner = runner if runner is not None else JobRunner(self)
         self._active: str | None = None
         self._open_path = ""
-        self._from_history = False
+        self.display = DisplayLoader(self)
+        self._display_warnings = {}
         self._source_warnings: list = []
         self._stopping = False
         self._closing = False
         self.connection = ConnectionPage()
         self.measurement = MeasurementPage()
         self.results = ResultsPage()
-        self.history = HistoryDialog(self)
+        self.history = HistoryPanel(self)
         self.pages = QStackedWidget()
         self.title = QLabel()
         self.title.setObjectName("pageTitle")
@@ -119,18 +112,10 @@ class MainWindow(QMainWindow):
         self.measurement.inspect_excitation_requested.connect(
             lambda source: self._start("inspect_excitation", source)
         )
-        self.results.open_requested.connect(self.open_session)
-        self.results.history_button.clicked.connect(self._show_history)
-        self.history.scan_requested.connect(lambda path: self._start("history", {"path": path}))
-        self.history.open_requested.connect(self._open_history_entry)
-        self.history.compare_requested.connect(self._compare_history_entries)
-        self.results.pair_spectrum_requested.connect(
-            lambda paths: self._start("compare_spectrum", paths)
-        )
+        self.history.scan_requested.connect(self._scan_history)
+        self.history.selection_changed.connect(self.display.select)
+        self.display.changed.connect(self._display_changed)
         self.results.calibration_requested.connect(self._review_calibration)
-        self.results.spectrum_requested.connect(
-            lambda path: self._start("spectrum", {"path": path})
-        )
         self.runner.progress.connect(self._progress)
         self.runner.succeeded.connect(self._finished)
         self.runner.failed.connect(self._failed)
@@ -207,10 +192,22 @@ class MainWindow(QMainWindow):
         footer.addWidget(self.activity, 1)
         footer.addWidget(self.stop)
         content.addLayout(footer)
-        shell.addLayout(content, 1)
+        # 履歴は「結果」の間だけ、ページ選択のすぐ右に常設する。
+        body = QWidget()
+        body.setLayout(content)
+        self.workspace = QSplitter(Qt.Orientation.Horizontal)
+        self.workspace.setChildrenCollapsible(False)
+        self.workspace.setHandleWidth(4)
+        self.workspace.addWidget(self.history)
+        self.workspace.addWidget(body)
+        self.workspace.setStretchFactor(0, 0)
+        self.workspace.setStretchFactor(1, 1)
+        self.workspace.setSizes([222, 660])
+        shell.addWidget(self.workspace, 1)
 
     def _navigate(self, index: int) -> None:
         button = self.navigation.button(index)
+        self.history.setVisible(index == 2)
         self.pages.setCurrentIndex(index)
         button.setChecked(True)
         self.title.setText(button.text())
@@ -296,6 +293,10 @@ class MainWindow(QMainWindow):
             connection = self.connection.request_settings()
             rate = connection["selection"]["sample_rate_hz"]
             measurement = self.measurement.parameters(kind, rate)
+            if kind == "measure" and (count := measurement["repetitions"]) > 1:
+                # 複数周期を1ストリームで録音する。1回15秒・48kHz・128標本で
+                # 約5625回の通知が必要。実際の上限とメモリ予算は録再前に検査する。
+                connection["acquisition"]["max_callback_records"] = min(30000, 6000 * count)
             reference = measurement["reference"]
             if reference and (statement := reference.pop("clock_evidence", None)):
                 # 校正時の申告文を画面で読み、今回の接続にも該当すると確認した場合。
@@ -326,26 +327,55 @@ class MainWindow(QMainWindow):
         self._start("open", {"path": path})
 
     def _show_history(self) -> None:
+        if not self._closing and not self._active:
+            self._navigate(2)
+            self.history.focus_search()
+
+    def _scan_history(self, path):
         if self._active or self._closing:
             return
-        if self.pages.currentWidget() is not self.results:
-            self._navigate(2)
-        self.history.set_reference(self.results.reference_report)
-        self.history.open()
+        self._start("history", {"path": path})
 
-    def _open_history_entry(self, row: dict) -> None:
-        self._source_warnings = []
-        self._start("open", _selection(row))
-
-    def _compare_history_entries(self, first: dict, second: dict) -> None:
-        self._start("compare", {"A": _selection(first), "B": _selection(second)})
+    def _display_changed(self):
+        if self._closing:
+            return
+        chosen = self.display.selected
+        current = self.display.current
+        errors = self.display.errors
+        for _, report in chosen:
+            warnings = self._display_warnings.get(report["document"].get("session_id"))
+            if warnings:
+                report["source_warnings"] = warnings
+        if chosen:
+            self.results.show_results(chosen, current)
+        elif errors:
+            self.results.open_failed(errors[0][0], "左の履歴を更新し、保存内容を確認してください。")
+        else:
+            self.results.clear(loading=bool(self.display.pending))
+        # 表示計算が終わる前に録再を始めても、停止ボタンや取得の通知を変えない。
+        if self._active:
+            return
+        if self.display.pending:
+            self.activity.message(
+                f"保存結果を検査し、振幅・位相を計算中　残り {self.display.pending} 件"
+            )
+        elif errors:
+            self.activity.problem(
+                f"{len(errors)}件を開けませんでした。履歴を更新して保存内容を確認してください。",
+                "\n\n".join(f"{path}\n{msg}" for path, msg in errors),
+            )
+        elif chosen:
+            self.activity.message(
+                f"{len(chosen)}件を表示中。チェックで重ねて表示し、名前を押すと詳細の対象が替わります。"
+            )
+        else:
+            self.activity.message("左の測定履歴から表示する結果を選んでください。")
 
     def _start(self, kind: str, payload: dict) -> None:
         if self._active or self._closing:
             return
         if kind == "open":
             self._open_path = payload["path"]
-            self._from_history = "session_id" in payload
         self._active = kind
         self.activity.start()
         if kind in _CAPTURE:
@@ -430,24 +460,20 @@ class MainWindow(QMainWindow):
             self.measurement.set_excitation(report)
             self.activity.message("保存済みの測定信号の条件を読み込みました。")
         elif kind == "history":
-            self.history.show_history(report)
+            # 読めない場所を指定しても、それまでの履歴と表示の対応を失わない。
+            self.display.clear()
+            self.results.clear()
+            self._display_warnings.clear()
             self.activity.message(
                 f"測定履歴に{len(report['entries'])}件の記録を読み込みました。" + report["notice"]
             )
-        elif kind == "compare":
-            first, second = report["A"], report["B"]
-            self.history.add_result(first)
-            self.history.add_result(second)
-            self.results.show_pair(first, second)
-            self.activity.message(
-                "2件を開きました。「条件を比較」で設定と録音の違いを確認できます。"
-            )
+            self.history.show_history(report)
         elif kind == "open":
+            self.display.clear()
+            if self._source_warnings and "session_id" in report["document"]:
+                self._display_warnings[report["document"]["session_id"]] = self._source_warnings
+            self.display.seed(report)
             self.history.add_result(report)
-            self.results.show_result(
-                {**report, "source_warnings": self._source_warnings},
-                keep_reference=not self._from_history,
-            )
             doc = report["document"]
             status = {
                 "completed": "完了",
@@ -461,20 +487,8 @@ class MainWindow(QMainWindow):
             note = f"保存結果を開きました。実行状態　{status}{attention}"
             if warnings or doc["status"] != "completed":
                 note += "。「結果」の「取得・品質・保存の詳細」を確認してください。"
-            self.activity.message(note)
-        elif kind in ("spectrum", "compare_spectrum"):
-            try:
-                if kind == "compare_spectrum":
-                    self.results.show_pair_spectra(report)
-                else:
-                    self.results.show_spectrum(report)
-            except ValueError as error:
-                # 表示後に同じパスが別のセッションへ交換された場合は元の図を保持する。
-                self.activity.message(f"{error} セッションを開き直してください。")
-            else:
-                self.activity.message(
-                    "全長IRから振幅と位相を計算しました。表示する測定量を選べます。"
-                )
+            if not self.display.pending:
+                self.activity.message(note)
         elif kind == "monitor":
             self.measurement.monitor.finish(report)
             self.activity.message("レベルモニターを停止しました。録音は保存していません。")
@@ -509,6 +523,7 @@ class MainWindow(QMainWindow):
         if kind == "history":
             self.history.scan_failed(hint)
         elif kind == "open":
+            self.display.clear()
             self.results.open_failed(self._open_path, hint)
             message = f"{self._open_path}\n{message}"
         elif kind == "monitor":
@@ -517,6 +532,8 @@ class MainWindow(QMainWindow):
 
     def closeEvent(self, event: QCloseEvent) -> None:
         if self._active is None:
+            self._closing = True
+            self.display.clear()
             event.accept()
             return
         event.ignore()

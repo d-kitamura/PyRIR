@@ -40,7 +40,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         ),
     )
     parser.add_argument(
-        "--excitation-bundle", required=True, help="保存済みの励振を含むJSON＋NPY正本フォルダー"
+        "--excitation-bundle", required=True, help="保存済みの励振を含むJSON＋NPY正本フォルダ"
     )
     parser.add_argument(
         "--excitation-record", required=True, help="再生するexcitation record ID。inspectで確認"
@@ -49,7 +49,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
     parser.add_argument(
         "--output",
         required=True,
-        help="取得結果を保存する新しい正本フォルダー。既存宛先は上書き不可",
+        help="取得結果を保存する新しい正本フォルダ。既存宛先は上書き不可",
     )
     parser.add_argument(
         "--enable-asio", action="store_true", help="sounddevice import前にWindows ASIO DLLを要求"

@@ -75,7 +75,7 @@ def test_candidate_uses_fractional_representative_before_reduction(
     delay = selected.assessment.representative_samples
     assert abs(delay - selected.calibration.median_samples) > 0.001
     assert abs(delay - round(delay)) > 0.001
-    # 元の校正フォルダーに依存せず、測定時に保存した選択と補正を使う。
+    # 元の校正フォルダに依存せず、測定時に保存した選択と補正を使う。
     selected.source.path.rename(tmp_path / "moved")
     full = read_spectrum(run.path)["plots"]
     monkeypatch.setattr(results_data, "_DISPLAY_BINS", 8)

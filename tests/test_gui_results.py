@@ -12,7 +12,7 @@ from pyrir.excitation import generate_excitation
 from pyrir.gui import results_data
 from pyrir.gui.history_data import read_history
 from pyrir.gui.results import ResultsPage
-from pyrir.gui.results_data import read_result, read_spectrum
+from pyrir.gui.results_data import read_display, read_result, read_spectrum
 from pyrir.storage import StoredExcitation
 from tests import test_loopback
 from tests.test_loopback_bounded import _CANDIDATE, _captures
@@ -78,15 +78,29 @@ def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
         report = read_result(run.path)
     page.show_result(report)
     assert set(report["plots"]) == {"raw", "ir"}
-    assert not page.spectrum_button.isHidden()
-    requests = []
-    page.spectrum_requested.connect(requests.append)
-    page.spectrum_button.click()
-    assert requests == [str(run.path)]
+    assert page.plot_choice.findData("magnitude") == -1
     spectrum = read_spectrum(run.path)
     json.dumps(spectrum, allow_nan=False)
-    page.show_spectrum(spectrum)
-    assert page.spectrum_button.isHidden()
+    loaded = read_display(run.path)
+    page.show_result(loaded)
+    assert [page.plot_choice.tabText(i) for i in range(4)] == [
+        "録音信号",
+        "インパルス応答",
+        "振幅応答",
+        "位相応答",
+    ]
+    assert page.plot_choice.currentData() == "ir"
+    # 履歴選択時に計算済み。両タブへ何度移っても、計算・読込みを繰り返さない。
+    monkeypatch.setattr(results_data, "frequency_response", lambda *_: pytest.fail("FFT on tab"))
+    monkeypatch.setattr(
+        results_data, "_inspect_measurement_session", lambda *_: pytest.fail("read on tab")
+    )
+    for index in (2, 3, 0, 1, 3, 2):
+        page.plot_choice.setCurrentIndex(index)
+        kind = page.plot_choice.currentData()
+        assert page.points.series == loaded["plots"][kind]
+        if index in (2, 3):
+            assert page.points.series == spectrum["plots"][kind]
     details = page.details.toPlainText()
     assert "周波数応答の計算" in details
     assert f"全長・矩形のFFT　{spectrum['fft_length']} 点" in details
@@ -130,7 +144,7 @@ def test_detail_headings_keep_saved_diagnostics_as_plain_text(
     text = page.details.toPlainText()
     assert message in text and "<b>音声機器</b>" in text
     assert all(file["path"] in text for file in report["files"])
-    assert "原録音　" in text and "再生後の録音" in text
+    assert "録音信号　" in text and "再生後の録音" in text
     doc = page.details.document()
     headings = []
     block = doc.begin()
@@ -153,7 +167,7 @@ def test_detail_headings_keep_saved_diagnostics_as_plain_text(
     ]
     assert page.details.textCursor().atStart()
     # 読み替えた結果に前の警告やFFTの情報が残らない。
-    page.show_spectrum(read_spectrum(run.path))
+    page.show_result(read_display(run.path))
     page.show_result(read_result(run.path))
     assert "周波数応答の計算" not in page.details.toPlainText()
     assert message not in page.details.toPlainText()
@@ -164,8 +178,9 @@ def test_zero_magnitude_and_phase_remain_distinct(page, tmp_path, apparatus, mon
     session = _run(tmp_path / "silent", apparatus, wav=False)
     page.show_result(read_result(session.path))
     assert "全ゼロ" in page.details.toPlainText()
-    spectrum = read_spectrum(session.path)
-    page.show_spectrum(spectrum)
+    spectrum = read_display(session.path)
+    page.show_result(spectrum)
+    page.plot_choice.setCurrentIndex(2)
     assert all(y is None for y in spectrum["plots"]["magnitude"]["y"])
     assert page.points.data(page.points.index(0, 1)) == "−∞"
     alignment = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
@@ -191,19 +206,10 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
     before = {item: item.read_bytes() for item in tmp_path.rglob("*") if item.is_file()}
     page.show_result(a)
     assert "校正未選択" in page.summary.text()
-    page.set_busy(True)
-    assert not page.keep_button.isEnabled()
-    page.set_busy(False)
-    page.keep_button.click()
-    assert "別のセッション" in page.comparison_note.text()
-    # 同じセッションをもう一度開いても、2回の測定に見せない。
-    page.show_result(a)
-    assert len(page.figure.axes[0].lines) == 1
-    page.show_result(b)
-    labels = ["A（比較用）", "B（表示中）"]
+    page.show_results([(0, a), (1, b)], b)
+    labels = ["A　測定1", "B　測定2"]
     assert [page.table_source.itemText(i) for i in range(2)] == labels
-    assert "測定2" not in page.summary.text()
-    assert "Bの音響測定" in page.summary.text()
+    assert "測定2" in page.summary.text() and page.summary.text().startswith("B　")
     assert str(second.path) in page.details.toPlainText()
     assert page.table_source.isHidden()
     page.tabs.setCurrentWidget(page.table)
@@ -215,10 +221,7 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
         page.plot_choice.setCurrentIndex(page.plot_choice.findData(kind))
         assert page.table_source.currentText() == labels[1]
         legend = page.figure.axes[0].get_legend()
-        assert [item.get_text() for item in legend.get_texts()] == labels
-        assert page.comparison_note.text().index(labels[0]) < page.comparison_note.text().index(
-            labels[1]
-        )
+        assert [item.get_text() for item in legend.get_texts()] == ["A", "B"]
         current, kept = page.figure.axes[0].lines
         assert current.get_linestyle() != kept.get_linestyle()
         assert page.points.series == b["plots"][kind]
@@ -227,12 +230,9 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
             series = report["plots"][kind]
             np.testing.assert_array_equal(line.get_xdata(), series["x"])
             np.testing.assert_array_equal(line.get_ydata(), series["y"])
-            assert f"{series['x'][-1]:.6g} 秒" in page.comparison_note.text()
-        assert "A（比較用）　測定1" in page.comparison_note.text()
-        assert "B（表示中）　測定2" in page.comparison_note.text()
         page.table_source.setCurrentIndex(0)
         assert page.points.series == a["plots"][kind]
-    page.clear_button.click()
+    page.show_result(b)
     assert "音響測定　完了" in page.summary.text()
     assert "測定2" in page.summary.text()
     assert page.table_source.isHidden()
@@ -253,13 +253,13 @@ def test_long_paths_stay_copyable_without_widening_results(page, tmp_path, appar
     assert first["path"] == page.summary.accessibleDescription()
     assert "<img" not in page.summary.toolTip()
     assert page.minimumSizeHint().width() < 680
-    page.keep_button.click()
-    page.show_result(second)
-    assert "<img" not in page.comparison_note.toolTip()
-    for report in (first, second):
-        assert report["path"] in page.comparison_note.accessibleDescription()
+    page.show_results([(0, first), (1, second)], second)
+    for i, report in enumerate((first, second), start=1):
+        item = page.conditions.table.item(0, i)
+        assert report["path"] == item.text()
+        assert "<img" not in item.toolTip()
     assert page.minimumSizeHint().width() < 680
-    page.clear_button.click()
+    page.show_result(second)
     assert second["path"] in page.details.toPlainText()
     assert page.minimumSizeHint().width() < 680
     page.open_failed(first["path"], f"読み込めません　{first['path']}")
@@ -267,20 +267,14 @@ def test_long_paths_stay_copyable_without_widening_results(page, tmp_path, appar
     assert page.minimumSizeHint().width() < 680
 
 
-def test_compare_spectra_only_after_explicit_display(page, tmp_path, apparatus, monkeypatch):
+def test_compare_spectra_ready_without_separate_action(page, tmp_path, apparatus, monkeypatch):
     _install_capture(monkeypatch, lambda r: replace(r, samples=np.zeros_like(r.samples)))
     first = _run(tmp_path / "silent", apparatus, wav=False)
     _install_capture(monkeypatch)
     second = _run(tmp_path / "sound", apparatus, wav=False)
-    requests = []
-    page.spectrum_requested.connect(requests.append)
-    page.show_result(read_result(first.path))
-    page.keep_button.click()
-    page.show_spectrum(read_spectrum(first.path))
-    page.show_result(read_result(second.path))
-    assert page.plot_choice.findData("magnitude") < 0
-    assert not requests
-    page.show_spectrum(read_spectrum(second.path))
+    a, b = read_display(first.path), read_display(second.path)
+    page.show_results([(0, a), (1, b)], b)
+    page.plot_choice.setCurrentIndex(2)
     assert page.figure.axes[0].get_xscale() == "log"
     assert set(page.figure.axes[0].lines[1].get_ydata()) == {-120}
     page.table_source.setCurrentIndex(0)
@@ -297,23 +291,57 @@ def test_compare_only_common_quantities_and_clear_after_open_error(
     _install_capture(monkeypatch)
     level = _run(tmp_path / "level", apparatus, mode="level_check", wav=False)
     measure = _run(tmp_path / "measure", apparatus, wav=False)
-    page.show_result(read_result(level.path))
-    page.keep_button.click()
-    page.show_result(read_result(measure.path))
+    a, b = read_display(level.path), read_display(measure.path)
+    page.show_results([(0, a), (1, b)], b)
     assert page.plot_choice.currentData() == "raw"
     assert len(page.figure.axes[0].lines) == 2
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
     assert page.table_source.isHidden()
-    assert "Aに全長インパルス応答がない" in page.comparison_note.text()
+    assert "A はインパルス応答がない" in page.comparison_note.text()
     assert len(page.figure.axes[0].lines) == 1
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     assert len(page.figure.axes[0].lines) == 2
     page.table_source.setCurrentIndex(0)
-    page.open_failed("別のフォルダー", "読めません")
+    page.open_failed("別のフォルダ", "読めません")
     assert not page.figure.axes and page.points.rowCount() == 0
-    assert not page.clear_button.isHidden()
-    page.clear_button.click()
-    assert page.comparison_note.isHidden() and page.keep_button.isHidden()
+    assert page.comparison_note.isHidden()
+    assert page.tabs.indexOf(page.conditions) < 0
+    assert page.table_source.count() == 0
+
+
+def test_table_follows_session_across_renumber_and_detail_selection(
+    page, tmp_path, apparatus, monkeypatch
+):
+    _install_capture(monkeypatch)
+    a, b, c = [read_display(_run(tmp_path / name, apparatus, wav=False).path) for name in "123"]
+    page.show_results(list(enumerate([a, b, c])), c)
+    page.tabs.setCurrentWidget(page.table)
+    page.table_source.setCurrentIndex(1)
+    assert page.points.series is b["plots"]["ir"]
+    page.show_results([(0, b), (1, c)], c)
+    assert page.table_source.currentData() == "A"
+    assert page.points.series is b["plots"]["ir"]
+    page.show_results([(0, b), (1, c)], b)
+    page.show_results([(0, b), (1, c)], c)
+    assert page.table_source.currentData() == "B"
+    assert page.points.series is c["plots"]["ir"]
+
+
+def test_spectrum_failure_keeps_time_domain_tabs(page, tmp_path, apparatus, monkeypatch):
+    _install_capture(monkeypatch)
+    run = _run(tmp_path / "波形", apparatus, wav=False)
+
+    def fail(*args, **kwargs):
+        raise MemoryError()
+
+    monkeypatch.setattr(results_data, "frequency_response", fail)
+    page.show_result(read_display(run.path))
+    assert page.plot_choice.currentData() == "ir"
+    assert page.plot_choice.findData("magnitude") < 0
+    assert page.plot_choice.findData("phase") < 0
+    assert "メモリ" in page.comparison_note.text()
+    page.plot_choice.setCurrentIndex(0)
+    assert page.points.rowCount() > 0
 
 
 def test_correction_status_distinguishes_selection_and_application(
@@ -328,7 +356,7 @@ def test_correction_status_distinguishes_selection_and_application(
     page.show_result(read_result(applied.path))
     assert "主ピークの時間にI/O遅延の暫定補正を適用済み" in page.summary.text()
     assert "I/O遅延を含む元の波形" in page.plot_note.text()
-    page.show_spectrum(read_spectrum(applied.path))
+    page.show_result(read_display(applied.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert "校正時と経路が異なります" in page.phase.note.text()
     page.phase.toggle.click()
@@ -338,7 +366,7 @@ def test_correction_status_distinguishes_selection_and_application(
     failed = _run(tmp_path / "failed", apparatus, **options)
     page.show_result(read_result(failed.path))
     assert "校正を選択・I/O遅延の補正は不成立" in page.summary.text()
-    page.show_spectrum(read_spectrum(failed.path))
+    page.show_result(read_display(failed.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert not page.phase.toggle.isEnabled()
     assert "補正が成立しませんでした" in page.phase.note.text()
@@ -355,12 +383,12 @@ def test_missing_wav_and_corrupt_master_are_separate(page, tmp_path, apparatus, 
     assert "WAV 読込検査失敗" in page.details.toPlainText()
     assert "今回読み込んだ保存励振" in page.details.toPlainText()
     assert report["document"]["result_verified"]
-    assert page.spectrum_button.isHidden()
+    assert page.plot_choice.findData("magnitude") < 0
     next((run.path / "raw").rglob("*.npy")).unlink()
     with pytest.raises((OSError, ValueError)):
         read_result(run.path)
     page.open_failed(str(run.path), "必須NPYの欠落")
-    assert page.plot_choice.count() == 0
+    assert page.plot_choice.isHidden() and page.plot_choice.currentData() is None
     assert page.points.rowCount() == 0
     assert "読込検査に失敗" in page.summary.text()
     assert not page.details.toPlainText()
@@ -455,5 +483,5 @@ def test_loopback_checkpoint_survives_final_bundle_write_failure(
     run = test_loopback._run(tmp_path / "unfinished-calibration", loopback_apparatus, wav=False)
     page.show_result(read_result(run.path))
     assert "校正正本なし" in page.summary.text()
-    assert "原録音 trial-005" in page.details.toPlainText()
+    assert "録音信号 trial-005" in page.details.toPlainText()
     assert page.calibration_button.isHidden()

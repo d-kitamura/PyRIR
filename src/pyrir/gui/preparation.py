@@ -36,6 +36,8 @@ class PreparationPanel(QFrame):
         self.path.setMaxLength(2**31 - 1)
         self.path.setAccessibleName("今回の保存先")
         self.path.textChanged.connect(self.path.setToolTip)
+        self.sweep_plan = _line()
+        self.sweep_plan.hide()
         self.issue = _line()
         self.issue.setProperty("attention", True)
         grid.addWidget(self.connection, 0, 1)
@@ -45,11 +47,23 @@ class PreparationPanel(QFrame):
         grid.addWidget(self.reference, 1, 2)
         grid.addWidget(_line("保存先"), 2, 0)
         grid.addWidget(self.path, 2, 1, 1, 2)
-        grid.addWidget(self.issue, 3, 0, 1, 3)
+        grid.addWidget(self.sweep_plan, 3, 0, 1, 3)
+        grid.addWidget(self.issue, 4, 0, 1, 3)
         grid.setColumnStretch(1, 2)
         grid.setColumnStretch(2, 3)
         self.set_connection("「接続」で入出力を選んでください。", "未実施")
         self.clear_level()
+
+    def set_sweep_plan(self, count: int | None, cycle_seconds: float | None):
+        # スクロールで回数欄が隠れても、音を出す前に総時間と回数を確認できる。
+        text = ""
+        if count is not None and count > 1 and cycle_seconds is not None:
+            text = (
+                f"本測定は音を{count}回鳴らします。合計 {count * cycle_seconds:g} 秒録音し、{count}回分を平均します。"
+                "レベル確認は1回です。"
+            )
+        self.sweep_plan.setText(text)
+        self.sweep_plan.setVisible(bool(text))
 
     def set_connection(self, problem: str, test: str):
         self.connection.setText(problem or "入力・出力を選択済み")

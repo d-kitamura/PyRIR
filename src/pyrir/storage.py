@@ -350,7 +350,7 @@ def save_bundle(
     metadata: Sequence[RecordMetadata] = (),
     recording_sources: Sequence[tuple[ImpulseResponse, Recording]] = (),
 ) -> SaveResult:
-    """親を含む正本を新しいフォルダーへ保存する。既存宛先は上書きしない。
+    """親を含む正本を新しいフォルダへ保存する。既存宛先は上書きしない。
 
     rootsは数値結果・StoredExcitation・Recording・OperationFailure・AnalysisRunの列。
     LoadedBundleを渡すと元の取得情報・全recordを保持し、新しいbundleとして
@@ -408,7 +408,7 @@ def save_derived_bundle(
     metadata: Sequence[RecordMetadata] = (),
     recording_sources: Sequence[tuple[ImpulseResponse, Recording]] = (),
 ) -> SaveResult:
-    """元bundle全体と新しい解析閉包を別フォルダーへ保存する。
+    """元bundle全体と新しい解析閉包を別フォルダへ保存する。
 
     元record/arrayのID・取得情報・未知の由来を保持し、新しい根を追記する。
     由来のsource_bundle_id/source_record_idは直前の正本への参照となる。

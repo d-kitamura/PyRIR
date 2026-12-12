@@ -6,7 +6,7 @@
 
 Windows 11 x64、64-bit版のPython 3.12、Git、使用するオーディオ機器のWindowsドライバを用意する。Python 3.13のみが入っているPCでは3.12を追加し、`py -3.12` で選択する。非公開リポジトリの複製にはGitHubのアクセス権が必要。空き容量はソースとは別に確保する。48 kHz・15秒の模擬測定では、WAV込みの測定1回で約114 MiBを使用した。条件・保存内容で変わる。[Python for Windows](https://www.python.org/downloads/windows/)／[Git for Windows](https://gitforwindows.org/)／[依存関係](dependencies.md)
 
-**新しく複製する場合**は、作業場所でPowerShellを開き、次を実行する。同名のフォルダーが既にある場合は、別の空き場所を選ぶ。最後の行はこのガイドで検証したソース版を選ぶ操作で、新しい複製にだけ適用する。手順書と検証報告はそのコミットの後で追加したため、切り替え後もGitHubのmainでこのガイドを開いたまま読み進める。[mainの手順書](https://github.com/d-kitamura/PyRIR/blob/main/docs/source-measurement-guide.md)
+**新しく複製する場合**は、作業場所でPowerShellを開き、次を実行する。同名のフォルダが既にある場合は、別の空き場所を選ぶ。最後の行はこのガイドで検証したソース版を選ぶ操作で、新しい複製にだけ適用する。手順書と検証報告はそのコミットの後で追加したため、切り替え後もGitHubのmainでこのガイドを開いたまま読み進める。[mainの手順書](https://github.com/d-kitamura/PyRIR/blob/main/docs/source-measurement-guide.md)
 
 ```powershell
 git clone https://github.com/d-kitamura/PyRIR.git PyRIR-source
@@ -14,7 +14,7 @@ Set-Location .\PyRIR-source
 git switch --detach 7609a5e0527e0e53a11f5adc0e81dd3263388ff1
 ```
 
-**既に複製したフォルダーを使う場合**は、その直下（`pyproject.toml` がある場所）でPowerShellを開き、次から始める。現在のソースが上記コミットと異なる場合は、その版での測定として記録する。
+**既に複製したフォルダを使う場合**は、その直下（`pyproject.toml` がある場所）でPowerShellを開き、次から始める。現在のソースが上記コミットと異なる場合は、その版での測定として記録する。
 
 ```powershell
 git rev-parse HEAD
@@ -22,7 +22,7 @@ git status --short
 py -3.12 -c "import struct,sys; print(sys.version, struct.calcsize('P')*8)"
 ```
 
-表示で3.12系と64ビットを確認する。`git status --short` にローカル編集があれば、その変更も測定記録に残す。次の仮想環境作成は、新しい複製で最初の1回だけ行う。フォルダーごとに作成し、仮想環境を有効化する操作は不要。
+表示で3.12系と64ビットを確認する。`git status --short` にローカル編集があれば、その変更も測定記録に残す。次の仮想環境作成は、新しい複製で最初の1回だけ行う。フォルダごとに作成し、仮想環境を有効化する操作は不要。
 
 ```powershell
 py -3.12 -m venv .venv
@@ -39,7 +39,7 @@ $Py = (Resolve-Path .\.venv\Scripts\python.exe).Path
 
 マイクをインターフェースの入力へ、測定出力をアンプの対応入力またはアクティブスピーカーへ接続する。**マイク入力を同じ測定出力に送り返すモニター経路を切り、アンプやスピーカーの音量を下げておく。** マイクの電源・入力モード、端子とチャンネルの対応は使用機器に合わせる。入出力が同じドライバ・同じサンプルクロックで動くことを確認する。この例は48 kHzなので、機器の設定画面も48 kHzに合わせる。
 
-保存先は毎回、ホームフォルダーの下に新しく作る。続いて、機器のメーカー製ASIOドライバを使う場合は `ASIO`、WindowsのWASAPI共有は `shared`、排他は `exclusive` と入力する。WASAPIの排他は対象機器で動作を確認する必要がある。まず共有モードから確認できる。[機器・モード別の確認範囲](audio-support-matrix.md)
+保存先は毎回、ホームフォルダの下に新しく作る。続いて、機器のメーカー製ASIOドライバを使う場合は `ASIO`、WindowsのWASAPI共有は `shared`、排他は `exclusive` と入力する。WASAPIの排他は対象機器で動作を確認する必要がある。まず共有モードから確認できる。[機器・モード別の確認範囲](audio-support-matrix.md)
 
 ```powershell
 $RunDir = (New-Item -ItemType Directory -Path (Join-Path $env:USERPROFILE ('PyRIR-run-' + (Get-Date -Format yyyyMMdd-HHmmss))) -ErrorAction Stop).FullName
@@ -118,7 +118,7 @@ $MeasureDir = Join-Path $RunDir ('measurement-' + (Get-Date -Format HHmmssfff))
 
 ```powershell
 $JsonLines = & $Py -m pyrir audio measurement-info $MeasureDir
-if ($LASTEXITCODE -ne 0) { throw '保存物を読み込めません。セッションフォルダー全体とエラー文を確認してください。' }
+if ($LASTEXITCODE -ne 0) { throw '保存物を読み込めません。セッションフォルダ全体とエラー文を確認してください。' }
 $Info = ($JsonLines -join [Environment]::NewLine) | ConvertFrom-Json
 $Info | Select-Object status,acquisition_status,response_computed,result_verified
 $Info.levels.input | Select-Object peak_dbfs,rms_dbfs
@@ -130,7 +130,7 @@ $Info.bundle_warnings
 
 この未補正測定で `completed`、`valid`、`response_computed=True`、`result_verified=True` なら、原録音から計算したIRが保存されて読み戻せている。警告があるときは、その回の原録音・設定と一緒に解釈する。前後窓の `state=zero` や `rms_dbfs` が空の場合もある。原因を確認する際は `$Info.quality_diagnostics` の各窓の `state` と `reasons` を読む。警告のない結果にも、系が測定中に静止していたことや十分なSNRの保証は含まれない。
 
-**保管する単位は `$MeasureDir` のフォルダー全体**。上位には `session.json`、`raw` には実際に再生した励振と取得した原録音、`result` には全長IRなどのNPY正本と数値を識別する `manifest.json` がある。既定の交換用WAVはfloat32。次で今回の録音（`recording`）と全長IR（`full_ir`）の実際のファイル名を読める。各 `path` はそれぞれの `raw`・`result` を基準にした相対パスである。
+**保管する単位は `$MeasureDir` のフォルダ全体**。上位には `session.json`、`raw` には実際に再生した励振と取得した原録音、`result` には全長IRなどのNPY正本と数値を識別する `manifest.json` がある。既定の交換用WAVはfloat32。次で今回の録音（`recording`）と全長IR（`full_ir`）の実際のファイル名を読める。各 `path` はそれぞれの `raw`・`result` を基準にした相対パスである。
 
 ```powershell
 $RawIndex = Get-Content -LiteralPath (Join-Path $MeasureDir 'raw/manifest.json') -Raw -Encoding UTF8 | ConvertFrom-Json

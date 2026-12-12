@@ -131,13 +131,13 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 初回は学校のURX44Vを使用し、ASIOで実測済みの機器・配線を保ってWindowsの音声経路を変える。前回の一覧にはWindows WASAPIの `A (Yamaha URX44V)` が入力・出力それぞれにあり、最大各2チャンネル、報告既定レートは両方48 kHzだった。本体のUSB MAIN AとLINE OUT L・入力1との対応は手順5・6で調べた。[前回の一覧](research/school-p61-devices-20261124-01.json)／[技術選定 D054](decisions.md#d054--p63の最初の接続構成)
 
-1. URX44VをUSB接続した学校PCのPyRIRフォルダーで、PowerShellから次の1行を実行し、生成された `school-p63-devices-01.json` を共有する。アンプやマイクの操作は不要。`--enable-asio` は以前と同様にASIOも一覧に含めるための指定で、録音や再生を開始しない。
+1. URX44VをUSB接続した学校PCのPyRIRフォルダで、PowerShellから次の1行を実行し、生成された `school-p63-devices-01.json` を共有する。アンプやマイクの操作は不要。`--enable-asio` は以前と同様にASIOも一覧に含めるための指定で、録音や再生を開始しない。
 
    ```powershell
    .\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-p63-devices-01.json
    ```
 
-2. 今回の一覧ではWindows WASAPIはID 3、Aの入力はID 38、出力はID 29。学校PCの同じフォルダーで次の1行を実行し、WASAPI共有で48 kHz・float32・各2チャンネルの形式を入力と出力それぞれに照会する。使用する論理チャンネルは各ペアの第1チャンネル。録音・再生は開始しない。
+2. 今回の一覧ではWindows WASAPIはID 3、Aの入力はID 38、出力はID 29。学校PCの同じフォルダで次の1行を実行し、WASAPI共有で48 kHz・float32・各2チャンネルの形式を入力と出力それぞれに照会する。使用する論理チャンネルは各ペアの第1チャンネル。録音・再生は開始しない。
 
    ```powershell
    .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --output school-p63-check-01.json
@@ -179,7 +179,7 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 1. 本体の **SETUP → Output Patch → USB → USB MAIN A** の `STEREO` をタッチし、`CH 1/2` を選ぶ。これでUSB MAIN Aの左にマイクのCH1が戻る。CH1はMIC/LINE 1のマイク入力、全SEND TOはOFFを維持する。USB MAIN B/C・USB SUBは変更不要。[USB出力パッチ p.64](https://jp.yamaha.com/download/files/2926941#page=64)
 2. 再生はHOMEで **CH3 → チャンネルビュー → 左端の入力エリア → INPUT → Input Source** を開き、現在の値を控えてから、CH3/4のペアに `USB MAIN A` を選ぶ。WASAPIの左から既存のCH3→STEREO→LINE OUT Lへ送る。CH1/2の入力元、マイクのゲイン、アンプの設定はそのまま使う。後でASIOに戻すときはCH3/4の入力元を元の設定に戻せる。[入力元の選択 p.111](https://jp.yamaha.com/download/files/2926941#page=111)
-3. 学校PCのPyRIRフォルダーで、同じ−36 dBFS・15秒のレベル確認を次の1行で1回実行する。初回の結果を保持するため、新しい保存先を指定する。
+3. 学校PCのPyRIRフォルダで、同じ−36 dBFS・15秒のレベル確認を次の1行で1回実行する。初回の結果を保持するため、新しい保存先を指定する。
 
    ```powershell
    .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-level-02
@@ -194,7 +194,7 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 **手順6　録音元を確認し、更新後の終了判定で一度だけレベル確認する**
 
 1. **SETUP → Output Patch → USB → USB MAIN A** の現在の表示を、変更する前に控える。これが02でPCへ送った録音元の確認に使える。02以降にここを変更した場合はその旨も添える。今回の録音には `CH 1/2` を選ぶ。既にその表示なら変更は不要。CH1の全SEND TOはOFFを維持し、アンプの発音を確認したCH3の入力元USB MAIN A・D.Gain 0・STEREOへのSEND ON・パンL63とゲイン、配線はそのままにする。
-2. 学校PCで、前回と同じPyRIRのクローンと編集可能インストール済みの `.venv` を使う。そのフォルダーでPowerShellから次の1行を実行する。
+2. 学校PCで、前回と同じPyRIRのクローンと編集可能インストール済みの `.venv` を使う。そのフォルダでPowerShellから次の1行を実行する。
 
    ```powershell
    git pull --ff-only origin main
@@ -212,7 +212,7 @@ P1.4で追加した時刻・開始停止・前後校正の根拠と留保は[遅
 
 03の入力ピークは−31.48 dBFS、全15秒のRMSは−46.73 dBFS。デジタルクリッピング候補・フルスケール超過ともに0標本。冒頭・末尾各0.5秒のRMSはそれぞれ−83.81、−84.82 dBFSで、末尾レベル上昇とDC偏りの候補はなかった。03はレベル確認のためIR・遅延は未計算。
 
-**手順7　追加録再せずに原録音を照合する**　学校PCのPyRIRフォルダーから次の1行を実行し、生成されたZIPを共有する。
+**手順7　追加録再せずに原録音を照合する**　学校PCのPyRIRフォルダから次の1行を実行し、生成されたZIPを共有する。
 
 ```powershell
 Compress-Archive -LiteralPath .\school-p63-level-03\raw -DestinationPath .\school-p63-level-03-raw.zip -ErrorAction Stop
@@ -220,7 +220,7 @@ Compress-Archive -LiteralPath .\school-p63-level-03\raw -DestinationPath .\schoo
 
 **手順7の結果**　ZIPの原録音と励振を検証した。コールバック1,500回で計720,000標本を取得・提出した。PortAudioの状態フラグは0件だったが、両方向のAPI時刻には各1,498回の不連続診断があった。保存配列から未補正の全長IRを推定し、−0.1〜1秒での主ピークは85.996 msだった。電気的なI/O基準値は今回の経路では未測定。[結果・周波数応答・再現手順](research/p6-3-school-wasapi-ir.md)
 
-**手順8　同じ条件で音響IRを1回測定する**　03は保存済みのレベル確認からクラウドでIRを計算した。次は学校PCで既存の `audio measure` を使い、別のストリームで録再してIRを計算・保存する。マイク位置、アンプ、ゲイン、USB MAIN Aの割り当てを保ち、同じPyRIRフォルダーで次の1行を1回実行する。ASIO用校正は指定しない。
+**手順8　同じ条件で音響IRを1回測定する**　03は保存済みのレベル確認からクラウドでIRを計算した。次は学校PCで既存の `audio measure` を使い、別のストリームで録再してIRを計算・保存する。マイク位置、アンプ、ゲイン、USB MAIN Aの割り当てを保ち、同じPyRIRフォルダで次の1行を1回実行する。ASIO用校正は指定しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio measure --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-ir-01
@@ -230,7 +230,7 @@ Compress-Archive -LiteralPath .\school-p63-level-03\raw -DestinationPath .\schoo
 
 **手順8の結果（16:02開始、日本時間）**　測定01の索引は `mode=measure`、`completed`、`acquisition_status=valid`。予定した720,000標本をすべて取得した。I/O遅延校正の指定はなく、`response_computed=true` で結果バンドルにIRレコード `r_000001` を保存した。録音全体のピークは−31.75 dBFS、RMSは−46.75 dBFSで、レベル確認03との差（01−03）はそれぞれ−0.27 dB、−0.025 dBだった。クリッピング候補と警告は0件。冒頭・末尾各0.5秒のRMSは−79.41、−76.50 dBFSで、差の+2.91 dBは末尾上昇警告のしきい値（+3.01 dB）を下回った。01の主ピーク位置は索引に含まれない。[測定01の索引](research/school-p63-ir-01-session.json)
 
-**手順9　保存した全長IRを共有する**　学校PCのPyRIRフォルダーで、次の4行を上から順に同じPowerShellで実行し、できた `school-p63-ir-01-comparison.zip` を共有する。各録音の違いを見るために必要な、結果マニフェストと測定01の全長IRのNPYだけを取り出す。
+**手順9　保存した全長IRを共有する**　学校PCのPyRIRフォルダで、次の4行を上から順に同じPowerShellで実行し、できた `school-p63-ir-01-comparison.zip` を共有する。各録音の違いを見るために必要な、結果マニフェストと測定01の全長IRのNPYだけを取り出す。
 
 ```powershell
 $dir = '.\school-p63-ir-01\result'
@@ -247,7 +247,7 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 **手順10の結果（2026-11-25、日本時間）**　利用者が確認したWindowsの共有モードの既定形式は、再生A・録音Aともに「2 チャネル、24 ビット、48000 Hz」。添付の「Aのプロパティ」1画面にも同じ表示がある。11月24日のPyRIRの形式照会と録再では両端に2チャンネル・48 kHzを要求し、それぞれ左チャンネルを使った。24ビットはWindowsの既定形式に表示されたビット深度、float32はPyRIRがPortAudioへ渡す、または受け取る標本の形式である。設定レートは整合する。実行中に共有経路の内部で行われた形式変換や再サンプリングの有無までは、この画面から確定できない。[利用者の記録](history/2026-11-25.md)／[共有モードの個別照会](research/school-p63-check-01.json)
 
-**手順11　同じ端点のWASAPI排他モードを個別に照会する**　学校PCで使ったPyRIRフォルダーから、次の1行を1回実行する。前回の一覧で同じURX44VのA入力・A出力を選び、共有モードから排他モードへ要求を変える。Windowsの既定形式や配線の操作、テスト音再生は不要。`--enable-asio` は保存した一覧と同じDLLで列挙するための指定。確認するhost APIはWindows WASAPIである。
+**手順11　同じ端点のWASAPI排他モードを個別に照会する**　学校PCで使ったPyRIRフォルダから、次の1行を1回実行する。前回の一覧で同じURX44VのA入力・A出力を選び、共有モードから排他モードへ要求を変える。Windowsの既定形式や配線の操作、テスト音再生は不要。`--enable-asio` は保存した一覧と同じDLLで列挙するための指定。確認するhost APIはWindows WASAPIである。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-p63-devices-01.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --output school-p63-exclusive-check-01.json
@@ -257,7 +257,7 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 **手順11の経過（2026-11-25）**　画面に `AudioConfigurationError: audio catalog changed; enumerate again and explicitly reselect devices` が表示された。一覧01と今回列挙したhost API・機器の記述が一致せず、入出力の形式照会前に停止した。利用者はPCとインターフェースの再起動が原因と推測している。変化した項目は未確認。[利用者の報告](history/2026-11-25.md)
 
-次は同じ学校PCのPyRIRフォルダーで、現在の一覧を別名で保存する。
+次は同じ学校PCのPyRIRフォルダで、現在の一覧を別名で保存する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio devices --enable-asio --output school-p63-devices-02.json
@@ -267,7 +267,7 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 **一覧02の照合結果（11月25日 08:43、日本時間）**　一覧01・02はいずれも5つのhost API、55件のデバイスを含む。機器一覧の差はWindows WDM-KSの8端点（ID 47〜54）の並び替えと、それに伴う同APIの既定入力・出力の番号変更（47→53、48→54）だった。既定の機器名はどちらも従来どおりで、WASAPIの全項目も一致した。再起動が並び替えの原因かは特定できない。一覧02で `Windows WASAPI`（ID 3）の `A (Yamaha URX44V)` を選び直した。入力38・出力29は各2チャンネル、報告既定レートは48 kHz。[一覧01](research/school-p63-devices-01.json)／[一覧02](research/school-p63-devices-02.json)
 
-一覧02を使い、学校PCのPyRIRフォルダーで排他モードの個別形式照会を1回行う。
+一覧02を使い、学校PCのPyRIRフォルダで排他モードの個別形式照会を1回行う。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --output school-p63-exclusive-check-02.json
@@ -277,7 +277,7 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 **手順11の結果（2026-11-25、日本時間14:24）**　診断内の機器一覧は一覧02と取得日時以外が一致した。WASAPI排他、A入力38・A出力29、48 kHz・float32・各2チャンネルで入出力とも個別形式照会は `passed`。各ステレオペアの左を選択した。`duplex_probe.status` は `not_requested` で、録再は行っていない。ここでのfloat32はアプリが要求したデータ形式である。[診断02の原本](research/school-p63-exclusive-check-02.json)
 
-**手順12　排他モードで全二重ストリームを開閉する**　同じ1台のURX44Vの入出力を同時に開けるかを確認する。URX44Vを使用中の他の音声アプリを閉じ、学校PCのPyRIRフォルダーで次の1行を実行する。出力先は新規の診断ファイルで、録音・スイープ再生は開始しない。
+**手順12　排他モードで全二重ストリームを開閉する**　同じ1台のURX44Vの入出力を同時に開けるかを確認する。URX44Vを使用中の他の音声アプリを閉じ、学校PCのPyRIRフォルダで次の1行を実行する。出力先は新規の診断ファイルで、録音・スイープ再生は開始しない。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --probe-duplex --output school-p63-exclusive-duplex-01.json
@@ -287,7 +287,7 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 **手順12の結果（2026-11-25、日本時間14:27）**　一覧02と診断内の機器一覧は取得日時以外が一致した。前回と同じ排他モードのA入力38・A出力29を48 kHz・float32・各2チャンネルで同時に開き、正常に閉じた（`passed`、`close_error=null`）。開いた時点で非稼働、`stream_started=false`。API報告のレートは48 kHz、レイテンシは入力19 ms・出力34 ms。共通クロックの根拠は同一機器使用の申告であり、物理的な往復遅延は未測定。[排他モードの診断原本](research/school-p63-exclusive-duplex-01.json)
 
-**手順13　排他モードで最初のレベル確認を1回行う**　再起動後の本体で、共有モードの音響測定と同じ配線・送り・ゲインになっていることを確認する。再生はUSB MAIN A → CH3（STEREOへの送りON・パンL63）→ LINE OUT L → ORANGE CRUSH MINIのINPUT。録音はSM58 → CH1、CH1の全SEND TOはOFF、PCへのUSB MAIN Aの録音元はCH 1/2。URX44Vを使う他の音声アプリを閉じ、学校PCのPyRIRフォルダーで次の1行を1回実行する。前無音1秒、スイープ10秒（20 Hz〜20 kHz、−36 dBFS）、後無音4秒の計15秒を録再する。[使用する設定](research/school-p61-minus36.json)
+**手順13　排他モードで最初のレベル確認を1回行う**　再起動後の本体で、共有モードの音響測定と同じ配線・送り・ゲインになっていることを確認する。再生はUSB MAIN A → CH3（STEREOへの送りON・パンL63）→ LINE OUT L → ORANGE CRUSH MINIのINPUT。録音はSM58 → CH1、CH1の全SEND TOはOFF、PCへのUSB MAIN Aの録音元はCH 1/2。URX44Vを使う他の音声アプリを閉じ、学校PCのPyRIRフォルダで次の1行を1回実行する。前無音1秒、スイープ10秒（20 Hz〜20 kHz、−36 dBFS）、後無音4秒の計15秒を録再する。[使用する設定](research/school-p61-minus36.json)
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-exclusive-level-01
@@ -297,7 +297,7 @@ Compress-Archive -LiteralPath (Join-Path $dir 'manifest.json'),(Join-Path $dir $
 
 **手順13の結果（2026-11-25、日本時間14:31）**　排他レベル確認01でスイープは聞こえたが、再生中を通じて「バチッ」「ブツッ」という短い音が、およそ1秒に1回、不規則な間隔で聞こえたと利用者が報告した。索引では `completed`・取得 `valid`。予定した720,000標本すべてが有限値で、録音ピーク−31.75 dBFS、全体のRMS−46.71 dBFS、入力クリッピング候補0標本、警告0件。IRは計算していない。同じ励振条件での共有モードのレベル確認03と全体のRMS差は約+0.013 dBで、短い異音の有無や発生時刻はこの平均値から判定できない。取得の判定と聴取所見をともに保持し、排他経路の音質評価は保留する。[排他01の索引](research/school-p63-exclusive-level-01-session.json)／[共有03の索引](research/school-p63-level-03-session.json)／[利用者の原文](history/2026-11-25.md)
 
-**手順14　排他レベル確認01の原録音と取得診断を共有する**　学校PCのPyRIRフォルダーから次の1行で、既存の `raw` フォルダーを圧縮して共有する。追加の録再やゲイン・バッファの変更は不要。
+**手順14　排他レベル確認01の原録音と取得診断を共有する**　学校PCのPyRIRフォルダから次の1行で、既存の `raw` フォルダを圧縮して共有する。追加の録再やゲイン・バッファの変更は不要。
 
 ```powershell
 Compress-Archive -LiteralPath .\school-p63-exclusive-level-01\raw -DestinationPath .\school-p63-exclusive-level-01-raw.zip -ErrorAction Stop
@@ -307,7 +307,7 @@ Compress-Archive -LiteralPath .\school-p63-exclusive-level-01\raw -DestinationPa
 
 **手順14の結果**　保存励振は前日の共有03とビット一致。マイク録音の広帯域の突発成分は排他01で9群、共有03で0群。両方ともアプリの取得・提出カウンターは連続し、PortAudioの状態フラグは0件だった。測定日・再起動をまたぐ比較のため、モードとの因果関係は未確定。[スペクトログラム・時刻・照合結果](research/p6-3-exclusive-clicks.md)
 
-**手順15　今の機器状態で共有モードの比較録音を1回行う**　排他01の直後の配線・ゲイン・USBパッチ・バッファ設定を保つ。再起動や機材変更があれば結果に付記する。学校PCのPyRIRフォルダーで、WASAPIだけを共有モードにした同じ−36 dBFS・15秒のレベル確認を1回実行する。
+**手順15　今の機器状態で共有モードの比較録音を1回行う**　排他01の直後の配線・ゲイン・USBパッチ・バッファ設定を保つ。再起動や機材変更があれば結果に付記する。学校PCのPyRIRフォルダで、WASAPIだけを共有モードにした同じ−36 dBFS・15秒のレベル確認を1回実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode shared --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-shared-after-restart-01
@@ -321,7 +321,7 @@ Compress-Archive -LiteralPath .\school-p63-shared-after-restart-01\session.json,
 
 **手順15の結果**　11月25日14:51開始の共有01では「パチパチ音は全く聞こえなかった」と利用者が報告した。録音の広帯域スコアは最大3.52 dBで、排他01と同じ12 dB基準で0群だった。励振は排他01とビット一致し、録音ピーク−31.67 dBFS、取得720,000標本、入力クリッピング候補0件。[同日比較の結果と図](research/p6-3-exclusive-clicks.md#11月25日の共有モード対照録音)
 
-**手順16　排他モードに戻して再現性を1回調べる**　同じURX44Vの配線・ゲイン・バッファ設定を保ち、使用中の他の音声アプリを閉じる。学校PCのPyRIRフォルダーで次の1行を実行する。モード以外の録再条件は共有01と同じで、保存先は新しい排他02である。
+**手順16　排他モードに戻して再現性を1回調べる**　同じURX44Vの配線・ゲイン・バッファ設定を保ち、使用中の他の音声アプリを閉じる。学校PCのPyRIRフォルダで次の1行を実行する。モード以外の録再条件は共有01と同じで、保存先は新しい排他02である。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --output school-p63-exclusive-level-02
@@ -335,7 +335,7 @@ Compress-Archive -LiteralPath .\school-p63-exclusive-level-02\session.json,.\sch
 
 **手順16の結果**　排他02でも利用者にクリック音が聞こえ、マイク録音では同じ12 dB基準で10群を検出した。間の共有01は0群だった。排他02は720,000標本を取得、クリッピング候補は0標本。末尾0.5秒のレベル上昇警告はスイープ中の10群と時間帯が異なる。[3試行の結果と図](research/p6-3-exclusive-clicks.md#排他02での再現確認)
 
-**手順17　要求ブロック長だけを変えて排他モードを1回確認する**　ここまでの2回はブロック長をホストに任せ、実際のコールバックは480標本（10 ms）だった。今回はPyRIR側で960標本（20 ms）を要求する。Windows・ドライバの設定、物理配線・ゲイン・励振、希望遅延は同じ条件を使う。これはアプリに渡すフレーム数の要求で、機器内部のバッファサイズはこの指定だけでは分からない。学校PCのPyRIRフォルダーで以下を1回実行する。
+**手順17　要求ブロック長だけを変えて排他モードを1回確認する**　ここまでの2回はブロック長をホストに任せ、実際のコールバックは480標本（10 ms）だった。今回はPyRIR側で960標本（20 ms）を要求する。Windows・ドライバの設定、物理配線・ゲイン・励振、希望遅延は同じ条件を使う。これはアプリに渡すフレーム数の要求で、機器内部のバッファサイズはこの指定だけでは分からない。学校PCのPyRIRフォルダで以下を1回実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --blocksize 960 --output school-p63-exclusive-b960-01
@@ -349,7 +349,7 @@ Compress-Archive -LiteralPath .\school-p63-exclusive-b960-01\session.json,.\scho
 
 **手順17の結果**　アプリの実コールバックは960標本×750回だった。利用者はスイープを聞き取る前に1回の発音を報告した。マイク録音では先頭無音区間0群、スイープ開始予定から0.559秒の位置に1群、後無音区間0群だった。発音源と聴取の正確な時刻は未確認。[数値と図](research/p6-3-exclusive-clicks.md#960標本での初回録音)
 
-**手順18　960標本の条件を固定してもう1回調べる**　960標本での初回に見られた傾向が、別にストリームを開いた場合にも現れるか確認する。再起動・再配線・ゲイン変更は不要。学校PCのPyRIRフォルダーで次の1行を1回実行する。
+**手順18　960標本の条件を固定してもう1回調べる**　960標本での初回に見られた傾向が、別にストリームを開いた場合にも現れるか確認する。再起動・再配線・ゲイン変更は不要。学校PCのPyRIRフォルダで次の1行を1回実行する。
 
 ```powershell
 .\.venv\Scripts\python.exe -m pyrir audio level-check --inventory school-p63-devices-02.json --host-api 3 --input-device 38 --output-device 29 --input-channel 1 --output-channel 1 --input-stream-channels 2 --output-stream-channels 2 --sample-rate 48000 --wasapi-mode exclusive --enable-asio --clock-evidence "USB接続した同じ1台のURX44VのWASAPI入力Aと出力Aを使用" --measurement-config docs/research/school-p61-minus36.json --blocksize 960 --output school-p63-exclusive-b960-02

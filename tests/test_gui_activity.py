@@ -116,8 +116,8 @@ def test_failed_check_report_is_distinct_from_successful_worker_exit(window):
         ("measure", "FileExistsError: 同名の保存先があります。C:/results", "新しいセッション名"),
         (
             "level_check",
-            "FileNotFoundError: 保存先の親フォルダーが見つかりません。",
-            "親フォルダー",
+            "FileNotFoundError: 保存先の親フォルダが見つかりません。",
+            "親フォルダ",
         ),
         ("monitor", "AudioConfigurationError: audio catalog changed", "デバイス情報を更新"),
         (
@@ -126,11 +126,16 @@ def test_failed_check_report_is_distinct_from_successful_worker_exit(window):
             "ASIO",
         ),
         (
-            "compare",
-            "ValueError: Bを読み込めませんでした。\nFileNotFoundError",
-            "Bを読み込めませんでした。履歴",
+            "measure",
+            "ValueError: max_callback_records is too small for the requested fixed blocksize",
+            "スイープ回数",
         ),
-        ("spectrum", "StorageResourceError: exceeds memory budget", "メモリ"),
+        (
+            "measure",
+            "MemoryError: acquisition requires an estimated 570000000 managed bytes",
+            "メモリの上限",
+        ),
+        ("open", "StorageResourceError: exceeds memory budget", "メモリ"),
         ("measure", "帯域を確認してください。" + "入力値" * 40, "帯域を確認"),
     ],
 )

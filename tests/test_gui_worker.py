@@ -272,6 +272,6 @@ def test_destination_errors_do_not_start_or_overwrite(monkeypatch, apparatus, tm
     marker.write_bytes(b"preserved")
     with pytest.raises(FileExistsError, match="新しいセッション名"):
         _run("measure", _payload(apparatus, reserved))
-    with pytest.raises(FileNotFoundError, match="親フォルダー"):
+    with pytest.raises(FileNotFoundError, match="親フォルダ"):
         _run("level_check", _payload(apparatus, tmp_path / "absent" / "capture"))
     assert marker.read_bytes() == b"preserved" and captures == []

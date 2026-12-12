@@ -48,14 +48,12 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
         "--measurement-config",
         help="MeasurementConfig属性のJSON。省略は既定ESS15秒。保存励振の指定とは併用不可",
     )
-    parser.add_argument(
-        "--excitation-bundle", help="生成の代わりに使用する保存励振の正本フォルダー"
-    )
+    parser.add_argument("--excitation-bundle", help="生成の代わりに使用する保存励振の正本フォルダ")
     parser.add_argument(
         "--excitation-record", help="保存実励振のrecord ID。excitation-bundleと必ず組で指定"
     )
     parser.add_argument(
-        "--output", required=True, help="新しい校正sessionフォルダー。既存宛先は上書きしない"
+        "--output", required=True, help="新しい校正sessionフォルダ。既存宛先は上書きしない"
     )
     parser.add_argument(
         "--repetitions", type=int, default=5, help="事前の予定回数（正整数、既定5）。5未満は参考値"
@@ -112,7 +110,7 @@ def install_parser(actions: argparse._SubParsersAction) -> None:
     info = actions.add_parser(
         "calibration-info", help="校正sessionと参照する保存正本を検査して表示。録再は行わない"
     )
-    info.add_argument("input", help="session.jsonを含む校正sessionフォルダー")
+    info.add_argument("input", help="session.jsonを含む校正sessionフォルダ")
 
 
 def _read_settings(path: str) -> dict:

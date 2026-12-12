@@ -30,7 +30,7 @@ D044追加（2026-11-19）: [固定規則で成立した代表候補](bounded-ca
 .\.venv\Scripts\python.exe -m pyrir inspect calibration-current/result
 ```
 
-`calibration-info`のトップレベルにある`calibration_record_id`と`block_id`を使う。`--calibration-bundle`にはsessionルートではなく、その`result`子フォルダーを指定する。`calibration_verified=true`は保存された正本と索引の整合性であり、安定性・物理精度・現在の適合性の認定ではない。必要なら`inspect`のrecord一覧で実励振の`excitation` IDも確認する。
+`calibration-info`のトップレベルにある`calibration_record_id`と`block_id`を使う。`--calibration-bundle`にはsessionルートではなく、その`result`子フォルダを指定する。`calibration_verified=true`は保存された正本と索引の整合性であり、安定性・物理精度・現在の適合性の認定ではない。必要なら`inspect`のrecord一覧で実励振の`excitation` IDも確認する。
 
 D044の候補を使う場合は、元校正を評価した別bundleと、その`assessment_record_id`を選ぶ。
 
@@ -137,7 +137,7 @@ measurement-calibrated-001/
   delay-analysis/    選択校正の全履歴・主ピーク推定・派生時間軸または失敗
 ```
 
-解析用子bundleには校正の依存グラフと来歴を保持し、元の校正フォルダーへ可変参照だけを残す方式にはしない。元校正と現在の原録音は書き換えず、保存量の増加を伴う。既存の構造・読込・演算予算を超えた場合は停止し、履歴を削って成功扱いしない。`delay-analysis`は`wav=False`の数値正本だけを保存し、校正試行や現在のIRのWAVを追加生成しない。取得後に増えるcallback診断等の実manifestも構造上限で検査するが、事前見積もりは実RSS・全ディスク容量・全保存成功の保証ではない。
+解析用子bundleには校正の依存グラフと来歴を保持し、元の校正フォルダへ可変参照だけを残す方式にはしない。元校正と現在の原録音は書き換えず、保存量の増加を伴う。既存の構造・読込・演算予算を超えた場合は停止し、履歴を削って成功扱いしない。`delay-analysis`は`wav=False`の数値正本だけを保存し、校正試行や現在のIRのWAVを追加生成しない。取得後に増えるcallback診断等の実manifestも構造上限で検査するが、事前見積もりは実RSS・全ディスク容量・全保存成功の保証ではない。
 
 P7.1aの新しいmeasurement sessionは1.4.0。校正を選んだ場合は、記入したゲインをそのまま照合用contextへ保存し、未記録の値は加えない。旧session 1.0.0〜1.3.0は当時の入力と診断を保持して読み込む。旧版でゲイン差を理由に付いた注意も保存したとおりに読める。適合する旧校正を明示して新しく補正するときは、新規補正に現行の照合規則を記録する。数値bundleとsession索引の版は個別に管理する。
 候補選択時の`calibration_selection.record_id`は明示したassessment ID、追加の`calibration_record_id`は親の厳格校正ID。`calibration`は全試行統計と不安定状態、`assessment`は親参照を除く候補判定のsnapshotとして別に保持する。`delay_analysis.reference`も全体統計を残し、`reference_delay_samples`／`reference_delay_s`へ実際に参照する代表値を記録する。`record_ids.calibration`／`record_ids.assessment`は別の参照であり、補正recordと失敗の入力も選択assessmentへ結び付ける。

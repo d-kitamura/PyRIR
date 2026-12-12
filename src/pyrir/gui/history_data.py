@@ -1,4 +1,4 @@
-"""保存先の索引だけを調べる。原録音やIRの検査は選んだ結果を開くときに行う。"""
+"""保存先の索引だけを調べる。録音信号やIRの検査は選んだ結果を開くときに行う。"""
 
 import json
 import os
@@ -7,7 +7,7 @@ from pathlib import Path
 
 from pyrir._storage_io import _directory_fd, _no_link, _open_member
 
-# 大きな共有フォルダーでも、探索・読込・GUIへの送信をそれぞれ制限する。
+# 大きな共有フォルダでも、探索・読込・GUIへの送信をそれぞれ制限する。
 _MAX_ITEMS = 10_000
 _MAX_ROWS = 1_000
 _MAX_INPUT_BYTES = 64 * 2**20
@@ -26,6 +26,7 @@ def history_entry(path, document: dict) -> dict:
         "status": document["status"],
         "sample_rate_hz": document["settings"]["measurement"]["sample_rate_hz"],
         "warning_count": len(document["warnings"]),
+        "repetitions": document.get("repetitions", 1),
         # raw/ の保存に失敗しても、result/ に録音を残せた場合は比較できる。
         "has_raw": bool(
             not calibration
@@ -145,3 +146,20 @@ def read_history(path) -> dict:
     rows.sort(key=lambda row: row["path"])
     rows.sort(key=lambda row: row["created_at"].removesuffix("Z"), reverse=True)
     return {"path": str(root), "entries": rows, "notice": " ".join(notices)}
+
+
+def browse_history(path) -> dict:
+    """1測定のフォルダを指定した場合は、同じ場所の他の測定も並べる。"""
+    report = read_history(path)
+    root = Path(report["path"])
+    if any(row["path"] == str(root) and not row["issue"] for row in report["entries"]):
+        report["focus_path"] = str(root)
+        try:
+            parent = read_history(root.parent)
+        except (ValueError, OSError):
+            # 共有先などで親の一覧を読めない場合も、直接指定した測定は閲覧できる。
+            return report
+        if any(row["path"] == str(root) for row in parent["entries"]):
+            parent["focus_path"] = str(root)
+            return parent
+    return report

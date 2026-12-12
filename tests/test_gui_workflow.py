@@ -5,7 +5,7 @@ import os
 import subprocess
 import sys
 
-from PySide6.QtCore import QObject, Signal
+from PySide6.QtCore import QEventLoop, QObject, QTimer, Signal
 from PySide6.QtWidgets import QMessageBox
 
 from pyrir.acquisition import AcquisitionControl
@@ -40,6 +40,20 @@ class QueuedJob(QObject):
 
     def cancel(self):
         self.control.cancel()
+
+
+def wait_for_display(window):
+    """GUIに完了通知を配送しつつ、選択中の波形と周波数応答がそろうまで待つ。"""
+    if window.display.pending:
+        loop = QEventLoop()
+        timer = QTimer()
+        timer.setSingleShot(True)
+        timer.timeout.connect(loop.quit)
+        window.display.finished.connect(loop.quit)
+        timer.start(10_000)
+        loop.exec()
+        window.display.finished.disconnect(loop.quit)
+    assert not window.display.pending
 
 
 def test_gui_routes_level_measure_offline_result_and_spectrum(
@@ -77,6 +91,7 @@ def test_gui_routes_level_measure_offline_result_and_spectrum(
     jobs.complete()
     assert jobs.requests[-1][0] == "open"
     jobs.complete()
+    wait_for_display(window)
     assert "dBFS" in page.level_report.text() and window.pages.currentIndex() == 1
     assert not window.stop.isEnabled() and con.refresh.isEnabled()
     assert page.name.text() != "level"
@@ -89,20 +104,28 @@ def test_gui_routes_level_measure_offline_result_and_spectrum(
     opened = jobs.complete()
     assert opened["plots"]["ir"]["x"][0] < 0
     assert opened["plots"]["raw"]["count"] == excitation.samples.size
-    window.results.spectrum_requested.emit(opened["path"])
-    spectrum = jobs.complete()
-    assert {"magnitude", "phase"} == set(spectrum["plots"])
-    # 同じパスが別のセッションへ交換されても、以前の結果に異なるFFTを重ねない。
-    jobs.succeeded.emit("spectrum", {**spectrum, "session_id": "other"})
-    assert "開き直して" in window.notice.text()
+    wait_for_display(window)
+    assert window.history.table.rowCount() == 2
+    assert window.display.current["document"]["session_id"] == measured["session_id"]
+    assert {"magnitude", "phase"} <= set(window.display.current["plots"])
+    assert [kind for kind, _ in jobs.requests] == [
+        "inventory",
+        "level_check",
+        "open",
+        "measure",
+        "open",
+    ]
     assert len(captures) == 2
+    window_plots = window.display.current["plots"]
     window.close()
 
     offline_jobs = QueuedJob()
     offline = MainWindow(offline_jobs)
     offline.navigation.button(2).click()
-    offline.results.open_requested.emit(opened["path"])
+    offline.open_session(opened["path"])
     assert offline_jobs.complete()["document"]["session_id"] == measured["session_id"]
+    wait_for_display(offline)
+    assert offline.display.current["plots"] == window_plots
     assert [kind for kind, _ in offline_jobs.requests] == ["open"]
     offline.close()
 
@@ -169,6 +192,7 @@ def test_open_and_apply_calibration_with_old_clock_statement(
     report = jobs.complete()
     assert report["status"] == "completed" and report["delay_analysis"]["status"] == "applied"
     opened = jobs.complete()
+    wait_for_display(window)
     assert opened["document"]["settings"]["selection"]["clock_evidence"] == previous.clock_evidence
     assert len(captures) == 1 and con.request_settings()["selection"] == current
     page.use_reference.setChecked(False)
@@ -176,6 +200,7 @@ def test_open_and_apply_calibration_with_old_clock_statement(
     assert jobs.requests[-1][1]["selection"] == current
     jobs.complete()
     assert jobs.complete()["document"]["settings"]["selection"] == current
+    wait_for_display(window)
     window.close()
 
 
@@ -263,7 +288,8 @@ def test_main_window_shows_field_tip_and_opens_operation_help(qapp):
         assert tip in window.field_tip.text() and tip in post.toolTip()
         assert help_topic(page.level) == "level-check"
         assert help_topic(page.measure) == "measure"
-        assert help_topic(window.results.keep_button) == "compare"
+        assert help_topic(window.history.choose_button) == "open-result"
+        assert help_topic(window.history.table) == "history"
         assert not jobs.requests
     finally:
         window.close()

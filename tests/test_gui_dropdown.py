@@ -1,4 +1,6 @@
-"""実際の3画面で、プルダウンの操作が測定条件や表示に反映されることを確かめる。"""
+"""3画面でプルダウンとタブをキーボード操作し、測定条件と結果表示を確かめる。"""
+
+from dataclasses import replace
 
 import pytest
 from PySide6.QtCore import QEvent, Qt
@@ -6,7 +8,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QApplication, QCheckBox, QStyle, QStyleOptionComboBox
 
 from pyrir.gui.common import install_theme
-from pyrir.gui.results_data import read_result
+from pyrir.gui.results_data import read_display
 from pyrir.gui.window import MainWindow
 from tests.test_audio_devices import backend as backend
 from tests.test_audio_devices import inventory as inventory
@@ -112,23 +114,58 @@ def test_keyboard_cannot_select_unavailable_signal_or_wav_format(window):
     assert page.wav_mode.currentData() == "lag_zero"
 
 
-def test_plot_choice_survives_switch_to_system_contrast(
+def test_result_tabs_and_table_selector_survive_switch_to_system_contrast(
     qapp, window, apparatus, tmp_path, monkeypatch
 ):
     _install_capture(monkeypatch)
-    session = _run(tmp_path / "測定", apparatus, wav=False)
+    first = read_display(_run(tmp_path / "測定1", apparatus, wav=False).path)
+    _install_capture(monkeypatch, lambda take: replace(take, samples=take.samples * 0.5))
+    second = read_display(_run(tmp_path / "測定2", apparatus, wav=False).path)
     window.navigation.button(2).click()
     page = window.results
-    report = read_result(session.path)
-    page.show_result(report)
-    assert page.plot_choice.currentData() == "ir"
+    page.show_results([(0, first), (1, second)], first)
+    parent = page.plot_choice
+    parent.setFocus()
+    qapp.processEvents()
+    assert parent.hasFocus() and parent.currentData() == "ir"
     hints = qapp.styleHints().accessibility()
     try:
         hints.contrastPreferenceChanged.emit(Qt.ContrastPreference.HighContrast)
-        _popup(page.plot_choice, Qt.Key.Key_Up, Qt.Key.Key_Return)
-        assert page.points.series == report["plots"]["raw"]
+        QTest.keyClick(parent, Qt.Key.Key_Left)
+        assert parent.currentData() == "raw"
+        assert page.points.series == first["plots"]["raw"]
+        child = page.tabs.tabBar()
+        child.setFocus()
+        QTest.keyClick(child, Qt.Key.Key_Right)
+        assert page.tabs.currentWidget() is page.table
+        assert page.table_source.isVisible()
+        _popup(page.table_source, Qt.Key.Key_Down, Qt.Key.Key_Return)
+        assert page.points.series == second["plots"]["raw"]
     finally:
         hints.contrastPreferenceChanged.emit(Qt.ContrastPreference.NoPreference)
-    assert page.plot_choice.currentData() == "raw"
-    _popup(page.plot_choice, Qt.Key.Key_Down, Qt.Key.Key_Return)
-    assert page.points.series == report["plots"]["ir"]
+    assert parent.currentData() == "raw" and page.table_source.currentIndex() == 1
+    _popup(page.table_source, Qt.Key.Key_Up, Qt.Key.Key_Escape)
+    assert page.points.series == second["plots"]["raw"]
+    _popup(page.table_source, Qt.Key.Key_Up, Qt.Key.Key_Return)
+    assert page.points.series == first["plots"]["raw"]
+    parent.setFocus()
+    for kind in ("ir", "magnitude", "phase"):
+        QTest.keyClick(parent, Qt.Key.Key_Right)
+        assert parent.currentData() == kind
+        assert page.tabs.currentWidget() is page.table
+        assert page.points.series == first["plots"][kind]
+
+
+def test_keyboard_keeps_level_check_on_recording_tab(window, apparatus, tmp_path, monkeypatch):
+    _install_capture(monkeypatch)
+    session = _run(tmp_path / "レベル確認", apparatus, mode="level_check", wav=False)
+    window.navigation.button(2).click()
+    page = window.results
+    page.show_result(read_display(session.path))
+    parent = page.plot_choice
+    parent.setFocus()
+    assert [parent.isTabEnabled(i) for i in range(parent.count())] == [True, False, False, False]
+    for key in (Qt.Key.Key_Right, Qt.Key.Key_Left):
+        QTest.keyClick(parent, key)
+        assert parent.currentData() == "raw"
+        assert page.points.kind == "raw"

@@ -23,8 +23,10 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
-    assert {f"p{i:02d}" for i in range(1, 57)} <= topics.keys()
+    assert {f"p{i:02d}" for i in range(1, 58)} <= topics.keys()
     assert topics["p37"] is topics["p38"]
+    assert topics["p37"].numbers == "P37 / P38"
+    assert not topics["plot"].numbers
     assert "小さすぎる場合" in topics["p07"].markdown
     assert "大きすぎる場合" in topics["p07"].markdown
     assert "float32" in topics["bit-depth"].markdown
@@ -71,10 +73,23 @@ def test_installed_topic_anchors_match_guide():
         ("音が小さい　dBFS", "p05"),
         ("Npost", "p07"),
         ("測定履歴", "history"),
-        ("Aに指定", "history"),
+        ("測定結果", "history"),
+        ("全解除", "history"),
+        ("Ctrl+F", "history"),
+        ("フォルダを開く", "open-result"),
+        ("重ねる", "compare"),
+        ("比較", "compare"),
         ("条件を比較", "compare-conditions"),
         ("違い・不明のみ", "compare-conditions"),
-        ("A・Bの振幅と位相を比較", "spectrum"),
+        ("録音信号", "plot"),
+        ("インパルス応答", "plot"),
+        ("振幅応答", "spectrum"),
+        ("ズームをリセット", "plot"),
+        ("ホイール", "plot"),
+        ("本測定のスイープ回数", "p57"),
+        ("同期加算平均", "p57"),
+        ("平均", "p57"),
+        ("ノイズ低減", "p57"),
     ],
 )
 def test_search_prioritizes_controls_and_everyday_words(query, first):
@@ -86,11 +101,40 @@ def test_search_prioritizes_controls_and_everyday_words(query, first):
 
 def test_number_search_ignores_cross_references():
     topics = guide_topics()
-    for number in range(1, 57):
+    for number in range(1, 58):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
     assert search_topics("P 38", topics) == [topics["p37"]]
     assert search_topics("P99", topics) == []
+
+
+def test_sweep_help_explains_how_to_average_and_which_limits_apply():
+    topics = guide_topics()
+    assert "p57" in topics["measure"].related
+    assert "#p57" in topics["p51"].markdown
+    brief = "".join(topics["p57"].summary)
+    assert "1以上の整数" in brief and "初期設定の1回" in brief
+    assert "2回以上" in brief and "1件" in brief and "動かさず" in brief
+    details = topics["p57"].markdown
+    assert "同期加算平均" in details and "逆フィルタ" in details
+    assert "約4.8 dB" in details and "約7.0 dB" in details
+    assert "クリップ候補" in details and "停止" in details
+    assert "30,000件" in details and "10,000件" in details
+    for target in ("p17", "p45", "p46", "p47", "p56"):
+        assert f"#{target}" in details
+
+
+def test_result_help_covers_history_automatic_spectrum_and_zoom():
+    topics = guide_topics()
+    history = "".join(topics["history"].summary)
+    assert "チェック" in history and "全解除" in history and "Ctrl+H" in history
+    comparison = "".join(topics["compare"].summary)
+    assert "3件以上" in comparison and "数値表" in comparison
+    spectrum = "".join(topics["spectrum"].summary)
+    assert "自動" in spectrum and "振幅応答" in spectrum and "位相応答" in spectrum
+    plot = "".join(topics["plot"].summary)
+    assert "ホイール" in plot and "横方向" in plot
+    assert "Ctrl" in plot and "同じ倍率" in plot and "ズームをリセット" in plot
 
 
 def test_monitor_actions_distinguish_playback_from_silent_input_and_recording():
@@ -124,7 +168,8 @@ def test_phase_help_distinguishes_calibration_from_display(qapp):
         dialog.details.click()
         details = dialog.body.toPlainText()
         assert "exp(+j2πfτ)" in details and "未定義" in details
-        assert "AとB" in details and "Bだけ" in details
+        assert "1件でも補正できれば" in details
+        assert "補正できる測定だけ" in details and "注記" in details
         assert "未実装" not in details and "GUIスイッチはない" not in details
         dialog.body.anchorClicked.emit(QUrl("#p21"))
         assert topics["p21"].title in dialog.body.toPlainText()

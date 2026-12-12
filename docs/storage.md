@@ -1,6 +1,6 @@
 # P3.2／P3.3 — 保存・読込みと再解析の派生保存 API
 
-更新: 2026-11-11（Asia/Tokyo）。[`pyrir.storage`](../src/pyrir/storage.py)のJSON＋NPY正本の保存・復元、交換用float32 WAVに、P3.3の再解析履歴と派生保存を追記した。保存形式は[仕様](storage-spec.md)、現行の数値結果との対応は[全項目対応表](storage-field-map.md)、設定の選び方は[設定ガイド P29–P33](parameter-guide.md#8-保存読込みの設定)を参照する。統合確認・CIの実行結果は[現在地](status.md)で確認する。
+更新: 2026-11-11（Asia/Tokyo）。[`pyrir.storage`](../src/pyrir/storage.py)のJSON＋NPY正本の保存・復元、交換用float32 WAVに、P3.3の再解析履歴と派生保存を追記した。保存形式は[仕様](storage-spec.md)、現行の数値結果との対応は[全項目対応表](storage-field-map.md)、設定の選び方は[設定ガイド P29–P33](parameter-guide.md#p29)を参照する。統合確認・CIの実行結果は[現在地](status.md)で確認する。
 
 P3.2は保存された値と参照関係の復元を扱い、P3.3の[再解析API／CLI](reanalysis.md)は保存入力から新しい結果を計算する。読込みだけでは再解析しない。録音再生はP4、GUIはP7の工程である。P33の全長と①計算遅延除去は使用できる。②事前ループバック遅延を波形から除く形式は、別工程で数値方式と境界条件を検証して実装する。
 
@@ -29,9 +29,9 @@ assert restored.samples.tobytes() == recording.samples.tobytes()
 assert not restored.samples.flags.writeable
 ```
 
-`measurement-001`の親フォルダーはあらかじめ存在し、宛先自体は存在していない必要がある。空フォルダーを含め、既存の宛先は上書きしない。同じ例を再実行するときは新しい名前を指定する。
+`measurement-001`の親フォルダはあらかじめ存在し、宛先自体は存在していない必要がある。空フォルダを含め、既存の宛先は上書きしない。同じ例を再実行するときは新しい名前を指定する。
 
-`manifest.json`に設定・状態・参照・ハッシュを、`arrays/`に型と値を保持したNPYを保存する。既定では`exports/`にfloat32 WAVも作る。フォルダー全体を移動・保管する。ファイル名やrecord IDは保存処理が割り当てるため、取得には`LoadedBundle.roots`や`records`、ファイルの確認にはmanifestの参照を使う。
+`manifest.json`に設定・状態・参照・ハッシュを、`arrays/`に型と値を保持したNPYを保存する。既定では`exports/`にfloat32 WAVも作る。フォルダ全体を移動・保管する。ファイル名やrecord IDは保存処理が割り当てるため、取得には`LoadedBundle.roots`や`records`、ファイルの確認にはmanifestの参照を使う。
 
 この例の録音状態は`unknown`である。数値配列や長さだけから、欠損なし・同期済み・実機取得成功を推定しない。
 
@@ -66,7 +66,7 @@ ir_wav_formats(calibration=None)
 
 | 引数・戻り値 | 意味 |
 | --- | --- |
-| `destination` / `source` | 保存先／読込み元のパス。保存先には新しいフォルダー名を指定する。`save_derived_bundle`のsourceだけは読込済み`LoadedBundle`を渡す |
+| `destination` / `source` | 保存先／読込み元のパス。保存先には新しいフォルダ名を指定する。`save_derived_bundle`のsourceだけは読込済み`LoadedBundle`を渡す |
 | `roots` | 保存対象の非空の列。親データを自動的に含める。`save_bundle`では`LoadedBundle`自体も渡せる。派生保存では元rootsに追加する結果の列 |
 | `wav` | 真偽値、既定`True`。`False`ではWAVの要求自体を作らず、警告にしない |
 | `ir_wav_format` | `"full"`、`"lag_zero"`、`"loopback_corrected"`。最後の形式はP3.2では未実装で、対象IRのWAVを作らず理由を返す |
@@ -140,7 +140,7 @@ saved = save_bundle(
 
 `ir_wav_formats()`は選択肢の値・ラベル・`available`・指定ヘルプ・選択できない`reason`を返す。校正を渡さない②の理由は「このオプション選択はI/O遅延の事前測定が必要です」。P3.2では参照可能な校正を渡しても②を利用可能にせず、未実装という理由を返す。このヘルパーだけで本測定との適合性や実機同期を認定しない。具体的なGUIはまだない。
 
-WAVはIEEE float32、最近接・偶数丸め。±1を超える有限値も保持し、クリッピング、ピーク正規化、dither、再サンプリングは加えない。変換元・元区間・時間原点・丸め方法・最大絶対差・変更標本数・零丸め数・subnormal数を記録する。WAV単体ではこれらの情報を保持できないため、正本フォルダーと組にして扱う。
+WAVはIEEE float32、最近接・偶数丸め。±1を超える有限値も保持し、クリッピング、ピーク正規化、dither、再サンプリングは加えない。変換元・元区間・時間原点・丸め方法・最大絶対差・変更標本数・零丸め数・subnormal数を記録する。WAV単体ではこれらの情報を保持できないため、正本フォルダと組にして扱う。
 
 ## 5. 正本の成功と WAV の警告を分ける
 
@@ -159,9 +159,9 @@ artifactの`status`は`written`／`failed`／`skipped`。読込み時にWAVだ�
 | `StorageError` | manifest・参照・配列・結果の整合が不正。部分的な成功オブジェクトは返さない |
 | `StorageResourceError` | 読込み配列の資源予算を超えた。元の値を削ったり低精度化したりして回避しない |
 
-一時保存先は同じ親の`.pyrir-pending-`で始まるフォルダーで、完成済みとして読み込まない。保存に失敗した一時物を元データへ上書きしない。入力の型・選択値自体が不正なら`TypeError`／`ValueError`も生じる。
+一時保存先は同じ親の`.pyrir-pending-`で始まるフォルダで、完成済みとして読み込まない。保存に失敗した一時物を元データへ上書きしない。入力の型・選択値自体が不正なら`TypeError`／`ValueError`も生じる。
 
-保存前に容量も見積もり、完了後は`SaveResult.size_estimate`から参照できる。`npy_bytes`はヘッダーを含む正本配列のbyte数、`wav_bytes`は選択したWAVのヘッダー＋float32標本列の容量枠、`manifest_reserve_bytes`はmanifest上限16 MiBの保守的な余裕、`available_bytes`は確認時の空き容量、`total_bytes`は前3項目の合計である。WAVの不成立により実ファイルが作られない場合や、manifestが小さい場合は実使用量が少なくなる。同じ親の一時フォルダーを完成名へ移すため、完成処理用に正本を丸ごともう一つコピーする見積もりではない。ファイルシステムの管理領域・割当単位・他処理による容量変動までは保証しない。正本の最低必要量さえ不足する場合は失敗とし、WAV追加分だけの不足はD029に従って対象別の診断へ残す。
+保存前に容量も見積もり、完了後は`SaveResult.size_estimate`から参照できる。`npy_bytes`はヘッダーを含む正本配列のbyte数、`wav_bytes`は選択したWAVのヘッダー＋float32標本列の容量枠、`manifest_reserve_bytes`はmanifest上限16 MiBの保守的な余裕、`available_bytes`は確認時の空き容量、`total_bytes`は前3項目の合計である。WAVの不成立により実ファイルが作られない場合や、manifestが小さい場合は実使用量が少なくなる。同じ親の一時フォルダを完成名へ移すため、完成処理用に正本を丸ごともう一つコピーする見積もりではない。ファイルシステムの管理領域・割当単位・他処理による容量変動までは保証しない。正本の最低必要量さえ不足する場合は失敗とし、WAV追加分だけの不足はD029に従って対象別の診断へ残す。
 
 解析の失敗は`OperationFailure.from_exception(operation, error, inputs=..., requested_settings=...)`で値として保存できる。既知の逆設計例外の全試行・資源不足・補正の不適合を保持する。Python例外オブジェクトをpickle保存する機能ではない。未取得は`Recording(None, sample_rate_hz)`、部分取得は実際に残った列と対応する取得状態で表し、成功録音を捏造しない。
 
@@ -189,7 +189,7 @@ resaved = save_bundle(
 
 ### 6.1 元の測定全体を保持して再解析結果を保存する
 
-`save_derived_bundle(destination, source, roots, ...)`は元bundleの全record・全配列を保持し、新しい解析結果と履歴の閉包を追記する。元のrecord/array IDを維持し、rootsは元roots＋今回のrootsの順に同じオブジェクトの重複を除いて保存する。選ばなかった別測定、過去の失敗、取得時の`acquired_samples`、quality、不明な取得日時も残る。元のフォルダー・manifest・配列は変更しない。
+`save_derived_bundle(destination, source, roots, ...)`は元bundleの全record・全配列を保持し、新しい解析結果と履歴の閉包を追記する。元のrecord/array IDを維持し、rootsは元roots＋今回のrootsの順に同じオブジェクトの重複を除いて保存する。選ばなかった別測定、過去の失敗、取得時の`acquired_samples`、quality、不明な取得日時も残る。元のフォルダ・manifest・配列は変更しない。
 
 元recordの`origin`・`processed_at`・`software`を保持し、`source_bundle_id`と`source_record_id`には直前の元bundleとrecordを記録する。さらに前の来歴はその元bundleからたどる。新しいrecordの出自を`RecordMetadata`で渡すことはできるが、元recordの出自を置換する指定は拒否する。データと親参照は新bundle内にそろうので、過去bundleなしでも新bundleを復元できる。
 
