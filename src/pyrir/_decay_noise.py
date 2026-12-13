@@ -9,12 +9,12 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyrir._decay_models import NoiseEstimate, NoiseWindow
+from pyrir._decay_models import NoiseDiagnostic, NoiseEstimate, NoiseWindow
 from pyrir.arrays import Float64Array
 
 _MAX_ITERATIONS = 30
 _SHORT = "響きが消えた後の雑音を確認できません。再生後の録音時間を延ばしてください。"
-_TOO_FEW = "減衰を追える区間が短く、雑音との交点が分かりません。"
+_TOO_FEW = "減衰の傾きを確かめられず、雑音との交点を決められません。"
 _NOISE_MISSING = "末尾の雑音の大きさを推定できません。"
 
 
@@ -108,7 +108,122 @@ def _floor(
     return (
         None,
         None,
-        "雑音が変動し、安定した区間が見つかりません。再生後の録音時間を延ばしてください。",
+        "後半の音の強さが変わり、安定した区間が見つかりません。再生後の録音時間を延ばしてください。",
+    )
+
+
+def _explain(
+    levels: Float64Array, line: _Line | None = None, times: Float64Array | None = None
+) -> str:
+    if levels.size < 5:
+        return f"傾きを求めるには5点以上必要ですが、{levels.size}点しかありません。"
+    if not np.all(np.isfinite(levels)):
+        return "無音の区間を含むため、傾きを求められません。"
+    if line is None:
+        return "確認区間の直線が右下がりになりません。"
+    change = -line.slope_db_s * (times[-1] - times[0])
+    if round(change, 2) >= 10:
+        return "確認区間の直線の低下幅がわずかに10 dBに届きません。"
+    return f"確認区間の直線の低下幅は{change:.2f} dBで、必要な10 dBに届きません。"
+
+
+def _retry_late(
+    power: Float64Array,
+    rate_hz: float,
+    bandwidth_hz: float,
+    minimum: int,
+    problem: NoiseEstimate,
+) -> NoiseEstimate | None:
+    """低域で速い減衰と遅い減衰が重なる場合に、後半を長めの区間で再検査する（D084）。
+
+    最初の回帰に失敗したときだけ試す。雑音までの余裕が小さくなった後、
+    連続して下がる裏付けがある場合に限る。都合のよい点を選び直さない。
+    """
+    candidate = problem.diagnostic.candidate_s
+    remaining = power.size / rate_hz - candidate
+    # 仮の交点直後はまだ響きが残る可能性がある。少なくとも雑音の最小観測長を空ける。
+    start = math.ceil(rate_hz * candidate + max(minimum, rate_hz * remaining / 4))
+    prior, _, _ = _floor(power, start, minimum, rate_hz, local=True)
+    if prior is None:
+        return None
+    floor_db = 10 * math.log10(prior)
+    width = math.ceil(rate_hz * max(0.05, 8 / bandwidth_hz))
+    times, levels = _blocks(power, rate_hz, width, candidate)
+    peak = int(levels.argmax())
+    # ピークと初期の急な減衰を含めず、雑音に近づいてからの緩い勾配を検査。
+    threshold = min(float(problem.levels_db.max()) - 40, floor_db + 25)
+    below = np.flatnonzero(levels[peak:] <= threshold)
+    if not below.size:
+        return None
+    first = peak + int(below[0])
+    if times[first] > candidate + width / rate_hz:
+        return None
+    times, levels = times[first:], levels[first:]
+    quiet = levels < floor_db + 3
+    ends = np.flatnonzero((quiet[:-1] & quiet[1:]) | (levels[:-1] <= floor_db))
+    if not ends.size or ends[0] < 5:
+        return None
+    times, levels = times[: ends[0]], levels[: ends[0]]
+    # 雑音より低い点を飛ばして回帰を延ばさない。
+    signal = 10.0 ** (levels / 10) - prior
+    if np.any(signal <= 0):
+        return None
+    corrected = 10 * np.log10(signal)
+    line = _line(times, corrected)
+    if line is None or times[-1] - times[0] < line.drop_s:
+        return None
+    # 原点の違う2つの減衰をつないだり、突発音に傾きを引っ張られたりする
+    # 例を避けるため、単一の外れと区間全体の散らばりを両方確認する。
+    errors = corrected - (line.slope_db_s * times + line.intercept_db)
+    if np.max(np.abs(errors)) > 6 or np.sqrt(np.mean(errors**2)) > 2.5:
+        return None
+
+    # この傾きで交点の先に雑音だけの十分長い区間が得られるか再確認する。
+    crossing = line.intersection(prior)
+    for _ in range(10):
+        start = math.ceil(rate_hz * (crossing + line.drop_s))
+        noise, window, _ = _floor(power, start, minimum, rate_hz, local=True)
+        if noise is None or _range_db([noise, prior]) > 3:
+            return None
+        final = line.intersection(noise)
+        if abs(final - crossing) <= 0.02 * line.drop_s:
+            break
+        crossing = final
+    else:
+        return None
+    if not times[-1] <= final <= times[-1] + line.drop_s:
+        return None
+
+    # 平均時間を延ばすと突発音まで均される。元の短区間でも予測から外れないか確認。
+    begin = float(times[0] - (width - 1) / (2 * rate_hz))
+    mask = problem.times_s >= min(begin, candidate)
+    expected = np.maximum(
+        10 * math.log10(noise), line.slope_db_s * problem.times_s[mask] + line.intercept_db
+    )
+    tolerance = np.where(problem.times_s[mask] >= final, 15, 10)
+    if np.any(problem.levels_db[mask] > expected + tolerance):
+        return None
+    span = max(0.1, 2 * line.drop_s, 45 / bandwidth_hz)
+    first = math.ceil(final * rate_hz)
+    nearby = float(power[first : first + math.ceil(rate_hz * span)].mean())
+    if nearby <= 0:
+        return None
+    # 変動の有無にかかわらず、仮の雑音水準も含めた感度検査を必ず課す。
+    shifts = [10 * (math.log10(v) - math.log10(noise)) for v in (nearby, prior)]
+    window = NoiseWindow(
+        window.start_s, window.stop_s, min(window.lower_db, *shifts), max(window.upper_db, *shifts)
+    )
+    return NoiseEstimate(
+        problem.times_s,
+        problem.levels_db,
+        noise_power=noise,
+        intersection_s=final,
+        slope_db_s=line.slope_db_s,
+        intercept_db=line.intercept_db,
+        iterations=problem.iterations,
+        warnings=("低音の響きがゆっくり減る区間から、交点を推定し直しました。",),
+        window=window,
+        late_start_s=begin,
     )
 
 
@@ -132,9 +247,38 @@ def estimate_noise(
     times, levels = _blocks(power, rate_hz, initial)
     iteration = 0
 
-    def failed(reason: str) -> NoiseEstimate:
-        # 途中の近似直線を次の積分処理に渡さず、どこまで追えたかの表示は残す。
-        return NoiseEstimate(times, levels, iterations=iteration, reason=reason)
+    duration = power.size / rate_hz
+    interval = None
+    minimum = max(3, math.ceil(0.1 * rate_hz), initial * 6)
+    if bandwidth_hz is not None:
+        minimum = max(minimum, math.ceil(90 * rate_hz / bandwidth_hz))
+
+    def failed(
+        reason: str,
+        candidate: float | None = None,
+        floor: float | None = None,
+        interval: tuple[float, float] | None = None,
+        detail: str = "",
+        points: tuple[int, ...] = (),
+        *,
+        retry: bool = False,
+    ) -> NoiseEstimate:
+        # 棄却した候補は図の説明用だけに残す。通常の交点・雑音欄には書かない。
+        diagnostic = None
+        if floor is not None or interval is not None:
+            if interval is not None:
+                a, b = interval
+                interval = (
+                    (max(0.0, a), min(duration, b)) if a < duration and b > max(0.0, a) else None
+                )
+            diagnostic = NoiseDiagnostic(candidate, floor, interval, points, detail)
+        result = NoiseEstimate(
+            times, levels, iterations=iteration, reason=reason, diagnostic=diagnostic
+        )
+        # 公称125・250 Hzのオクターブだけが対象。高域の不成立をこの方法で補わない。
+        if retry and bandwidth_hz is not None and bandwidth_hz <= 200 and candidate is not None:
+            return _retry_late(power, rate_hz, bandwidth_hz, minimum, result) or result
+        return result
 
     # フィルタを通す前のゼロ列は呼出元で除く。二乗後も末尾が無音なら推定しない。
     if not power[-max(1, math.floor(0.001 * rate_hz + 0.5)) :].any():
@@ -148,15 +292,21 @@ def estimate_noise(
     quiet = levels[peak:] < 10 * math.log10(noise) + 10
     ends = np.flatnonzero(quiet[:-1] & quiet[1:])
     if ends.size == 0:
-        return failed(_SHORT)
+        return failed(
+            _SHORT,
+            floor=noise,
+            interval=(peak_s, duration),
+            detail="雑音より10 dB高い水準を下回る区間が2つ続きません。",
+        )
     end = peak + int(ends[0])
     line = _line(times[peak:end], levels[peak:end])
     if line is None:
-        return failed(_TOO_FEW)
-
-    minimum = max(3, math.ceil(0.1 * rate_hz), initial * 6)
-    if bandwidth_hz is not None:
-        minimum = max(minimum, math.ceil(90 * rate_hz / bandwidth_hz))
+        return failed(
+            _TOO_FEW,
+            floor=noise,
+            interval=(peak_s, float(times[end])),
+            detail=_explain(levels[peak:end]),
+        )
 
     crossing = line.intersection(noise)
     drop = line.drop_s
@@ -165,25 +315,39 @@ def estimate_noise(
     while iteration < _MAX_ITERATIONS:
         iteration += 1
         if crossing <= peak_s or crossing + drop >= power.size / rate_hz:
-            return failed(_SHORT)
+            return failed(
+                _SHORT,
+                crossing,
+                noise,
+                (crossing, duration),
+                "交点の先で雑音を測る時間が足りません。",
+            )
         # 予測した信号が雑音より10 dB以上小さくなる時刻から雑音を測り直す。
         start = math.ceil((crossing + drop) * rate_hz)
         updated, window, reason = _floor(power, start, minimum, rate_hz, local=local)
         local = window is not None
         if updated is None:
-            return failed(reason)
+            return failed(reason, crossing, noise, (start / rate_hz, duration))
 
         width = math.floor(drop * rate_hz / 5 + 0.5)
+        interval = (max(peak_s, crossing - 3 * drop), crossing - drop)
         if width < 1:
-            return failed(_TOO_FEW)
+            return failed(_TOO_FEW, crossing, updated, interval)
         # 0秒に固定すると区間長が1標本動くだけで終盤の境界が大きくずれる。
         # そこで交点の手前10 dBの時刻を区間の境界とし、30～10 dB手前を使う。
         times, levels = _blocks(power, rate_hz, width, crossing - drop)
-        fit = (times >= max(peak_s, crossing - 3 * drop)) & (times <= crossing - drop)
+        fit = (times >= interval[0]) & (times <= interval[1])
         fitted_times = times[fit]
         line = _line(fitted_times, levels[fit])
         if line is None or fitted_times[-1] - fitted_times[0] < line.drop_s:
-            return failed(_TOO_FEW)
+            return failed(
+                _TOO_FEW,
+                crossing,
+                updated,
+                interval,
+                _explain(levels[fit], line, fitted_times),
+                retry=True,
+            )
 
         new_crossing = line.intersection(updated)
         close = (
@@ -200,16 +364,30 @@ def estimate_noise(
         drop += (line.drop_s - drop) / 4
         noise = updated
     else:
-        return failed("響きと雑音の境目が安定しません。")
+        return failed(
+            "響きと雑音の境目が安定しません。",
+            crossing,
+            noise,
+            interval,
+            "推定を繰り返しても、交点と傾きが安定しません。",
+            retry=True,
+        )
 
     # 最終の回帰直線が指定する雑音区間でも十分な長さと定常性があることを確認。
     start = math.ceil((new_crossing + line.drop_s) * rate_hz)
     final_noise, window, reason = _floor(power, start, minimum, rate_hz, local=local)
     if final_noise is None:
-        return failed(reason)
+        return failed(reason, new_crossing, updated, (start / rate_hz, duration))
     final_s = line.intersection(final_noise)
     if abs(final_s - new_crossing) > line.drop_s * 0.02:
-        return failed("響きと雑音の境目が安定しません。")
+        return failed(
+            "響きと雑音の境目が安定しません。",
+            final_s,
+            final_noise,
+            interval,
+            "雑音を測り直すと交点が動きます。",
+            retry=True,
+        )
 
     # 末尾だけが安定し、交点付近ではまだ雑音や遅い響きが減り続ける場合がある。
     # 単一指数なら交点から20 dB下がる間の平均は、雑音込みで雑音単独の約1.21倍。
@@ -220,10 +398,12 @@ def estimate_noise(
     first = math.ceil(final_s * rate_hz)
     nearby = float(power[first : first + math.ceil(rate_hz * span)].mean())
     if nearby <= 0:
-        return failed(_NOISE_MISSING)
+        return failed(_NOISE_MISSING, final_s, final_noise, (final_s, final_s + span))
     offset_db = 10 * (math.log10(nearby) - math.log10(final_noise))
-    if window is None and abs(offset_db) > 3:
-        # 後半全体で雑音を推定できても、交点直後と違えば同じ感度検査を課す。
+    floor_db = 10 * math.log10(final_noise)
+    loud = np.any(levels[times >= final_s] > floor_db + 10)
+    if window is None and (abs(offset_db) > 3 or loud):
+        # 後半全体の平均が安定していても、交点付近の変化や遅い反射を確認する。
         thirds = [float(part.mean()) for part in np.array_split(power[start:], 3)]
         window = NoiseWindow(
             start / rate_hz,
@@ -241,9 +421,17 @@ def estimate_noise(
 
     # 交点付近の遅い反射は3分割した雑音の検査に入らないことがある。
     # 低域では短時間の平均が大きく揺れる。10 dB超の上振れだけで棄却しない。
-    floor_db = 10 * math.log10(final_noise)
-    if np.any(levels[times >= final_s] > floor_db + 15):
-        return failed("交点より後に強い音があります。遅い反射や録音中の物音を確認してください。")
+    points = np.flatnonzero((times >= final_s) & (levels > floor_db + 15))
+    if points.size:
+        return failed(
+            "交点より後に強い音があります。遅い反射や録音中の物音を確認してください。",
+            final_s,
+            final_noise,
+            (final_s, duration),
+            "交点候補以降に、仮の雑音より15 dBを超えて強い区間があります。響きが続いている可能性もあります。",
+            tuple(map(int, points)),
+            retry=True,
+        )
     warnings = ()
     late = times >= fitted_times[0]
     expected = np.maximum(floor_db, line.slope_db_s * times[late] + line.intercept_db)

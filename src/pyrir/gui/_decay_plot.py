@@ -21,6 +21,7 @@ if TYPE_CHECKING:
 _FIT = "#b42c52"
 _CROSSING = "#526879"
 _NOISE = "#13725b"
+_GUIDE = "#ad5108"
 
 
 @dataclass(eq=False, slots=True)
@@ -122,14 +123,55 @@ def _decay(
     endpoints = ()
     if selected and curve.corrected:
         fit = next((item for item in curve.fits if item.width_db == width), None)
-        if fit is not None:
+        if fit is not None and fit.time_s is None:
+            # 交点を採用できても必要な深さや余裕が不足することがある。回帰線は引かない。
+            depth = 5 + width
+            axes.axhline(-depth, color=_GUIDE, linestyle="--", label=f"T{width} −{depth} dB")
+        elif fit is not None:
             endpoints = _fit(axes, fit, rate, letter)
         if band.estimate is not None:
             _crossing(axes, band.estimate, f"{letter} 交点")
     return _Trace(line, curve.levels_db, rate, endpoints=endpoints)
 
 
-def _noise(axes: Axes, estimate: NoiseEstimate, rate: float, index: int) -> _Trace | None:
+def in_observation(result: ReverberationResult, seconds: float) -> bool:
+    # 点は平均区間の中心にしかないため、最後の点の時刻は観測の終端ではない。
+    return 0 <= seconds < (result.stop_lag_samples - result.start_lag_samples) / result.rate_hz
+
+
+def _diagnostic_marks(
+    axes: Axes, result: ReverberationResult, estimate: NoiseEstimate, reference: float
+) -> None:
+    """不成立の理由を示す。試算の目印を採用した交点・雑音と区別する。"""
+    diagnostic = estimate.diagnostic
+    if diagnostic is None:
+        return
+    if diagnostic.interval_s is not None:
+        axes.axvspan(
+            *diagnostic.interval_s, color=_GUIDE, alpha=0.15, linewidth=0, label="確認区間"
+        )
+    candidate = diagnostic.candidate_s
+    if candidate is not None and in_observation(result, candidate):
+        axes.axvline(candidate, color=_GUIDE, linestyle="--", label="交点候補")
+    if diagnostic.point_indices:
+        # 表示点の間引きや拡大にかかわらず、判定に使った区間の実際の時刻に置く。
+        indices = list(diagnostic.point_indices)
+        axes.plot(
+            estimate.times_s[indices],
+            estimate.levels_db[indices] - reference,
+            "o",
+            markeredgecolor="#b32524",
+            markeredgewidth=1.6,
+            markerfacecolor="none",
+            markersize=7,
+            zorder=5,
+            label="強い点",
+        )
+
+
+def _noise(
+    axes: Axes, estimate: NoiseEstimate, result: ReverberationResult, index: int
+) -> _Trace | None:
     letter, color = series_style(index)
     # 帯域ごとの短区間の最大パワーを0 dBとする。残響の開始エネルギーで
     # 正規化したEDCとは基準が異なる。無音の区間には線を引かない。
@@ -140,7 +182,8 @@ def _noise(axes: Axes, estimate: NoiseEstimate, rate: float, index: int) -> _Tra
     (line,) = axes.plot(
         [], [], ".-", color=color, markersize=3, linewidth=1, label=f"{letter} 最大 0 dB"
     )
-    window = estimate.window
+    provisional = bool(estimate.reason) or estimate.diagnostic is not None
+    window = estimate.window if not provisional else None
     if window is not None:
         # 変動時に局所的に雑音を見積もった時間帯。点の中心時刻で端を丸めない。
         axes.axvspan(
@@ -151,16 +194,19 @@ def _noise(axes: Axes, estimate: NoiseEstimate, rate: float, index: int) -> _Tra
             linewidth=0,
             label="雑音を測った区間",
         )
-    if estimate.noise_power is not None and estimate.noise_power > 0:
+    if provisional:
+        _diagnostic_marks(axes, result, estimate, reference)
+    noise = estimate.diagnostic.noise_power if estimate.diagnostic else estimate.noise_power
+    if noise is not None and noise > 0:
         label = "雑音の推定値" if window is not None else "雑音"
         axes.axhline(
-            10 * math.log10(estimate.noise_power) - reference,
-            color=_NOISE,
+            10 * math.log10(noise) - reference,
+            color=_GUIDE if provisional else _NOISE,
             linestyle="-.",
-            label="雑音（仮）" if estimate.reason else label,
+            label="雑音（仮）" if provisional else label,
         )
     if (
-        not estimate.reason
+        not provisional
         and estimate.intersection_s is not None
         and estimate.intercept_db is not None
         and estimate.slope_db_s is not None
@@ -168,7 +214,9 @@ def _noise(axes: Axes, estimate: NoiseEstimate, rate: float, index: int) -> _Tra
     ):
         # 後期の傾きは雑音との交点を探すためのもの。T20等の回帰線を流用しない。
         end = estimate.intersection_s
-        seconds = np.array([max(0, end - 30 / abs(estimate.slope_db_s)), end])
+        # 遅い減衰を追い直した場合、再推定の開始より前の響きには当てはめない。
+        start = max(estimate.late_start_s or 0.0, end - 30 / abs(estimate.slope_db_s))
+        seconds = np.array([start, end])
         axes.plot(
             seconds,
             estimate.intercept_db + estimate.slope_db_s * seconds - reference,
@@ -178,7 +226,7 @@ def _noise(axes: Axes, estimate: NoiseEstimate, rate: float, index: int) -> _Tra
             label="後期の傾き",
         )
         _crossing(axes, estimate, "交点")
-    return _Trace(line, estimate.levels_db - reference, rate, times=estimate.times_s)
+    return _Trace(line, estimate.levels_db - reference, result.rate_hz, times=estimate.times_s)
 
 
 def _format_graph(area: PlotArea, axes: Axes, diagnostics: bool) -> None:
@@ -192,9 +240,11 @@ def _format_graph(area: PlotArea, axes: Axes, diagnostics: bool) -> None:
         axes.set_xlim(left=0)
     handles, labels = axes.get_legend_handles_labels()
     entries = dict(zip(labels, handles, strict=True))
-    if diagnostics:
-        # 狭い画面で雑音の点や測った区間を隠さないよう、図の上に2列で収める。
+    if entries:
+        # 狭い画面でも回帰や判定箇所を隠さないよう、両方の図で凡例を上に分ける。
         axes.legend(
+            entries.values(),
+            entries.keys(),
             prop=area.plot_font(),
             loc="lower center",
             bbox_to_anchor=(0.5, 1.01),
@@ -207,17 +257,6 @@ def _format_graph(area: PlotArea, axes: Axes, diagnostics: bool) -> None:
             handlelength=1.6,
             handletextpad=0.4,
         )
-    elif entries:
-        axes.legend(
-            entries.values(),
-            entries.keys(),
-            prop=area.plot_font(),
-            ncols=math.ceil(len(entries) / 3),
-            columnspacing=0.8,
-            handlelength=1.8,
-            handletextpad=0.4,
-            loc="upper right",
-        ).set_in_layout(False)
     area.style_axes(axes)
 
 
@@ -261,7 +300,7 @@ class DecayPlot:
             if diagnostics:
                 if index != focus or band.estimate is None:
                     continue
-                trace = _noise(axes, band.estimate, result.rate_hz, index)
+                trace = _noise(axes, band.estimate, result, index)
             elif band.curve.levels_db.size:
                 trace = _decay(
                     axes, band, result.rate_hz, index, index == focus, len(series), width_db

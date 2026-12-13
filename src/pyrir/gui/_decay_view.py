@@ -20,7 +20,7 @@ from PySide6.QtWidgets import (
 from pyrir._decay_models import DEFAULT_BANDS, WIDTHS_DB
 
 from ._decay_analysis import DecayAnalysis
-from ._decay_details import DecayDetails, band_name, cautions, fit_description
+from ._decay_details import DecayDetails, band_name, candidate_text, cautions, fit_description
 from ._decay_plot import DecayPlot
 from ._plot_area import PlotArea
 from .common import attach_help, help_button
@@ -220,19 +220,24 @@ class DecayView(PlotArea):
                 result = entry.result
                 band = result.bands[b]
                 warning = False
-                available = False
+                available = 0
                 reasons = []
                 for col, fit in enumerate(band.curve.fits, start=2):
                     notes = cautions(result, band, fit)
                     text = "—"
                     if fit.time_s is not None:
-                        available = True
+                        available += 1
                         warning |= bool(notes)
                         text = f"{fit.time_s:.3f}" + (" ※" if notes else "")
                     info = fit_description(result, band, fit)
                     reasons.append(info)
                     self._put(row, col, text, info)
-                state = ("要確認" if warning else "算出") if available else "算出不可"
+                if warning:
+                    state = "要確認"
+                elif not available:
+                    state = "算出不可"
+                else:
+                    state = "算出" if available == len(band.curve.fits) else "一部算出"
                 self._put(row, 5, state, "\n\n".join(reasons))
         self._fit()
 
@@ -307,14 +312,26 @@ class DecayView(PlotArea):
         else:
             band = result.bands[b]
             fit = band.curve.fits[self.interval.currentIndex()]
+            estimate = band.estimate
             if self.diagnostics.isChecked():
-                if band.estimate and band.estimate.intersection_s is not None:
+                if estimate and estimate.diagnostic is not None:
+                    diagnostic = estimate.diagnostic
+                    text = estimate.reason or fit.reason
+                    # 低下幅や点数が足りない場合、何を確認したかを図の直下でも示す。
+                    if diagnostic.detail and not diagnostic.point_indices:
+                        text = diagnostic.detail
+                    summary = []
+                    if diagnostic.candidate_s is not None:
+                        summary.append(candidate_text(result, diagnostic.candidate_s))
+                    if diagnostic.point_indices:
+                        summary.append(f"強い点 {len(diagnostic.point_indices)}か所")
+                    summary.append("詳細は「開始点を確認」へ。")
+                    more.append("　".join(summary))
+                elif estimate and estimate.intersection_s is not None:
                     source = (
-                        "薄緑の帯で雑音を推定"
-                        if band.estimate.window
-                        else "短区間の平均パワーで推定"
+                        "薄緑の帯で雑音を推定" if estimate.window else "短区間の平均パワーで推定"
                     )
-                    text = f"雑音との交点　{band.estimate.intersection_s:.3f} 秒　{source}"
+                    text = f"雑音との交点　{estimate.intersection_s:.3f} 秒　{source}"
                     # 交点が求まっても、選択した深さまで確かめられるとは限らない。
                     if fit.time_s is None:
                         more.append(f"T{fit.width_db}　—　{fit.reason}")
@@ -327,6 +344,15 @@ class DecayView(PlotArea):
                 )
             else:
                 text = f"T{fit.width_db}　—　{fit.reason}"
+                if band.curve.corrected and band.curve.levels_db.size:
+                    more.append(
+                        f"T{fit.width_db}には、オレンジの破線（−{5 + fit.width_db} dB）"
+                        "までの減衰が必要です。"
+                    )
+                elif estimate and estimate.levels_db.size:
+                    more.append(
+                        "未補正の曲線です。「雑音を確認」で区間ごとの音の強さを表示します。"
+                    )
             notes = cautions(result, band, fit)
             if notes and fit.time_s is not None:
                 # 1行に絞る。注意が複数あるときは全件を読める場所に案内する。

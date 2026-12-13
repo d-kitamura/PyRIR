@@ -212,3 +212,39 @@ def test_unchecked_bias_examples(endpoint_s, snr_db, subtract, complete, expecte
     slope, _ = np.polyfit(indices / rate, levels[indices], 1)
     # 連続回帰の結果を小数第3位に丸めた値と照合する。
     assert -60 / slope == pytest.approx(expected_t30_s, abs=0.0005)
+
+
+def test_changing_only_the_cutoff_keeps_the_same_discrete_tail_model():
+    from pyrir._decay_fit import _endpoint_trials, _post_energy
+
+    # 終端を±10 dB分移す。どちらの端でも同じ無限等比和が得られること。
+    rate = 16_000
+    power, estimate = _single_exponential(rate, 84.5)
+    estimates = _endpoint_trials(power, rate, estimate)
+    post = _post_energy(power, rate, estimate)
+    for levels, depth in zip(estimates, (74.5, 94.5), strict=True):
+        assert len(levels) == round(rate * depth / 60)
+        np.testing.assert_allclose(levels, -60 * np.arange(len(levels)) / rate, atol=1e-10)
+    first = round(rate * 84.5 / 60)
+    exact = 10 ** (-6 * first / rate) / (1 - 10 ** (-6 / rate)) / rate
+    assert post == pytest.approx(exact, rel=1e-9, abs=0)
+
+
+def test_late_peak_beyond_six_drop_times_is_checked_without_adding_the_silent_gap():
+    from pyrir._decay_models import NoiseWindow
+
+    rate = 16_000
+    power, estimate = _single_exponential(rate, 82)
+    power = np.r_[power, np.full(2 * rate, estimate.noise_power)]
+    # 早い交点の直後だけを調べると通る。3秒の短区間の平均は雑音を12 dB上回る。
+    power[3 * rate : 3 * rate + 480] *= 10**1.2
+    estimate = replace(
+        estimate,
+        times_s=np.array([3.015]),
+        levels_db=np.array([-70.0]),
+        window=NoiseWindow(1.6, 4, -0.1, 0.1),
+    )
+    t20, t30, t60 = fit_decay(power, rate, 705, estimate).fits
+    assert t20.time_s == pytest.approx(1) and t30.time_s == pytest.approx(1)
+    assert t60.time_s is None and t60.post_energy_pct > 10
+    assert t60.endpoint_change_pct < 0.01

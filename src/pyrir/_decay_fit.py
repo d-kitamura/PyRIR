@@ -5,7 +5,7 @@ docs/research/p7-4-reverberation.md §5.3–5.4。帯域ごとの解析開始候
 """
 
 import math
-from dataclasses import replace
+from dataclasses import dataclass, replace
 
 import numpy as np
 
@@ -64,6 +64,15 @@ def _line_statistics(y: Float64Array, rate_hz: float) -> tuple[float, float, flo
     return slope_db_s, mean, r_squared, math.sqrt(error / count)
 
 
+@dataclass(frozen=True, slots=True, eq=False)
+class _LateCheck:
+    """遅い減衰を再推定したときの初期側の検査。雑音水準の試算ごとに作り直す。"""
+
+    start_s: float
+    power: Float64Array
+    noise: float
+
+
 def _fit_interval(
     levels: Float64Array,
     width_db: int,
@@ -72,6 +81,8 @@ def _fit_interval(
     margin_db: float,
     intersection_s: float,
     late_slope_db_s: float,
+    *,
+    retry: _LateCheck | None = None,
 ) -> DecayFit:
     """−5 dBから指定した下端まで、両端の標本を含めて回帰する。"""
     depth = 5 + width_db
@@ -87,6 +98,18 @@ def _fit_interval(
     # 局所パワーが雑音より10 dB以上高いことも要求する。二段減衰では両者が異なる。
     tail_gap_db = margin_db + float(levels[last])
     local_gap_db = late_slope_db_s * (last / rate_hz - intersection_s)
+    if retry is not None:
+        # 二段減衰で後期直線を初期まで外挿すると、初期に強い成分を見落とす。
+        # 後半を再推定したときは、回帰下端から先の実測パワーでも余裕を要求する。
+        stop = last + math.ceil(3 * rate_hz / bandwidth_hz)
+        if stop / rate_hz > retry.start_s:
+            return DecayFit(
+                width_db, reason="後半の響きを推定し直した区間に近く、安定して測れません。"
+            )
+        measured = float(retry.power[last:stop].mean()) - retry.noise
+        local_gap_db = (
+            10 * (math.log10(measured) - math.log10(retry.noise)) if measured > 0 else -math.inf
+        )
     if min(margin_db - depth, tail_gap_db, local_gap_db) < _HEADROOM_DB - _ROUNDOFF_DB:
         return DecayFit(
             width_db, reason=f"−{depth} dB付近では雑音や末尾の補完の影響が大きすぎます。"
@@ -115,6 +138,17 @@ def _fit_interval(
     )
 
 
+def _tail_at(cutoff: int, rate_hz: float, noise: float, crossing: float, slope: float) -> float:
+    """終端Kは除外する先頭。交点の信号パワーは雑音と等しい。
+
+    Kを交点の前後に移した試算でも、同じ後期直線上のKでの予測値から
+    離散の無限等比和を計算し、標本和と同様に秒の単位にそろえる。
+    """
+    power_at_cutoff = noise * 10.0 ** (slope * (cutoff / rate_hz - crossing) / 10)
+    one_minus_ratio = -math.expm1(math.log(10) * slope / (10 * rate_hz))
+    return power_at_cutoff / (rate_hz * one_minus_ratio)
+
+
 def _corrected(
     power: Float64Array,
     rate_hz: float,
@@ -136,11 +170,7 @@ def _corrected(
     if cutoff < 1:
         return None
 
-    # K=cutoffは除外する先頭。丸め前の交点での信号パワーは雑音パワーに等しい。
-    # Kでの予測値から無限等比和を計算し、標本和と同様に秒の単位にそろえる。
-    power_at_cutoff = noise * 10.0 ** (slope * (cutoff / rate_hz - crossing) / 10)
-    one_minus_ratio = -math.expm1(math.log(10) * slope / (10 * rate_hz))
-    tail = power_at_cutoff / (rate_hz * one_minus_ratio)
+    tail = _tail_at(cutoff, rate_hz, noise, crossing, slope)
     if not math.isfinite(tail) or tail <= 0:
         return None
     energy = _integrate(power[:cutoff], rate_hz, noise, tail)
@@ -148,15 +178,18 @@ def _corrected(
         return None
     margin = 10 * (math.log10(energy[0]) - math.log10(tail))
     levels = _levels(energy)
+    retry = None
+    if estimate.late_start_s is not None:
+        retry = _LateCheck(estimate.late_start_s, power, noise)
     fits = tuple(
-        _fit_interval(levels, width, rate_hz, bandwidth_hz, margin, crossing, slope)
+        _fit_interval(levels, width, rate_hz, bandwidth_hz, margin, crossing, slope, retry=retry)
         for width in WIDTHS_DB
     )
     return DecayCurve(levels, fits, corrected=True, tail_energy=tail, margin_db=margin)
 
 
-def _uncorrected_time(levels: Float64Array, rate_hz: float, width: int) -> float | None:
-    """末尾まで全て響きとみなした場合の感度検査専用。表示値の代用にはしない。"""
+def _trial_time(levels: Float64Array, rate_hz: float, width: int) -> float | None:
+    """積分終端の感度検査と無補正の参考値用。表示値の代用にはしない。"""
     first = _first_below(levels, 5)
     last = _first_below(levels, 5 + width)
     if first is None or last is None or last - first < 2:
@@ -165,38 +198,115 @@ def _uncorrected_time(levels: Float64Array, rate_hz: float, width: int) -> float
     return -60 / slope if slope < 0 else None
 
 
+def _endpoint_trials(
+    power: Float64Array, rate_hz: float, estimate: NoiseEstimate
+) -> list[Float64Array]:
+    """交点と雑音を固定し、積分終端だけを前後に動かす。D084参照。"""
+    crossing = estimate.intersection_s
+    noise = estimate.noise_power
+    slope = estimate.slope_db_s
+    drop = -10.0 / slope
+    trials = []
+    for end in (crossing - drop, crossing + drop):
+        # 移動した終端は仮の打切り位置。ここを新たな雑音との交点とはみなさない。
+        cutoff = math.floor(end * rate_hz + 0.5)
+        if not 0 < cutoff <= power.size:
+            trials.append(np.empty(0))
+            continue
+        tail = _tail_at(cutoff, rate_hz, noise, crossing, slope)
+        trials.append(_levels(_integrate(power[:cutoff], rate_hz, noise, tail)))
+
+    return trials
+
+
+def _post_energy(power: Float64Array, rate_hz: float, estimate: NoiseEstimate) -> float:
+    """後期の観測から、見落とした可能性のあるエネルギーを試算する（正解の上限ではない）。"""
+    crossing = estimate.intersection_s
+    slope = estimate.slope_db_s
+    noise = estimate.noise_power
+    drop = -10.0 / slope
+    # 交点を早く見積もると弱く長い響きを雑音と取り違える。末尾の方が静かなら
+    # その水準までしか差し引かず、交点以後にどの程度のエネルギーが残り得るか調べる。
+    # 観測を延ばすほど雑音を積み上げてしまわないよう、後期直線の60 dB分で打ち切る。
+    start = math.ceil((crossing + drop) * rate_hz)
+    floor = noise
+    if power.size - start >= 3:
+        early, _, late = np.array_split(power[start:], 3)
+        floor = min(noise, float(late.mean()))
+        # 交点から十分離れた後も前後の差が1 dBを超えて下降する場合は、
+        # 弱い響きが混じった可能性を考え、差し引く量をさらに1 dB小さくする。
+        if float(early.mean()) > float(late.mean()) * 10**0.1:
+            floor *= 10**-0.1
+    first = math.floor(crossing * rate_hz + 0.5)
+    largest = 0.0
+    for step in range(1, 7):
+        last = min(power.size, math.floor((crossing + step * drop) * rate_hz + 0.5))
+        # 各標本では負の値も含める。補完は同じ後期直線を使い、二重に足さない。
+        excess = float(np.sum(power[first:last] - floor)) / rate_hz
+        largest = max(largest, excess + _tail_at(last, rate_hz, noise, crossing, slope))
+        if last == power.size:
+            break
+    # 大きく遅れた反射は、交点直後だけの積分では見落とし得る。
+    # 雑音を10 dB超上回る点の前後Δも調べ、間の静かな時間を含めずに比較する。
+    high = (estimate.times_s >= crossing) & (estimate.levels_db > 10 * math.log10(noise) + 10)
+    for center in estimate.times_s[high]:
+        lo = max(first, math.floor((center - drop) * rate_hz))
+        hi = math.ceil((center + drop) * rate_hz)
+        largest = max(largest, float(np.sum(power[lo:hi] - floor)) / rate_hz)
+    return largest
+
+
+def _change_pct(reference: float, values: list[float | None]) -> float | None:
+    if None in values:
+        return None
+    return 100 * max(abs(value / reference - 1) for value in values)
+
+
 def _check_variation(
-    fit: DecayFit, trials: list[float | None], raw_levels: Float64Array, rate_hz: float
+    fit: DecayFit,
+    trials: list[float | None],
+    endpoints: list[Float64Array],
+    post_energy: float,
+    tail_energy: float,
+    raw_levels: Float64Array,
+    rate_hz: float,
+    retry: bool,
 ) -> DecayFit:
-    """局所推定では、交点が動く場合と補正に頼らない場合の両方を調べる。"""
+    """公称値の回帰区間ごとに判定する。全長の無補正積分は診断に限る。"""
     if fit.time_s is None:
         return fit
     depth = 5 + fit.width_db
-    if None in trials:
-        return DecayFit(
-            fit.width_db, reason=f"雑音の見積もりを変えると、−{depth} dBまで安定して測れません。"
-        )
-    noise_change = 100 * max(abs(value / fit.time_s - 1) for value in trials)
-    raw = _uncorrected_time(raw_levels, rate_hz, fit.width_db)
-    tail_change = None if raw is None else 100 * abs(raw / fit.time_s - 1)
-    if noise_change > 5:
+    noise_change = _change_pct(fit.time_s, trials)
+    endpoint_change = _change_pct(
+        fit.time_s, [_trial_time(levels, rate_hz, fit.width_db) for levels in endpoints]
+    )
+    raw = _trial_time(raw_levels, rate_hz, fit.width_db)
+    # tail_fraction = 公称の補完量 / 回帰下端の残存エネルギー。
+    post_pct = 100 * (post_energy / tail_energy) * fit.tail_fraction
+    reason = ""
+    if noise_change is None:
+        reason = f"雑音の見積もりを変えると、−{depth} dBまで安定して測れません。"
+    elif noise_change > 5:
         reason = "雑音の見積もりを変えると、残響時間が5%を超えて変わります。"
-    elif tail_change is None:
-        reason = f"雑音が変動し、補正前の曲線で−{depth} dBまで確かめられません。"
-    elif tail_change > 5:
-        reason = "雑音が変動し、補正せず末尾まで含めると残響時間が5%を超えて変わります。"
+    elif endpoint_change is None:
+        reason = f"積分の終端を変えると、−{depth} dBまで安定して測れません。"
+    elif endpoint_change > 5:
+        reason = "積分の終端を変えると、残響時間が5%を超えて変わります。"
+    elif post_pct > 10:
+        reason = f"交点より後に響きが残っていると、−{depth} dB付近への影響が大きくなります。"
+    if reason:
+        result = DecayFit(fit.width_db, reason=reason)
     else:
-        note = (
-            "雑音が変動しています。雑音の推定値や積分範囲を変えても、残響時間の変化は5%以内です。"
-        )
-        return replace(
-            fit,
-            noise_change_pct=noise_change,
-            tail_change_pct=tail_change,
-            warnings=(*fit.warnings, note),
-        )
-    return DecayFit(
-        fit.width_db, reason=reason, noise_change_pct=noise_change, tail_change_pct=tail_change
+        note = "雑音の推定値や積分の終端を変えても、残響時間の変化は5%以内です。"
+        if not retry:
+            note = "後半の音の強さに変化があります。" + note
+        result = replace(fit, warnings=(*fit.warnings, note))
+    return replace(
+        result,
+        noise_change_pct=noise_change,
+        endpoint_change_pct=endpoint_change,
+        post_energy_pct=post_pct,
+        tail_change_pct=None if raw is None else 100 * abs(raw / fit.time_s - 1),
     )
 
 
@@ -205,9 +315,10 @@ def _check_noise(
     rate_hz: float,
     bandwidth_hz: float | None,
     estimate: NoiseEstimate,
-    fits: list[DecayFit],
+    curve: DecayCurve,
 ) -> list[DecayFit]:
     """後期直線を固定し、雑音水準ごとに交点・補完・逆積分・回帰をやり直す。"""
+    fits = list(curve.fits)
     window = estimate.window
     shifts = {-1.0, 1.0}
     if window:
@@ -219,11 +330,20 @@ def _check_noise(
             values.append(trial.fits[index].time_s if trial is not None else None)
 
     if window:
-        # 補正なしで観測された後半をすべて含める、意図的に厳しい比較。
-        # 暗騒音の一部と思った信号が実は弱く長い残響だった場合にも備える。
+        endpoints = _endpoint_trials(power, rate_hz, estimate)
+        post_energy = _post_energy(power, rate_hz, estimate)
         raw_levels = _levels(_integrate(power, rate_hz, 0.0, 0.0))
         return [
-            _check_variation(fit, values, raw_levels, rate_hz)
+            _check_variation(
+                fit,
+                values,
+                endpoints,
+                post_energy,
+                curve.tail_energy,
+                raw_levels,
+                rate_hz,
+                estimate.late_start_s is not None,
+            )
             for fit, values in zip(fits, times, strict=True)
         ]
 
@@ -254,7 +374,7 @@ def fit_decay(
 
     fits = list(curve.fits)
     if (check_noise or estimate.window) and any(f.time_s is not None for f in fits):
-        fits = _check_noise(power, rate_hz, bandwidth_hz, estimate, fits)
+        fits = _check_noise(power, rate_hz, bandwidth_hz, estimate, curve)
     # 保留した値と他の指標を比べて注意を出さない。
     t20, t30 = fits[0].time_s, fits[1].time_s
     if t20 is not None and t30 is not None:

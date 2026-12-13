@@ -6,11 +6,14 @@ from threading import Event
 import numpy as np
 import pytest
 from PySide6.QtCore import QEventLoop, QThreadPool, QTimer
+from PySide6.QtWidgets import QTextEdit
 
+from pyrir._decay_models import DEFAULT_BANDS, NoiseDiagnostic
 from pyrir.config import MeasurementConfig
 from pyrir.gui import _decay_analysis, results_data
 from pyrir.gui._decay_details import DecayDetails
 from tests.test_acquisition import setup as setup
+from tests.test_gui_decay_plot import _example, _rejected
 from tests.test_gui_results import page as page
 from tests.test_gui_zoom import _wheel
 from tests.test_gui_zoom import measurement as measurement
@@ -168,7 +171,7 @@ def test_reload_during_calculation_discards_previous_result_and_unused_queue(
 
 
 def test_diagnostics_retains_the_reason_for_each_selected_interval(page, report, qapp):
-    # 減衰後に雑音が約6 dB増す例。同じ帯域でもT20とT30の成立は異なる。
+    # 減衰後に雑音が約6 dB増す例。T60の回帰下端は測定できる範囲を超える。
     data = _room()
     data[-48_000:] *= 2
     data.flags.writeable = False
@@ -178,13 +181,54 @@ def test_diagnostics_retains_the_reason_for_each_selected_interval(page, report,
     page.tabs.setCurrentWidget(view)
     _wait(view)
     view.diagnostics.click()
-    view.table.setCurrentCell(3, 3)
+    view.table.setCurrentCell(3, 4)
     assert "薄緑の帯" in view.note.text()
-    assert "T30　—" in view.note.text() and "末尾まで" in view.note.text()
-    assert "5%" in view.table.item(3, 3).toolTip()
+    assert "T60　—" in view.note.text() and "−65 dB" in view.note.text()
+    assert "−65 dB" in view.table.item(3, 4).toolTip()
+    view.diagnostics.click()
+    assert "オレンジの破線" in view.note.text()
+    view.diagnostics.click()
     view.table.setCurrentCell(3, 2)
     assert "※" in view.table.item(3, 2).text()
     assert "時間の差" in view.table.item(3, 2).toolTip()
-    assert "T30　—" not in view.note.text()
+    assert "T60　—" not in view.note.text()
     view.diagnostics.click()
     assert "R²" in view.note.text() and "※" in view.note.text()
+
+
+def test_failed_crossing_explains_the_same_points_in_plot_and_details(page, report, monkeypatch):
+    diagnostic = NoiseDiagnostic(
+        candidate_s=1.013,
+        noise_power=10**-7.1,
+        interval_s=(1.1, 1.9),
+        point_indices=(11, 17),
+        detail="候補より後に強い点があります。",
+    )
+    example = _rejected(diagnostic)
+    shallow = replace(diagnostic, point_indices=(), detail="確認区間の低下幅は8 dBです。")
+    bands = (
+        _example(band_hz=125).bands[0],
+        replace(_rejected(shallow).bands[0], band_hz=250),
+        *(replace(example.bands[0], band_hz=hz) for hz in DEFAULT_BANDS[2:]),
+    )
+    monkeypatch.setattr(_decay_analysis, "analyze_report", lambda _: replace(example, bands=bands))
+    page.show_results([(0, report)], report)
+    view = page.decay
+    page.tabs.setCurrentWidget(view)
+    _wait(view)
+    assert "未補正" in view.note.text() and "雑音を確認" in view.note.text()
+    assert view.table.item(3, 5).text() == "算出不可"
+    assert view.table.item(0, 5).text() == "一部算出"
+    view.diagnostics.click()
+    assert "1.013000 秒（不採用）" in view.note.text()
+    assert "強い点 2か所" in view.note.text()
+    view.inspect.click()
+    dialog = view.findChild(DecayDetails)
+    text = dialog.findChild(QTextEdit).toPlainText()
+    dialog.close()
+    assert diagnostic.detail in text and text.count("交点を確定できません。") == 1
+    assert "1.013000 秒（不採用）" in text and "1.100000 ～ 1.900000 秒" in text
+    assert "1.150000 秒" in text and "+20.00 dB" in text
+    assert "1.750000 秒" in text and "+21.00 dB" in text
+    view.table.setCurrentCell(1, 2)
+    assert shallow.detail in view.note.text() and "強い点" not in view.note.text()

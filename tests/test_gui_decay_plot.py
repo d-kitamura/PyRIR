@@ -11,6 +11,7 @@ from pyrir._decay_models import (
     BandDecay,
     DecayCurve,
     DecayFit,
+    NoiseDiagnostic,
     NoiseEstimate,
     NoiseWindow,
     ReverberationResult,
@@ -43,11 +44,19 @@ def _example(rate=48000, corrected=True, *, band_hz=1000):
     estimate = NoiseEstimate(
         times, powers, 10 ** (-7.1), 1, -60, -11, reason="" if corrected else "雑音が不安定です。"
     )
-    fits = (
-        DecayFit(20, 1, round(5 * rate / 60), round(25 * rate / 60) + 1, -60, 0),
-        DecayFit(30, 1, round(5 * rate / 60), round(35 * rate / 60) + 1, -60, 0),
-        DecayFit(60, reason="減衰幅が足りません。"),
+    t20 = DecayFit(
+        20,
+        1,
+        round(5 * rate / 60),
+        round(25 * rate / 60) + 1,
+        -60,
+        0,
+        r_squared=1.0,
+        residual_rms_db=0.01,
+        tail_fraction=0.02,
     )
+    t30 = replace(t20, width_db=30, stop=round(35 * rate / 60) + 1)
+    fits = (t20, t30, DecayFit(60, reason="減衰幅が足りません。"))
     band = BandDecay(band_hz, estimate, DecayCurve(levels, fits, corrected))
     return ReverberationResult(rate, 480, 480 + 2 * rate, (band,))
 
@@ -62,6 +71,60 @@ def _variable_noise():
     window = NoiseWindow(1.123, 1.759, -0.63, 2.34)
     estimate = replace(band.estimate, window=window)
     return replace(result, bands=(replace(band, estimate=estimate),))
+
+
+def _rejected(diagnostic):
+    result = _example(corrected=False)
+    band = result.bands[0]
+    reason = "交点を確定できません。"
+    levels = band.estimate.levels_db.copy()
+    levels[[11, 17]] = [-51, -50]
+    estimate = NoiseEstimate(band.estimate.times_s, levels, reason=reason, diagnostic=diagnostic)
+    fits = tuple(DecayFit(width, reason=reason) for width in (20, 30, 60))
+    band = replace(band, estimate=estimate, curve=replace(band.curve, fits=fits))
+    return replace(result, bands=(band,))
+
+
+def test_rejected_crossing_marks_original_points_in_one_measurement_only(qapp, area):
+    diagnostic = NoiseDiagnostic(
+        candidate_s=1.013, noise_power=10**-7.1, interval_s=(1.1, 1.9), point_indices=(11, 17)
+    )
+    area.resize(400, 270)
+    qapp.processEvents()
+    plot = DecayPlot(area)
+    series = [(0, _variable_noise()), (1, _rejected(diagnostic))]
+    plot.draw(series, 1, 1000, 30, diagnostics=True, keep=False)
+    area.canvas.draw()
+    axes = area.figure.axes[0]
+    assert set(_labels(axes)) == {"B 最大 0 dB", "交点候補", "雑音（仮）", "確認区間", "強い点"}
+    assert not axes.legend_.get_window_extent().overlaps(axes.get_window_extent())
+    lines = {line.get_label(): line for line in axes.lines}
+    candidate = lines["交点候補"]
+    assert candidate.get_linestyle() == "--" and candidate.get_xdata() == [1.013, 1.013]
+    assert set(lines["雑音（仮）"].get_ydata()) == {-57}
+    assert axes.patches[0].get_x() == 1.1 and axes.patches[0].get_width() == pytest.approx(0.8)
+    _wheel(qapp, area.canvas, axes.transData.transform((1.15, -37)), steps=6)
+    assert area.zoom.active
+    strong = lines["強い点"]
+    assert strong.get_marker() == "o"
+    np.testing.assert_allclose(strong.get_xdata(), [1.15, 1.75])
+    np.testing.assert_allclose(strong.get_ydata(), [-37, -36])
+    area.reset_zoom.click()
+    plot.draw(series, 1, 1000, 30, diagnostics=False, keep=False)
+    assert _labels(area.figure.axes[0]) == ["A", "B 未補正"]
+    plot.draw(series, 0, 1000, 30, diagnostics=True, keep=False)
+    assert "交点" in _labels(area.figure.axes[0])
+    assert "交点候補" not in _labels(area.figure.axes[0])
+
+
+@pytest.mark.parametrize("seconds", [None, -0.1, 2.0, 100.0])
+def test_missing_or_outside_candidate_never_extends_observation(area, seconds):
+    result = _rejected(NoiseDiagnostic(candidate_s=seconds, interval_s=(0.11, 0.29)))
+    plot = DecayPlot(area)
+    plot.draw([(0, result)], 0, 1000, 20, diagnostics=True, keep=False)
+    axes = area.figure.axes[0]
+    assert _labels(axes) == ["A 最大 0 dB", "確認区間"]
+    assert axes.get_xlim()[1] < 2.1
 
 
 def test_noise_window_marks_the_selected_time_span_only_in_diagnostics(qapp, area):
@@ -90,13 +153,29 @@ def test_noise_window_marks_the_selected_time_span_only_in_diagnostics(qapp, are
     assert "雑音を測った区間" not in _labels(area.figure.axes[0])
 
 
+def test_late_line_never_extends_left_of_reestimated_interval(area):
+    result = _variable_noise()
+    band = result.bands[0]
+    estimate = replace(band.estimate, late_start_s=0.75)
+    result = replace(result, bands=(replace(band, estimate=estimate),))
+    DecayPlot(area).draw([(0, result)], 0, 1000, 30, diagnostics=True, keep=False)
+    lines = {line.get_label(): line for line in area.figure.axes[0].lines}
+    late = lines["後期の傾き"]
+    np.testing.assert_allclose(late.get_xdata(), [0.75, 1.0])
+    np.testing.assert_allclose(late.get_ydata(), [-42.0, -57.0])
+
+
 def test_details_distinguish_observed_noise_from_trials_and_report_each_effect(area):
     result = _variable_noise()
     band = result.bands[0]
     fits = list(band.curve.fits)
-    for i in (0, 1):
-        fits[i] = replace(fits[i], residual_rms_db=0.01, r_squared=1.0, tail_fraction=0.02)
-    fits[0] = replace(fits[0], noise_change_pct=1.237, tail_change_pct=0.0)
+    fits[0] = replace(
+        fits[0],
+        noise_change_pct=1.237,
+        endpoint_change_pct=0.12,
+        tail_change_pct=1217.32,
+        post_energy_pct=8.9,
+    )
     fits[1] = replace(fits[1], noise_change_pct=0.005)
     fits[2] = DecayFit(60, reason="変化が大きすぎます。", noise_change_pct=5.001)
     band = replace(band, curve=replace(band.curve, fits=tuple(fits), margin_db=60.0))
@@ -110,7 +189,10 @@ def test_details_distinguish_observed_noise_from_trials_and_report_each_effect(a
     assert "観測範囲 -0.63 ～ +2.34 dB" in text
     assert "±1 dB、+2.34 dB" in text
     t20 = fit_description(result, band, fits[0])
-    assert t20 in text and "最大 1.24%" in t20 and "積分したときの時間の差　0.00%" in t20
+    assert t20 in text and "最大 1.24%" in t20
+    assert "積分の終端を変えたときの時間の差　最大 0.12%" in t20
+    assert "8.90%（目安10%以下）" in t20
+    assert "参考　補正せずに末尾まで" in t20 and "1217.32%（判定には使いません）" in t20
     t30 = fit_description(result, band, fits[1])
     assert t30 in text and "0.01%未満" in t30 and "末尾まで積分" not in t30
     t60 = fit_description(result, band, fits[2])
@@ -139,7 +221,9 @@ def test_selected_regression_matches_original_samples_and_never_extrapolates(are
 
     # 計算できないT60にT30を代入しない。未補正のときは仮の交点も残さない。
     plot.draw(series, 0, 1000, 60, diagnostics=False, keep=True)
-    assert _labels(area.figure.axes[0]) == ["A", "A 交点", "B", "C 未補正"]
+    axes = area.figure.axes[0]
+    assert _labels(axes) == ["A", "T60 −65 dB", "A 交点", "B", "C 未補正"]
+    assert axes.lines[1].get_linestyle() == "--" and set(axes.lines[1].get_ydata()) == {-65}
     plot.draw(series, 2, 1000, 30, diagnostics=False, keep=True)
     assert _labels(area.figure.axes[0]) == ["A", "B", "C 未補正"]
 
@@ -219,6 +303,7 @@ def test_narrow_canvas_keeps_axis_titles_and_limits_legend_size(qapp, area):
         area.canvas.draw()
         axes = area.figure.axes[0]
         assert len(_labels(axes)) <= 4
+        assert not axes.legend_.get_window_extent().overlaps(axes.get_window_extent())
         if not diagnostics:
             assert "未補正" in _labels(axes)
             assert len(axes.lines) == 10

@@ -88,6 +88,19 @@ def test_installed_topic_anchors_match_guide():
         ("後期の傾き", "decay-noise"),
         ("区間パワー [dB]", "decay-noise"),
         ("短区間の平均パワー", "decay-noise"),
+        ("交点候補", "decay-noise"),
+        ("確認区間", "decay-noise"),
+        ("雑音（仮）", "decay-noise"),
+        ("強い点", "decay-noise"),
+        ("赤丸", "decay-noise"),
+        ("一部算出", "p61"),
+        ("算出不可", "p61"),
+        ("再推定", "p61"),
+        ("積分の終端", "p61"),
+        ("無補正", "p61"),
+        ("雑音の推定値を変えたときの時間の差", "p61"),
+        ("交点後の成分が回帰下端のエネルギーに占める割合の試算", "p61"),
+        ("補正せずに末尾まで積分したときの時間の差", "p61"),
         ("雑音を減らす", "p57"),
         ("開始点を確認", "p61"),
         ("残響時間の回帰", "p61"),
@@ -323,6 +336,8 @@ def test_reverberation_help_distinguishes_times_and_links_to_recording_duration(
         short = dialog.body.toPlainText()
         assert "1 kHz" in short and "T30" in short and "60 dB" in short
         assert "「—」" in short and "T20" in short and "T60" in short
+        assert "一部算出" in short and "開始点を確認" in short
+        assert "オレンジの横線" in short and "未補正" in short and "雑音を確認" in short
         assert "シュレーダー積分" not in short
         dialog.details.click()
         details = dialog.body.toPlainText()
@@ -334,7 +349,11 @@ def test_reverberation_help_distinguishes_times_and_links_to_recording_duration(
         assert "開始点を確認" in details and "未補正" in details
         assert "後期の傾き" in details and "最も強い区間" in details
         assert "3等分" in details and "3 dB以内" in details and "薄緑の帯" in details
-        assert "雑音を引かず" in details and "5%以内" in details and "「※」付き" in details
+        assert "積分の終端" in details and "5%以内" in details and "「※」付き" in details
+        assert "交点の前と後" in details and "回帰下端" in details and "10%" in details
+        assert "125 Hz・250 Hz" in details and "再推定" in details
+        assert "無補正の試算は参考" in details and "900%" in details
+        assert "一部算出" in details and "算出不可" in details
         assert "R²" in details and "0.99未満" in details
         assert "複数の測定" in details and "FFT用の切り出し" in details
         assert "#p07" in topics["p61"].markdown
@@ -360,10 +379,17 @@ def test_noise_help_explains_both_graphs_on_open_and_links_back_to_reverberation
         assert "交点" in short and "同じ強さ" in short
         assert "EDC" in short and "T30" in short and "計算結果は変わりません" in short
         assert "※" in short and "—" in short and "R²" in short
+        assert "オレンジ" in short and "交点候補" in short and "雑音（仮）" in short
+        assert "確認区間" in short and "赤丸" in short
+        assert "強い点" in short and "開始点を確認" in short
         assert "p61" in topics["decay-noise"].related
         dialog.details.click()
         details = dialog.body.toPlainText()
         assert "区間パワー" in details and "雑音を測った区間" in details
+        for label in ("交点候補", "雑音（仮）", "確認区間", "強い点"):
+            assert label in details
+        assert "15 dB" in details and "5点" in details
+        assert "赤丸だけでは原因を特定できません" in details and "判定には使いません" in details
         assert "開始点を確認" in details and "決定係数" in details
         assert "T20" in details and "T30" in details and "回帰直線" in details
         dialog.body.anchorClicked.emit(QUrl("#p61"))

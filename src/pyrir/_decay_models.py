@@ -26,6 +26,17 @@ class NoiseWindow:
         return min(-1.0, self.lower_db), max(1.0, self.upper_db)
 
 
+@dataclass(frozen=True, slots=True)
+class NoiseDiagnostic:
+    """交点を採用できないときの表示専用情報。補正や回帰には使わない。"""
+
+    candidate_s: float | None = None
+    noise_power: float | None = None
+    interval_s: tuple[float, float] | None = None
+    point_indices: tuple[int, ...] = ()
+    detail: str = ""
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class NoiseEstimate:
     """二乗IRの局所平均と後期減衰の直線。積分後のEDCの直線とは別。"""
@@ -40,6 +51,9 @@ class NoiseEstimate:
     reason: str = ""
     warnings: tuple[str, ...] = ()
     window: NoiseWindow | None = None
+    diagnostic: NoiseDiagnostic | None = None
+    # 低域の後期を再推定したときのみ、その回帰に使った最初の区間の左端。
+    late_start_s: float | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -59,7 +73,10 @@ class DecayFit:
     warnings: tuple[str, ...] = ()
     # 採用した時間を基準にした試算の変化（絶対値、%）。試算不成立は None。
     noise_change_pct: float | None = None
+    # 全長の無補正積分との差は参考値。採否には補正した終端の感度を使う。
     tail_change_pct: float | None = None
+    endpoint_change_pct: float | None = None
+    post_energy_pct: float | None = None
 
 
 @dataclass(frozen=True, slots=True, eq=False)

@@ -150,3 +150,31 @@ def test_iteration_limit_does_not_promote_an_unconfirmed_candidate(monkeypatch):
     assert "安定しません" in estimate.reason
     assert estimate.iterations == 1
     assert estimate.times_s.size and estimate.intersection_s is None
+
+
+def test_rejected_candidate_marks_the_actual_block_without_exposing_an_estimate():
+    power = _power()
+    power[16_800] += 0.2
+    est = estimate_noise(power, 16_000, 1000, 705)
+    assert est.reason and est.noise_power is None and est.intersection_s is None
+    diag = est.diagnostic
+    assert diag.candidate_s == pytest.approx(1, abs=0.015)
+    assert diag.interval_s == (diag.candidate_s, 4.0)
+    assert len(diag.point_indices) == 1
+    index = diag.point_indices[0]
+    assert est.times_s[index] == pytest.approx(1.05, abs=0.02)
+    assert est.levels_db[index] - 10 * math.log10(diag.noise_power) > 15
+
+
+def test_absent_and_short_tail_show_only_available_evidence():
+    zero = estimate_noise(np.zeros(16_000), 16_000, 125, 88)
+    assert zero.reason and zero.diagnostic is None
+    short = estimate_noise(_power()[:24_000], 16_000, 125, 88)
+    assert short.reason and short.intersection_s is None
+    assert short.diagnostic.candidate_s == pytest.approx(1.0, abs=0.015)
+    assert short.diagnostic.interval_s[1] == 1.5
+    # 単発音では最初の回帰すら成立しない。仮の雑音は得られても交点は描けない。
+    impulse = estimate_noise(np.r_[1, np.full(16_000, 1e-7)], 16_000, 250, 176)
+    assert impulse.reason and impulse.diagnostic.candidate_s is None
+    assert impulse.diagnostic.noise_power == pytest.approx(1e-7)
+    assert "5点以上" in impulse.diagnostic.detail

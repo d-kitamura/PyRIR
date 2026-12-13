@@ -1,12 +1,14 @@
 """残響時間の数値と根拠を、元のIRの開始位置と対応付けて確認する。"""
 
+import math
 from pathlib import Path
 
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextEdit, QVBoxLayout
 
-from pyrir._decay_models import BandDecay, DecayFit, NoiseWindow, ReverberationResult
+from pyrir._decay_models import BandDecay, DecayFit, NoiseEstimate, NoiseWindow, ReverberationResult
 
+from ._decay_plot import in_observation
 from ._plot_area import PlotArea
 from .history import series_style
 
@@ -22,13 +24,46 @@ def cautions(result: ReverberationResult, band: BandDecay, fit: DecayFit) -> tup
     return (*result.warnings, *notes, *fit.warnings)
 
 
-def _change(pct: float) -> str:
-    # 時間の差の絶対値はすでに百分率。微小な差や許容幅を超えた差を丸めで隠さない。
+def _percent(pct: float, limit: int | None = None) -> str:
+    # 入力はすでに百分率。微小な差や許容幅を超えた差を丸めで隠さない。
     if 0 < pct < 0.01:
         return "0.01%未満"
-    if pct > 5 and round(pct, 2) == 5:
-        return "5%超"
+    if limit is not None and pct > limit and round(pct, 2) == limit:
+        return f"{limit}%超"
     return f"{pct:.2f}%"
+
+
+def candidate_text(result: ReverberationResult, seconds: float) -> str:
+    status = "不採用" if in_observation(result, seconds) else "観測範囲外・不採用"
+    return f"交点候補　{seconds:.6f} 秒（{status}）"
+
+
+def _diagnosis(result: ReverberationResult, estimate: NoiseEstimate) -> str:
+    """グラフで示した候補と判定箇所を、解析開始を基準に数値で示す。"""
+    diagnostic = estimate.diagnostic
+    if diagnostic is None:
+        return ""
+    lines = []
+    if diagnostic.detail:
+        lines.append(diagnostic.detail)
+    if diagnostic.candidate_s is not None:
+        lines.append(candidate_text(result, diagnostic.candidate_s))
+    if diagnostic.interval_s is not None:
+        start, stop = diagnostic.interval_s
+        lines.append(f"確認区間　{start:.6f} ～ {stop:.6f} 秒")
+    indices = diagnostic.point_indices
+    if indices:
+        # 大量の点が続く場合は代表点だけを掲載。図には全点を残す。
+        if len(indices) > 3:
+            lines.append(f"強い点が{len(indices)}か所あります。最も強い点を示します。")
+            indices = (max(indices, key=lambda i: estimate.levels_db[i]),)
+        for i in indices:
+            point = f"強い点　{estimate.times_s[i]:.6f} 秒"
+            if diagnostic.noise_power is not None and diagnostic.noise_power > 0:
+                excess = estimate.levels_db[i] - 10 * math.log10(diagnostic.noise_power)
+                point += f"　「雑音（仮）」との差 {excess:+.2f} dB"
+            lines.append(point)
+    return "\n".join(lines)
 
 
 def _noise_description(window: NoiseWindow) -> str:
@@ -58,9 +93,15 @@ def fit_description(result: ReverberationResult, band: BandDecay, fit: DecayFit)
     else:
         text = f"{name}　—　{fit.reason}"
     if fit.noise_change_pct is not None:
-        text += f"\n雑音の推定値を変えたときの時間の差　最大 {_change(fit.noise_change_pct)}"
+        text += f"\n雑音の推定値を変えたときの時間の差　最大 {_percent(fit.noise_change_pct, 5)}"
+    if fit.endpoint_change_pct is not None:
+        text += f"\n積分の終端を変えたときの時間の差　最大 {_percent(fit.endpoint_change_pct, 5)}"
+    if fit.post_energy_pct is not None:
+        portion = _percent(fit.post_energy_pct, 10)
+        text += f"\n交点後の成分が回帰下端のエネルギーに占める割合の試算　{portion}（目安10%以下）"
     if fit.tail_change_pct is not None:
-        text += f"\n補正せずに末尾まで積分したときの時間の差　{_change(fit.tail_change_pct)}"
+        change = _percent(fit.tail_change_pct)
+        text += f"\n参考　補正せずに末尾まで積分したときの時間の差　{change}（判定には使いません）"
     if fit.time_s is None:
         return text
     notes = cautions(result, band, fit)
@@ -127,7 +168,13 @@ class DecayDetails(QDialog):
             lines.extend(result.warnings)
             if band.estimate:
                 lines.extend(band.estimate.warnings)
-        lines.extend(fit_description(result, band, fit) for fit in band.curve.fits)
+        if band.estimate and band.estimate.reason:
+            # 交点の不成立は3つの回帰に共通する。理由と候補は1度だけ示す。
+            lines.append(f"T20・T30・T60　算出不可　{band.estimate.reason}")
+            if diagnosis := _diagnosis(result, band.estimate):
+                lines.append(diagnosis)
+        else:
+            lines.extend(fit_description(result, band, fit) for fit in band.curve.fits)
         info.setPlainText("\n\n".join(lines))
         layout.addWidget(info, 2)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
