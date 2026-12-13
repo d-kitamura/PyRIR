@@ -122,6 +122,8 @@ D017-A/BはP7.1でユーザーが両方の推奨案を選択した。D013の後�
 
 **影響範囲。** [結果画面](gui-quickstart.md#reverberation)と[API](../src/pyrir/reverberation.py)、[ヘルプ](parameter-guide.md#decay-noise)、[検証計画](validation-plan.md#p74-noise)。「雑音を確認」は計算済みの根拠を表示する。FFT用の切り出し、録音、保存済みIR、依存関係は変更しない。
 
+**実測レビュー（同日、判定変更なし）。** [500 Hzの詳細と対照実験](history/2026-12-13.md#p74-home-diagnostics)で、無補正の試算を採否に使うと、響きが同じでも雑音の観測が長いほど保留され得ると分かった。代替する検査は未決定。
+
 <a name="d082"></a>
 
 ### D082 — 保存済みの全長IRから帯域別の残響時間を計算する（P7.4、2026-12-13）
