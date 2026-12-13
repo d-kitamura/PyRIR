@@ -90,12 +90,21 @@ def test_installed_topic_anchors_match_guide():
         ("短区間の平均パワー", "decay-noise"),
         ("交点候補", "decay-noise"),
         ("確認区間", "decay-noise"),
+        ("低域の再推定", "decay-noise"),
+        ("通常の区間", "decay-noise"),
+        ("再推定の区間", "decay-noise"),
+        ("紫の斜線", "decay-noise"),
         ("雑音（仮）", "decay-noise"),
         ("強い点", "decay-noise"),
         ("赤丸", "decay-noise"),
         ("一部算出", "p61"),
         ("算出不可", "p61"),
         ("再推定", "p61"),
+        ("手前の1区間", "p61"),
+        ("生活音", "p61"),
+        ("残響時間の試算", "decay-trials"),
+        ("交点後の響きを見積もり直したときの時間の差", "decay-trials"),
+        ("回帰終了時に残るエネルギーのうち補った割合", "decay-trials"),
         ("積分の終端", "p61"),
         ("無補正", "p61"),
         ("雑音の推定値を変えたときの時間の差", "p61"),
@@ -352,6 +361,10 @@ def test_reverberation_help_distinguishes_times_and_links_to_recording_duration(
         assert "積分の終端" in details and "5%以内" in details and "「※」付き" in details
         assert "交点の前と後" in details and "回帰下端" in details and "10%" in details
         assert "125 Hz・250 Hz" in details and "再推定" in details
+        assert "手前の1区間" in details and "2回続けて" in details
+        assert "9.97 dB" in details and "10 dB" in details
+        assert "自宅" in details and "同じ帯域・同じ指標" in details
+        assert "4Δ" in details and "Δ/2" in details and "最も大きい1区間" in details
         assert "無補正の試算は参考" in details and "900%" in details
         assert "一部算出" in details and "算出不可" in details
         assert "R²" in details and "0.99未満" in details
@@ -389,11 +402,39 @@ def test_noise_help_explains_both_graphs_on_open_and_links_back_to_reverberation
         for label in ("交点候補", "雑音（仮）", "確認区間", "強い点"):
             assert label in details
         assert "15 dB" in details and "5点" in details
+        assert "通常の区間" in details and "再推定の区間" in details and "紫の斜線" in details
+        assert "低域の再推定" in details and "平均する時間" in details
         assert "赤丸だけでは原因を特定できません" in details and "判定には使いません" in details
         assert "開始点を確認" in details and "決定係数" in details
         assert "T20" in details and "T30" in details and "回帰直線" in details
         dialog.body.anchorClicked.emit(QUrl("#p61"))
         assert topics["p61"].summary[0] in dialog.body.toPlainText()
+    finally:
+        dialog.close()
+        window.close()
+
+
+def test_decay_trial_help_distinguishes_time_changes_from_energy_fractions(qapp):
+    window = QWidget()
+    dialog = open_guide(window, "decay-noise")
+    try:
+        topics = guide_topics()
+        for key in ("p61", "decay-noise"):
+            assert "decay-trials" in topics[key].related
+            assert key in topics["decay-trials"].related
+        dialog.body.anchorClicked.emit(QUrl("#decay-trials"))
+        short = dialog.body.toPlainText()
+        assert "時間の差" in short and "0.404秒" in short
+        assert "割合" in short and "参考値" in short
+        dialog.details.click()
+        details = dialog.body.toPlainText()
+        assert "選択中" in details and "5%以内" in details
+        assert "2倍" in details and "最大 2.00%" in details
+        assert "補った割合" in details and "10%以下" in details
+        assert "割合が10%を超えても" in details and "実際の誤差" in details
+        assert "交点より前に生活音" in details and "T20とT30の差" in details
+        dialog.body.anchorClicked.emit(QUrl("#decay-noise"))
+        assert topics["decay-noise"].summary[0] in dialog.body.toPlainText()
     finally:
         dialog.close()
         window.close()

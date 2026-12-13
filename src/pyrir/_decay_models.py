@@ -35,6 +35,9 @@ class NoiseDiagnostic:
     interval_s: tuple[float, float] | None = None
     point_indices: tuple[int, ...] = ()
     detail: str = ""
+    # 低域で再推定も不成立だった場合だけ、最初の判定と分けて記録する。
+    retry_detail: str = ""
+    retry_interval_s: tuple[float, float] | None = None
 
 
 @dataclass(frozen=True, slots=True, eq=False)
@@ -54,6 +57,8 @@ class NoiseEstimate:
     diagnostic: NoiseDiagnostic | None = None
     # 低域の後期を再推定したときのみ、その回帰に使った最初の区間の左端。
     late_start_s: float | None = None
+    # 交点から離れた場所で、雑音より強い音がまとまって続いたときの超過分。
+    delayed_energy: float = 0.0
 
 
 @dataclass(frozen=True, slots=True)
@@ -77,6 +82,8 @@ class DecayFit:
     tail_change_pct: float | None = None
     endpoint_change_pct: float | None = None
     post_energy_pct: float | None = None
+    # 交点後のエネルギーを仮定し直して再回帰した時間差。エネルギー比とは異なる。
+    post_change_pct: float | None = None
 
 
 @dataclass(frozen=True, slots=True, eq=False)

@@ -20,7 +20,14 @@ from PySide6.QtWidgets import (
 from pyrir._decay_models import DEFAULT_BANDS, WIDTHS_DB
 
 from ._decay_analysis import DecayAnalysis
-from ._decay_details import DecayDetails, band_name, candidate_text, cautions, fit_description
+from ._decay_details import (
+    DecayDetails,
+    band_name,
+    candidate_text,
+    cautions,
+    crossing_failure,
+    fit_description,
+)
 from ._decay_plot import DecayPlot
 from ._plot_area import PlotArea
 from .common import attach_help, help_button
@@ -219,6 +226,13 @@ class DecayView(PlotArea):
                     continue
                 result = entry.result
                 band = result.bands[b]
+                if band.estimate and band.estimate.reason:
+                    # 交点が求まらないと3欄とも「—」。どこからでも同じ理由を一度だけ読める。
+                    info = crossing_failure(result, band.estimate)
+                    for col in range(2, 5):
+                        self._put(row, col, "—", info)
+                    self._put(row, 5, "算出不可", info)
+                    continue
                 warning = False
                 available = 0
                 reasons = []
@@ -320,9 +334,15 @@ class DecayView(PlotArea):
                     # 低下幅や点数が足りない場合、何を確認したかを図の直下でも示す。
                     if diagnostic.detail and not diagnostic.point_indices:
                         text = diagnostic.detail
+                    if diagnostic.retry_detail:
+                        text = "通常　" + text
+                        more.append("低域の再推定　" + diagnostic.retry_detail)
                     summary = []
                     if diagnostic.candidate_s is not None:
-                        summary.append(candidate_text(result, diagnostic.candidate_s))
+                        candidate = candidate_text(result, diagnostic.candidate_s)
+                        summary.append(
+                            "通常の" + candidate if diagnostic.retry_detail else candidate
+                        )
                     if diagnostic.point_indices:
                         summary.append(f"強い点 {len(diagnostic.point_indices)}か所")
                     summary.append("詳細は「開始点を確認」へ。")
@@ -344,10 +364,19 @@ class DecayView(PlotArea):
                 )
             else:
                 text = f"T{fit.width_db}　—　{fit.reason}"
-                if band.curve.corrected and band.curve.levels_db.size:
+                if fit.post_energy_pct is not None:
+                    # 本計算は回帰下端まで届いた。追加試算での不成立と区別する。
+                    more.append(
+                        f"−{5 + fit.width_db} dBには達しています。試算の結果は「開始点を確認」へ。"
+                    )
+                elif band.curve.corrected and band.curve.levels_db.size:
                     more.append(
                         f"T{fit.width_db}には、オレンジの破線（−{5 + fit.width_db} dB）"
                         "までの減衰が必要です。"
+                    )
+                elif estimate and estimate.diagnostic and estimate.diagnostic.retry_detail:
+                    more.append(
+                        "未補正の曲線です。「雑音を確認」で通常と低域の再推定の結果を見比べられます。"
                     )
                 elif estimate and estimate.levels_db.size:
                     more.append(
@@ -373,4 +402,6 @@ class DecayView(PlotArea):
         entry = self.analysis.entries.get(index)
         if entry and entry.result:
             band = entry.result.bands[self.band.currentIndex()]
-            DecayDetails(self, entry.report, entry.result, band, index).open()
+            DecayDetails(
+                self, entry.report, entry.result, band, index, self.interval.currentData()
+            ).open()

@@ -246,5 +246,47 @@ def test_late_peak_beyond_six_drop_times_is_checked_without_adding_the_silent_ga
     )
     t20, t30, t60 = fit_decay(power, rate, 705, estimate).fits
     assert t20.time_s == pytest.approx(1) and t30.time_s == pytest.approx(1)
-    assert t60.time_s is None and t60.post_energy_pct > 10
+    # 12%を超えても時間への影響は1%未満。元の無雑音の指数減衰は1秒。
+    assert t60.time_s == pytest.approx(1) and t60.warnings
+    assert 12 < t60.post_energy_pct < 13
+    assert 0.7 < t60.post_change_pct < 0.72
     assert t60.endpoint_change_pct < 0.01
+
+    # さらに長く大きい成分が同じ時刻にあれば、1秒のT60をそのまま報告しない。
+    power[3 * rate : 3 * rate + 2400] = estimate.noise_power * 10**1.2
+    t20, t30, t60 = fit_decay(power, rate, 705, estimate).fits
+    assert t20.time_s == pytest.approx(1) and t30.time_s == pytest.approx(1)
+    assert t60.time_s is None and t60.post_change_pct is None
+    assert "交点より後" in t60.reason and "−65 dB" in t60.reason
+
+
+def test_post_sensitivity_replaces_tail_once_and_refits_new_crossings():
+    from pyrir._decay_models import NoiseWindow
+
+    # 自宅の表示値を参考にした合成例。公称の時間は1秒で、元の部屋の再現はしない。
+    rate = 48_000
+    power, estimate = _single_exponential(rate, 84.5)
+    estimate = replace(estimate, window=NoiseWindow(1.6, 2, -1, 1))
+    t = np.arange(power.size) / rate
+    # 解析解は初期エネルギー1に正規化。交点より10 dB分以上遅い時刻に、
+    # 交点後の総エネルギーが−65 dB地点の14.57%になるように1回だけ成分を足す。
+    energy = 10.0 ** (-6 * t)
+    nominal = 10**-8.45
+    post = 0.1457 * 10**-6.5
+    power[round(1.78 * rate)] += (post - nominal) / (1 - 10 ** (-6 / rate))
+    curve = fit_decay(power, rate, None, estimate)
+    np.testing.assert_allclose(curve.levels_db, -60 * t[: curve.levels_db.size], atol=1e-10)
+    for fit in curve.fits:
+        assert fit.time_s == pytest.approx(1)
+        assert fit.post_energy_pct == pytest.approx(14.57 * 10 ** ((fit.width_db - 60) / 10))
+        changes = []
+        for tail in (post, 2 * post):
+            # 製品とは別に、解析的な積分値の補完項を入れ替えて直線を当てる。
+            trial = energy - nominal + tail
+            levels = 10 * np.log10(trial / trial[0])
+            start, end = [np.flatnonzero(levels <= -d)[0] for d in (5, 5 + fit.width_db)]
+            section = slice(start, end + 1)
+            slope, _ = np.polyfit(t[section], levels[section], 1)
+            changes.append(abs(-60 / slope - 1) * 100)
+        assert fit.post_change_pct == pytest.approx(max(changes), abs=1e-9)
+    assert curve.fits[2].warnings and curve.fits[2].post_change_pct < 1

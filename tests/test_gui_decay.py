@@ -232,3 +232,78 @@ def test_failed_crossing_explains_the_same_points_in_plot_and_details(page, repo
     assert "1.750000 秒" in text and "+21.00 dB" in text
     view.table.setCurrentCell(1, 2)
     assert shallow.detail in view.note.text() and "強い点" not in view.note.text()
+
+
+def _show_analysis(page, monkeypatch, result):
+    # 判定を固定して表・グラフ・詳細の連動だけを確認する。詳細には開始点の波形が要る。
+    report = {"path": "A", "plots": {"ir": {"x": [0, 0.01, 1], "y": [0, 1, 0]}}}
+    monkeypatch.setattr(_decay_analysis, "analyze_report", lambda _: result)
+    view = page.decay
+    view.select([(0, report)], report, True)
+    _wait(view)
+    return view
+
+
+@pytest.mark.parametrize("retry_interval", [None, (0.38, 0.56)])
+def test_failed_low_band_retry_explained_on_graph_table_and_details(
+    page, monkeypatch, retry_interval
+):
+    diagnostic = NoiseDiagnostic(
+        candidate_s=0.467871,
+        noise_power=1e-7,
+        interval_s=(0.25, 0.4),
+        detail="確認区間の直線の低下幅は9.97 dBで、必要な10 dBに届きません。",
+        retry_detail="低音の減り方を確認できる点が足りません。",
+        retry_interval_s=retry_interval,
+    )
+    example = _rejected(diagnostic)
+    bands = tuple(
+        replace(example.bands[0], band_hz=hz) if hz == 250 else _example(band_hz=hz).bands[0]
+        for hz in DEFAULT_BANDS
+    )
+    view = _show_analysis(page, monkeypatch, replace(example, bands=bands))
+    view.table.setCurrentCell(1, 3)
+    assert "未補正" in view.note.text() and "再推定" in view.note.text()
+    view.diagnostics.click()
+    view.inspect.click()
+    dialog = view.findChild(DecayDetails)
+    text = dialog.findChild(QTextEdit).toPlainText()
+    dialog.close()
+    for description in [
+        view.note.text(),
+        text,
+        *(view.table.item(1, i).toolTip() for i in range(2, 6)),
+    ]:
+        assert "通常　" + diagnostic.detail in description
+        assert "低域の再推定　" + diagnostic.retry_detail in description
+        assert description.count("0.467871 秒（不採用）") == 1
+    assert "通常の区間　0.250000 ～ 0.400000 秒" in text
+    assert ("再推定の区間　0.380000 ～ 0.560000 秒" in text) == bool(retry_interval)
+    assert ("紫の斜線" in text) == bool(retry_interval)
+    assert "通常の交点候補" in view.note.text()
+    assert len(view.figure.axes[0].patches) == (2 if retry_interval else 1)
+    view.table.setCurrentCell(3, 3)
+    assert "再推定" not in view.note.text()
+    assert not view.figure.axes[0].patches
+
+
+def test_withheld_after_tail_trial_does_not_imply_the_original_did_not_reach_target(
+    page, monkeypatch
+):
+    example = _example()
+    band = example.bands[0]
+    fits = list(band.curve.fits)
+    fits[2] = replace(
+        fits[2], reason="時間の差が5%を超えます。", post_energy_pct=81, post_change_pct=7.2
+    )
+    curve = replace(band.curve, fits=tuple(fits), margin_db=80.0)
+    bands = tuple(replace(band, band_hz=hz, curve=curve) for hz in DEFAULT_BANDS)
+    view = _show_analysis(page, monkeypatch, replace(example, bands=bands))
+    view.table.setCurrentCell(2, 4)
+    assert "−65 dBには達しています" in view.note.text()
+    assert "7.20%" in view.table.item(2, 4).toolTip()
+    view.inspect.click()
+    dialog = view.findChild(DecayDetails)
+    text = dialog.findChild(QTextEdit).toPlainText()
+    dialog.close()
+    assert text.index("選択中　T60") < text.index("7.20%") < text.index("T20　")

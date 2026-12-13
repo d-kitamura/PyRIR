@@ -189,13 +189,13 @@ def _corrected(
 
 
 def _trial_time(levels: Float64Array, rate_hz: float, width: int) -> float | None:
-    """積分終端の感度検査と無補正の参考値用。表示値の代用にはしない。"""
+    """感度検査と無補正の参考値用。試算ごとに−5 dBと回帰下端を探し直す。"""
     first = _first_below(levels, 5)
     last = _first_below(levels, 5 + width)
     if first is None or last is None or last - first < 2:
         return None
     slope, *_ = _line_statistics(levels[first : last + 1], rate_hz)
-    return -60 / slope if slope < 0 else None
+    return -60 / slope if math.isfinite(slope) and slope < 0 else None
 
 
 def _endpoint_trials(
@@ -238,7 +238,9 @@ def _post_energy(power: Float64Array, rate_hz: float, estimate: NoiseEstimate) -
         if float(early.mean()) > float(late.mean()) * 10**0.1:
             floor *= 10**-0.1
     first = math.floor(crossing * rate_hz + 0.5)
-    largest = 0.0
+    # 交点から離れた場所で続く弱い音は、短区間の最大値だけでは拾えない。
+    # 同じ音を複数の区間が含み得るため、合計せず最大の試算を採る。
+    largest = estimate.delayed_energy
     for step in range(1, 7):
         last = min(power.size, math.floor((crossing + step * drop) * rate_hz + 0.5))
         # 各標本では負の値も含める。補完は同じ後期直線を使い、二重に足さない。
@@ -257,18 +259,46 @@ def _post_energy(power: Float64Array, rate_hz: float, estimate: NoiseEstimate) -
 
 
 def _change_pct(reference: float, values: list[float | None]) -> float | None:
-    if None in values:
+    if any(value is None or not math.isfinite(value) for value in values):
         return None
     return 100 * max(abs(value / reference - 1) for value in values)
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class _TailTrials:
+    """3つの回帰で共有する試算。時間差を求める曲線と参考用の量を分けて保持する。"""
+
+    endpoints: list[Float64Array]
+    replacements: list[Float64Array]
+    post_to_tail: float
+    raw_levels: Float64Array
+
+
+def _tail_trials(
+    power: Float64Array, rate_hz: float, estimate: NoiseEstimate, tail_energy: float
+) -> _TailTrials:
+    """交点の先に響きが残ると仮定し、そのエネルギーを変えて再積分する（D085）。"""
+    cutoff = math.floor(estimate.intersection_s * rate_hz + 0.5)
+    post = _post_energy(power, rate_hz, estimate)
+    # 交点前の同じ標本だけを使い、公称の補完量CをPで置き換える。CとPを足すと
+    # 交点以降を二重に数えてしまう。先頭のエネルギーも変わるので毎回正規化する。
+    # 弱い反射が雑音に埋もれ、Pを過小に見積もる例に備えて2P（約+3 dB）も試す。
+    replacements = [
+        _levels(_integrate(power[:cutoff], rate_hz, estimate.noise_power, amount))
+        for amount in (post, 2 * post)
+    ]
+    return _TailTrials(
+        _endpoint_trials(power, rate_hz, estimate),
+        replacements,
+        post / tail_energy,
+        _levels(_integrate(power, rate_hz, 0.0, 0.0)),
+    )
 
 
 def _check_variation(
     fit: DecayFit,
     trials: list[float | None],
-    endpoints: list[Float64Array],
-    post_energy: float,
-    tail_energy: float,
-    raw_levels: Float64Array,
+    tails: _TailTrials,
     rate_hz: float,
     retry: bool,
 ) -> DecayFit:
@@ -277,12 +307,17 @@ def _check_variation(
         return fit
     depth = 5 + fit.width_db
     noise_change = _change_pct(fit.time_s, trials)
-    endpoint_change = _change_pct(
-        fit.time_s, [_trial_time(levels, rate_hz, fit.width_db) for levels in endpoints]
-    )
-    raw = _trial_time(raw_levels, rate_hz, fit.width_db)
+
+    def sensitivity(curves: list[Float64Array]) -> float | None:
+        return _change_pct(
+            fit.time_s, [_trial_time(levels, rate_hz, fit.width_db) for levels in curves]
+        )
+
+    endpoint_change = sensitivity(tails.endpoints)
+    post_change = sensitivity(tails.replacements)
+    raw = _trial_time(tails.raw_levels, rate_hz, fit.width_db)
     # tail_fraction = 公称の補完量 / 回帰下端の残存エネルギー。
-    post_pct = 100 * (post_energy / tail_energy) * fit.tail_fraction
+    post_pct = 100 * tails.post_to_tail * fit.tail_fraction
     reason = ""
     if noise_change is None:
         reason = f"雑音の見積もりを変えると、−{depth} dBまで安定して測れません。"
@@ -292,12 +327,14 @@ def _check_variation(
         reason = f"積分の終端を変えると、−{depth} dBまで安定して測れません。"
     elif endpoint_change > 5:
         reason = "積分の終端を変えると、残響時間が5%を超えて変わります。"
-    elif post_pct > 10:
-        reason = f"交点より後に響きが残っていると、−{depth} dB付近への影響が大きくなります。"
+    elif post_change is None:
+        reason = f"交点より後の響きを見積もり直すと、−{depth} dBまで安定して測れません。"
+    elif post_change > 5:
+        reason = "交点より後の響きを見積もり直すと、残響時間が5%を超えて変わります。"
     if reason:
         result = DecayFit(fit.width_db, reason=reason)
     else:
-        note = "雑音の推定値や積分の終端を変えても、残響時間の変化は5%以内です。"
+        note = "雑音の推定値、積分の終端、交点後の響きの見積もりを変えても、残響時間の変化は5%以内です。"
         if not retry:
             note = "後半の音の強さに変化があります。" + note
         result = replace(fit, warnings=(*fit.warnings, note))
@@ -306,6 +343,7 @@ def _check_variation(
         noise_change_pct=noise_change,
         endpoint_change_pct=endpoint_change,
         post_energy_pct=post_pct,
+        post_change_pct=post_change,
         tail_change_pct=None if raw is None else 100 * abs(raw / fit.time_s - 1),
     )
 
@@ -330,20 +368,9 @@ def _check_noise(
             values.append(trial.fits[index].time_s if trial is not None else None)
 
     if window:
-        endpoints = _endpoint_trials(power, rate_hz, estimate)
-        post_energy = _post_energy(power, rate_hz, estimate)
-        raw_levels = _levels(_integrate(power, rate_hz, 0.0, 0.0))
+        tails = _tail_trials(power, rate_hz, estimate, curve.tail_energy)
         return [
-            _check_variation(
-                fit,
-                values,
-                endpoints,
-                post_energy,
-                curve.tail_energy,
-                raw_levels,
-                rate_hz,
-                estimate.late_start_s is not None,
-            )
+            _check_variation(fit, values, tails, rate_hz, estimate.late_start_s is not None)
             for fit, values in zip(fits, times, strict=True)
         ]
 

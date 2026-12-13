@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-計画版 0.54。進捗更新 2026-12-13（Asia/Tokyo）。P7.2で「接続・測定・結果」のGUIを測定・保存APIに接続し、学校でのレビューを受けて接続画面を改訂した。さらに[設定ヘルプ、測定準備と校正の表示、2件の比較](decisions.md#d063)を改善した。P7.2aで[連続レベルモニター](decisions.md#d066)を実装した。P7.2bで[位相の補正表示](decisions.md#d069)を追加した。P7.3で[履歴と複数比較・ズーム](decisions.md#d071)、[本測定の反復と平均](decisions.md#d072)、[測定データ一覧とドラッグ移動](decisions.md#d073)、[スペクトログラム](decisions.md#d074)、[カラー下限と比較の復元](decisions.md#d075)、[基本波応答の切り出し](decisions.md#d076)、[カラー上限](decisions.md#d077)、[全長との重ね表示](decisions.md#d078)、[振幅・位相の横軸の切替](decisions.md#d079)を実装した。自宅での操作後に[結果のタブと操作欄の配置](decisions.md#d080)を改訂した。改訂後の回答を受け、P7.4で[残響時間の調査と設計](decisions.md#d081)を行った。続いて[帯域別の減衰曲線と残響時間の計算・比較](decisions.md#d082)を実装した。自宅での確認を受け、[暗騒音が変動する場合の判定と案内](decisions.md#d083)を改訂した。続いて[積分の終端、低域の再推定と保留理由の表示](decisions.md#d084)を改訂した。[GUIの操作](gui-quickstart.md)／[D059](decisions.md#d059)／[D062](decisions.md#d062)
+計画版 0.55。進捗更新 2026-12-13（Asia/Tokyo）。P7.2で「接続・測定・結果」のGUIを測定・保存APIに接続し、学校でのレビューを受けて接続画面を改訂した。さらに[設定ヘルプ、測定準備と校正の表示、2件の比較](decisions.md#d063)を改善した。P7.2aで[連続レベルモニター](decisions.md#d066)を実装した。P7.2bで[位相の補正表示](decisions.md#d069)を追加した。P7.3で[履歴と複数比較・ズーム](decisions.md#d071)、[本測定の反復と平均](decisions.md#d072)、[測定データ一覧とドラッグ移動](decisions.md#d073)、[スペクトログラム](decisions.md#d074)、[カラー下限と比較の復元](decisions.md#d075)、[基本波応答の切り出し](decisions.md#d076)、[カラー上限](decisions.md#d077)、[全長との重ね表示](decisions.md#d078)、[振幅・位相の横軸の切替](decisions.md#d079)を実装した。自宅での操作後に[結果のタブと操作欄の配置](decisions.md#d080)を改訂した。改訂後の回答を受け、P7.4で[残響時間の調査と設計](decisions.md#d081)を行った。続いて[帯域別の減衰曲線と残響時間の計算・比較](decisions.md#d082)を実装した。自宅での確認を受け、[暗騒音が変動する場合の判定と案内](decisions.md#d083)を改訂した。続いて[積分の終端、低域の再推定と保留理由の表示](decisions.md#d084)を改訂した。[交点後の影響を秒数で判定し、低域の境界を再検査する方法](decisions.md#d085)も追加した。[GUIの操作](gui-quickstart.md)／[D059](decisions.md#d059)／[D062](decisions.md#d062)
 
 **P6.4で研究室内向けのソース版候補をまとめた。** 検証済みの実装をコミットで特定し、数値と実機の検証結果、各条件での制約、再現手順をそろえた。[検証報告](source-validation-report.md)／[Windows測定手順](source-measurement-guide.md)
 
@@ -140,7 +140,7 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 - P7.2a（実装済み）　[連続レベルモニター](gui-quickstart.md#monitor)で、無音出力での入力確認と測定信号の反復を選べる。入出力別のピーク・RMS、最大ピークとクリップ候補数を表示する。自動ゲイン調整は行わない。[録音を保存しない取得API](level-monitor.md)を単発確認と分け、機器解放後の本測定を別の操作にした。学校での初回確認を受けて[準備表示と起動処理](decisions.md#d067)を改訂した。[検証結果](history/2026-12-12.md#p72a-startup)
 - P7.2b: **実装済み。** [位相のグラフと数値表](gui-quickstart.md#phase)を未補正／暫定補正で切り替える。校正の選択、補正の成否、表示のON／OFFを区別する。振幅・原IRを保持し、I/O周波数特性の逆補償とWAV②は含めない。
 - P7.3（実装済み）　[測定データ一覧と複数比較](gui-quickstart.md#history)、[子タブの位置を固定した数値表と条件比較](decisions.md#d080)、振幅・位相の自動計算、[全長と切り出しの選択・区間の調整](gui-quickstart.md#fundamental)、[同じ測定の振幅の比較](gui-quickstart.md#compare-gate)、[振幅・位相の周波数軸](gui-quickstart.md#frequency-axis)、[スペクトログラムの4つのプルダウンとカラー上下限](gui-quickstart.md#spectrogram)、ズームとドラッグ移動、作業の段階と経過時間、エラー原文の表示・コピー、[本測定の反復と平均](gui-quickstart.md#repetitions)。[初版](history/2026-12-12.md#p73)／[実測後の改訂](history/2026-12-12.md#p73-revision)
-- P7.4（実装・模擬試験済み）　[シュレーダー積分と残響時間](research/p7-4-reverberation.md)。[帯域別のT20・T30・T60（参考）](gui-quickstart.md#reverberation)、回帰区間と直線、雑音と開始位置の確認、複数比較。[数値検証](research/p7-4-decay-checks.md)に続き、[雑音の変動の影響](research/p7-4-noise-checks.md)を調べて回帰ごとの採否と専用のヘルプを追加。[観測長・後期の減衰の検証](research/p7-4-tail-checks.md)と[算出不可の図示](gui-quickstart.md#decay-rejected)まで実施。実室の検証を継続する。
+- P7.4（実装・模擬試験済み）　[シュレーダー積分と残響時間](research/p7-4-reverberation.md)。[帯域別のT20・T30・T60（参考）](gui-quickstart.md#reverberation)、回帰区間と直線、雑音と開始位置の確認、複数比較。[数値検証](research/p7-4-decay-checks.md)に続き、[雑音の変動の影響](research/p7-4-noise-checks.md)を調べて回帰ごとの採否と専用のヘルプを追加。[観測長・後期の減衰の検証](research/p7-4-tail-checks.md)と[算出不可の図示](gui-quickstart.md#decay-rejected)に続き、[交点後の響きを変えて回帰したときの時間差](research/p7-4-post-sensitivity.md)、[低域の境界の再検査](research/p7-4-low-boundary.md)と再推定の診断を追加。実室の検証を継続する。
 
 完了条件: 同じ入力・設定でAPI／CLIと同等の結果を得る。録再中も操作でき、キャンセル・失敗時に状態が一貫する。利用者が設定の目安・影響・値の過不足の注意を対応するヘルプで確認でき、説明と実際の既定値・成立条件が一致する。
 ユーザー確認: 実際の操作課題を使う。配色や配置の類似だけを完成基準にしない。
@@ -169,7 +169,7 @@ MLSはP7.1で測定画面上の選択位置を確保した。系列長と周期�
 
 ## 次に着手する作業
 
-[自宅での再表示](history/2026-12-13.md#p74-home-500)で500 Hzの追加検査と低域の採否を確認した。[実測の保留理由と模擬試験](history/2026-12-13.md#p74-home-diagnostics)から、無補正試算の観測長への依存を確認。[D084](decisions.md#d084)で改訂し、[同じ保存測定の判定と図](history/2026-12-13.md#p74-home-tail)を照合した。250 Hzの再推定が成立しなかった理由は未特定。実室での複数位置・反復と、基準データや原本の照合は別々に進める。
+[自宅での再表示](history/2026-12-13.md#p74-home-500)で500 Hzの追加検査と低域の採否を確認した。[実測の保留理由と模擬試験](history/2026-12-13.md#p74-home-diagnostics)から、無補正試算の観測長への依存を確認。[D084](decisions.md#d084)で改訂し、[同じ保存測定の判定と図](history/2026-12-13.md#p74-home-tail)を照合した。[D085](decisions.md#d085)で低域の再推定の不成立理由を可視化し、交点後の成分を変えたときの時間差と、境界付近の交点を検証した。[実測の同じ保存データで確認する点](history/2026-12-13.md#p74-home)は250 Hzの採否と理由、500 HzのT60の感度。実室での複数位置・反復と、基準データや原本の照合は別々に進める。
 
 継続する実機評価ではWindows 11で[全長との比較・周波数軸の切替](history/2026-12-13.md#p73-comparison)、[基本波応答の切り出しとカラー上下限](history/2026-12-13.md#p73-gate)、[比較の復元](history/2026-12-13.md#p73-floor)、タブ、ズームと移動を確認し、実機での反復と平均の有効性を検証する。学校のWindows 11ではP7.2の起動、保存済みセッションの振幅応答表示、URX44Vの個別形式照合と無音での全二重ストリーム開閉、[音響測定01の補正前後の位相グラフ](history/2026-12-12.md#p72b-school)を確認済み。改訂後の画面の操作性、機器再接続時の一覧更新、GUIからの単発録再・停止・保存、連続表示の読みやすさと停止応答、位相の数値表と2件比較は実機で確認する。[接続確認の記録](history/2026-12-01.md#d062-review)／[実機レビューの残件](status.md#次の一歩)
 

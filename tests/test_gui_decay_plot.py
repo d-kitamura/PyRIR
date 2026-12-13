@@ -127,6 +127,37 @@ def test_missing_or_outside_candidate_never_extends_observation(area, seconds):
     assert axes.get_xlim()[1] < 2.1
 
 
+def test_retry_marks_the_second_interval_even_if_it_overlaps_the_first(qapp, area):
+    # 最も項目が多い場合でも狭い図に凡例を収め、区間が重なっても斜線で判別できる。
+    diagnostic = NoiseDiagnostic(
+        candidate_s=1.013,
+        noise_power=10**-7.1,
+        interval_s=(1.013, 2.0),
+        point_indices=(11, 17),
+        retry_detail="低音の減り方が一定ではありません。",
+        retry_interval_s=(1.15, 1.65),
+    )
+    area.resize(400, 270)
+    qapp.processEvents()
+    plot = DecayPlot(area)
+    series = [(0, _rejected(diagnostic))]
+    plot.draw(series, 0, 1000, 30, diagnostics=True, keep=False)
+    area.canvas.draw()
+    axes = area.figure.axes[0]
+    labels = _labels(axes)
+    assert "強い点" in labels and "通常の区間" in labels and "再推定の区間" in labels
+    original, retry = axes.patches
+    assert original.get_facecolor()[-1] > 0 and not original.get_hatch()
+    assert retry.get_facecolor()[-1] == 0 and retry.get_hatch()
+    assert retry.get_x() == 1.15 and retry.get_width() == pytest.approx(0.5)
+    legend = axes.legend_.get_window_extent()
+    assert not legend.overlaps(axes.get_window_extent())
+    assert area.figure.bbox.contains(legend.x0, legend.y0)
+    assert area.figure.bbox.contains(legend.x1, legend.y1)
+    plot.draw(series, 0, 1000, 30, diagnostics=False, keep=False)
+    assert not area.figure.axes[0].patches
+
+
 def test_noise_window_marks_the_selected_time_span_only_in_diagnostics(qapp, area):
     area.resize(400, 270)
     qapp.processEvents()
@@ -174,15 +205,16 @@ def test_details_distinguish_observed_noise_from_trials_and_report_each_effect(a
         noise_change_pct=1.237,
         endpoint_change_pct=0.12,
         tail_change_pct=1217.32,
-        post_energy_pct=8.9,
+        post_energy_pct=14.57,
+        post_change_pct=0.0,
     )
-    fits[1] = replace(fits[1], noise_change_pct=0.005)
-    fits[2] = DecayFit(60, reason="変化が大きすぎます。", noise_change_pct=5.001)
+    fits[1] = replace(fits[1], noise_change_pct=0.005, post_change_pct=0.45, post_energy_pct=12.3)
+    fits[2] = DecayFit(60, reason="変化が大きすぎます。", post_change_pct=5.001, post_energy_pct=55)
     band = replace(band, curve=replace(band.curve, fits=tuple(fits), margin_db=60.0))
     result = replace(result, bands=(band,))
     wave = {"x": [0, 0.01, 1], "y": [0, 1, 0]}
     report = {"path": "A", "plots": {"ir": wave}}
-    dialog = DecayDetails(area, report, result, band, 0)
+    dialog = DecayDetails(area, report, result, band, 0, width_db=60)
     text = dialog.findChild(QTextEdit).toPlainText()
     dialog.close()
     assert "1.123000 ～ 1.759000 秒" in text
@@ -191,12 +223,20 @@ def test_details_distinguish_observed_noise_from_trials_and_report_each_effect(a
     t20 = fit_description(result, band, fits[0])
     assert t20 in text and "最大 1.24%" in t20
     assert "積分の終端を変えたときの時間の差　最大 0.12%" in t20
-    assert "8.90%（目安10%以下）" in t20
+    assert "交点後の響きを見積もり直したときの時間の差　最大 0.00%（目安5%以下）" in t20
+    assert text.count("試算値とその2倍") == 1
+    assert "参考　交点後の成分が回帰下端のエネルギーに占める割合の試算　14.57%" in t20
+    assert "目安10%" not in text
     assert "参考　補正せずに末尾まで" in t20 and "1217.32%（判定には使いません）" in t20
     t30 = fit_description(result, band, fits[1])
     assert t30 in text and "0.01%未満" in t30 and "末尾まで積分" not in t30
+    assert "0.45%（目安5%以下）" in t30
     t60 = fit_description(result, band, fits[2])
     assert t60 in text and "—" in t60 and "5%超" in t60
+    assert text.index("選択中　T60") < text.index(t20) < text.index(t30)
+    unavailable = fit_description(result, band, replace(fits[2], post_change_pct=None))
+    assert "時間の差　算出できません" in unavailable and "55.00%" in unavailable
+    assert "交点後" not in fit_description(result, band, DecayFit(60, reason="未到達"))
 
 
 def test_selected_regression_matches_original_samples_and_never_extrapolates(area):

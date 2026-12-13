@@ -38,19 +38,21 @@ def candidate_text(result: ReverberationResult, seconds: float) -> str:
     return f"交点候補　{seconds:.6f} 秒（{status}）"
 
 
-def _diagnosis(result: ReverberationResult, estimate: NoiseEstimate) -> str:
-    """グラフで示した候補と判定箇所を、解析開始を基準に数値で示す。"""
+def crossing_failure(result: ReverberationResult, estimate: NoiseEstimate) -> str:
+    """3指標に共通する不成立理由を表と詳細でそろえる。候補時刻は通常の推定のもの。"""
     diagnostic = estimate.diagnostic
+    lines = [f"T20・T30・T60　算出不可　{estimate.reason}"]
     if diagnostic is None:
-        return ""
-    lines = []
+        return lines[0]
     if diagnostic.detail:
-        lines.append(diagnostic.detail)
+        prefix = "通常　" if diagnostic.retry_detail else ""
+        lines.append(prefix + diagnostic.detail)
     if diagnostic.candidate_s is not None:
         lines.append(candidate_text(result, diagnostic.candidate_s))
     if diagnostic.interval_s is not None:
         start, stop = diagnostic.interval_s
-        lines.append(f"確認区間　{start:.6f} ～ {stop:.6f} 秒")
+        name = "通常の区間" if diagnostic.retry_detail else "確認区間"
+        lines.append(f"{name}　{start:.6f} ～ {stop:.6f} 秒")
     indices = diagnostic.point_indices
     if indices:
         # 大量の点が続く場合は代表点だけを掲載。図には全点を残す。
@@ -63,6 +65,12 @@ def _diagnosis(result: ReverberationResult, estimate: NoiseEstimate) -> str:
                 excess = estimate.levels_db[i] - 10 * math.log10(diagnostic.noise_power)
                 point += f"　「雑音（仮）」との差 {excess:+.2f} dB"
             lines.append(point)
+    if diagnostic.retry_detail:
+        lines.append(f"\n低域の再推定　{diagnostic.retry_detail}")
+        if diagnostic.retry_interval_s is not None:
+            start, stop = diagnostic.retry_interval_s
+            lines.append(f"再推定の区間　{start:.6f} ～ {stop:.6f} 秒")
+            lines.append("紫の斜線の中でも、図の点は通常の短い区間ごとの平均です。")
     return "\n".join(lines)
 
 
@@ -97,8 +105,15 @@ def fit_description(result: ReverberationResult, band: BandDecay, fit: DecayFit)
     if fit.endpoint_change_pct is not None:
         text += f"\n積分の終端を変えたときの時間の差　最大 {_percent(fit.endpoint_change_pct, 5)}"
     if fit.post_energy_pct is not None:
-        portion = _percent(fit.post_energy_pct, 10)
-        text += f"\n交点後の成分が回帰下端のエネルギーに占める割合の試算　{portion}（目安10%以下）"
+        # 試算できない場合と、試算しても秒数が変わらなかった場合を区別する。
+        change = (
+            "算出できません"
+            if fit.post_change_pct is None
+            else f"最大 {_percent(fit.post_change_pct, 5)}（目安5%以下）"
+        )
+        text += f"\n交点後の響きを見積もり直したときの時間の差　{change}"
+        portion = _percent(fit.post_energy_pct)
+        text += f"\n参考　交点後の成分が回帰下端のエネルギーに占める割合の試算　{portion}"
     if fit.tail_change_pct is not None:
         change = _percent(fit.tail_change_pct)
         text += f"\n参考　補正せずに末尾まで積分したときの時間の差　{change}（判定には使いません）"
@@ -112,7 +127,13 @@ class DecayDetails(QDialog):
     """計算を行った時点の開始候補を示す。表示用のFFT窓は参照しない。"""
 
     def __init__(
-        self, parent, report: dict, result: ReverberationResult, band: BandDecay, index: int
+        self,
+        parent,
+        report: dict,
+        result: ReverberationResult,
+        band: BandDecay,
+        index: int,
+        width_db: int,
     ):
         super().__init__(parent)
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
@@ -158,23 +179,29 @@ class DecayDetails(QDialog):
                 f"雑音との交点　{band.estimate.intersection_s:.6f} 秒　"
                 f"開始時のエネルギーと末尾の補完量の比　{band.curve.margin_db:.1f} dB"
             )
-        if band.estimate and band.estimate.window is not None:
-            lines.append(_noise_description(band.estimate.window))
-        t20, t30, _ = band.curve.fits
-        if t20.time_s and t30.time_s:
-            change = 100 * (t30.time_s / t20.time_s - 1)
-            lines.append(f"T20を基準にしたT30の差　{change:+.1f}%")
         if not any(fit.time_s for fit in band.curve.fits):
             lines.extend(result.warnings)
             if band.estimate:
                 lines.extend(band.estimate.warnings)
         if band.estimate and band.estimate.reason:
-            # 交点の不成立は3つの回帰に共通する。理由と候補は1度だけ示す。
-            lines.append(f"T20・T30・T60　算出不可　{band.estimate.reason}")
-            if diagnosis := _diagnosis(result, band.estimate):
-                lines.append(diagnosis)
+            lines.append(crossing_failure(result, band.estimate))
         else:
-            lines.extend(fit_description(result, band, fit) for fit in band.curve.fits)
+            # T60を開いたときも、他の2つの説明をスクロールせずに理由を読めるようにする。
+            chosen = next(fit for fit in band.curve.fits if fit.width_db == width_db)
+            lines.append("選択中　" + fit_description(result, band, chosen))
+            if any(fit.post_energy_pct is not None for fit in band.curve.fits):
+                lines.append(
+                    "交点後のエネルギーを試算値とその2倍に置き換えて、残響時間を計算し直しました。"
+                )
+            if band.estimate and band.estimate.window is not None:
+                lines.append(_noise_description(band.estimate.window))
+            t20, t30, _ = band.curve.fits
+            if t20.time_s and t30.time_s:
+                change = 100 * (t30.time_s / t20.time_s - 1)
+                lines.append(f"T20を基準にしたT30の差　{change:+.1f}%")
+            lines.extend(
+                fit_description(result, band, fit) for fit in band.curve.fits if fit is not chosen
+            )
         info.setPlainText("\n\n".join(lines))
         layout.addWidget(info, 2)
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)

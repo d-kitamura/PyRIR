@@ -22,6 +22,7 @@ _FIT = "#b42c52"
 _CROSSING = "#526879"
 _NOISE = "#13725b"
 _GUIDE = "#ad5108"
+_RETRY = "#74439c"
 
 
 @dataclass(eq=False, slots=True)
@@ -147,8 +148,18 @@ def _diagnostic_marks(
     if diagnostic is None:
         return
     if diagnostic.interval_s is not None:
+        label = "通常の区間" if diagnostic.retry_detail else "確認区間"
+        axes.axvspan(*diagnostic.interval_s, color=_GUIDE, alpha=0.15, linewidth=0, label=label)
+    if diagnostic.retry_interval_s is not None:
+        # 2つの区間が完全に重なっても、最初の帯の上に斜線が残る。
         axes.axvspan(
-            *diagnostic.interval_s, color=_GUIDE, alpha=0.15, linewidth=0, label="確認区間"
+            *diagnostic.retry_interval_s,
+            facecolor="none",
+            edgecolor=_RETRY,
+            linewidth=0.8,
+            hatch="///",
+            alpha=0.6,
+            label="再推定の区間",
         )
     candidate = diagnostic.candidate_s
     if candidate is not None and in_observation(result, candidate):
