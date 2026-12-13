@@ -251,7 +251,14 @@ class MainWindow(QMainWindow):
         self.pages.setCurrentIndex(index)
         button.setChecked(True)
         self.title.setText(button.text())
+        self._update_footer()
         self._show_tip("")
+
+    def _update_footer(self) -> None:
+        # 閲覧時は下端まで結果に使う。別画面から移動しても、録再中は停止できる。
+        results = self.pages.currentWidget() is self.results
+        self.stop.setVisible(not results or self._active in _STOPPABLE)
+        self.activity.set_quiet(results and self._active is None)
 
     def _focus_changed(self, previous: QWidget | None, current: QWidget | None) -> None:
         if current is not None and current.window() == self:
@@ -417,17 +424,18 @@ class MainWindow(QMainWindow):
             return
         if self.display.pending:
             self.activity.message(
-                f"保存結果を検査し、振幅・位相を計算中　残り {self.display.pending} 件"
+                f"保存結果を検査し、振幅・位相を計算中　残り {self.display.pending} 件",
+                important=True,
             )
         elif errors:
             self.activity.problem(
                 f"{len(errors)}件を開けませんでした。一覧を更新して保存内容を確認してください。",
                 "\n\n".join(f"{path}\n{msg}" for path, msg in errors),
             )
-        elif chosen:
-            self.activity.message("測定データを表示しています。")
         else:
-            self.activity.message("「測定データ一覧」から表示する結果を選んでください。")
+            self.activity.message(
+                "" if chosen else "「測定データ一覧」から表示する結果を選んでください。"
+            )
 
     def _start(self, kind: str, payload: dict) -> None:
         if self._active or self._closing:
@@ -456,6 +464,7 @@ class MainWindow(QMainWindow):
         self.results.set_busy(busy)
         self.history.set_busy(busy)
         self.stop.setEnabled(busy and self._active in _STOPPABLE and not self._stopping)
+        self._update_footer()
 
     def _progress(self, event: dict) -> None:
         if self._stopping or self._active is None:

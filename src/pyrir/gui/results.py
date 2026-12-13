@@ -23,7 +23,6 @@ from PySide6.QtWidgets import (
     QSizePolicy,
     QTabBar,
     QTableView,
-    QTabWidget,
     QTextEdit,
     QVBoxLayout,
     QWidget,
@@ -34,6 +33,7 @@ from ._gate_panel import GatePanel
 from ._phase import PhaseControl, phase_reference
 from ._plot_area import PlotArea
 from ._response_plot import plot_gate_comparison, set_response_axes
+from ._result_views import ResultViews
 from ._spectrogram import SpectrogramView
 from ._zoom import plot_values
 from .common import attach_help
@@ -463,9 +463,9 @@ class ResultsPage(QWidget):
         self.details.setAcceptRichText(False)
         self.details.document().setDocumentMargin(12)
         self.details.setAccessibleName("取得・品質・保存の詳細")
-        self.tabs = QTabWidget()
-        self.tabs.tabBar().setObjectName("viewTabs")
-        self.tabs.tabBar().setAccessibleName("測定量の表示方法")
+        panel = QFrame()
+        panel.setObjectName("resultPanel")
+        self.tabs = ResultViews(panel)
         self.tabs.addTab(self.graph, "グラフ")
         self.spectrogram = SpectrogramView()
         self.spectrogram.setParent(self.tabs)
@@ -482,24 +482,28 @@ class ResultsPage(QWidget):
         self.comparison_note.setTextFormat(Qt.TextFormat.PlainText)
         self.comparison_note.setWordWrap(True)
         self.comparison_note.setProperty("attention", True)
-        panel = QFrame()
-        panel.setObjectName("resultPanel")
         views = QVBoxLayout(panel)
         views.setSpacing(4)
         views.setContentsMargins(8, 4, 8, 6)
-        views.addWidget(self.gate)
-        views.addWidget(self.phase)
-        views.addWidget(self.comparison_note)
-        views.addWidget(self.table_source)
+        # 操作欄の行数が変わっても、親タブと子タブを押し下げない。
+        views.addWidget(self.tabs.tabBar())
+        views.addWidget(self.calibration_button)
+        self.options = QWidget()
+        controls = QVBoxLayout(self.options)
+        controls.setContentsMargins(0, 0, 0, 0)
+        controls.setSpacing(4)
+        controls.addWidget(self.table_source)
+        controls.addWidget(self.gate)
+        controls.addWidget(self.phase)
+        controls.addWidget(self.comparison_note)
+        views.addWidget(self.options)
         views.addWidget(self.tabs, 1)
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
         box.setSpacing(0)
-        box.addWidget(self.summary)
-        box.addSpacing(6)
-        box.addWidget(self.calibration_button)
         box.addWidget(self.plot_choice)
         box.addWidget(panel, 1)
+        box.addWidget(self.summary)
         self.panel = panel
         self.empty_space = QLabel(
             "左の「フォルダを開く」から、測定を保存した場所を選びます。\n\n"
@@ -540,9 +544,12 @@ class ResultsPage(QWidget):
         self.panel.hide()
         self.empty_space.setVisible(not loading)
         self.summary.setText("録音信号とインパルス応答を確認しています…" if loading else "")
+        self.summary.setVisible(loading)
+        _set_path_hint(self.summary, "")
 
     def open_failed(self, path: str, message: str):
         self.clear()
+        self.summary.show()
         short = _short_path(self.summary, path)
         self.summary.setText(f"読込検査に失敗しました　{short}\n{message.replace(path, short)}")
         _set_path_hint(self.summary, f"{path}\n{message}")
@@ -565,6 +572,9 @@ class ResultsPage(QWidget):
     def show_results(self, selected, current):
         """記号の順序と詳細の対象を独立に保つ。読込が済んだ系列だけを表示する。"""
         self.waiting_for_single = False
+        self.summary.hide()
+        self.summary.clear()
+        _set_path_hint(self.summary, "")
         previous = self.plot_choice.currentData()
         # 同じ測定の選択を保ったまま系列を追加・削除した場合、表示していた軸を維持する。
         shared = bool({id(r) for _, r in self._selected} & {id(r) for _, r in selected})
@@ -593,7 +603,7 @@ class ResultsPage(QWidget):
         )
         self._set_child_tabs(preferred if available else None)
         for view in (self.graph, self.table):
-            self.tabs.setTabEnabled(self.tabs.indexOf(view), bool(available))
+            self.tabs.tabBar().setTabEnabled(self.tabs.indexOf(view), bool(available))
         if not available:
             self.tabs.setCurrentWidget(self.details)
         elif not keep_view:
@@ -673,12 +683,12 @@ class ResultsPage(QWidget):
         if repetitions > 1:
             state += f"　{repetitions}回平均" if "ir" in self._plots else f"　計画 {repetitions}回"
         operation = _OPERATIONS[report["kind"]]
-        name = _short_path(self.summary, Path(report["path"]).name)
+        name = Path(report["path"]).name
         index = next(i for i, r in self._selected if r is report)
         badge = series_style(index)[0] + "　" if len(self._selected) > 1 else ""
-        self.summary.setText(f"{badge}{operation}　{_state(doc['status'])}　{name}\n{state}")
-        _set_path_hint(self.summary, report["path"])
-        self._show_details(report, reasons + warnings)
+        # 通常の閲覧時は画面上部の2行を省き、状態や保存名は詳細の中で読めるようにする。
+        overview = [f"{badge}{operation}　{_state(doc['status'])}　{name}", state]
+        self._show_details(report, overview, reasons + warnings)
         spectrum = self.gate.spectrum(report)
         if spectrum is not None and "fft_length" in spectrum:
             lines = []
@@ -708,9 +718,10 @@ class ResultsPage(QWidget):
             _append_section(self.details, "周波数応答の計算", [report["spectrum_error"]])
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
-    def _show_details(self, report, notices):
+    def _show_details(self, report, overview, notices):
         doc = report["document"]
         self.details.clear()
+        _append_section(self.details, "概要", overview)
         _append_section(self.details, "注意点", notices)
         folder = f"セッションフォルダ　{report['path']}"
         if report["kind"] == "calibrate":
@@ -741,7 +752,7 @@ class ResultsPage(QWidget):
         # 表示したまま振幅・位相へ移る場合だけ、代わりにグラフを開く。
         waveform = kind in ("raw", "ir")
         with QSignalBlocker(self.tabs):
-            self.tabs.setTabText(0, "時間波形" if waveform else "グラフ")
+            self.tabs.tabBar().setTabText(0, "時間波形" if waveform else "グラフ")
             index = self.tabs.indexOf(self.spectrogram)
             if waveform and index < 0:
                 self.tabs.insertTab(1, self.spectrogram, "スペクトログラム")
@@ -798,7 +809,7 @@ class ResultsPage(QWidget):
         if previous != preferred or self._display_kind() in _SPECTRA:
             self._draw(keep=True)
         else:
-            self.gate.show_for(self._display_kind(), graph=self.tabs.currentWidget() is self.graph)
+            self._update_view_controls()
         if self.tabs.currentWidget() is self.details:
             self._show_overview(self._report)
 
@@ -818,12 +829,12 @@ class ResultsPage(QWidget):
             if not single:
                 # 単独表示中に一時的に外れた系列の手動範囲をここで復帰させる。
                 self.gate.select(self._selected, self._report)
-        self._update_table_selector()
+        self._update_view_controls()
         self.gate.draw_gate()
         if self.tabs.currentWidget() is self.details and self._report:
             self._show_overview(self._report)
 
-    def _update_table_selector(self):
+    def _update_view_controls(self):
         view = self.tabs.currentWidget()
         self.gate.show_for(self._display_kind(), graph=view is self.graph)
         spectrum = self._display_kind() in _SPECTRA and view is self.graph
@@ -832,6 +843,13 @@ class ResultsPage(QWidget):
         self.plot_note.single_line(spectrum)
         self.graph.gesture.single_line(spectrum)
         self.table_source.setVisible(view is self.table and len(self._plotted) > 1)
+        self.options.setVisible(
+            view in (self.graph, self.table)
+            and any(
+                not control.isHidden()
+                for control in (self.table_source, self.gate, self.phase, self.comparison_note)
+            )
+        )
         self.spectrogram.select(
             self._plotted.get("A"), self._display_kind(), view is self.spectrogram
         )
@@ -856,6 +874,7 @@ class ResultsPage(QWidget):
         else:
             self.gate.hide()
         self.summary.setText(message)
+        self.summary.show()
         _set_path_hint(self.summary, "")
         self.comparison_note.hide()
 
@@ -933,7 +952,7 @@ class ResultsPage(QWidget):
             self.zoom.clear()
             self.phase.hide()
             self.comparison_note.hide()
-            self._update_table_selector()
+            self._update_view_controls()
             self._show_table()
             return
         self._set_child_tabs(kind)
@@ -984,7 +1003,7 @@ class ResultsPage(QWidget):
             for letter, r in self._plotted.items():
                 self.table_source.addItem(f"{letter}　{Path(r['path']).name}", letter)
             self.table_source.setCurrentIndex(max(0, self.table_source.findData(key)))
-        self._update_table_selector()
+        self._update_view_controls()
         axes = self.figure.subplots()
         scale = self.frequency.currentData()
         if kind in _SPECTRA:

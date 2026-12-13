@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 import pytest
-from PySide6.QtCore import Qt
+from PySide6.QtCore import Qt, QThreadPool
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QFileDialog
 
@@ -46,6 +46,9 @@ def window(qapp, monkeypatch, tmp_path):
     qapp.processEvents()
     yield win
     win.close()
+    # 選択から外した測定は表示待ちの件数に含まれない。読込側の終了も待ってから片付ける。
+    assert QThreadPool.globalInstance().waitForDone(10_000)
+    qapp.processEvents()
 
 
 def _click(history, name, column=0):
@@ -276,7 +279,7 @@ def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
     jobs.complete()
     wait_for_display(window)
     assert window.history.table.rowCount() == 1
-    assert "7回平均" in window.results.summary.text()
+    assert "7回平均" in window.results.details.toPlainText()
     assert "平均する前の全録音" in window.results.details.toPlainText()
     window.results.plot_choice.setCurrentIndex(0)
     np.testing.assert_array_equal(
@@ -316,7 +319,7 @@ def test_spectrogram_shows_only_a_and_restores_comparison_order(window, sessions
         assert _checked_names(history) == ["測定01"]
         assert history.checked_rows() == [previous[0]] and history.current_entry() == previous[0]
         assert window.display.current is reports[0] and view._samples is reports[0]["_zoom"]["raw"]
-        assert page.summary.text().find("測定01") >= 0
+        assert "測定01" in page.details.toPlainText()
         _click(history, "測定01")
         assert _checked_names(history) == ["測定01"]
         _click(history, "測定02", 1)

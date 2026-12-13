@@ -135,15 +135,6 @@ class ComparisonPanel(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         attach_help(self, "compare-conditions")
-        self.summary = QLabel()
-        self.summary.setWordWrap(True)
-        self.filter = QCheckBox("違い・不明のみ")
-        self.filter.toggled.connect(self._filter_rows)
-        header = QHBoxLayout()
-        header.addWidget(self.summary, 1)
-        header.addWidget(self.filter)
-        header.addWidget(help_button(self, "compare-conditions"))
-
         self.table = QTableWidget()
         self.table.setAccessibleName("測定条件と録音結果の比較")
         self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
@@ -158,12 +149,16 @@ class ComparisonPanel(QWidget):
         self.value.setReadOnly(True)
         self.value.setAccessibleName("選択したセルの全文")
         self.table.currentItemChanged.connect(self._show_value)
+        # 子タブの直下から表が始まるよう、絞り込みとヘルプも下の操作欄にまとめる。
+        self.filter = QCheckBox("違い・不明のみ")
+        self.filter.toggled.connect(self._filter_rows)
         footer = QHBoxLayout()
         footer.addWidget(QLabel("選択した値"))
         footer.addWidget(self.value, 1)
+        footer.addWidget(self.filter)
+        footer.addWidget(help_button(self, "compare-conditions"))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
-        layout.addLayout(header)
         layout.addWidget(self.table, 1)
         layout.addLayout(footer)
 
@@ -176,9 +171,9 @@ class ComparisonPanel(QWidget):
     def clear(self) -> None:
         self.table.setRowCount(0)
         self.value.clear()
-        self.summary.clear()
         with QSignalBlocker(self.filter):
             self.filter.setChecked(False)
+            self.filter.setEnabled(False)
 
     def show_pair(self, first_report: dict, second_report: dict) -> None:
         self.show_many([(0, first_report), (1, second_report)])
@@ -200,7 +195,7 @@ class ComparisonPanel(QWidget):
                 header.resizeSection(column, self.fontMetrics().horizontalAdvance("あ" * 13))
         fields = [_fields(r) for _, r in selected]
         labels = dict.fromkeys(key for record in fields for key in record)
-        different = unknown = 0
+        can_filter = False
         self._add("保存先", [r["path"] for _, r in selected], "—")
         for label in labels:
             values = [record.get(label, _Missing()) for record in fields]
@@ -208,15 +203,14 @@ class ComparisonPanel(QWidget):
             known = {value for value in values if not isinstance(value, _Missing)}
             if len(known) > 1:
                 status = "異なる"
-                different += 1
             elif any(isinstance(value, _Missing) for value in values):
                 status = "不明"
-                unknown += 1
             else:
                 status = "同じ"
+            if status != "同じ":
+                can_filter = True
             self._add(label, values, status)
-        self.summary.setText(f"表示値が異なる項目 {different} 件　不明 {unknown} 件")
-        self.filter.setEnabled(bool(different or unknown))
+        self.filter.setEnabled(can_filter)
         self.table.setCurrentCell(0, 1)
         self.table.scrollToTop()
 
@@ -241,4 +235,6 @@ class ComparisonPanel(QWidget):
             self.table.setRowHidden(row, checked and self.table.item(row, last).text() == "同じ")
         if self.table.isRowHidden(self.table.currentRow()):
             self.table.setCurrentCell(0, 1)
-        self.table.scrollToTop()
+        # 絞り込みを解除したときも、選んでいた項目が見える位置を保つ。
+        if current := self.table.currentItem():
+            self.table.scrollToItem(current)

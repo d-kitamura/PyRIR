@@ -95,6 +95,9 @@ def test_installed_topic_anchors_match_guide():
         ("色の上限", "p58"),
         ("カラー下限", "p58"),
         ("カラーバー", "p58"),
+        ("dB re 1", "p58"),
+        ("振幅 [dB re 1]", "p58"),
+        ("dB rel", "p58"),
         ("色の下限", "p58"),
         ("周波数グラフの表示下限", "p28"),
         ("対数", "p58"),
@@ -175,7 +178,7 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "スペース" in history and "Enter" in history
     comparison = "".join(topics["compare"].summary)
     assert "3件以上" in comparison and "数値表" in comparison
-    assert "最初にチェックしたA" in comparison and "表の上" in comparison
+    assert "最初にチェックしたA" in comparison and "タブの下に測定を選ぶプルダウン" in comparison
     for text in (history, comparison):
         assert "切り出さない場合と比較" in text
         assert "スペクトログラム" in text and "名前かチェック欄" in text
@@ -187,6 +190,8 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "Ctrl" in plot and "同じ倍率" in plot and "ズームをリセット" in plot
     assert "左ボタン" in plot and "ドラッグ" in plot
     assert "時間波形" in plot and "スペクトログラム" in plot
+    assert "タブの下に「基本波応答を切り出してFFT」" in plot
+    assert "取得・品質・保存の詳細" in plot and "クリップ候補" in plot
 
 
 def test_fundamental_fft_help_explains_default_range_editing_and_time_reference(qapp):
@@ -290,6 +295,7 @@ def test_spectrogram_help_links_overview_to_calculation_details(qapp):
         dialog.body.anchorClicked.emit(QUrl("#p58"))
         summary = dialog.body.toPlainText()
         assert "横は時間" in summary and "黄色" in summary and "紫色" in summary
+        assert "dB re 1" in summary and "振幅1を0 dB" in summary
         assert "1件ずつ" in summary and "最初にチェックしたA" in summary
         assert "名前かチェック欄" in summary and "元のチェック" in summary
         assert "カラー上限" in summary and "−20 dB" in summary
@@ -309,6 +315,9 @@ def test_spectrogram_help_links_overview_to_calculation_details(qapp):
         assert "4,096標本" in details and "1,024標本" in details
         assert "−120 dB" in details and "viridis" in details
         assert "最大値を0 dBにそろえる処理はありません" in details
+        assert "数字の1" in details and "振幅0.0001は−80 dB" in details
+        assert "dBFS" in details and "フルスケール" in details
+        assert "高調波の応答" in details and "ひずみ率" in details
         assert "1,200列" in details and "384行" in details
     finally:
         dialog.close()
@@ -319,7 +328,7 @@ def test_spectrogram_help_distinguishes_comparison_from_single_selection():
     details = guide_topics()["p58"].markdown
     assert "一時的にA" in details and "元のチェックと順番" in details
     assert "Aにインパルス応答がない場合" in details and "Aの「録音信号」" in details
-    assert "最後に選んだ1件" in details and "表の上で対象を選べます" in details
+    assert "最後に選んだ1件" in details and "「数値表」タブの下のプルダウン" in details
 
 
 def test_spectrogram_color_limits_help_covers_entry_and_effect():

@@ -46,6 +46,14 @@ def test_conditions_filter_and_keyboard_access_to_full_cell(
     panel.show()
     qapp.processEvents()
     assert panel.minimumSizeHint().width() < 540
+    # 集計行を置かず、表の下の同じ行でセルの全文と絞り込みを操作できる。
+    table_area = panel.table.geometry()
+    assert table_area.top() == panel.layout().contentsMargins().top()
+    assert table_area.bottom() < panel.filter.y()
+    assert panel.value.geometry().right() < panel.filter.x()
+    assert (
+        panel.value.y() <= panel.filter.geometry().center().y() <= panel.value.geometry().bottom()
+    )
     assert help_topic(panel.table) == help_topic(panel.filter) == "compare-conditions"
     assert panel.value.isReadOnly() and panel.value.text() == a["path"]
     assert "<img" not in panel.table.currentItem().toolTip()
@@ -59,6 +67,16 @@ def test_conditions_filter_and_keyboard_access_to_full_cell(
         "音響配置メモ": ("正面", "側面", "異なる"),
         "入力ゲインのメモ": ("記録なし", "2 dB", "不明"),
     }
+    # 一覧の末尾にある差を選び、全件表示に戻しても選択セルを見失わない。
+    table = panel.table
+    table.setCurrentCell(table.rowCount() - 1, 2)
+    assert panel.value.text() == "2 dB"
+    panel.filter.click()
+    qapp.processEvents()
+    assert table.geometry() == table_area
+    assert table.viewport().rect().intersects(table.visualItemRect(table.currentItem()))
+    assert panel.value.text() == "2 dB"
+    panel.filter.click()
     assert (a, b) == before
 
     # 表示の違いがない組に切り替えたら絞り込みも前のセルも引き継がない。
@@ -68,7 +86,7 @@ def test_conditions_filter_and_keyboard_access_to_full_cell(
     assert "サンプルレート" in _visible(panel)
     assert panel.value.text() == b["path"]
     panel.clear()
-    assert not panel.value.text() and not _visible(panel) and not panel.summary.text()
+    assert not panel.value.text() and not _visible(panel) and not panel.filter.isEnabled()
 
 
 def test_missing_record_and_zero_are_not_treated_as_the_same_level(

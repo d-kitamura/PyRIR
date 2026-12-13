@@ -143,7 +143,7 @@ def test_one_click_changes_quantity_without_switching_the_child_tab(
         assert page.tabs.currentWidget() is page.table
 
 
-def test_small_plot_area_can_reach_axis_without_moving_stop(
+def test_small_plot_area_can_reach_axis_without_moving_child_tabs(
     window, qapp, monkeypatch, tmp_path, apparatus
 ):
     _install_capture(monkeypatch)
@@ -151,17 +151,29 @@ def test_small_plot_area_can_reach_axis_without_moving_stop(
     page = window.results
     page.show_result(read_display(_run(tmp_path / "測定", apparatus).path))
     # OSの最小ウィンドウ寸法に依存しないよう、グラフ表示領域の高さだけを制約する。
-    page.tabs.setFixedHeight(page.tabs.tabBar().height() + page.canvas.minimumHeight() // 2)
+    page.tabs.setFixedHeight(page.canvas.minimumHeight() // 2)
     qapp.processEvents()
     graph = page.tabs.currentWidget()
     scroll = graph.verticalScrollBar()
     assert scroll.maximum() > 0
     assert page.canvas.geometry().bottom() < page.plot_note.y()
     assert page.plot_note.height() >= page.plot_note.heightForWidth(page.plot_note.width())
-    stop = window.stop.geometry()
+    tabs = page.tabs.tabBar().geometry()
     for item in (page.canvas, page.plot_note):
         end = item.rect().bottomLeft()
         scroll.setValue(item.mapTo(graph.widget(), end).y() - graph.viewport().height() + 1)
         qapp.processEvents()
         assert graph.viewport().rect().contains(item.mapTo(graph.viewport(), end))
-    assert window.stop.geometry() == stop and window.stop.isVisible()
+    assert page.tabs.tabBar().geometry() == tabs and not window.stop.isVisible()
+
+
+def test_measurement_tabs_stay_at_the_top_with_or_without_fixed_controls(qapp, window):
+    window.navigation.button(1).click()
+    tabs = window.measurement.tabs
+    bar = tabs.tabBar()
+    qapp.processEvents()
+    top = bar.mapTo(window, bar.rect().topLeft())
+    for index in (*range(1, tabs.count()), 0):
+        tabs.setCurrentIndex(index)
+        qapp.processEvents()
+        assert bar.mapTo(window, bar.rect().topLeft()) == top

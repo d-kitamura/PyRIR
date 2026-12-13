@@ -63,7 +63,7 @@ def failure_hint(kind: str, message: str) -> str:
 
 
 class Activity(QWidget):
-    """ページを移動しても同じ位置に残す。停止要求から終了通知までの時間も含む。"""
+    """処理中の案内とエラーを保ち、閲覧中は通常の案内だけを隠す。"""
 
     def __init__(self):
         super().__init__()
@@ -82,6 +82,8 @@ class Activity(QWidget):
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.timeout.connect(self._tick)
         self._detail = ""
+        self._quiet = False
+        self._important = False
         self.details_button = QPushButton("エラーの詳細")
         self.details_button.clicked.connect(self._show_details)
         self.details_button.hide()
@@ -106,17 +108,25 @@ class Activity(QWidget):
         self._timer.stop()
         self.elapsed.hide()
 
-    def message(self, text: str) -> None:
+    def set_quiet(self, enabled: bool) -> None:
+        self._quiet = enabled
+        self.setVisible(not enabled or self._important)
+
+    def message(self, text: str, *, important: bool = False) -> None:
         changed = self.notice.text() != text
+        self._important = important
         self._detail = ""
         self.details_button.hide()
         self.notice.setText(text)
+        self.notice.setVisible(bool(text))
+        if self._quiet:
+            self.setVisible(important)
         # 作業の区切りと案内だけを通知し、秒表示やメーターの更新は読み上げない。
-        if changed and self.isVisible() and QAccessible.isActive():
+        if text and changed and self.isVisible() and QAccessible.isActive():
             QAccessible.updateAccessibility(QAccessibleAnnouncementEvent(self.notice, text))
 
     def problem(self, summary: str, detail: str) -> None:
-        self.message(summary)
+        self.message(summary, important=True)
         self._detail = detail
         self.details_button.show()
 

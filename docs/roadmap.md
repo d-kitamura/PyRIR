@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-計画版 0.49。進捗更新 2026-12-13（Asia/Tokyo）。P7.2で「接続・測定・結果」のGUIを測定・保存APIに接続し、学校でのレビューを受けて接続画面を改訂した。さらに[設定ヘルプ、測定準備と校正の表示、2件の比較](decisions.md#d063)を改善した。P7.2aで[連続レベルモニター](decisions.md#d066)を実装した。P7.2bで[位相の補正表示](decisions.md#d069)を追加した。P7.3で[履歴と複数比較・ズーム](decisions.md#d071)、[本測定の反復と平均](decisions.md#d072)、[測定データ一覧とドラッグ移動](decisions.md#d073)、[スペクトログラム](decisions.md#d074)、[カラー下限と比較の復元](decisions.md#d075)、[基本波応答の切り出し](decisions.md#d076)、[カラー上限](decisions.md#d077)、[全長との重ね表示](decisions.md#d078)、[振幅・位相の横軸の切替](decisions.md#d079)を実装した。次はWindows 11での操作確認。[GUIの操作](gui-quickstart.md)／[D059](decisions.md#d059)／[D062](decisions.md#d062)
+計画版 0.50。進捗更新 2026-12-13（Asia/Tokyo）。P7.2で「接続・測定・結果」のGUIを測定・保存APIに接続し、学校でのレビューを受けて接続画面を改訂した。さらに[設定ヘルプ、測定準備と校正の表示、2件の比較](decisions.md#d063)を改善した。P7.2aで[連続レベルモニター](decisions.md#d066)を実装した。P7.2bで[位相の補正表示](decisions.md#d069)を追加した。P7.3で[履歴と複数比較・ズーム](decisions.md#d071)、[本測定の反復と平均](decisions.md#d072)、[測定データ一覧とドラッグ移動](decisions.md#d073)、[スペクトログラム](decisions.md#d074)、[カラー下限と比較の復元](decisions.md#d075)、[基本波応答の切り出し](decisions.md#d076)、[カラー上限](decisions.md#d077)、[全長との重ね表示](decisions.md#d078)、[振幅・位相の横軸の切替](decisions.md#d079)を実装した。自宅での操作後に[結果のタブと操作欄の配置](decisions.md#d080)を改訂した。次はWindows 11での配置確認。[GUIの操作](gui-quickstart.md)／[D059](decisions.md#d059)／[D062](decisions.md#d062)
 
 **P6.4で研究室内向けのソース版候補をまとめた。** 検証済みの実装をコミットで特定し、数値と実機の検証結果、各条件での制約、再現手順をそろえた。[検証報告](source-validation-report.md)／[Windows測定手順](source-measurement-guide.md)
 
@@ -139,7 +139,7 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 - P7.2追加改訂（実装済み）　設定名と短い説明、操作別のF1と検索、録音時間・周波数の図、測定準備・校正の状態表示、2件の結果比較をP7.2aより先に実施した。[D063](decisions.md#d063)／[検証範囲](history/2026-12-12.md#gui-help-update)
 - P7.2a（実装済み）　[連続レベルモニター](gui-quickstart.md#monitor)で、無音出力での入力確認と測定信号の反復を選べる。入出力別のピーク・RMS、最大ピークとクリップ候補数を表示する。自動ゲイン調整は行わない。[録音を保存しない取得API](level-monitor.md)を単発確認と分け、機器解放後の本測定を別の操作にした。学校での初回確認を受けて[準備表示と起動処理](decisions.md#d067)を改訂した。[検証結果](history/2026-12-12.md#p72a-startup)
 - P7.2b: **実装済み。** [位相のグラフと数値表](gui-quickstart.md#phase)を未補正／暫定補正で切り替える。校正の選択、補正の成否、表示のON／OFFを区別する。振幅・原IRを保持し、I/O周波数特性の逆補償とWAV②は含めない。
-- P7.3（実装済み）　[測定データ一覧と複数比較](gui-quickstart.md#history)、条件表、振幅・位相の自動計算、[全長と切り出しの選択・区間の調整](gui-quickstart.md#fundamental)、[同じ測定の振幅の比較](gui-quickstart.md#compare-gate)、[振幅・位相の周波数軸](gui-quickstart.md#frequency-axis)、[スペクトログラムの4つのプルダウンとカラー上下限](gui-quickstart.md#spectrogram)、ズームとドラッグ移動、作業の段階と経過時間、エラー原文の表示・コピー、[本測定の反復と平均](gui-quickstart.md#repetitions)。[初版](history/2026-12-12.md#p73)／[実測後の改訂](history/2026-12-12.md#p73-revision)
+- P7.3（実装済み）　[測定データ一覧と複数比較](gui-quickstart.md#history)、[子タブの位置を固定した数値表と条件比較](decisions.md#d080)、振幅・位相の自動計算、[全長と切り出しの選択・区間の調整](gui-quickstart.md#fundamental)、[同じ測定の振幅の比較](gui-quickstart.md#compare-gate)、[振幅・位相の周波数軸](gui-quickstart.md#frequency-axis)、[スペクトログラムの4つのプルダウンとカラー上下限](gui-quickstart.md#spectrogram)、ズームとドラッグ移動、作業の段階と経過時間、エラー原文の表示・コピー、[本測定の反復と平均](gui-quickstart.md#repetitions)。[初版](history/2026-12-12.md#p73)／[実測後の改訂](history/2026-12-12.md#p73-revision)
 
 完了条件: 同じ入力・設定でAPI／CLIと同等の結果を得る。録再中も操作でき、キャンセル・失敗時に状態が一貫する。利用者が設定の目安・影響・値の過不足の注意を対応するヘルプで確認でき、説明と実際の既定値・成立条件が一致する。
 ユーザー確認: 実際の操作課題を使う。配色や配置の類似だけを完成基準にしない。

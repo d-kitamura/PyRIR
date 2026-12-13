@@ -7,9 +7,11 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QDialog, QPushButton, QTextEdit
 
-from pyrir.gui import _activity
+from pyrir.gui import _activity, _display_loader
 from pyrir.gui.window import MainWindow
 from tests.test_gui_workflow import QueuedJob
+from tests.test_measurement import _install_capture, _run
+from tests.test_measurement import apparatus as apparatus
 
 
 @pytest.fixture
@@ -22,6 +24,38 @@ def window(qapp):
     yield window
     window.close()
     window.deleteLater()
+
+
+def test_results_use_the_footer_space_after_loading(window, qapp, tmp_path, apparatus, monkeypatch):
+    _install_capture(monkeypatch)
+    saved = _run(tmp_path / "実験", apparatus).path
+    # 表示用の読込を一旦待たせ、短い測定でも計算中の案内を確認する。
+    tasks = []
+    pool = SimpleNamespace(start=tasks.append)
+    monkeypatch.setattr(
+        _display_loader, "QThreadPool", SimpleNamespace(globalInstance=lambda: pool)
+    )
+    window.navigation.button(2).click()
+    assert not window.activity.isVisible() and not window.stop.isVisible()
+    window.open_session(str(saved))
+    assert window.activity.elapsed.isVisible() and not window.stop.isVisible()
+    window.runner.complete()
+    assert window.notice.isVisible() and "計算中" in window.notice.text()
+    assert not window.stop.isVisible()
+    tasks.pop().run()
+    qapp.processEvents()
+    assert window.display.current and not window.display.errors
+    assert not window.activity.isVisible() and not window.stop.isVisible()
+    assert not window.notice.text()
+    # フッターのために空行を残さず、元からある外側の余白まで使う。
+    body = window.pages.parentWidget()
+    bottom = body.height() - body.layout().contentsMargins().bottom()
+    assert window.pages.geometry().bottom() + 1 == bottom
+    for index in (0, 1):
+        window.navigation.button(index).click()
+        assert window.stop.isVisible() and window.activity.isVisible()
+        window.navigation.button(2).click()
+        assert not window.activity.isVisible() and not window.stop.isVisible()
 
 
 def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
@@ -47,6 +81,7 @@ def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
     assert messages[-1] == stage
     announcements = messages.copy()
     window.navigation.button(2).click()
+    assert bar.isVisible() and window.stop.isVisible() and window.stop.isEnabled()
     # UIの更新が遅れても実時間に追い付く。各秒をナレーターに通知しない。
     monkeypatch.setattr(bar, "_clock", SimpleNamespace(elapsed=lambda: 65345))
     bar._timer.timeout.emit()
@@ -57,7 +92,7 @@ def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
     assert "停止を要求" in messages[-1] == bar.notice.text()
     jobs.failed.emit("calibrate", "OSError: 保存エラー")
     assert bar.elapsed.isHidden() and not bar._timer.isActive()
-    assert bar.details_button.isVisible() and not window.stop.isEnabled()
+    assert bar.details_button.isVisible() and not window.stop.isVisible()
 
 
 def test_failed_load_keeps_full_plain_text_in_copyable_details(window, qapp, monkeypatch):
@@ -70,7 +105,7 @@ def test_failed_load_keeps_full_plain_text_in_copyable_details(window, qapp, mon
     size = window.size()
     window.runner.failed.emit("open", reason)
     qapp.processEvents()
-    assert window.size() == size and window.stop.isVisible()
+    assert window.size() == size and not window.stop.isVisible()
     assert "session.json" in bar.notice.text() and "file_version" not in bar.notice.text()
     assert not bar.elapsed.isVisible() and bar.details_button.isVisible()
     bar.details_button.setFocus()

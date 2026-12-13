@@ -158,6 +158,7 @@ def test_detail_headings_keep_saved_diagnostics_as_plain_text(
             assert not cursor.charFormat().isAnchor()
         block = block.next()
     assert headings == [
+        "概要",
         "注意点",
         "録音品質",
         "I/O遅延と補正",
@@ -205,11 +206,11 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
     a, b = read_result(first.path), read_result(second.path)
     before = {item: item.read_bytes() for item in tmp_path.rglob("*") if item.is_file()}
     page.show_result(a)
-    assert "校正未選択" in page.summary.text()
+    assert "校正未選択" in page.details.toPlainText()
     page.show_results([(0, a), (1, b)], b)
     labels = ["A　測定1", "B　測定2"]
     assert [page.table_source.itemText(i) for i in range(2)] == labels
-    assert "測定2" in page.summary.text() and page.summary.text().startswith("B　")
+    assert "測定2" in page.details.toPlainText() and "B　音響測定" in page.details.toPlainText()
     assert str(second.path) in page.details.toPlainText()
     assert page.table_source.isHidden()
     page.tabs.setCurrentWidget(page.table)
@@ -233,8 +234,8 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
         page.table_source.setCurrentIndex(0)
         assert page.points.series == a["plots"][kind]
     page.show_result(b)
-    assert "音響測定　完了" in page.summary.text()
-    assert "測定2" in page.summary.text()
+    assert "音響測定　完了" in page.details.toPlainText()
+    assert "測定2" in page.details.toPlainText()
     assert page.table_source.isHidden()
     assert page.points.series == b["plots"]["raw"]
     assert len(page.figure.axes[0].lines) == 1
@@ -250,8 +251,8 @@ def test_long_paths_stay_copyable_without_widening_results(page, tmp_path, appar
     second["path"] = "測定/" + "b" * 250
     page.show_result(first)
     assert first["path"] in page.details.toPlainText()
-    assert first["path"] == page.summary.accessibleDescription()
-    assert "<img" not in page.summary.toolTip()
+    assert page.summary.isHidden()
+    assert "<img" not in page.details.toHtml()
     assert page.minimumSizeHint().width() < 680
     page.show_results([(0, first), (1, second)], second)
     for i, report in enumerate((first, second), start=1):
@@ -354,7 +355,7 @@ def test_correction_status_distinguishes_selection_and_application(
     _capture_delayed(monkeypatch, 8)
     applied = _run(tmp_path / "applied", apparatus, **options)
     page.show_result(read_result(applied.path))
-    assert "主ピークの時間にI/O遅延の暫定補正を適用済み" in page.summary.text()
+    assert "主ピークの時間にI/O遅延の暫定補正を適用済み" in page.details.toPlainText()
     assert "I/O遅延を含む元の波形" in page.plot_note.text()
     page.show_result(read_display(applied.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
@@ -365,7 +366,7 @@ def test_correction_status_distinguishes_selection_and_application(
     _install_capture(monkeypatch, lambda r: replace(r, reported_input_latency_s=0.03))
     failed = _run(tmp_path / "failed", apparatus, **options)
     page.show_result(read_result(failed.path))
-    assert "校正を選択・I/O遅延の補正は不成立" in page.summary.text()
+    assert "校正を選択・I/O遅延の補正は不成立" in page.details.toPlainText()
     page.show_result(read_display(failed.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert not page.phase.toggle.isEnabled()
@@ -390,7 +391,7 @@ def test_missing_wav_and_corrupt_master_are_separate(page, tmp_path, apparatus, 
     page.open_failed(str(run.path), "必須NPYの欠落")
     assert page.plot_choice.isHidden() and page.plot_choice.currentData() is None
     assert page.points.rowCount() == 0
-    assert "読込検査に失敗" in page.summary.text()
+    assert "読込検査に失敗" in page.summary.text() and not page.summary.isHidden()
     assert not page.details.toPlainText()
 
 
@@ -414,8 +415,8 @@ def test_interrupted_nonfinite_samples_are_readable_without_a_fictitious_ir(
     json.dumps(report, allow_nan=False)
     page.show_result(report)
     assert report["plots"]["raw"]["y"][11] is None
-    assert "中断" in page.summary.text()
-    assert "全長IR 保存なし" in page.summary.text()
+    assert "中断" in page.details.toPlainText()
+    assert "全長IR 保存なし" in page.details.toPlainText()
     assert "未定義" == page.points.data(page.points.index(11, 1))
 
 
@@ -436,7 +437,7 @@ def test_old_measurement_without_quality_and_correction_fields(
     (entry,) = read_history(tmp_path)["entries"]
     assert entry["kind"] == "level_check" and entry["has_raw"]
     page.show_result(read_result(run.path))
-    assert "品質診断の記録なし" in page.summary.text()
+    assert "品質診断の記録なし" in page.details.toPlainText()
     assert "I/O遅延参照　記録なし" in page.details.toPlainText()
 
 
@@ -450,7 +451,7 @@ def test_calibration_requires_explicit_action_and_keeps_all_attempts(
     page.calibration_requested.connect(selected.append)
     page.show_result(opened)
     assert selected == []
-    assert "全試行の判定 不安定" in page.summary.text()
+    assert "全試行の判定 不安定" in page.details.toPlainText()
     details = page.details.toPlainText()
     assert "校正の判定" in details and "各試行と保存ファイル" in details
     assert f"校正の保存先　{opened['document']['result_bundle']['path']}" in details
@@ -482,6 +483,6 @@ def test_loopback_checkpoint_survives_final_bundle_write_failure(
     monkeypatch.setattr(calibration_module, "save_bundle", fail_final)
     run = test_loopback._run(tmp_path / "unfinished-calibration", loopback_apparatus, wav=False)
     page.show_result(read_result(run.path))
-    assert "校正正本なし" in page.summary.text()
+    assert "校正正本なし" in page.details.toPlainText()
     assert "録音信号 trial-005" in page.details.toPlainText()
     assert page.calibration_button.isHidden()
