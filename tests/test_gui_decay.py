@@ -165,3 +165,26 @@ def test_reload_during_calculation_discards_previous_result_and_unused_queue(
     assert calls == [id(report), id(later)]
     assert "メモリ" in view.note.text()
     assert not view.figure.axes and not view.inspect.isEnabled()
+
+
+def test_diagnostics_retains_the_reason_for_each_selected_interval(page, report, qapp):
+    # 減衰後に雑音が約6 dB増す例。同じ帯域でもT20とT30の成立は異なる。
+    data = _room()
+    data[-48_000:] *= 2
+    data.flags.writeable = False
+    report["_zoom"]["ir"] = data
+    page.show_results([(0, report)], report)
+    view = page.decay
+    page.tabs.setCurrentWidget(view)
+    _wait(view)
+    view.diagnostics.click()
+    view.table.setCurrentCell(3, 3)
+    assert "薄緑の帯" in view.note.text()
+    assert "T30　—" in view.note.text() and "末尾まで" in view.note.text()
+    assert "5%" in view.table.item(3, 3).toolTip()
+    view.table.setCurrentCell(3, 2)
+    assert "※" in view.table.item(3, 2).text()
+    assert "時間の差" in view.table.item(3, 2).toolTip()
+    assert "T30　—" not in view.note.text()
+    view.diagnostics.click()
+    assert "R²" in view.note.text() and "※" in view.note.text()

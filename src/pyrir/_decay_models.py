@@ -11,6 +11,21 @@ DEFAULT_BANDS = (*OCTAVES, 0)
 WIDTHS_DB = (20, 30, 60)
 
 
+@dataclass(frozen=True, slots=True)
+class NoiseWindow:
+    """変動時の局所推定区間 [start_s, stop_s) と、推定値に対する観測範囲 [dB]。"""
+
+    start_s: float
+    stop_s: float
+    lower_db: float
+    upper_db: float
+
+    @property
+    def check_bounds_db(self) -> tuple[float, float]:
+        """観測された変動幅をカバーし、少なくとも推定値の上下1 dBを調べる。"""
+        return min(-1.0, self.lower_db), max(1.0, self.upper_db)
+
+
 @dataclass(frozen=True, slots=True, eq=False)
 class NoiseEstimate:
     """二乗IRの局所平均と後期減衰の直線。積分後のEDCの直線とは別。"""
@@ -24,6 +39,7 @@ class NoiseEstimate:
     iterations: int = 0
     reason: str = ""
     warnings: tuple[str, ...] = ()
+    window: NoiseWindow | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,6 +57,9 @@ class DecayFit:
     tail_fraction: float | None = None
     reason: str = ""
     warnings: tuple[str, ...] = ()
+    # 採用した時間を基準にした試算の変化（絶対値、%）。試算不成立は None。
+    noise_change_pct: float | None = None
+    tail_change_pct: float | None = None
 
 
 @dataclass(frozen=True, slots=True, eq=False)

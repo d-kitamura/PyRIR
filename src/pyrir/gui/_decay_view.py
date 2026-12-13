@@ -54,12 +54,12 @@ class DecayView(PlotArea):
         self.interval.setCurrentIndex(1)
         self.source = self._field("測定")
         self.diagnostics = QCheckBox("雑音を確認")
-        attach_help(self.diagnostics, "p61")
+        attach_help(self.diagnostics, "decay-noise")
         self.extra = QWidget()
         extra = QHBoxLayout(self.extra)
         extra.setContentsMargins(0, 0, 0, 0)
         extra.addWidget(self.diagnostics)
-        extra.addWidget(help_button(self, "p61"))
+        extra.addWidget(help_button(self.diagnostics, "decay-noise"))
         self.controls.addWidget(self.extra)
         self.controls.addStretch()
         self.inspect = QPushButton("開始点を確認")
@@ -309,7 +309,15 @@ class DecayView(PlotArea):
             fit = band.curve.fits[self.interval.currentIndex()]
             if self.diagnostics.isChecked():
                 if band.estimate and band.estimate.intersection_s is not None:
-                    text = f"雑音との交点　{band.estimate.intersection_s:.3f} 秒　短区間の平均パワーで推定"
+                    source = (
+                        "薄緑の帯で雑音を推定"
+                        if band.estimate.window
+                        else "短区間の平均パワーで推定"
+                    )
+                    text = f"雑音との交点　{band.estimate.intersection_s:.3f} 秒　{source}"
+                    # 交点が求まっても、選択した深さまで確かめられるとは限らない。
+                    if fit.time_s is None:
+                        more.append(f"T{fit.width_db}　—　{fit.reason}")
                 else:
                     text = fit.reason
             elif fit.time_s is not None:
@@ -320,8 +328,10 @@ class DecayView(PlotArea):
             else:
                 text = f"T{fit.width_db}　—　{fit.reason}"
             notes = cautions(result, band, fit)
-            if notes:
-                more.append("※ 要確認　" + notes[0])
+            if notes and fit.time_s is not None:
+                # 1行に絞る。注意が複数あるときは全件を読める場所に案内する。
+                extra = "　ほかの注意は「開始点を確認」へ。" if len(notes) > 1 else ""
+                more.append("※ 要確認　" + notes[0] + extra)
         if self.band.currentData() == 0 and len(self.analysis.entries) > 1:
             more.append(
                 "広帯域は機器や測定音にも左右されます。「条件を比較」で違いを確認してください。"

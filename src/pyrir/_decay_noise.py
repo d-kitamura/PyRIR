@@ -9,7 +9,7 @@ from dataclasses import dataclass
 
 import numpy as np
 
-from pyrir._decay_models import NoiseEstimate
+from pyrir._decay_models import NoiseEstimate, NoiseWindow
 from pyrir.arrays import Float64Array
 
 _MAX_ITERATIONS = 30
@@ -60,19 +60,56 @@ def _blocks(
     return times, levels
 
 
-def _floor(samples: Float64Array, minimum: int) -> tuple[float | None, str]:
+def _range_db(blocks: list[float]) -> float:
+    return 10 * (math.log10(max(blocks)) - math.log10(min(blocks)))
+
+
+def _floor(
+    power: Float64Array, start: int, minimum: int, rate_hz: float, *, local: bool
+) -> tuple[float | None, NoiseWindow | None, str]:
+    """暗騒音が変動するときは交点に近い安定区間を探す（D083）。
+
+    最小パワーの区間を選ぶと、偶然静かだった部分に偏る。交点の後、響きがさらに
+    10 dB下がったと予測する時刻から順に調べ、十分長い最初の区間を使う。
+    """
+    samples = power[start:]
     if samples.size < minimum:
-        return None, _SHORT
-    # 低域では相関が強いので、3分割して比較する前に帯域幅に応じた長さを要求する。
+        return None, None, _SHORT
     thirds = [float(part.mean()) for part in np.array_split(samples, 3)]
     if min(thirds) <= 0:
-        return None, _NOISE_MISSING
-    if 10 * (math.log10(max(thirds)) - math.log10(min(thirds))) > 3:
-        return (
-            None,
-            "後半で雑音の大きさが変化しています。録音中の物音や響きの残りを確認してください。",
+        return None, None, _NOISE_MISSING
+    if not local and _range_db(thirds) <= 3:
+        return float(samples.mean()), None, ""
+
+    # 交点推定を繰り返しても、いったん変動が見つかったら個別の検査を省略しない。
+    # 最後の候補は観測の末尾に合わせる。短い余りを独立の雑音水準として使わない。
+    step = max(1, minimum // 3)
+    last = samples.size - minimum
+    for offset in range(0, last + step, step):
+        first = min(offset, last)
+        candidate = samples[first : first + minimum]
+        parts = [float(part.mean()) for part in np.array_split(candidate, 3)]
+        if min(parts) <= 0 or _range_db(parts) > 3:
+            continue
+        nominal = float(candidate.mean())
+        # 局所推定に採らなかった部分も含め、時間平均したパワーの幅を保存する。
+        levels = [*thirds, *parts]
+        for block in np.array_split(samples, samples.size // minimum):
+            levels.append(float(block.mean()))
+        if min(levels) <= 0:
+            return None, None, _NOISE_MISSING
+        window = NoiseWindow(
+            (start + first) / rate_hz,
+            (start + first + minimum) / rate_hz,
+            10 * (math.log10(min(levels)) - math.log10(nominal)),
+            10 * (math.log10(max(levels)) - math.log10(nominal)),
         )
-    return float(samples.mean()), ""
+        return nominal, window, ""
+    return (
+        None,
+        None,
+        "雑音が変動し、安定した区間が見つかりません。再生後の録音時間を延ばしてください。",
+    )
 
 
 def estimate_noise(
@@ -124,13 +161,15 @@ def estimate_noise(
     crossing = line.intersection(noise)
     drop = line.drop_s
     previous_close = False
+    local = False
     while iteration < _MAX_ITERATIONS:
         iteration += 1
         if crossing <= peak_s or crossing + drop >= power.size / rate_hz:
             return failed(_SHORT)
         # 予測した信号が雑音より10 dB以上小さくなる時刻から雑音を測り直す。
         start = math.ceil((crossing + drop) * rate_hz)
-        updated, reason = _floor(power[start:], minimum)
+        updated, window, reason = _floor(power, start, minimum, rate_hz, local=local)
+        local = window is not None
         if updated is None:
             return failed(reason)
 
@@ -165,12 +204,40 @@ def estimate_noise(
 
     # 最終の回帰直線が指定する雑音区間でも十分な長さと定常性があることを確認。
     start = math.ceil((new_crossing + line.drop_s) * rate_hz)
-    final_noise, reason = _floor(power[start:], minimum)
+    final_noise, window, reason = _floor(power, start, minimum, rate_hz, local=local)
     if final_noise is None:
         return failed(reason)
     final_s = line.intersection(final_noise)
     if abs(final_s - new_crossing) > line.drop_s * 0.02:
         return failed("響きと雑音の境目が安定しません。")
+
+    # 末尾だけが安定し、交点付近ではまだ雑音や遅い響きが減り続ける場合がある。
+    # 単一指数なら交点から20 dB下がる間の平均は、雑音込みで雑音単独の約1.21倍。
+    # 低域は平均時間を延ばす。ここは変動の検出用で、雑音の平均値は上書きしない。
+    span = max(0.1, 2 * line.drop_s)
+    if bandwidth_hz is not None:
+        span = max(span, 45 / bandwidth_hz)
+    first = math.ceil(final_s * rate_hz)
+    nearby = float(power[first : first + math.ceil(rate_hz * span)].mean())
+    if nearby <= 0:
+        return failed(_NOISE_MISSING)
+    offset_db = 10 * (math.log10(nearby) - math.log10(final_noise))
+    if window is None and abs(offset_db) > 3:
+        # 後半全体で雑音を推定できても、交点直後と違えば同じ感度検査を課す。
+        thirds = [float(part.mean()) for part in np.array_split(power[start:], 3)]
+        window = NoiseWindow(
+            start / rate_hz,
+            power.size / rate_hz,
+            10 * (math.log10(min(thirds)) - math.log10(final_noise)),
+            10 * (math.log10(max(thirds)) - math.log10(final_noise)),
+        )
+    if window is not None:
+        window = NoiseWindow(
+            window.start_s,
+            window.stop_s,
+            min(window.lower_db, offset_db),
+            max(window.upper_db, offset_db),
+        )
 
     # 交点付近の遅い反射は3分割した雑音の検査に入らないことがある。
     # 低域では短時間の平均が大きく揺れる。10 dB超の上振れだけで棄却しない。
@@ -191,4 +258,5 @@ def estimate_noise(
         intercept_db=line.intercept_db,
         iterations=iteration,
         warnings=warnings,
+        window=window,
     )

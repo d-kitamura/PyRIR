@@ -98,6 +98,7 @@ def test_every_sample_between_first_crossings_counts_including_the_last():
     assert fit.residual_rms_db == pytest.approx(np.sqrt(np.mean(residual**2)))
     assert fit.r_squared == pytest.approx(1 - np.mean(residual**2) / np.var(levels[2:6]))
     assert fit.r_squared < 0.99 and fit.warnings
+    assert f"R² {fit.r_squared:.5f}" in fit.warnings[0] and "0.99" in fit.warnings[0]
 
 
 @pytest.mark.parametrize(

@@ -49,6 +49,21 @@ def _first_below(levels: Float64Array, depth_db: int) -> int | None:
     return int(reached.argmax()) if reached.any() else None
 
 
+def _line_statistics(y: Float64Array, rate_hz: float) -> tuple[float, float, float, float]:
+    """等間隔の全標本を使い、中心化した時刻を原点として傾きと残差を求める。"""
+    count = y.size
+    x = np.arange(count, dtype=np.float64) - (count - 1) / 2
+    mean = float(y.mean())
+    centered = y - mean
+    gradient = float(np.sum(x * centered) / np.sum(x * x))
+    slope_db_s = gradient * rate_hz
+    residual = centered - gradient * x
+    error = float(np.sum(residual * residual))
+    total = float(np.sum(centered * centered))
+    r_squared = 1.0 - error / total if total > 0 else 0.0
+    return slope_db_s, mean, r_squared, math.sqrt(error / count)
+
+
 def _fit_interval(
     levels: Float64Array,
     width_db: int,
@@ -77,33 +92,26 @@ def _fit_interval(
             width_db, reason=f"−{depth} dB付近では雑音や末尾の補完の影響が大きすぎます。"
         )
 
-    # 等間隔の全標本を使う。標本番号を中心化し、同じ原点で残差を求める。
-    x = np.arange(count, dtype=np.float64) - (count - 1) / 2
-    y = levels[first : last + 1]
-    mean = float(y.mean())
-    centered = y - mean
-    gradient = float(np.sum(x * centered) / np.sum(x * x))
-    slope_db_s = gradient * rate_hz
+    slope_db_s, mean, r_squared, rms = _line_statistics(levels[first : last + 1], rate_hz)
     if not math.isfinite(slope_db_s) or slope_db_s >= 0:
         return DecayFit(width_db, reason="この区間では右下がりの直線が得られません。")
     time_s = -60.0 / slope_db_s
     if bandwidth_hz is not None and bandwidth_hz * time_s <= 16.0:
         return DecayFit(width_db, reason="響きが短く、この帯域のフィルタの響きと区別できません。")
 
-    residual = centered - gradient * x
-    error = float(np.sum(residual * residual))
-    r_squared = 1.0 - error / float(np.sum(centered * centered))
     return DecayFit(
         width_db=width_db,
         time_s=time_s,
         start=first,
         stop=last + 1,
         slope_db_s=slope_db_s,
-        intercept_db=mean - gradient * (first + last) / 2,
+        intercept_db=mean - slope_db_s * (first + last) / (2 * rate_hz),
         r_squared=r_squared,
-        residual_rms_db=math.sqrt(error / count),
+        residual_rms_db=rms,
         tail_fraction=10.0 ** (-tail_gap_db / 10),
-        warnings=("減衰曲線が回帰直線から離れています。",) if r_squared < 0.99 else (),
+        warnings=(f"減衰曲線が回帰直線から離れています（R² {r_squared:.5f}、目安0.99以上）。",)
+        if r_squared < 0.99
+        else (),
     )
 
 
@@ -147,6 +155,86 @@ def _corrected(
     return DecayCurve(levels, fits, corrected=True, tail_energy=tail, margin_db=margin)
 
 
+def _uncorrected_time(levels: Float64Array, rate_hz: float, width: int) -> float | None:
+    """末尾まで全て響きとみなした場合の感度検査専用。表示値の代用にはしない。"""
+    first = _first_below(levels, 5)
+    last = _first_below(levels, 5 + width)
+    if first is None or last is None or last - first < 2:
+        return None
+    slope, *_ = _line_statistics(levels[first : last + 1], rate_hz)
+    return -60 / slope if slope < 0 else None
+
+
+def _check_variation(
+    fit: DecayFit, trials: list[float | None], raw_levels: Float64Array, rate_hz: float
+) -> DecayFit:
+    """局所推定では、交点が動く場合と補正に頼らない場合の両方を調べる。"""
+    if fit.time_s is None:
+        return fit
+    depth = 5 + fit.width_db
+    if None in trials:
+        return DecayFit(
+            fit.width_db, reason=f"雑音の見積もりを変えると、−{depth} dBまで安定して測れません。"
+        )
+    noise_change = 100 * max(abs(value / fit.time_s - 1) for value in trials)
+    raw = _uncorrected_time(raw_levels, rate_hz, fit.width_db)
+    tail_change = None if raw is None else 100 * abs(raw / fit.time_s - 1)
+    if noise_change > 5:
+        reason = "雑音の見積もりを変えると、残響時間が5%を超えて変わります。"
+    elif tail_change is None:
+        reason = f"雑音が変動し、補正前の曲線で−{depth} dBまで確かめられません。"
+    elif tail_change > 5:
+        reason = "雑音が変動し、補正せず末尾まで含めると残響時間が5%を超えて変わります。"
+    else:
+        note = (
+            "雑音が変動しています。雑音の推定値や積分範囲を変えても、残響時間の変化は5%以内です。"
+        )
+        return replace(
+            fit,
+            noise_change_pct=noise_change,
+            tail_change_pct=tail_change,
+            warnings=(*fit.warnings, note),
+        )
+    return DecayFit(
+        fit.width_db, reason=reason, noise_change_pct=noise_change, tail_change_pct=tail_change
+    )
+
+
+def _check_noise(
+    power: Float64Array,
+    rate_hz: float,
+    bandwidth_hz: float | None,
+    estimate: NoiseEstimate,
+    fits: list[DecayFit],
+) -> list[DecayFit]:
+    """後期直線を固定し、雑音水準ごとに交点・補完・逆積分・回帰をやり直す。"""
+    window = estimate.window
+    shifts = {-1.0, 1.0}
+    if window:
+        shifts.update(window.check_bounds_db)
+    times = [[] for _ in fits]
+    for shift in sorted(shifts):
+        trial = _corrected(power, rate_hz, bandwidth_hz, estimate, shift)
+        for index, values in enumerate(times):
+            values.append(trial.fits[index].time_s if trial is not None else None)
+
+    if window:
+        # 補正なしで観測された後半をすべて含める、意図的に厳しい比較。
+        # 暗騒音の一部と思った信号が実は弱く長い残響だった場合にも備える。
+        raw_levels = _levels(_integrate(power, rate_hz, 0.0, 0.0))
+        return [
+            _check_variation(fit, values, raw_levels, rate_hz)
+            for fit, values in zip(fits, times, strict=True)
+        ]
+
+    # 安定時の±1 dB試算は従来どおり注意に留める。
+    for index, fit in enumerate(fits):
+        if fit.time_s and any(t is None or abs(t / fit.time_s - 1) > 0.05 for t in times[index]):
+            note = "雑音の見積もりを1 dB変えると、残響時間や算出の可否が変わります。"
+            fits[index] = replace(fit, warnings=(*fit.warnings, note))
+    return fits
+
+
 def fit_decay(
     power: Float64Array,
     rate_hz: float,
@@ -165,6 +253,9 @@ def fit_decay(
         return DecayCurve(levels, fits, corrected=False)
 
     fits = list(curve.fits)
+    if (check_noise or estimate.window) and any(f.time_s is not None for f in fits):
+        fits = _check_noise(power, rate_hz, bandwidth_hz, estimate, fits)
+    # 保留した値と他の指標を比べて注意を出さない。
     t20, t30 = fits[0].time_s, fits[1].time_s
     if t20 is not None and t30 is not None:
         difference = 100 * (t30 / t20 - 1)
@@ -176,16 +267,4 @@ def fit_decay(
             for index, fit in enumerate(fits[:2]):
                 fits[index] = replace(fit, warnings=(*fit.warnings, note))
 
-    # 雑音推定の感度は、時間の変化だけでなく採否の変化でも判断する。
-    if check_noise and any(fit.time_s is not None for fit in fits):
-        for shift_db in (-1.0, 1.0):
-            shifted = _corrected(power, rate_hz, bandwidth_hz, estimate, shift_db)
-            for index, fit in enumerate(fits):
-                if fit.time_s is None:
-                    continue
-                trial = shifted.fits[index].time_s if shifted is not None else None
-                if trial is None or abs(trial / fit.time_s - 1) > 0.05:
-                    note = "雑音の見積もりを1 dB変えると、残響時間や算出の可否が変わります。"
-                    if note not in fit.warnings:
-                        fits[index] = replace(fit, warnings=(*fit.warnings, note))
     return replace(curve, fits=tuple(fits))

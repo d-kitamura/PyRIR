@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 _FIT = "#b42c52"
 _CROSSING = "#526879"
+_NOISE = "#13725b"
 
 
 @dataclass(eq=False, slots=True)
@@ -139,13 +140,24 @@ def _noise(axes: Axes, estimate: NoiseEstimate, rate: float, index: int) -> _Tra
     (line,) = axes.plot(
         [], [], ".-", color=color, markersize=3, linewidth=1, label=f"{letter} 最大 0 dB"
     )
+    window = estimate.window
+    if window is not None:
+        # 変動時に局所的に雑音を見積もった時間帯。点の中心時刻で端を丸めない。
+        axes.axvspan(
+            window.start_s,
+            window.stop_s,
+            color=_NOISE,
+            alpha=0.15,
+            linewidth=0,
+            label="雑音を測った区間",
+        )
     if estimate.noise_power is not None and estimate.noise_power > 0:
-        label = "雑音（仮）" if estimate.reason else "雑音"
+        label = "雑音の推定値" if window is not None else "雑音"
         axes.axhline(
             10 * math.log10(estimate.noise_power) - reference,
-            color="#13725b",
+            color=_NOISE,
             linestyle="-.",
-            label=label,
+            label="雑音（仮）" if estimate.reason else label,
         )
     if (
         not estimate.reason
@@ -180,12 +192,27 @@ def _format_graph(area: PlotArea, axes: Axes, diagnostics: bool) -> None:
         axes.set_xlim(left=0)
     handles, labels = axes.get_legend_handles_labels()
     entries = dict(zip(labels, handles, strict=True))
-    if entries:
+    if diagnostics:
+        # 狭い画面で雑音の点や測った区間を隠さないよう、図の上に2列で収める。
+        axes.legend(
+            prop=area.plot_font(),
+            loc="lower center",
+            bbox_to_anchor=(0.5, 1.01),
+            ncols=2,
+            frameon=False,
+            borderpad=0,
+            borderaxespad=0.2,
+            labelspacing=0.2,
+            columnspacing=0.8,
+            handlelength=1.6,
+            handletextpad=0.4,
+        )
+    elif entries:
         axes.legend(
             entries.values(),
             entries.keys(),
             prop=area.plot_font(),
-            ncols=1 if diagnostics else math.ceil(len(entries) / 3),
+            ncols=math.ceil(len(entries) / 3),
             columnspacing=0.8,
             handlelength=1.8,
             handletextpad=0.4,

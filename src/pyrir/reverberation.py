@@ -20,6 +20,7 @@ from pyrir._decay_models import (
     DecayCurve,
     DecayFit,
     NoiseEstimate,
+    NoiseWindow,
     ReverberationResult,
 )
 from pyrir._decay_noise import estimate_noise
@@ -33,6 +34,7 @@ __all__ = [
     "DecayCurve",
     "DecayFit",
     "NoiseEstimate",
+    "NoiseWindow",
     "ReverberationResult",
     "analyze_reverberation",
 ]

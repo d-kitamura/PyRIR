@@ -28,6 +28,7 @@ def test_intersection_on_expected_exponential_power_and_stationary_noise(rate):
     power.flags.writeable = False
     estimate = estimate_noise(power, rate, None, None)
     assert not estimate.reason and not estimate.warnings
+    assert estimate.window is None
     assert 2 <= estimate.iterations <= 30
     assert not estimate.times_s.flags.writeable
     assert not estimate.levels_db.flags.writeable
@@ -101,8 +102,33 @@ def test_nonstationary_noise_is_not_used_as_a_constant_floor():
     power = _power()
     power[-16_000:] *= 2.2  # 終盤に3 dB超の変化
     estimate = estimate_noise(power, 16_000, None, None)
-    assert "雑音の大きさが変化" in estimate.reason
-    assert estimate.times_s.size and estimate.intersection_s is None
+    assert not estimate.reason
+    assert estimate.intersection_s == pytest.approx(1, abs=0.01)
+    assert estimate.noise_power == pytest.approx(1e-6, rel=0.05)
+    window = estimate.window
+    assert 1 < window.start_s < window.stop_s < 3
+    assert window.stop_s - window.start_s == pytest.approx(0.18)
+    assert window.check_bounds_db[0] == -1
+    assert window.check_bounds_db[1] == pytest.approx(
+        10 * math.log10(2.2e-6 / estimate.noise_power)
+    )
+
+
+def test_first_stable_window_is_used_even_when_a_later_part_is_quieter():
+    # 先頭の変動が過ぎた後、2を採る。いちばん静かな末尾0.1を探すと過小になる。
+    power = np.repeat([30.0, 2.0, 2.0, 2.0, 0.1, 0.1, 0.1], 100)
+    noise, window, reason = _decay_noise._floor(power, 0, 300, 1000, local=False)
+    assert not reason and noise == 2
+    assert (window.start_s, window.stop_s) == (0.1, 0.4)
+    assert window.lower_db < -10 and window.upper_db > 3
+
+
+def test_continuous_variation_without_a_stable_interval_is_rejected():
+    noise, window, reason = _decay_noise._floor(
+        10.0 ** (-np.arange(950) / 200), 0, 300, 1000, local=False
+    )
+    assert noise is None and window is None
+    assert "安定した区間" in reason
 
 
 def test_late_reflection_close_to_intersection_is_not_hidden_by_the_tail_mean():

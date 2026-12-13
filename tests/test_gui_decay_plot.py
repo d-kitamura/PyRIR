@@ -1,10 +1,21 @@
 """残響の回帰標本、非同期に届く測定の区別と、表示の拡大・移動を確認する。"""
 
+from dataclasses import replace
+
 import numpy as np
 import pytest
 from PySide6.QtCore import QEvent
+from PySide6.QtWidgets import QTextEdit
 
-from pyrir._decay_models import BandDecay, DecayCurve, DecayFit, NoiseEstimate, ReverberationResult
+from pyrir._decay_models import (
+    BandDecay,
+    DecayCurve,
+    DecayFit,
+    NoiseEstimate,
+    NoiseWindow,
+    ReverberationResult,
+)
+from pyrir.gui._decay_details import DecayDetails, fit_description
 from pyrir.gui._decay_plot import DecayPlot
 from pyrir.gui._plot_area import PlotArea
 from pyrir.gui.history import series_style
@@ -43,6 +54,67 @@ def _example(rate=48000, corrected=True, *, band_hz=1000):
 
 def _labels(axes):
     return [item.get_text() for item in axes.legend_.get_texts()]
+
+
+def _variable_noise():
+    result = _example()
+    band = result.bands[0]
+    window = NoiseWindow(1.123, 1.759, -0.63, 2.34)
+    estimate = replace(band.estimate, window=window)
+    return replace(result, bands=(replace(band, estimate=estimate),))
+
+
+def test_noise_window_marks_the_selected_time_span_only_in_diagnostics(qapp, area):
+    area.resize(400, 270)
+    qapp.processEvents()
+    plot = DecayPlot(area)
+    series = [(0, _example()), (1, _variable_noise())]
+    plot.draw(series, 1, 1000, 30, diagnostics=True, keep=False)
+    area.canvas.draw()
+    axes = area.figure.axes[0]
+    (window,) = axes.patches
+    # 雑音の点の時刻にも、IRの未補正ラグにも合わせない。
+    assert window.get_x() == pytest.approx(1.123)
+    assert window.get_width() == pytest.approx(1.759 - 1.123)
+    assert window.get_label() == "雑音を測った区間"
+    assert "雑音の推定値" in _labels(axes)
+    assert set(axes.lines[1].get_ydata()) == {-57}
+    legend = axes.legend_.get_window_extent()
+    assert not legend.overlaps(axes.get_window_extent())
+    assert area.figure.bbox.contains(legend.x0, legend.y0)
+    assert area.figure.bbox.contains(legend.x1, legend.y1)
+    plot.draw(series, 0, 1000, 30, diagnostics=True, keep=False)
+    axes = area.figure.axes[0]
+    assert not axes.patches and "雑音" in _labels(axes)
+    plot.draw(series, 1, 1000, 30, diagnostics=False, keep=False)
+    assert "雑音を測った区間" not in _labels(area.figure.axes[0])
+
+
+def test_details_distinguish_observed_noise_from_trials_and_report_each_effect(area):
+    result = _variable_noise()
+    band = result.bands[0]
+    fits = list(band.curve.fits)
+    for i in (0, 1):
+        fits[i] = replace(fits[i], residual_rms_db=0.01, r_squared=1.0, tail_fraction=0.02)
+    fits[0] = replace(fits[0], noise_change_pct=1.237, tail_change_pct=0.0)
+    fits[1] = replace(fits[1], noise_change_pct=0.005)
+    fits[2] = DecayFit(60, reason="変化が大きすぎます。", noise_change_pct=5.001)
+    band = replace(band, curve=replace(band.curve, fits=tuple(fits), margin_db=60.0))
+    result = replace(result, bands=(band,))
+    wave = {"x": [0, 0.01, 1], "y": [0, 1, 0]}
+    report = {"path": "A", "plots": {"ir": wave}}
+    dialog = DecayDetails(area, report, result, band, 0)
+    text = dialog.findChild(QTextEdit).toPlainText()
+    dialog.close()
+    assert "1.123000 ～ 1.759000 秒" in text
+    assert "観測範囲 -0.63 ～ +2.34 dB" in text
+    assert "±1 dB、+2.34 dB" in text
+    t20 = fit_description(result, band, fits[0])
+    assert t20 in text and "最大 1.24%" in t20 and "積分したときの時間の差　0.00%" in t20
+    t30 = fit_description(result, band, fits[1])
+    assert t30 in text and "0.01%未満" in t30 and "末尾まで積分" not in t30
+    t60 = fit_description(result, band, fits[2])
+    assert t60 in text and "—" in t60 and "5%超" in t60
 
 
 def test_selected_regression_matches_original_samples_and_never_extrapolates(area):

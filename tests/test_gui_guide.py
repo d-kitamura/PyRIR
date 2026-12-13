@@ -7,7 +7,7 @@ import pytest
 from PySide6.QtCore import QEvent, Qt, QUrl
 from PySide6.QtGui import QFontDatabase, QFontInfo, QRawFont
 from PySide6.QtTest import QTest
-from PySide6.QtWidgets import QComboBox, QLineEdit, QSpinBox, QVBoxLayout, QWidget
+from PySide6.QtWidgets import QComboBox, QLineEdit, QPushButton, QSpinBox, QVBoxLayout, QWidget
 
 from pyrir.gui import common
 from pyrir.gui.common import (
@@ -76,7 +76,19 @@ def test_installed_topic_anchors_match_guide():
         ("RT60", "p61"),
         ("シュレーダー積分", "p61"),
         ("EDC", "p61"),
-        ("雑音を確認", "p61"),
+        ("決定係数", "p61"),
+        ("雑音を確認", "decay-noise"),
+        ("雑音の確認", "decay-noise"),
+        ("雑音", "decay-noise"),
+        ("雑音の推定値", "decay-noise"),
+        ("雑音を測った区間", "decay-noise"),
+        ("薄緑の帯", "decay-noise"),
+        ("暗騒音", "decay-noise"),
+        ("雑音との交点", "decay-noise"),
+        ("後期の傾き", "decay-noise"),
+        ("区間パワー [dB]", "decay-noise"),
+        ("短区間の平均パワー", "decay-noise"),
+        ("雑音を減らす", "p57"),
         ("開始点を確認", "p61"),
         ("残響時間の回帰", "p61"),
         ("測定・帯域ごとの残響時間と判定", "p61"),
@@ -321,6 +333,9 @@ def test_reverberation_help_distinguishes_times_and_links_to_recording_duration(
         assert "雑音を確認" in details and "要確認" in details
         assert "開始点を確認" in details and "未補正" in details
         assert "後期の傾き" in details and "最も強い区間" in details
+        assert "3等分" in details and "3 dB以内" in details and "薄緑の帯" in details
+        assert "雑音を引かず" in details and "5%以内" in details and "「※」付き" in details
+        assert "R²" in details and "0.99未満" in details
         assert "複数の測定" in details and "FFT用の切り出し" in details
         assert "#p07" in topics["p61"].markdown
         dialog.body.anchorClicked.emit(QUrl("#p07"))
@@ -328,6 +343,81 @@ def test_reverberation_help_distinguishes_times_and_links_to_recording_duration(
     finally:
         dialog.close()
         window.close()
+
+
+def test_noise_help_explains_both_graphs_on_open_and_links_back_to_reverberation(qapp):
+    window = QWidget()
+    dialog = open_guide(window, "p61")
+    try:
+        topics = guide_topics()
+        assert "decay-noise" in topics["p61"].related
+        assert "雑音を確認" in dialog.body.toPlainText()
+        dialog.body.anchorClicked.emit(QUrl("#decay-noise"))
+        short = dialog.body.toPlainText()
+        assert "点をつないだ線" in short and "最も強い区間を0 dB" in short
+        assert "後期の傾き" in short and "横線" in short and "雑音の推定値" in short
+        assert "薄緑の帯" in short
+        assert "交点" in short and "同じ強さ" in short
+        assert "EDC" in short and "T30" in short and "計算結果は変わりません" in short
+        assert "※" in short and "—" in short and "R²" in short
+        assert "p61" in topics["decay-noise"].related
+        dialog.details.click()
+        details = dialog.body.toPlainText()
+        assert "区間パワー" in details and "雑音を測った区間" in details
+        assert "開始点を確認" in details and "決定係数" in details
+        assert "T20" in details and "T30" in details and "回帰直線" in details
+        dialog.body.anchorClicked.emit(QUrl("#p61"))
+        assert topics["p61"].summary[0] in dialog.body.toPlainText()
+    finally:
+        dialog.close()
+        window.close()
+
+
+def test_noise_checkbox_f1_and_question_mark_open_same_help(qapp):
+    from pyrir.gui.window import MainWindow
+
+    window = MainWindow()
+    try:
+        # 解析や音声機器を使わず、残響時間の操作欄とメイン画面のF1を組み合わせる。
+        page = window.results
+        view = page.decay
+        window.navigation.button(2).click()
+        page.panel.show()
+        page._set_child_tabs("ir")
+        page.tabs.setCurrentWidget(view)
+        window.show()
+        window.activateWindow()
+        check = view.diagnostics
+        check.setFocus()
+        qapp.processEvents()
+        assert check.hasFocus() and help_topic(check) == "decay-noise"
+        topic = guide_topics()["decay-noise"]
+        assert topic.title == check.text() and topic.summary[0] in window.field_tip.text()
+        assert help_topic(view.interval) == "p61"
+        QTest.keyClick(check, Qt.Key.Key_F1)
+        qapp.processEvents()
+        dialog = window.findChild(GuideDialog)
+        assert dialog is not None
+        short = dialog.body.toPlainText()
+        assert topic.summary[0] in short
+        QTest.keyClick(dialog, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        assert check.hasFocus()
+        check.click()
+        button = next(
+            button
+            for button in view.findChildren(QPushButton)
+            if button.property("helpButton") and help_topic(button) == "decay-noise"
+        )
+        assert button.isVisible() and topic.title in button.accessibleName()
+        button.click()
+        qapp.processEvents()
+        assert window.findChild(GuideDialog).body.toPlainText() == short
+        assert check.isChecked()
+    finally:
+        window.close()
+        window.deleteLater()
+        qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
 
 
 def test_spectrogram_help_links_overview_to_calculation_details(qapp):
