@@ -310,6 +310,8 @@ class _AcquisitionRun:
         """callback待ちとdrain待ちだけを制限する。native APIの中断保証ではない。"""
         state = self.state
         waiting_for_inactive = False
+        on_submitted = self.control._on_submitted
+        last_submitted = 0
         while True:
             if self.control.cancel_requested:
                 self.outcome = "cancelled"
@@ -317,7 +319,16 @@ class _AcquisitionRun:
             if state.termination not in (None, "completed", "stopped"):
                 self.reasons.append(state.termination)
                 return
-            if self.finished.is_set():
+            # 終了通知を先に読む。標本数の読取り直後に終了しても、次の周回で
+            # 最後の出力を拾える。進捗通知や通信は音声callbackに持ち込まない。
+            finished = self.finished.is_set()
+            if on_submitted is not None and (submitted := state.submitted) > last_submitted:
+                last_submitted = submitted
+                on_submitted(submitted)
+                if self.control.cancel_requested:
+                    self.outcome = "cancelled"
+                    return
+            if finished:
                 if self.finished_when > deadline:
                     self.outcome = "timed_out"
                     return

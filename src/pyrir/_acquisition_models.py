@@ -7,6 +7,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, fields
 from threading import Event
 
@@ -86,6 +87,8 @@ class AcquisitionControl:
     def __init__(self) -> None:
         self._stop = Event()
         self._cancel = Event()
+        # GUIの校正中だけ、録再の待機側から出力へ渡した標本数を通知する。
+        self._on_submitted: Callable[[int], None] | None = None
 
     def request_stop(self) -> None:
         self._stop.set()

@@ -174,8 +174,7 @@ def brand_widget() -> QWidget:
 # 測定データによって子タブの並びが変わるため、位置に依存せず画面の名前で引く。
 _TAB_TOPICS = {
     "測定条件": "conditions",
-    "詳細設定": "advanced",
-    "I/O遅延": "delay",
+    "I/O遅延の測定": "delay",
     "レベルモニター": "p56",
     "録音信号": "recording",
     "インパルス応答": "impulse",

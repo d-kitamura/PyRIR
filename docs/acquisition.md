@@ -35,7 +35,7 @@ saved = save_acquisition("capture-001", result)
 print(result.outcome, result.status)
 ```
 
-`acquire`は有限長の処理が完了するまで待つ関数である。別の制御スレッド等から`control.request_stop()`で正常な停止要求、`control.cancel()`でキャンセル要求を送れる。制御オブジェクトは試行ごとに新しく作り、前の要求を次の試行へ持ち越さない。GUIからの制御は後続工程でこのAPIへ接続する。
+`acquire`は有限長の処理が完了するまで待つ関数である。別の制御スレッド等から`control.request_stop()`で正常な停止要求、`control.cancel()`でキャンセル要求を送れる。独立した録再には新しい制御オブジェクトを使う。GUIの校正では一連の試行で制御オブジェクトを共有し、中断した場合は次の試行も開始しない。
 
 `request_stop()`は既にcallbackへ渡した出力を再生し終えて停止し、`cancel()`は未再生バッファを破棄する停止を要求する。どちらも予定どおり最後まで取得した成功とは区別する。要求がなく予定数に達した場合は、生成済み出力の終了通知と非稼働状態を確認してから正常終了とする。
 
@@ -58,6 +58,8 @@ print(result.outcome, result.status)
 `start_attempted`はstartを呼ぶ前に記録し、`stream_started`はstartが正常に返った場合だけtrueとなる。startが例外を返すまでにcallbackが実行される場合もあるため、`stream_started=false`から「取得データは一切ない」とは判断しない。
 
 `submitted_samples`はcallback出力へ渡した予定励振の標本数で、DACで再生済みの標本数とは異なる。キャンセルやabortでは待機出力が破棄され得る。`playback_completed`は出力終了を確認できたかを表し、物理的なスピーカー音の確認ではない。
+
+GUIの「I/O遅延の測定」では、制御側が録再の終了を待つ間にこの標本数を読み、前の無音、スイープ、後ろの無音、全標本を渡した段階を区別する。最初の標本を渡すまでは準備中とし、確認の間に終わった短い区間は表示を省く。音声コールバック内でGUIへの通信は行わない。
 
 入力／出力のunderflow・overflowは種類ごとに記録し、影響した試行を無効として停止する。切断時に早期終了・callback途絶・API例外としてしか観測できなければ、その観測を保存する。「機器が物理的に抜けた」とは推測しない。callbackの例外は通常のPython例外のように呼出し元へ伝わらないため、取得層で捕捉して診断へ引き継ぐ。
 

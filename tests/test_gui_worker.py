@@ -5,10 +5,12 @@ import sys
 from dataclasses import asdict
 from pathlib import Path
 
+import numpy as np
 import pytest
 from PySide6.QtCore import QEventLoop, QTimer
 
 import pyrir.gui.runner as runner_module
+from pyrir import audio_devices
 from pyrir.acquisition import AcquisitionConfig, AcquisitionControl
 from pyrir.gui.connection import ConnectionPage
 from pyrir.gui.runner import JobRunner
@@ -16,6 +18,7 @@ from pyrir.gui.worker import run_job
 from pyrir.loopback import load_loopback_session
 from pyrir.measurement import load_measurement_session
 from pyrir.storage import load_bundle, save_bundle
+from tests.test_acquisition import _Backend, _CallbackStop, _Flags, _Stream
 from tests.test_loopback import _install_capture as loopback_capture
 from tests.test_measurement import _capture_delayed, _install_capture
 from tests.test_measurement import apparatus as apparatus
@@ -114,6 +117,102 @@ def test_worker_runs_bounded_and_preserves_all_trials(monkeypatch, tmp_path, app
     assert len(captures) == report["attempted_trials"] == 5
     assert report["bounded"]["assessment_record_id"]
     assert len(load_loopback_session(report["path"])["attempts"]) == 5
+
+
+@pytest.fixture
+def calibration_stream(monkeypatch, tmp_path, apparatus):
+    """開始時点では未送信。制御側の状態照会ごとに1ブロックだけ進める。"""
+    source = apparatus[0]
+    backend = _Backend()
+    backend.reported_rate = 1024
+    backend.blocks = []
+    backend.keep_active = True
+    monkeypatch.setattr(audio_devices, "_load_sounddevice", lambda **kw: backend)
+    # 前無音8標本、スイープ256標本、後無音16標本の境界とその直後を調べる。
+    boundaries = (0, 8, 9, 144, 264, 265, 278, 280)
+
+    def active(stream):
+        if not stream.running:
+            return False
+        index = len(stream.outputs)
+        first, end = boundaries[index : index + 2]
+        data = source.samples[first:end, None].copy()
+        out = np.empty_like(data)
+        timing = backend.times(index, first * 48_000 / backend.reported_rate)
+        try:
+            stream.arguments["callback"](data, out, len(out), timing, _Flags())
+        except _CallbackStop:
+            stream.running = False
+            stream.arguments["finished_callback"]()
+        stream.outputs.append(out)
+        return stream.running
+
+    monkeypatch.setattr(_Stream, "active", property(active))
+    payload = _payload(apparatus, tmp_path / "loopback")
+    payload.update(
+        inventory=audio_devices.discover_audio_devices(enable_asio=True).to_dict(),
+        setup=dict(
+            driver="synthetic",
+            driver_version="1",
+            driver_buffer="64",
+            input_mode="line",
+            dsp="off",
+            connection_id="test",
+        ),
+        repetitions=2,
+    )
+    return backend, payload
+
+
+def test_calibration_reports_only_submitted_stages_once_per_trial(calibration_stream, apparatus):
+    backend, payload = calibration_stream
+    control = AcquisitionControl()
+    output = []
+
+    def progress(event):
+        if event["phase"] == "calibration_output":
+            submitted = sum(map(len, backend.streams[-1].outputs))
+            output.append((event["trial"], event["planned_trials"], event["stage"], submitted))
+
+    report = run_job("calibrate", payload, control, progress)
+    assert report["status"] == "completed"
+    assert output == [
+        (trial, 2, stage, count)
+        for trial in (1, 2)
+        for stage, count in (("pre", 8), ("sweep", 9), ("post", 265), ("done", 280))
+    ]
+    assert control._on_submitted is None
+    for stream in backend.streams:
+        np.testing.assert_array_equal(np.concatenate(stream.outputs)[:, 0], apparatus[0].samples)
+
+
+@pytest.mark.parametrize("status", ["cancelled", "failed"])
+def test_calibration_output_interrupt_preserves_partial_recording(calibration_stream, status):
+    backend, payload = calibration_stream
+    control = AcquisitionControl()
+
+    def progress(event):
+        if event.get("stage") == "sweep":
+            if status == "failed":
+                raise RuntimeError("progress observer failed")
+            control.cancel()  # GUIとの通信が切れたときの処理
+
+    report = run_job("calibrate", payload, control, progress)
+    assert report["status"] == status and report["attempted_trials"] == 1
+    assert backend.events[-2:] == ["abort", "close"]
+    assert control._on_submitted is None
+    raw = load_bundle(Path(report["path"]) / "trial-001").roots[0]
+    assert raw.samples.size == 9
+
+
+def test_calibration_start_failure_does_not_report_output(calibration_stream):
+    backend, payload = calibration_stream
+    backend.start_failure = True
+    events = []
+    report = run_job("calibrate", payload, AcquisitionControl(), events.append)
+    assert report["status"] == "failed"
+    assert any(event["phase"] == "acquire" for event in events)
+    assert all(event["phase"] != "calibration_output" for event in events)
 
 
 def _qt_job(runner, kind, payload, *, cancel=False):

@@ -738,7 +738,7 @@ class ResultsPage(QWidget):
             f"接続方式のID {route['host_api']} ／ 入力 ID {route['input_device']} ch {route['input_channel']} ／ 出力 ID {route['output_device']} ch {route['output_channel']}",
         ]
         if report["kind"] == "measure":
-            acquisition.insert(1, f"本測定のスイープ回数　{doc.get('repetitions', 1)}回")
+            acquisition.insert(1, f"スイープ回数　{doc.get('repetitions', 1)}回")
         _append_section(self.details, "測定条件", acquisition)
         setup = [
             f"{SETUP_LABELS.get(key, key)}　{value}"

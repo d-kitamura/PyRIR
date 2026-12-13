@@ -87,7 +87,7 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
         "クリップ候補": clipping,
         "録音品質の通知": f"{len(quality['warnings'])} 件" if quality else _Missing(),
         "I/O遅延（保存時）": _delay(doc),
-        "本測定のスイープ回数": f"{doc.get('repetitions', 1)} 回"
+        "スイープ回数": f"{doc.get('repetitions', 1)} 回"
         if report["kind"] == "measure"
         else "対象外",
         "録音の標本数": f"{doc['captured_samples']:,} 標本",

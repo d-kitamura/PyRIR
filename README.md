@@ -43,7 +43,7 @@ P1.1–P1.4の仕様定義・限定した数値確認は完了しています。
 
 測定時にI/O遅延の補正が成立していれば、「結果」の「位相応答」で[補正前後のグラフと数値表](docs/gui-quickstart.md#phase)を切り替えられます。保存した結果を使うので再測定は不要です。
 
-Windows向けGUIでは「接続」「測定」「結果」を自由に切り替えられます。設定を選ぶと短い説明が出ます。「?」かF1で手順を開き、「残響」「音量」などの言葉で検索できます。「測定」では[本測定のスイープ回数](docs/gui-quickstart.md#repetitions)を1以上の整数で指定できます。[実際の画面と操作手順](docs/gui-quickstart.md)／[画面案と操作見本](docs/gui-design.md)／[画面構成とライブラリの採用理由](docs/decisions.md#d017-gui)
+Windows向けGUIでは「接続」「測定」「結果」を自由に切り替えられます。設定を選ぶと短い説明が出ます。「?」かF1で手順を開き、「残響」「音量」などの言葉で検索できます。「測定条件」の[スイープ回数](docs/gui-quickstart.md#repetitions)は1以上の整数で指定できます。画面の初期設定は5秒のスイープを5回で、前後の無音を含めて50秒録音します。[I/O遅延の測定](docs/gui-quickstart.md#loopback)では、配線から校正を始めるまでの手順と、各回の進み具合を確認できます。[実際の画面と操作手順](docs/gui-quickstart.md)／[画面案と操作見本](docs/gui-design.md)／[画面構成とライブラリの採用理由](docs/decisions.md#d017-gui)
 
 ## 開発文書
 

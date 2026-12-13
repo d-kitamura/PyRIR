@@ -29,7 +29,7 @@ def window(qapp, apparatus):
     for name, field in page.sweep.items():
         field.setText(str(getattr(config, name)))
     win.navigation.button(1).click()
-    page.tabs.setCurrentIndex(3)
+    page.tabs.setCurrentIndex(2)
     qapp.processEvents()
     try:
         yield win
@@ -142,7 +142,7 @@ def test_repeat_waits_for_release_before_manual_measurement(window, monkeypatch,
     assert payload["measurement"]["output_level_dbfs"] == -36
     assert "destination" not in payload and "inverse" not in payload
     assert panel.stop.isEnabled() and not window.connection.refresh.isEnabled()
-    assert not page.measure.isEnabled() and not page.tabs.isTabEnabled(2)
+    assert not page.measure.isEnabled() and not page.tabs.isTabEnabled(1)
     panel.stop.click()
     assert jobs.control.cancel_requested
     # 発音停止の要求を受け付けても、機器の解放通知を受けるまで操作を戻さない。
@@ -150,12 +150,13 @@ def test_repeat_waits_for_release_before_manual_measurement(window, monkeypatch,
         assert not button.isEnabled()
         button.click()
     jobs.succeeded.emit("monitor", _report())
-    assert len(jobs.requests) == 1 and page.tabs.currentIndex() == 3
+    assert len(jobs.requests) == 1 and page.tabs.currentIndex() == 2
     assert page.name.text() == "first" and not list(tmp_path.iterdir())
     page.sweep["output_level_dbfs"].setText("-35")
     assert "未取得" in panel.input.maximum.text()
     page.tabs.setCurrentIndex(0)
     assert page.measure.isVisible()
+    page.sweep_repetitions.setText("1")
     page.measure.click()
     assert jobs.requests[-1][0] == "measure" and not panel.repeat.isEnabled()
     assert jobs.complete()["status"] == "completed"

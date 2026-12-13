@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QCheckBox,
+    QLabel,
     QPushButton,
     QStyle,
     QStyleOptionSlider,
@@ -178,7 +179,13 @@ def test_small_plot_area_can_reach_axis_without_moving_child_tabs(
 
 def test_measurement_tabs_stay_at_the_top_with_or_without_fixed_controls(qapp, window):
     window.navigation.button(1).click()
-    tabs = window.measurement.tabs
+    page = window.measurement
+    tabs = page.tabs
+    assert [tabs.tabText(i) for i in range(tabs.count())] == [
+        "測定条件",
+        "I/O遅延の測定",
+        "レベルモニター",
+    ]
     bar = tabs.tabBar()
     qapp.processEvents()
     top = bar.mapTo(window, bar.rect().topLeft())
@@ -186,3 +193,47 @@ def test_measurement_tabs_stay_at_the_top_with_or_without_fixed_controls(qapp, w
         tabs.setCurrentIndex(index)
         qapp.processEvents()
         assert bar.mapTo(window, bar.rect().topLeft()) == top
+        for widget in (page.actions, page.preparation, page.level, page.measure):
+            assert widget.isVisible() == (index == 0)
+
+
+def test_measurement_details_expand_before_destination_and_keep_edits(qapp, window):
+    window.navigation.button(1).click()
+    page = window.measurement
+    main = page.tabs.currentWidget().widget()
+    assert page.method.accessibleName() == "測定に使う信号"
+    assert page.sweep_repetitions.accessibleName() == "スイープ回数"
+    assert all(
+        "初めて音を出すときは" not in label.text() and "1回分" not in label.text()
+        for label in main.findChildren(QLabel)
+    )
+    toggle = page.show_details
+    assert toggle.text() == "詳細設定を表示" and not toggle.isChecked()
+    controls = (
+        page.sweep["fade_in_s"],
+        page.sweep["passband_stop_hz"],
+        page.alpha,
+        page.memory,
+        page.source_mode,
+        page.placement,
+        page.wav,
+        page.wav_mode,
+    )
+    assert not any(control.isVisible() for control in controls)
+    toggle.click()
+    qapp.processEvents()
+    assert all(control.isVisible() for control in controls)
+    # スクロール位置に左右されないよう、各欄の座標をページ内にそろえて比較する。
+    top = toggle.mapTo(main, toggle.rect().bottomLeft()).y()
+    bottom = page.directory.mapTo(main, page.directory.rect().topLeft()).y()
+    for control in controls:
+        assert top < control.mapTo(main, control.rect().center()).y() < bottom
+
+    page.sweep["fade_in_s"].setText("0.02")
+    page.wav.setChecked(False)
+    toggle.click()
+    assert not any(control.isVisible() for control in controls)
+    assert page.directory.isVisible() and page.measure.isVisible()
+    toggle.click()
+    assert page.sweep["fade_in_s"].text() == "0.02" and not page.wav.isChecked()
+    assert not window.runner.requests

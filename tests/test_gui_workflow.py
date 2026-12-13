@@ -97,6 +97,8 @@ def test_gui_routes_level_measure_offline_result_and_spectrum(
     assert page.name.text() != "level"
 
     page.name.setText("measurement")
+    # この模擬録音は測定信号1回分を返す。反復は複数回対応の模擬機器で別途検査する。
+    page.sweep_repetitions.setText("1")
     page.measure.click()
     measured = jobs.complete()
     assert measured["status"] == "completed" and measured["response_computed"]
@@ -177,6 +179,8 @@ def test_open_and_apply_calibration_with_old_clock_statement(
     window.open_session(str(calibration.path))
     jobs.complete()
     window.results.calibration_button.click()
+    assert page.tabs.tabText(page.tabs.currentIndex()) == "I/O遅延の測定"
+    assert page.actions.isHidden()
     assert (
         page.reference_clock.text() == previous.clock_evidence and page.reference_clock.isReadOnly()
     )
@@ -184,6 +188,9 @@ def test_open_and_apply_calibration_with_old_clock_statement(
     page.use_reference.setChecked(True)
     page.search_start.setText("-0.01")
     page.search_stop.setText("0.04")
+    page.tabs.setCurrentIndex(0)
+    assert not page.actions.isHidden()
+    page.sweep_repetitions.setText("1")
     page.measure.click()
     assert jobs.requests[-1][1]["selection"] == {
         **current,

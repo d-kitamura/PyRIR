@@ -108,7 +108,8 @@ def test_keyboard_cannot_select_unavailable_signal_or_wav_format(window):
     page = window.measurement
     _popup(page.method, Qt.Key.Key_Down, Qt.Key.Key_Return)
     assert page.method.currentText() == "対数サインスイープ"
-    page.tabs.setCurrentIndex(1)
+    page.show_details.click()
+    assert page.wav_mode.isVisible()
     # 全長から①に移動できるが、さらに下を押しても未対応の②には進まない。
     _popup(page.wav_mode, Qt.Key.Key_Down, Qt.Key.Key_Down, Qt.Key.Key_Return)
     assert page.wav_mode.currentData() == "lag_zero"

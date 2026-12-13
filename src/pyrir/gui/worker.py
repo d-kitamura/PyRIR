@@ -15,7 +15,13 @@ from pyrir.audio_devices import (
     check_audio_configuration,
     discover_audio_devices,
 )
-from pyrir.config import CalibrationConfig, DelayConfig, InverseConfig, MeasurementConfig
+from pyrir.config import (
+    CalibrationConfig,
+    DelayConfig,
+    InverseConfig,
+    MeasurementConfig,
+    SampleCounts,
+)
 from pyrir.levels import signal_levels
 from pyrir.monitor import monitor_levels
 
@@ -39,9 +45,40 @@ def _prepare_excitation(payload, sample_rate, acquisition):
         or hashlib.sha256(excitation.samples).hexdigest() != source["sample_sha256"]
     ):
         raise ValueError(
-            "保存済みの測定信号や測定条件が変わりました。「詳細設定」で信号を選び直してください。"
+            "保存済みの測定信号や測定条件が変わりました。"
+            "「測定条件」で「詳細設定を表示」にチェックを入れ、信号を選び直してください。"
         )
     return excitation, provenance, warnings
+
+
+def _output_observer(counts: SampleCounts, trial: int, planned: int, progress):
+    """1試行につき、出力に渡した最後の標本が属する区間だけを順次知らせる。"""
+    last_stage = None
+
+    def notify(submitted: int) -> None:
+        nonlocal last_stage
+        # 機器の準備時間を含む経過秒数から推測しない。全標本を渡した後も
+        # 機器のバッファに信号が残り得るので、doneは録再の成功を意味しない。
+        if submitted >= counts.total_samples:
+            stage = "done"
+        elif submitted > counts.pre_silence_samples + counts.sweep_samples:
+            stage = "post"
+        elif submitted > counts.pre_silence_samples:
+            stage = "sweep"
+        else:
+            stage = "pre"
+        if stage != last_stage:
+            last_stage = stage
+            progress(
+                {
+                    "phase": "calibration_output",
+                    "stage": stage,
+                    "trial": trial,
+                    "planned_trials": planned,
+                }
+            )
+
+    return notify
 
 
 def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> dict:
@@ -147,13 +184,27 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
         common["inverse_config"] = InverseConfig(**payload["inverse"])
     args = (destination, source, inventory, selection)
     if kind == "calibrate":
-        result = run_loopback(
-            *args,
-            setup=LoopbackSetup.from_dict(payload["setup"]),
-            bounded=payload["bounded"],
-            calibration_config=CalibrationConfig(repetitions=payload.get("repetitions", 5)),
-            **common,
-        )
+
+        def calibration_progress(event):
+            # 追加試行に移ると予定回数も変わるので、取得直前の通知から受け取る。
+            if event["phase"] == "acquire":
+                control._on_submitted = _output_observer(
+                    source.sample_counts, event["trial"], event["planned_trials"], progress
+                )
+            progress(event)
+
+        if progress is not None:
+            common["progress"] = calibration_progress
+        try:
+            result = run_loopback(
+                *args,
+                setup=LoopbackSetup.from_dict(payload["setup"]),
+                bounded=payload["bounded"],
+                calibration_config=CalibrationConfig(repetitions=payload.get("repetitions", 5)),
+                **common,
+            )
+        finally:
+            control._on_submitted = None
     else:
         if kind == "measure":
             common["repetitions"] = payload.get("repetitions", 1)

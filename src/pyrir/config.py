@@ -22,9 +22,9 @@ def _parse_sweep_repetitions(text: str) -> int:
         if count > sys.maxsize:
             raise ValueError
     except ValueError as error:
-        raise ValueError("本測定のスイープ回数が大きすぎます。") from error
+        raise ValueError("スイープ回数が大きすぎます。") from error
     if count < 1:
-        raise ValueError("「本測定のスイープ回数」に1以上の整数を入力してください。")
+        raise ValueError("「スイープ回数」に1以上の整数を入力してください。")
     return count
 
 

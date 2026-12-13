@@ -26,9 +26,6 @@ def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
     assert {f"p{i:02d}" for i in range(1, 62)} <= topics.keys()
     assert topics["p37"] is not topics["p38"]
-    assert topics["p37"].number == "P37"
-    assert topics["p38"].number == "P38"
-    assert not topics["plot"].number
     assert "小さすぎる場合" in topics["p07"].markdown
     assert "大きすぎる場合" in topics["p07"].markdown
     assert "float32" in topics["bit-depth"].markdown
@@ -39,6 +36,9 @@ def test_installed_topic_anchors_match_guide():
     assert len({topic.title for topic in topics.values()}) == len(topics)
     for topic in topics.values():
         assert search_topics(topic.title, topics)[0] is topic
+        # 管理番号はアンカーと旧番号からの検索にだけ使い、詳しい説明にも表示しない。
+        text = "\n".join((topic.title, topic.heading, *topic.summary, topic.markdown))
+        assert not re.search(r"P[0-9]", text), topic.key
         for key in re.findall(r"\]\(#([^)]*)\)", topic.markdown):
             assert key in topics, (topic.key, key)
         assert topic.title and len(topic.summary) >= 2
@@ -63,6 +63,11 @@ def test_installed_topic_anchors_match_guide():
         ("ドライバ版", "driver-version"),
         ("機器の接続・起動識別子", "p50"),
         ("電気ループバックによる事前測定", "loopback"),
+        ("校正の保存先（親フォルダ）を選択", "calibration-parent"),
+        ("測定に使う信号", "excitation-method"),
+        ("詳細設定を表示", "advanced"),
+        ("I/O遅延の測定", "delay"),
+        ("スイープ回数", "p57"),
         ("WASAPI 排他", "wasapi-mode"),
         ("出力チャンネル", "output-channel"),
         ("出力ゲインのメモ（任意）", "output-gain"),
@@ -219,7 +224,7 @@ def test_sweep_help_explains_how_to_average_and_which_limits_apply():
     assert "p57" in topics["measure"].related
     assert "#p57" in topics["p51"].markdown
     brief = "".join(topics["p57"].summary)
-    assert "1以上の整数" in brief and "初期設定の1回" in brief
+    assert "1以上の整数" in brief and "初期値は5回" in brief
     assert "2回以上" in brief and "1件" in brief and "動かさず" in brief
     details = topics["p57"].markdown
     assert "同期加算平均" in details and "逆フィルタ" in details
@@ -228,6 +233,25 @@ def test_sweep_help_explains_how_to_average_and_which_limits_apply():
     assert "30,000件" in details and "10,000件" in details
     for target in ("p17", "p45", "p46", "p47", "p56"):
         assert f"#{target}" in details
+
+
+def test_help_distinguishes_measurement_level_check_and_calibration():
+    topics = guide_topics()
+
+    def brief(key):
+        return "".join(topics[key].summary)
+
+    assert "初期値は5秒" in brief("p04") and "合計50秒" in brief("p04")
+    assert "右端" in brief("conditions") and "詳細設定を表示" in brief("conditions")
+    assert "10秒間" in brief("level-check") and "合計50秒" in brief("measure")
+    assert "1回10秒" in brief("p17") and "合計50秒" in brief("p17")
+    assert "10回なら100秒" in brief("p55")
+    assert "校正の保存先" in brief("delay") and "6項目" in brief("delay")
+    assert "機器に送った信号" in brief("calibrate")
+    assert "保存先の親フォルダ" in brief("calibration-parent")
+    assert "新規セッション名" in brief("calibration-name")
+    for key in ("calibration-folder", "calibration-id", "p53"):
+        assert "空欄で構いません" in brief(key) or "入力する必要はありません" in brief(key)
 
 
 def test_result_help_covers_history_automatic_spectrum_and_zoom():
@@ -724,14 +748,18 @@ def test_topic_search_and_keyboard_return_to_editor(qapp):
         assert "後無音" in dialog.topics_list.currentItem().text()
         dialog.search.setText("p38")
         assert dialog.topics_list.count() == 1
-        assert "設定ガイド P38" in dialog.body.toPlainText()
-        assert "設定ガイド P37" not in dialog.body.toPlainText()
+        assert dialog.topics_list.currentItem().text() == guide_topics()["p38"].title
+        assert guide_topics()["p38"].summary[0] in dialog.body.toPlainText()
+        assert "設定ガイド" not in dialog.body.toPlainText()
+        assert "P38" not in dialog.body.toPlainText()
+        assert "P07" not in dialog.search.placeholderText()
         dialog.search.setText("存在しない設定名")
         assert dialog.topics_list.count() == 0
         assert "該当する項目がありません" in dialog.body.toPlainText()
+        assert "P07" not in dialog.body.toPlainText()
         assert open_guide(field, "P07") is dialog
         dialog.body.anchorClicked.emit(QUrl("#p05"))
-        assert "P05" in dialog.topics_list.currentItem().text()
+        assert dialog.topics_list.currentItem().text() == guide_topics()["p05"].title
         QTest.keyClick(dialog, Qt.Key.Key_Escape)
         qapp.processEvents()
         assert field.text() == "4.0"

@@ -62,6 +62,15 @@ _PHASES = {
     "additional_trials": "追加の5回を準備中",
 }
 
+# アプリが音声ドライバの出力バッファに書き込んだ区間を示す。
+# 物理端子から音が出たことや、ケーブルで入力に戻ったことまでは分からない。
+_CALIBRATION_OUTPUT = {
+    "pre": "録音中　スイープ前の無音を送っています。",
+    "sweep": "録音中　機器にスイープ信号を送っています。",
+    "post": "スイープ送信済み　音を出さずに録音を続けています。",
+    "done": "信号の送信を終えました。機器の終了処理と録音の保存を待っています。",
+}
+
 
 class _RouteLabel(QLabel):
     """タイトル横の残り幅で接続情報を示し、名称の長さで画面幅を広げない。"""
@@ -318,7 +327,7 @@ class MainWindow(QMainWindow):
             self.connection.request_settings()
         except (ValueError, TypeError, OverflowError) as error:
             problem = str(error)
-        self.measurement.preparation.set_connection(problem, self.connection.test_summary)
+        self.measurement.set_connection_status(problem, self.connection.test_summary)
         return problem
 
     def _request(self, kind: str, make_payload: Callable[[], dict]) -> None:
@@ -326,9 +335,18 @@ class MainWindow(QMainWindow):
             return
         try:
             payload = make_payload()
-        except (ValueError, TypeError, OSError) as error:
+        except (ValueError, TypeError, OSError, OverflowError) as error:
             message = str(error)
             hint = failure_hint(kind, message)
+            if kind == "calibrate":
+                self.measurement.calibration_feedback.blocked(hint)
+                self.measurement.reveal_calibration_feedback()
+                title = f"校正を開始できません。{hint}"
+                if hint == message:
+                    self.activity.message(title)
+                else:
+                    self.activity.problem(title, message)
+                return
             if hint == message:
                 self.activity.message(hint)
             else:
@@ -358,7 +376,12 @@ class MainWindow(QMainWindow):
 
     def _capture(self, kind: str) -> None:
         def settings() -> dict:
-            connection = self.connection.request_settings()
+            try:
+                connection = self.connection.request_settings()
+            except ValueError as error:
+                if kind == "calibrate":
+                    raise ValueError(f"「接続」画面　{error}") from error
+                raise
             rate = connection["selection"]["sample_rate_hz"]
             measurement = self.measurement.parameters(kind, rate)
             if kind == "measure" and (count := measurement["repetitions"]) > 1:
@@ -379,7 +402,8 @@ class MainWindow(QMainWindow):
         # 適用には測定画面で同じ接続の継続を明示する必要がある。
         doc = report["document"]
         bundle = doc.get("result_bundle")
-        self.measurement.set_calibration(
+        self._navigate(1)
+        self.measurement.review_calibration(
             {
                 **doc,
                 "calibration_bundle_path": str(Path(report["path"]) / bundle["path"])
@@ -387,8 +411,6 @@ class MainWindow(QMainWindow):
                 else None,
             }
         )
-        self.measurement.tabs.setCurrentIndex(2)
-        self._navigate(1)
 
     def open_session(self, path: str) -> None:
         self._source_warnings = []
@@ -469,6 +491,9 @@ class MainWindow(QMainWindow):
         self._busy(True)
         if kind == "monitor":
             self.measurement.monitor.begin(payload["repeat"])
+        elif kind == "calibrate":
+            self._calibration_progress("準備中　保存先と測定信号を確認しています。")
+            self.measurement.reveal_calibration_feedback()
         else:
             stage = "　準備中" if kind in _CAPTURE else ""
             self.activity.message(_OPERATIONS[kind] + stage)
@@ -485,6 +510,10 @@ class MainWindow(QMainWindow):
         self.stop.setEnabled(busy and self._active in _STOPPABLE and not self._stopping)
         self._update_footer()
 
+    def _calibration_progress(self, stage: str):
+        self.measurement.calibration_feedback.progress(stage)
+        self.activity.message(f"事前校正　{stage}")
+
     def _progress(self, event: dict) -> None:
         if self._stopping or self._active is None:
             return
@@ -497,6 +526,16 @@ class MainWindow(QMainWindow):
         operation = _OPERATIONS[self._active]
         stage = _PHASES.get(event.get("phase"), "")
         trial = event.get("trial")
+        if self._active == "calibrate":
+            if event.get("phase") == "acquire":
+                # 機器の確認や接続に数秒かかることがある。ここではまだ出力前。
+                stage = "再生・録音の準備中　機器に接続しています。"
+            elif event.get("phase") == "calibration_output":
+                stage = _CALIBRATION_OUTPUT[event["stage"]]
+            if trial is not None:
+                stage = f"{trial} / {event['planned_trials']} 回　{stage}"
+            self._calibration_progress(stage)
+            return
         if trial is not None:
             stage = f"試行 {trial} / {event['planned_trials']}　{stage}"
         self.activity.message(f"{operation}　{stage}".rstrip())
@@ -508,6 +547,8 @@ class MainWindow(QMainWindow):
             if self._active == "monitor":
                 self.measurement.monitor.stopping()
                 self.activity.message("モニターを停止し、機器との接続を閉じています。")
+            elif self._active == "calibrate":
+                self._calibration_progress("停止中　機器の終了処理と録音の保存を待っています。")
             else:
                 self.activity.message("停止中です。ここまでの録音を保存してから終了します。")
             self.runner.cancel()
@@ -613,6 +654,8 @@ class MainWindow(QMainWindow):
             message = f"{self._open_path}\n{message}"
         elif kind == "monitor":
             self.measurement.monitor.finish(error=hint)
+        if kind == "calibrate":
+            self.measurement.calibration_feedback.failed(hint)
         self.activity.problem(hint, message)
 
     def closeEvent(self, event: QCloseEvent) -> None:

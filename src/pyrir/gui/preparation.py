@@ -1,7 +1,7 @@
 """測定前に確認できる事実を、録再後にしか分からない結果と分けて表示する。"""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QLineEdit
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit
 
 from .common import attach_help
 
@@ -12,6 +12,48 @@ def _line(text: str = "") -> QLabel:
     label.setWordWrap(True)
     label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return label
+
+
+class CalibrationFeedback(QFrame):
+    """開始ボタンの直前に、次の操作または実際に届いた処理段階を示す。"""
+
+    def __init__(self):
+        super().__init__()
+        self.state = QLabel()
+        self.state.setObjectName("calibrationState")
+        self.message = _line()
+        self.message.setObjectName("calibrationMessage")
+        row = QHBoxLayout(self)
+        row.setContentsMargins(0, 2, 0, 2)
+        row.addWidget(self.state, 0, Qt.AlignmentFlag.AlignVCenter)
+        row.addWidget(self.message, 1)
+
+    def _display(self, state: str, message: str, *, warning: bool = False):
+        self.state.setText(state)
+        self.message.setText(message)
+        if bool(self.state.property("attention")) != warning:
+            self.state.setProperty("attention", warning)
+            self.state.style().unpolish(self.state)
+            self.state.style().polish(self.state)
+
+    def plan(self, issue: str, instructions: str = ""):
+        if issue:
+            self._display("未開始", issue)
+        else:
+            self._display("開始前", instructions)
+
+    def blocked(self, reason: str):
+        # 入力の検査で止まった時だけ、信号を出していないと言い切れる。
+        self._display("開始できません", f"信号は出ていません。{reason}", warning=True)
+
+    def progress(self, message: str):
+        self._display("校正中", message)
+
+    def failed(self, reason: str):
+        self._display("校正に失敗", reason, warning=True)
+
+    def show_result(self, summary: str):
+        self._display("前回の結果", summary)
 
 
 class PreparationPanel(QFrame):

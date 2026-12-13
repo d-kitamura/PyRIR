@@ -45,10 +45,10 @@ class GuideDialog(QDialog):
         layout = QVBoxLayout(self)
         self.search = QLineEdit()
         self.search.setClearButtonEnabled(True)
-        self.search.setPlaceholderText("設定名や困りごとを入力　例：音量、残響、P07")
+        self.search.setPlaceholderText("設定名や困りごとを入力　例　音量、残響、音が出ない")
         label = QLabel("検索")
         label.setBuddy(self.search)
-        self.search.setAccessibleName("設定名・困りごと・P番号で検索")
+        self.search.setAccessibleName("設定名や困りごとで検索")
         self.count = QLabel()
         bar = QHBoxLayout()
         bar.addWidget(label)
@@ -113,8 +113,7 @@ class GuideDialog(QDialog):
         matches = search_topics(query, self.topics)
         self.count.setText(f"{len(matches)} 件")
         for entry in matches:
-            label = f"{entry.title}　{entry.number}" if entry.number else entry.title
-            item = QListWidgetItem(label)
+            item = QListWidgetItem(entry.title)
             item.setData(Qt.ItemDataRole.UserRole, entry.key)
             self.topics_list.addItem(item)
         if matches:
@@ -122,7 +121,7 @@ class GuideDialog(QDialog):
         else:
             self.details.hide()
             self.body.setPlainText(
-                "該当する項目がありません。短い言葉か項目番号（例：P07）を試してください。"
+                "該当する項目がありません。「音量」「残響」など、短い言葉で試してください。"
             )
 
     def _read(self, item: QListWidgetItem | None) -> None:
@@ -143,8 +142,6 @@ class GuideDialog(QDialog):
                 f'<a href="#{key}">{escape(self.topics[key].title)}</a>' for key in entry.related
             ]
             parts.append("<p>" + "　".join(links) + "</p>")
-        if entry.number:
-            parts.append(f"<p>設定ガイド　{entry.number}</p>")
         return "".join(parts)
 
     def _insert_loopback_diagram(self) -> None:

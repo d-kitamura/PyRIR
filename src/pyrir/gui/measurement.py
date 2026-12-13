@@ -40,7 +40,7 @@ from pyrir.gui.common import attach_help, help_button
 from pyrir.gui.forms import add_field
 from pyrir.gui.monitor import MonitorPanel
 from pyrir.gui.overview import MeasurementOverview
-from pyrir.gui.preparation import PreparationPanel
+from pyrir.gui.preparation import CalibrationFeedback, PreparationPanel
 from pyrir.loopback import LoopbackSetup
 
 # 時間はコアと同じ秒で入力し、標本数の丸め・帯域等の制約はMeasurementConfigに任せる。
@@ -70,6 +70,11 @@ _SETUP = (
 _DRIVER_HINT = "ASIOでは「接続テスト」に成功すると、ドライバ名が自動で入ります。"
 
 
+# 画面で新しく作る測定の初期値。CLI、API、保存済みの測定信号の設定は変えない。
+_DEFAULT_SIGNAL = MeasurementConfig(sweep_duration_s=5)
+_DEFAULT_SWEEPS = 5
+
+
 def _text(message: str) -> QLabel:
     label = QLabel(message)
     label.setTextFormat(Qt.TextFormat.PlainText)
@@ -83,7 +88,10 @@ def _help_note(message: str, topic: str) -> QWidget:
     note = QWidget()
     row = QHBoxLayout(note)
     row.setContentsMargins(0, 0, 0, 0)
-    row.addWidget(_text(message), 1)
+    lines = QVBoxLayout()
+    for line in message.splitlines():
+        lines.addWidget(_text(line))
+    row.addLayout(lines, 1)
     row.addWidget(help_button(note, topic))
     return note
 
@@ -110,6 +118,18 @@ def _folder(form: QFormLayout, title: str, topic: str, parent: QWidget) -> QLine
     browse.clicked.connect(choose)
     add_field(form, title, entry, topic, browse)
     return entry
+
+
+def _share_text(original: QLineEdit, other: QLineEdit) -> None:
+    """両タブで次の保存先を編集できる。入力中の欄へ書き戻すと選択やUndoが失われる。"""
+
+    def copy_to(target: QLineEdit, text: str):
+        if target.text() != text:
+            target.setText(text)
+
+    other.setText(original.text())
+    original.textChanged.connect(lambda text: copy_to(other, text))
+    other.textChanged.connect(lambda text: copy_to(original, text))
 
 
 def _number(entry: QLineEdit, *, integer: bool = False) -> float | int:
@@ -162,7 +182,9 @@ class MeasurementPage(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self._rate: float | None = MeasurementConfig().sample_rate_hz
+        self._rate: float | None = _DEFAULT_SIGNAL.sample_rate_hz
+        self._signal: MeasurementConfig | None = None
+        self._connection_issue = ""
         self._cycle_seconds: float | None = None
         self._sweep_issue = ""
         self._reviewed: dict | None = None
@@ -178,25 +200,35 @@ class MeasurementPage(QWidget):
         self.tabs.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         layout.addWidget(self.tabs, 1)
         main = self._tab("測定条件")
-        details = self._tab("詳細設定")
-        calibration = self._tab("I/O遅延")
+        calibration = self._tab("I/O遅延の測定")
+        self._calibration_tab = self.tabs.widget(self.tabs.count() - 1)
         monitor = self._tab("レベルモニター")
         self._monitor_index = self.tabs.count() - 1
         self.monitor_signal = _text("")
         monitor.addWidget(self.monitor_signal)
         self.monitor = MonitorPanel()
         monitor.addWidget(self.monitor)
+        # 折りたたんでも入力値と保存済み信号の選択を保ち、同じ値で検査・実行する。
+        self.details = QWidget()
+        details = QVBoxLayout(self.details)
+        details.setContentsMargins(0, 0, 0, 0)
         self._build_sweep(main, details)
         self._build_source(details)
+        self.show_details = QCheckBox("詳細設定を表示")
+        attach_help(self.show_details, "advanced")
+        main.addWidget(self.show_details)
+        main.addWidget(self.details)
+        self.details.hide()
+        self.show_details.toggled.connect(self.details.setVisible)
+        self._build_save(main, details)
+        self._build_calibration_start(calibration)
+        self.directory.textChanged.connect(self._update_path)
+        self.name.textChanged.connect(self._update_path)
         self._build_setup(calibration)
         self._build_reference(calibration)
-        self._build_save(main, details)
         self._build_actions(main, layout)
-        # 連続表示と、録音を保存する単発確認・本測定の操作を分ける。
-        self.tabs.currentChanged.connect(
-            lambda index: self.actions.setVisible(index != self._monitor_index)
-        )
-        for tab in (main, details, calibration, monitor):
+        self.tabs.currentChanged.connect(lambda index: self.actions.setVisible(index == 0))
+        for tab in (main, calibration, monitor):
             tab.addStretch()
 
         for field in (
@@ -205,6 +237,7 @@ class MeasurementPage(QWidget):
             self.alpha,
             self.search_start,
             self.search_stop,
+            self.repetitions,
             *self.setup_fields.values(),
         ):
             field.textChanged.connect(self._update_issue)
@@ -214,7 +247,7 @@ class MeasurementPage(QWidget):
 
     def _tab(self, title: str) -> QVBoxLayout:
         page = QWidget()
-        # 各タブの設定欄をスクロールしても、下の準備状況と実行ボタンは同じ位置に残る。
+        # 各タブの設定欄だけをスクロールし、「測定条件」の実行ボタンは下端に固定する。
         scroll = QScrollArea()
         scroll.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         scroll.setWidgetResizable(True)
@@ -227,23 +260,17 @@ class MeasurementPage(QWidget):
         self.method = QComboBox()
         self.method.addItems(["対数サインスイープ", "M系列信号（今後対応予定）"])
         self.method.model().item(1).setEnabled(False)
-        add_field(basic, "測定に使う信号（励振方式）", self.method, "excitation-method")
-        basic.addRow(
-            _text(
-                "初めて音を出すときは、アンプやスピーカーの音量を下げてから「レベル確認」を試してください。"
-            )
-        )
+        add_field(basic, "測定に使う信号", self.method, "excitation-method")
         advanced = _form("スイープの詳細", details)
-        config = MeasurementConfig()
         for i, (key, title, topic) in enumerate(_SWEEP):
-            entry = QLineEdit(str(getattr(config, key)))
+            entry = QLineEdit(str(getattr(_DEFAULT_SIGNAL, key)).removesuffix(".0"))
             entry.setMinimumWidth(entry.fontMetrics().horizontalAdvance("000000.00") + 20)
             add_field(basic if i < 6 else advanced, title, entry, topic)
             self.sweep[key] = entry
             entry.textChanged.connect(self._sweep_changed)
-        self.sweep_repetitions = QLineEdit("1")
+        self.sweep_repetitions = QLineEdit(str(_DEFAULT_SWEEPS))
         self.sweep_repetitions.setPlaceholderText("1以上の整数。2回以上なら録音を平均します")
-        add_field(basic, "本測定のスイープ回数", self.sweep_repetitions, "p57")
+        add_field(basic, "スイープ回数", self.sweep_repetitions, "p57")
         self.duration = _text("")
         basic.addRow("本測定の録音時間", self.duration)
         self.overview = MeasurementOverview()
@@ -283,11 +310,35 @@ class MeasurementPage(QWidget):
         self.source_bundle.textChanged.connect(self._update_source)
         self.source_id.textChanged.connect(self._update_source)
 
+    def _build_calibration_start(self, calibration):
+        first = _form("1　ケーブルをつなぎ、保存先を選ぶ", calibration)
+        first.addRow(
+            _help_note(
+                "スピーカーを消音し、出力音量と入力ゲインを下げます。ダイレクトモニターとファンタム電源（+48 V）を切ります。\n"
+                "同じ機器の LINE OUT と LINE IN をつなぎます。右の「？」で接続図を確認できます。\n"
+                "「接続」で、ケーブルをつないだ入出力のチャンネルを選びます。",
+                "loopback",
+            )
+        )
+        first.addRow(
+            _text(
+                "録音を保存する親フォルダを選びます。新しいフォルダはPyRIRが作ります。"
+                "「測定条件」と同じ保存先を使い、どちらの画面でも変更できます。"
+            )
+        )
+        self.calibration_parent = _folder(
+            first, "校正の保存先（親フォルダ）", "calibration-parent", self
+        )
+        self.calibration_name = QLineEdit()
+        add_field(first, "校正のセッション名", self.calibration_name, "calibration-name")
+        _share_text(self.directory, self.calibration_parent)
+        _share_text(self.name, self.calibration_name)
+
     def _build_setup(self, calibration):
-        setup = _form("機器の設定と配線の記録", calibration)
+        setup = _form("2　機器の設定と配線を記録する", calibration)
         setup.addRow(
             _help_note(
-                "機器の遅れを測るときや、本測定でその遅れを差し引くときだけ、上から6項目を記入します。\n"
+                "ドライバ名から「今回の接続名」までの6項目を記入してください。ゲインのメモは任意です。\n"
                 "薄い文字は記入例です。ここに書いても機器の設定は変わりません。",
                 "p49",
             )
@@ -343,14 +394,9 @@ class MeasurementPage(QWidget):
         self.setup_hint.setText(message)
 
     def _build_reference(self, calibration):
-        run = _form("ケーブルで機器の遅れを測る（事前校正）", calibration)
-        run.addRow(
-            _help_note(
-                "先にスピーカーを消音し、入力音を出力に戻す機能（ダイレクトモニターなど）を切ります。\n"
-                "同じ機器の LINE OUT と LINE IN をケーブルでつなぎます。右の「？」で接続図を確認できます。",
-                "loopback",
-            )
-        )
+        run = _form("3　遅れを測る（事前校正）", calibration)
+        self.calibration_signal = _text("")
+        run.addRow(self.calibration_signal)
         self.repetitions = QLineEdit(str(CalibrationConfig().repetitions))
         add_field(run, "校正の試行数", self.repetitions, "p17")
         self.bounded = QCheckBox("遅れがばらついたら5回追加（最大10回）")
@@ -363,17 +409,20 @@ class MeasurementPage(QWidget):
         add_field(run, "主ピーク探索の下限（秒）", self.search_start, "p19")
         add_field(run, "主ピーク探索の上限（秒）", self.search_stop, "p20")
         self.calibrate = QPushButton("事前校正を開始（測定信号を出力）")
+        self.calibrate.setProperty("primary", True)
         attach_help(self.calibrate, "calibrate")
         self.calibrate.clicked.connect(lambda: self.start_requested.emit("calibrate"))
+        self.calibration_feedback = CalibrationFeedback()
+        run.addRow(self.calibration_feedback)
         run.addRow(self.calibrate)
-        self.calibration_status = _text("校正結果はまだ読み込んでいません。")
-        run.addRow(self.calibration_status)
 
-        reference = _form("音響測定で参照する校正", calibration)
+        reference = _form("4　本測定で校正を使う（任意）", calibration)
+        self.calibration_status = _text("校正結果はまだ読み込んでいません。")
+        reference.addRow(self.calibration_status)
         reference.addRow(
             _text(
-                "保存した校正は「結果」で開き、「この校正を測定画面で確認」を押すと、下の欄に候補が入ります。\n"
-                "機器をパソコンにつなぎ直したとき、機器を再起動したとき、ドライバの設定を変えたときは、再び校正してください。"
+                "事前校正を始めるときは、以下は空欄で構いません。使える校正結果があれば、自動で入ります。\n"
+                "以前の校正を呼び出すには「結果」で開き、「この校正を測定画面で確認」を押します。"
             )
         )
         self.ref_bundle = _folder(reference, "校正結果のフォルダ", "calibration-folder", self)
@@ -397,6 +446,12 @@ class MeasurementPage(QWidget):
         reference.setRowVisible(clock_row, False)
         self.use_reference = QCheckBox("接続が続いていることを確認し、この校正を使う")
         add_field(reference, "測定時の参照", self.use_reference, "p21")
+        reference.addRow(
+            _text(
+                "本測定の前に音量を下げて配線をマイクとスピーカーに戻し、入力端子の種類を見直してください。"
+                "機器をパソコンにつなぎ直したとき、機器の再起動やドライバの設定変更をしたときは、改めて校正します。"
+            )
+        )
 
         def reference_changed():
             self._clear_reference_clock()
@@ -414,6 +469,7 @@ class MeasurementPage(QWidget):
             self._regular_repetitions = self.repetitions.text()
         self.repetitions.setText("5" if bounded else self._regular_repetitions)
         self.repetitions.setDisabled(bounded)
+        self._update_calibration_plan()
 
     def _build_save(self, main, details):
         form = _form("保存先", main)
@@ -422,8 +478,6 @@ class MeasurementPage(QWidget):
         add_field(form, "新規セッション名", self.name, "session-name")
         self.preparation = PreparationPanel()
         self.path_label = self.preparation.path
-        self.directory.textChanged.connect(self._update_path)
-        self.name.textChanged.connect(self._update_path)
         wav = _form("他のソフトで使うWAVファイル", details)
         self.wav = QCheckBox("float32 WAVも保存する")
         self.wav.setChecked(True)
@@ -469,15 +523,18 @@ class MeasurementPage(QWidget):
         attach_help(self.level, "level-check")
         attach_help(self.measure, "measure")
 
-    def _destination(self) -> Path:
+    def _destination(self, *, calibration: bool = False) -> Path:
+        # 編集中の画面の項目名で案内する。両画面の内容は _share_text で同期済み。
+        directory = self.calibration_parent if calibration else self.directory
+        session = self.calibration_name if calibration else self.name
         try:
-            parent = Path(_required(self.directory)).expanduser().absolute()
+            parent = Path(_required(directory)).expanduser().absolute()
         except (RuntimeError, OSError) as error:
             raise ValueError("保存先の親フォルダを確認してください。") from error
-        name = _required(self.name)
+        name = _required(session)
         if Path(name).name != name or name in (".", ".."):
             raise ValueError(
-                "「新規セッション名」には、新しく作るフォルダの名前だけを入力してください。"
+                f"「{session.accessibleName()}」には、新しく作るフォルダの名前だけを入力してください。"
             )
         return parent / name
 
@@ -488,6 +545,7 @@ class MeasurementPage(QWidget):
             self.path_label.setText(str(error))
         else:
             self.path_label.setText(str(path))
+        self._update_calibration_plan()
 
     def _update_issue(self):
         # 実行前と同じ値の検査だけを使う。保存先の予約・機器の照会・録再はしない。
@@ -500,8 +558,56 @@ class MeasurementPage(QWidget):
             except (ValueError, TypeError, OverflowError) as error:
                 issue = str(error)
         self._update_duration(count)
+        self._update_calibration_plan()
         self.preparation.issue.setText(issue)
         self.preparation.issue.setVisible(bool(issue))
+
+    def _trial_count(self) -> int:
+        if self.bounded.isChecked():
+            return 5
+        try:
+            return CalibrationConfig(
+                repetitions=_number(self.repetitions, integer=True)
+            ).repetitions
+        except ValueError as error:
+            raise ValueError("校正の試行数は1以上の整数にしてください。") from error
+
+    def set_connection_status(self, problem: str, test: str):
+        self.preparation.set_connection(problem, test)
+        self._connection_issue = problem
+        self._update_calibration_plan()
+
+    def _update_calibration_plan(self):
+        # 本測定の反復数や参照用IDは校正の入力ではない。ファイルの存在や機器は開始後に調べる。
+        signal = self._signal
+        if signal is None:
+            self.calibration_signal.setText(
+                "「接続」と「測定条件」で測定信号の設定を確認してください。"
+            )
+        else:
+            kind = "保存済みの信号" if self._reviewed else "スイープ"
+            self.calibration_signal.setText(
+                f"「測定条件」の信号を1回ずつ再生します。{kind} {signal.sweep_duration_s:g} 秒"
+                f"（設定 {signal.output_level_dbfs:g} dBFS）、前後の無音を含めて1回 {self._cycle_seconds:g} 秒です。"
+            )
+        if self._connection_issue:
+            self.calibration_feedback.plan("「接続」画面　" + self._connection_issue)
+            return
+        try:
+            self._destination(calibration=True)
+            if signal is None:
+                raise ValueError(
+                    self._sweep_issue or "「接続」でサンプルレートを確認してください。"
+                )
+            self._analysis_settings("calibrate")
+            count = self._trial_count()
+        except (ValueError, TypeError, OverflowError) as error:
+            self.calibration_feedback.plan(str(error))
+            return
+        attempts = "まず5回、必要な場合はさらに5回" if self.bounded.isChecked() else f"{count}回"
+        self.calibration_feedback.plan(
+            "", f"{attempts}測ります。配線と音量を確認してから開始してください。"
+        )
 
     def _update_wav(self):
         self.wav_mode.setEnabled(self.wav.isChecked())
@@ -591,7 +697,7 @@ class MeasurementPage(QWidget):
         if self.source_mode.currentIndex() == 1:
             if self._reviewed is None:
                 raise ValueError(
-                    "「詳細設定」で「保存済みの測定信号を確認（無音）」を押してください。"
+                    "「測定条件」で「詳細設定を表示」にチェックを入れ、「保存済みの測定信号を確認（無音）」を押してください。"
                 )
             config = MeasurementConfig(**self._reviewed["measurement"])
             if config.sample_rate_hz != rate:
@@ -606,16 +712,16 @@ class MeasurementPage(QWidget):
         except ValueError as error:
             problem = str(error)
             if "frequencies must satisfy" in problem:
-                # 画面をまたぐ設定なので、範囲が合わないときは変更するタブも知らせる。
+                # 平坦帯域は通常は隠れているので、設定欄の開き方も知らせる。
                 start = values["start_frequency_hz"]
                 stop = values["stop_frequency_hz"]
                 if not 0 < start < stop < rate / 2:
                     raise ValueError(
                         f"「測定条件」でスイープの範囲を 0 Hz より上、{rate / 2:g} Hz 未満にしてください。"
-                        "終了周波数は開始周波数より高くし、「詳細設定」の平坦帯域もこの範囲に収めます。"
+                        "終了周波数は開始周波数より高くし、「詳細設定を表示」で平坦帯域も確認してください。"
                     ) from error
                 raise ValueError(
-                    f"「詳細設定」で平坦帯域の下端を {start:g} Hz より高く、"
+                    f"「測定条件」で「詳細設定を表示」にチェックを入れ、平坦帯域の下端を {start:g} Hz より高く、"
                     f"上端を {stop:g} Hz より低くしてください。下端は上端より低くします。"
                 ) from error
             if problem.startswith(("sweep_samples", "sweep_duration_s must be nonnegative")):
@@ -624,12 +730,12 @@ class MeasurementPage(QWidget):
                 ) from error
             if problem.startswith("fade lengths"):
                 raise ValueError(
-                    "「詳細設定」でフェードインとフェードアウトを確認してください。"
+                    "「測定条件」で「詳細設定を表示」にチェックを入れ、フェードインとフェードアウトを確認してください。"
                     "それぞれ0秒にするか、2標本以上になるように延ばしてください。"
                 ) from error
             if problem.startswith("combined fade lengths"):
                 raise ValueError(
-                    "「詳細設定」でフェードインとフェードアウトの合計をスイープ時間以内にしてください。"
+                    "「測定条件」で「詳細設定を表示」にチェックを入れ、フェードインとフェードアウトの合計をスイープ時間以内にしてください。"
                 ) from error
             for key, entry in self.sweep.items():
                 if problem.startswith(key):
@@ -643,7 +749,8 @@ class MeasurementPage(QWidget):
             raise ValueError("スイープ時間と前後の録音時間を確認してください。") from error
 
     def _update_duration(self, count: int | None):
-        # 回数だけの変更では、1周期の図、直前のレベル確認、モニターの記録を保つ。
+        # 回数だけの変更では、図を描き直し、直前のレベル確認とモニターの記録は保つ。
+        self.overview.set_config(self._signal, count)
         seconds = self._cycle_seconds
         self.preparation.set_sweep_plan(count, seconds)
         if self._rate is None:
@@ -684,7 +791,7 @@ class MeasurementPage(QWidget):
                 )
             except (ValueError, OverflowError) as exc:
                 self._sweep_issue = str(exc)
-        self.overview.set_config(config)
+        self._signal = config
         self._update_issue()
         self.clear_level()
 
@@ -752,7 +859,22 @@ class MeasurementPage(QWidget):
                 self.reference_clock.setText(statement)
                 self.reference_clock.setReadOnly(True)
             info += "　参照できる校正候補があります。"
+        if report.get("status") in ("cancelled", "failed"):
+            info = (
+                f"校正の状態　{state_text(report['status'])}　詳しくは「結果」を確認してください。"
+            )
         self.calibration_status.setText(info)
+        self.calibration_feedback.show_result(info)
+
+    def reveal_calibration_feedback(self):
+        # スクロールで開始ボタンだけが見えていた場合も、直上の案内を表示する。
+        self._calibration_tab.ensureWidgetVisible(self.calibration_feedback, 0, 55)
+
+    def review_calibration(self, report: dict) -> None:
+        """過去の結果を選んだときは、新規校正の入力欄を通らず参照欄を開く。"""
+        self.set_calibration(report)
+        self.tabs.setCurrentWidget(self._calibration_tab)
+        self._calibration_tab.ensureWidgetVisible(self.use_reference)
 
     def invalidate_connection(self):
         self.set_connection_check(None)
@@ -786,7 +908,9 @@ class MeasurementPage(QWidget):
         if kind == "calibrate" or reference is not None:
             for key, _, _ in _SETUP[:6]:
                 if key not in setup:
-                    raise ValueError(f"「I/O遅延」の「{SETUP_LABELS[key]}」を記入してください。")
+                    raise ValueError(
+                        f"「I/O遅延の測定」の「{SETUP_LABELS[key]}」を記入してください。"
+                    )
             setup = LoopbackSetup.from_dict(setup).to_dict()
             start = _number(self.search_start)
             stop = _number(self.search_stop)
@@ -821,7 +945,7 @@ class MeasurementPage(QWidget):
             raise ValueError("録音・再生の操作を確認してください。")
         # 既存パス・親の存在・同時作成の検査は、ワーカーで保存先を予約するときに行う。
         # ネットワークドライブの応答待ちでGUIのイベントループを止めない。
-        destination = self._destination()
+        destination = self._destination(calibration=kind == "calibrate")
         excitation = self.excitation_parameters(sample_rate_hz)
         settings = self._analysis_settings(kind)
         bounded = kind == "calibrate" and self.bounded.isChecked()
@@ -829,11 +953,7 @@ class MeasurementPage(QWidget):
         if kind == "measure":
             settings["repetitions"] = _parse_sweep_repetitions(self.sweep_repetitions.text())
         elif kind == "calibrate":
-            count = 5 if bounded else _number(self.repetitions, integer=True)
-            try:
-                settings["repetitions"] = CalibrationConfig(repetitions=count).repetitions
-            except ValueError as error:
-                raise ValueError("校正の試行数は1以上の整数にしてください。") from error
+            settings["repetitions"] = self._trial_count()
         self._capture_requested = True
         return {
             "destination": str(destination),

@@ -71,6 +71,9 @@ def test_form_fields_and_browse_actions_match_their_own_question_mark(window):
     assert by_field[window.connection.mode] == "wasapi-mode"
     page = window.measurement
     assert by_field[page.directory] == "p29"
+    assert by_field[page.calibration_parent] == "calibration-parent"
+    assert by_field[page.calibration_name] == "calibration-name"
+    assert help_topic(page.show_details) == "advanced"
     assert by_field[page.source_bundle] == "signal-folder"
     assert by_field[page.ref_bundle] == "calibration-folder"
     assert by_field[page.reference_clock] == "calibration-clock"
@@ -122,7 +125,7 @@ def test_loopback_help_displays_local_diagram_and_steps_at_narrow_width(qapp, wi
 
     window.show()
     window.navigation.button(1).click()
-    window.measurement.tabs.setCurrentIndex(2)
+    window.measurement.tabs.setCurrentIndex(1)
     qapp.processEvents()
     buttons = {help_topic(button): button for button in _help_buttons(window.measurement)}
     assert {"p49", "loopback"} <= buttons.keys()
@@ -155,7 +158,7 @@ def test_measurement_tab_hint_tracks_arrow_keys(qapp, window):
     bar = window.measurement.tabs.tabBar()
     bar.setFocus()
     qapp.processEvents()
-    for i, key in enumerate(("conditions", "advanced", "delay", "p56")):
+    for i, key in enumerate(("conditions", "delay", "p56")):
         if i:
             QTest.keyClick(bar, Qt.Key.Key_Right)
             qapp.processEvents()
