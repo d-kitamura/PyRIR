@@ -342,7 +342,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 実施した確認と未実施
 
-- [D087の確認記録](history/2026-12-14.md#measurement-ui)。新しい初期値で48 kHzの逆フィルタ設計が合格。Qtと模擬機器で時間軸、設定の開閉、校正の入力不足・出力段階・停止・候補表示を確認した。実機での信号と表示の対応は未確認。
+- [D087の確認記録](history/2026-12-14.md#measurement-ui)。実装`ef9db14`のwheelでLinuxの全体テスト2,783件成功、Windows固有の1件は対象外。[Windows・LinuxのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49180340905)も成功。48 kHzの模擬機器で初期設定の本測定を保存し、5回分の平均とIRを再確認した。遅れを243標本とした校正の5試行は中央値243.0標本、範囲0標本。実機での信号と表示の対応は未確認。
 - [D086の確認記録](history/2026-12-14.md#gui-help)。実装`99d6bbc`のwheelでLinuxの全体テスト2,768件成功、Windows固有1件は対象外。[GitHub Actions](https://github.com/d-kitamura/PyRIR/actions/runs/49176533802)もWindows・Linuxの両方で成功。3画面の「?」63個の重複、ASIOの自動入力・変更・解除、WASAPIの案内と配線図の表示を確認した。実機での接続・校正は未実施。
 
 - **交点後の響きと低域の境界（D085）**　[生活音や遅い反射の模擬試験](research/p7-4-home-checks.md)、[低域の境界](research/p7-4-low-boundary.md)、[励振から逆処理まで](research/p7-4-home-sweep.md)を確認した。低域の低下幅不足162件で32件の交点を確定。通過音が重なる単発の250 Hz・T30で最大約49%のずれが残る。実室での誤差は不明。[再現手順と限界](research/p7-4-post-sensitivity.md)
