@@ -140,10 +140,12 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 - P7.2a（実装済み）　[連続レベルモニター](gui-quickstart.md#monitor)で、無音出力での入力確認と測定信号の反復を選べる。入出力別のピーク・RMS、最大ピークとクリップ候補数を表示する。自動ゲイン調整は行わない。[録音を保存しない取得API](level-monitor.md)を単発確認と分け、機器解放後の本測定を別の操作にした。学校での初回確認を受けて[準備表示と起動処理](decisions.md#d067)を改訂した。[検証結果](history/2026-12-12.md#p72a-startup)
 - P7.2b: **実装済み。** [位相のグラフと数値表](gui-quickstart.md#phase)を未補正／暫定補正で切り替える。校正の選択、補正の成否、表示のON／OFFを区別する。振幅・原IRを保持し、I/O周波数特性の逆補償とWAV②は含めない。
 - P7.3（実装済み）　[測定データ一覧と複数比較](gui-quickstart.md#history)、[子タブの位置を固定した数値表と条件比較](decisions.md#d080)、振幅・位相の自動計算、[全長と切り出しの選択・区間の調整](gui-quickstart.md#fundamental)、[同じ測定の振幅の比較](gui-quickstart.md#compare-gate)、[振幅・位相の周波数軸](gui-quickstart.md#frequency-axis)、[スペクトログラムの4つのプルダウンとカラー上下限](gui-quickstart.md#spectrogram)、ズームとドラッグ移動、作業の段階と経過時間、エラー原文の表示・コピー、[本測定の反復と平均](gui-quickstart.md#repetitions)。[初版](history/2026-12-12.md#p73)／[実測後の改訂](history/2026-12-12.md#p73-revision)
-- P7.4（実装・模擬試験済み）　[シュレーダー積分と残響時間](research/p7-4-reverberation.md)。[帯域別のT20・T30・T60（参考）](gui-quickstart.md#reverberation)、回帰区間と直線、雑音と開始位置の確認、複数比較。[数値検証](research/p7-4-decay-checks.md)に続き、[雑音の変動の影響](research/p7-4-noise-checks.md)を調べて回帰ごとの採否と専用のヘルプを追加。[観測長・後期の減衰の検証](research/p7-4-tail-checks.md)と[算出不可の図示](gui-quickstart.md#decay-rejected)に続き、[交点後の響きを変えて回帰したときの時間差](research/p7-4-post-sensitivity.md)、[低域の境界の再検査](research/p7-4-low-boundary.md)と再推定の診断を追加。実室の検証を継続する。
+- P7.4（[算出方法をいったん確定](history/2026-12-13.md#p74-confirmed)）　[シュレーダー積分と残響時間](research/p7-4-reverberation.md)。[帯域別のT20・T30・T60（参考）](gui-quickstart.md#reverberation)、回帰区間と直線、雑音と開始位置の確認、複数比較。[数値検証](research/p7-4-decay-checks.md)に続き、[雑音の変動の影響](research/p7-4-noise-checks.md)を調べて回帰ごとの採否と専用のヘルプを追加。[観測長・後期の減衰の検証](research/p7-4-tail-checks.md)と[算出不可の図示](gui-quickstart.md#decay-rejected)に続き、[交点後の響きを変えて回帰したときの時間差](research/p7-4-post-sensitivity.md)、[低域の境界の再検査](research/p7-4-low-boundary.md)と再推定の診断を追加。実室の検証を継続する。
 
 完了条件: 同じ入力・設定でAPI／CLIと同等の結果を得る。録再中も操作でき、キャンセル・失敗時に状態が一貫する。利用者が設定の目安・影響・値の過不足の注意を対応するヘルプで確認でき、説明と実際の既定値・成立条件が一致する。
 ユーザー確認: 実際の操作課題を使う。配色や配置の類似だけを完成基準にしない。
+
+<a name="p8"></a>
 
 ## P8 — Windows exe と個人・研究室内利用
 
@@ -168,6 +170,8 @@ MLSはP7.1で測定画面上の選択位置を確保した。系列長と周期�
 **D042により記録のみ・現在の実装予定なし:** 同一HA＋減衰器を使う精密参照、同時電気参照ch、I/Oの複素周波数特性補正。上の一般的な機器単体測定／多チャンネル候補から自動的に再開しない。利用負担を理由にユーザーが保留を指定したもので、P5.4／P6の必須評価や完成版の通常操作へ追加しない。D043のレベルモニターと単一遅延の位相表示補正は採用済みの別項目である。
 
 ## 次に着手する作業
+
+計画上、次の開発項目は[P8.1](#p8)。Pythonを導入していないWindows 11でも使えるよう、必要なライブラリとライセンスを確認し、研究室内向けの配布物を試作する。配布形式はD018で検討する。[P7.4の算出方法をいったん確定](decisions.md#d085)し、学校での測定は後日に回す。
 
 [自宅での再表示](history/2026-12-13.md#p74-home-500)で500 Hzの追加検査と低域の採否を確認した。[実測の保留理由と模擬試験](history/2026-12-13.md#p74-home-diagnostics)から、無補正試算の観測長への依存を確認。[D084](decisions.md#d084)で改訂し、[同じ保存測定の判定と図](history/2026-12-13.md#p74-home-tail)を照合した。[D085](decisions.md#d085)で低域の再推定の不成立理由を可視化し、交点後の成分を変えたときの時間差と、境界付近の交点を検証した。[同じ保存測定の再表示](history/2026-12-13.md#p74-home-review)で、250 HzのT20・T30と500 HzのT60が注意付きで得られ、500 Hzの交点後の試算による時間差は最大1.78%だった。実室での複数位置・反復と、基準データや原本の照合は別々に進める。
 
