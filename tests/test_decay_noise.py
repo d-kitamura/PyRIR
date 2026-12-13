@@ -1,0 +1,126 @@
+"""二乗IRで求める交点の検査。積分後の残響時間の精度とは区別する。"""
+
+import math
+
+import numpy as np
+import pytest
+from scipy.signal import butter, sosfilt
+
+from pyrir import _decay_noise
+from pyrir._decay_noise import _blocks, estimate_noise
+
+
+def _power(rate: int = 16_000) -> np.ndarray:
+    # 単一指数の信号パワーと、雑音パワーを加えた期待値。T=1秒、交点は1秒。
+    return 10.0 ** (-6 * np.arange(4 * rate) / rate) + 1e-6
+
+
+def test_local_power_uses_complete_blocks_in_linear_units_before_log():
+    power = np.array([99.0, 2, 6, 0, 0, 2, 0, 99])
+    times, levels = _blocks(power, 10, 2, 0.1)
+    np.testing.assert_allclose(times, [0.15, 0.35, 0.55])
+    np.testing.assert_allclose(levels, [10 * math.log10(4), -np.inf, 0])
+
+
+@pytest.mark.parametrize("rate", [16_000, 48_000, 96_000])
+def test_intersection_on_expected_exponential_power_and_stationary_noise(rate):
+    power = _power(rate)
+    power.flags.writeable = False
+    estimate = estimate_noise(power, rate, None, None)
+    assert not estimate.reason and not estimate.warnings
+    assert 2 <= estimate.iterations <= 30
+    assert not estimate.times_s.flags.writeable
+    assert not estimate.levels_db.flags.writeable
+    assert estimate.times_s.size == estimate.levels_db.size
+    # 局所平均にはまだ雑音が含まれるので、傾きの大きさは僅かに小さくなる。
+    assert estimate.intersection_s == pytest.approx(1.0, abs=0.01)
+    assert estimate.noise_power == pytest.approx(1e-6, rel=0.005)
+    assert estimate.slope_db_s == pytest.approx(-60, rel=0.02)
+    assert estimate.intercept_db + estimate.slope_db_s * estimate.intersection_s == pytest.approx(
+        10 * math.log10(estimate.noise_power), abs=1e-12
+    )
+    # ゲインで雑音も一緒に変わる。dBを引く前に値を切り上げない。
+    scaled = estimate_noise(1e-80 * power, rate, None, None)
+    assert scaled.intersection_s == pytest.approx(estimate.intersection_s)
+    assert scaled.noise_power == pytest.approx(1e-80 * estimate.noise_power, abs=1e-97)
+
+
+def test_one_octave_filtered_diffuse_decay_with_independent_noise():
+    rate = 16_000
+    t = np.arange(4 * rate) / rate
+    rng = np.random.default_rng(20261213)
+    response = rng.standard_normal(t.size) * 10 ** (-3 * t / 0.8)
+    noise = rng.standard_normal(t.size) * 10 ** (-55 / 20)
+    edges = 1000 * 10 ** np.array([-0.15, 0.15])
+    sos = butter(3, edges, btype="bandpass", fs=rate, output="sos")
+    power = sosfilt(sos, response + noise) ** 2
+    estimate = estimate_noise(power, rate, 1000, edges[1] - edges[0])
+    # 確率的な実現を一つ選び、概ね予測通りの値か確認する。全環境の保証ではない。
+    assert not estimate.reason
+    assert estimate.intersection_s == pytest.approx(55 * 0.8 / 60, abs=0.04)
+    assert estimate.slope_db_s == pytest.approx(-60 / 0.8, rel=0.15)
+    assert estimate.noise_power == pytest.approx(power[-rate:].mean(), rel=0.15)
+
+
+def test_low_frequency_band_requires_more_time_to_observe_noise():
+    # 交点から10 dB分過ぎた後に約0.33秒残る。同じ波形でも低域での検査には短い。
+    power = _power()[:24_000]
+    assert not estimate_noise(power, 16_000, 1000, 705).reason
+    low = estimate_noise(power, 16_000, 125, 88)
+    assert "録音時間" in low.reason
+    assert low.intersection_s is None
+    assert not estimate_noise(_power(), 16_000, 125, 88).reason
+
+
+@pytest.mark.parametrize(
+    "power",
+    [
+        np.zeros(100),
+        np.zeros(16_000),
+        np.ones(16_000),
+        np.random.default_rng(22).standard_normal(16_000) ** 2,
+        np.sin(2 * np.pi * 1000 * np.arange(16_000) / 16_000) ** 2,
+        10.0 ** (-6 * np.arange(64_000) / 16_000),  # 末尾まで減衰中
+        np.r_[_power()[:20_000], np.zeros(10_000)],  # 末尾をゼロで埋めた例
+        np.r_[_power()[:60_800], np.zeros(3_200)],  # 末尾の一部だけゼロ
+        np.r_[1, np.full(16_000, 1e-7)],  # 単発のピークの後は雑音のみ
+    ],
+)
+def test_insufficient_or_absent_decay_does_not_produce_a_line(power):
+    estimate = estimate_noise(power, 16_000, None, None)
+    assert estimate.reason
+    assert not estimate.times_s.flags.writeable
+    assert not estimate.levels_db.flags.writeable
+    assert estimate.intersection_s is None
+    assert estimate.noise_power is None
+    assert estimate.slope_db_s is None
+    assert estimate.intercept_db is None
+
+
+def test_nonstationary_noise_is_not_used_as_a_constant_floor():
+    power = _power()
+    power[-16_000:] *= 2.2  # 終盤に3 dB超の変化
+    estimate = estimate_noise(power, 16_000, None, None)
+    assert "雑音の大きさが変化" in estimate.reason
+    assert estimate.times_s.size and estimate.intersection_s is None
+
+
+def test_late_reflection_close_to_intersection_is_not_hidden_by_the_tail_mean():
+    power = _power()
+    power[14_400] += 0.2  # 0.9秒。交点の直前に強い音
+    before = estimate_noise(power, 16_000, 1000, 705)
+    assert before.warnings and not before.reason
+
+    power = _power()
+    power[16_800] += 0.2  # 1.05秒。交点の後、雑音の再推定区間より前
+    after = estimate_noise(power, 16_000, 1000, 705)
+    assert "交点より後" in after.reason
+    assert after.intersection_s is None
+
+
+def test_iteration_limit_does_not_promote_an_unconfirmed_candidate(monkeypatch):
+    monkeypatch.setattr(_decay_noise, "_MAX_ITERATIONS", 1)
+    estimate = estimate_noise(_power(), 16_000, None, None)
+    assert "安定しません" in estimate.reason
+    assert estimate.iterations == 1
+    assert estimate.times_s.size and estimate.intersection_s is None

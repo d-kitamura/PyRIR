@@ -1,0 +1,76 @@
+"""残響解析の途中経過と判定。時刻は帯域共通の解析開始を0秒とする。"""
+
+from dataclasses import dataclass
+
+import numpy as np
+from numpy.typing import NDArray
+
+# 公称値。0 は追加の帯域フィルタをかけない広帯域。
+OCTAVES = (125, 250, 500, 1000, 2000, 4000)
+DEFAULT_BANDS = (*OCTAVES, 0)
+WIDTHS_DB = (20, 30, 60)
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class NoiseEstimate:
+    """二乗IRの局所平均と後期減衰の直線。積分後のEDCの直線とは別。"""
+
+    times_s: NDArray[np.float64]
+    levels_db: NDArray[np.float64]
+    noise_power: float | None = None
+    intersection_s: float | None = None
+    slope_db_s: float | None = None
+    intercept_db: float | None = None
+    iterations: int = 0
+    reason: str = ""
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True)
+class DecayFit:
+    """T20・T30・T60の一つ。回帰標本は [start, stop)、時間は60 dB換算。"""
+
+    width_db: int
+    time_s: float | None = None
+    start: int | None = None
+    stop: int | None = None
+    slope_db_s: float | None = None
+    intercept_db: float | None = None
+    r_squared: float | None = None
+    residual_rms_db: float | None = None
+    tail_fraction: float | None = None
+    reason: str = ""
+    warnings: tuple[str, ...] = ()
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class DecayCurve:
+    """開始エネルギーを0 dBとした等間隔の全評価点。補完区間には延ばさない。"""
+
+    levels_db: NDArray[np.float64]
+    fits: tuple[DecayFit, ...]
+    corrected: bool
+    tail_energy: float | None = None
+    margin_db: float | None = None
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class BandDecay:
+    """band_hz は公称中心周波数。0 は追加の帯域フィルタを用いない広帯域。"""
+
+    band_hz: int
+    estimate: NoiseEstimate | None
+    curve: DecayCurve
+
+
+@dataclass(frozen=True, slots=True, eq=False)
+class ReverberationResult:
+    """未補正ラグの整数標本で観測範囲を記録。終端標本は含まない。"""
+
+    rate_hz: float
+    start_lag_samples: int
+    stop_lag_samples: int
+    bands: tuple[BandDecay, ...]
+    # 二乗の桁あふれを避けるために割った振幅。雑音パワーと補完量もこの尺度。
+    reference_amplitude: float = 1.0
+    warnings: tuple[str, ...] = ()

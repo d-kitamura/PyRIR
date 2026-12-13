@@ -43,7 +43,8 @@ def test_child_tabs_and_axes_follow_the_selected_quantity(qapp, page, measuremen
     assert not view.pending and view._overview is None and not view.controls.isVisible()
     for kind, origin, unit in (("ir", report["offset_samples"], "dB re 1"), ("raw", 0, "dBFS")):
         page.plot_choice.setCurrentIndex(page.plot_choice.findData(kind))
-        assert _names(page.tabs) == ["時間波形", "スペクトログラム", *detail]
+        ir_only = ["残響時間"] if kind == "ir" else []
+        assert _names(page.tabs) == ["時間波形", "スペクトログラム", *ir_only, *detail]
         page.tabs.setCurrentIndex(1)
         _wait(view)
         axes = view._axes

@@ -42,6 +42,8 @@ def test_tabs_stay_above_each_views_controls(qapp, window, sessions, monkeypatch
         views = [page.graph, page.table, page.details, page.conditions]
         if index in (0, 1):
             views.insert(1, page.spectrogram)
+        if index == 1:
+            views.insert(2, page.decay)
         for view in views:
             qapp.processEvents()
             tab = page.tabs.indexOf(view)

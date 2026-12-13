@@ -1,0 +1,167 @@
+"""測定の選択・再読込と残響解析を実際のQtイベントで照合する。"""
+
+from dataclasses import asdict, replace
+from threading import Event
+
+import numpy as np
+import pytest
+from PySide6.QtCore import QEventLoop, QThreadPool, QTimer
+
+from pyrir.config import MeasurementConfig
+from pyrir.gui import _decay_analysis, results_data
+from pyrir.gui._decay_details import DecayDetails
+from tests.test_acquisition import setup as setup
+from tests.test_gui_results import page as page
+from tests.test_gui_zoom import _wheel
+from tests.test_gui_zoom import measurement as measurement
+from tests.test_measurement import apparatus as apparatus
+from tests.test_measurement import saved_calibration as saved_calibration
+from tests.test_reverberation import _room
+
+
+@pytest.fixture
+def report(measurement):
+    # 保存・検査から読み込んだ模擬測定に、帯域別の回帰が成立する既知の残響を与える。
+    report = results_data.read_display(measurement.path)
+    config = MeasurementConfig()
+    doc = report["document"]
+    doc["settings"].update(measurement=asdict(config), delay=None)
+    doc["delay_analysis"] = None
+    data = _room()
+    data.flags.writeable = False
+    report["offset_samples"] = 28_000
+    report["_zoom"]["ir"] = data
+    report["_fft_source"] = replace(report["_fft_source"], measurement=config, budget=2**30)
+    report["plots"]["ir"] = results_data._waveform(data, config.sample_rate_hz, 28_000)
+    return report
+
+
+def _wait(view):
+    loop = QEventLoop()
+    timer = QTimer()
+    timer.setSingleShot(True)
+    timer.timeout.connect(loop.quit)
+    view.analysis.updated.connect(loop.quit)
+    timer.start(20_000)
+    while view.pending and timer.isActive():
+        loop.exec()
+    view.analysis.updated.disconnect(loop.quit)
+    assert not view.pending
+
+
+def test_display_only_on_demand_shared_selection_reasons_and_cache(page, report, qapp, monkeypatch):
+    calls = []
+    analyze = _decay_analysis.analyze_report
+
+    def track(source):
+        calls.append(source["path"])
+        return analyze(source)
+
+    monkeypatch.setattr(_decay_analysis, "analyze_report", track)
+    bad = {**report, "path": "B", "document": {**report["document"], "result_verified": False}}
+    page.resize(1024, 800)
+    page.show()
+    page.show_results([(0, report), (1, bad)], report)
+    view = page.decay
+    assert page.tabs.indexOf(view) == 2 and page.tabs.tabText(2) == "残響時間"
+    assert not calls
+    page.tabs.setCurrentWidget(view)
+    _wait(view)
+    assert calls == [report["path"], "B"]
+    assert view.table.rowCount() == 14
+    assert view.table.currentRow() == 6 and view.table.currentColumn() == 3
+    assert view.table.item(6, 3).text().startswith("1.")
+    assert "R²" in view.note.text()
+    assert view.table.item(6, 4).text() == "—"
+    view.table.setCurrentCell(7, 2)
+    assert view.source.currentText() == "B" and not view.inspect.isEnabled()
+    assert "検査済み" in view.note.text()
+    view.table.setCurrentCell(4, 2)
+    assert view.band.currentData() == 500 and view.interval.currentData() == 20
+    view.diagnostics.click()
+    assert "区間パワー" in view.figure.axes[0].get_ylabel()
+    view.canvas.draw()
+    axes = view.figure.axes[0]
+    _wheel(qapp, view.canvas, axes.transData.transform((0.5, -20)))
+    assert view.zoom.active
+    view.source.setCurrentIndex(1)
+    assert not view.figure.axes and not view.zoom.active
+    view.source.setCurrentIndex(0)
+    assert not view.zoom.active and view.figure.axes
+    view.diagnostics.click()
+    view.band.setCurrentIndex(view.band.findData(0))
+    assert "条件を比較" in view.note.text()
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("magnitude"))
+    assert page.tabs.indexOf(view) == -1 and view.table.rowCount() == 0
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
+    page.tabs.setCurrentWidget(view)
+    page.show_results([(0, report)], report)
+    qapp.processEvents()
+    assert view.source.isHidden() and view.table.rowCount() == 7
+    assert not view.pending and calls == [report["path"], "B"]
+    assert view.analysis.entries[0].result.bands[3].curve.fits[1].time_s == pytest.approx(
+        1, abs=0.1
+    )
+    assert not report["_zoom"]["ir"].flags.writeable
+    page.clear()
+    assert not view.analysis.entries and not view.figure.axes
+
+
+def test_details_zoom_and_reset_keep_the_actual_start_and_signal(page, report, qapp):
+    report["document"]["quality_diagnostics"]["clipping"].update(
+        state="available", count=12, first_index=0, longest_run=12
+    )
+    page.show_results([(0, report)], report)
+    view = page.decay
+    page.tabs.setCurrentWidget(view)
+    _wait(view)
+    assert "クリップ候補が12標本" in view.note.text()
+    view.inspect.click()
+    dialog = view.findChild(DecayDetails)
+    graph = dialog.graph
+    qapp.processEvents()
+    graph.canvas.draw()
+    axes = graph.figure.axes[0]
+    wave, marker = axes.lines
+    x = np.array(wave.get_xdata())
+    start = (2000 - 48) / 48_000
+    np.testing.assert_allclose(marker.get_xdata(), start)
+    _wheel(qapp, graph.canvas, axes.transData.transform((start, 0)))
+    assert graph.zoom.active and len(wave.get_xdata()) < len(x)
+    graph.reset_zoom.click()
+    np.testing.assert_allclose(wave.get_xdata(), x)
+    np.testing.assert_allclose(marker.get_xdata(), start)
+    dialog.close()
+
+
+def test_reload_during_calculation_discards_previous_result_and_unused_queue(
+    page, report, monkeypatch
+):
+    started, release = Event(), Event()
+    calls = []
+
+    def delayed(source):
+        calls.append(id(source))
+        if source is report:
+            started.set()
+            assert release.wait(10)
+            return original(source)
+        raise MemoryError
+
+    # 同じパスでも新しい読込に古い結果を渡さない。Bは順番が来る前に解除する。
+    original = _decay_analysis.analyze_report
+    monkeypatch.setattr(_decay_analysis, "analyze_report", delayed)
+    view = page.decay
+    view.select([(0, report), (1, dict(report))], report, True)
+    later = dict(report)
+    try:
+        assert started.wait(5)
+        view.clear()
+        view.select([(0, later)], later, True)
+    finally:
+        release.set()
+    _wait(view)
+    assert QThreadPool.globalInstance().waitForDone(5000)
+    assert calls == [id(report), id(later)]
+    assert "メモリ" in view.note.text()
+    assert not view.figure.axes and not view.inspect.isEnabled()

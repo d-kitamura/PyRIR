@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
 )
 
 from ._comparison import ComparisonPanel
+from ._decay_view import DecayView
 from ._gate_panel import GatePanel
 from ._phase import PhaseControl, phase_reference
 from ._plot_area import PlotArea
@@ -470,6 +471,9 @@ class ResultsPage(QWidget):
         self.spectrogram = SpectrogramView()
         self.spectrogram.setParent(self.tabs)
         self.spectrogram.hide()
+        self.decay = DecayView()
+        self.decay.setParent(self.tabs)
+        self.decay.hide()
         self.tabs.addTab(self.table, "数値表")
         self.tabs.addTab(self.details, "取得・品質・保存の詳細")
         self.conditions = ComparisonPanel(self.tabs)
@@ -532,6 +536,7 @@ class ResultsPage(QWidget):
         self.gate.select([], None)
         self._set_child_tabs(None)
         self.spectrogram.clear()
+        self.decay.clear()
         self.zoom.clear()
         self.figure.clear()
         self.details.clear()
@@ -748,8 +753,7 @@ class ResultsPage(QWidget):
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
     def _set_child_tabs(self, kind):
-        # 数値表や詳細を開いている時はそのページを維持する。スペクトログラムを
-        # 表示したまま振幅・位相へ移る場合だけ、代わりにグラフを開く。
+        # 数値表や詳細はそのページを維持する。次の親にない子タブからは先頭の図へ戻る。
         waveform = kind in ("raw", "ir")
         with QSignalBlocker(self.tabs):
             self.tabs.tabBar().setTabText(0, "時間波形" if waveform else "グラフ")
@@ -760,6 +764,13 @@ class ResultsPage(QWidget):
                 if self.tabs.currentWidget() is self.spectrogram:
                     self.tabs.setCurrentWidget(self.graph)
                 self.tabs.removeTab(index)
+            decay_index = self.tabs.indexOf(self.decay)
+            if kind == "ir" and decay_index < 0:
+                self.tabs.insertTab(2, self.decay, "残響時間")
+            elif kind != "ir" and decay_index >= 0:
+                if self.tabs.currentWidget() is self.decay:
+                    self.tabs.setCurrentWidget(self.graph)
+                self.tabs.removeTab(decay_index)
 
     @property
     def comparing(self):
@@ -850,6 +861,7 @@ class ResultsPage(QWidget):
                 for control in (self.table_source, self.gate, self.phase, self.comparison_note)
             )
         )
+        self.decay.select(self._selected, self._report, view is self.decay)
         self.spectrogram.select(
             self._plotted.get("A"), self._display_kind(), view is self.spectrogram
         )
@@ -864,6 +876,7 @@ class ResultsPage(QWidget):
         self._plots = {}
         self._plotted = {}
         self.spectrogram.clear()
+        self.decay.clear()
         if self.comparing:
             # エラーの場合にも「比較」を解除する操作を残す。
             self.figure.clear()

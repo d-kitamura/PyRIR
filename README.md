@@ -5,6 +5,8 @@ Pythonの数値処理・測定API、CLIと、Windows 11向けのPySide6 GUIを�
 
 **GUIを起動するには**、開発環境を更新して `.\.venv\Scripts\python.exe -m pyrir gui` を実行します。音声機器を用意する前に、保存した音響測定・校正を「結果」から開けます。[WindowsでGUIを起動し、最初の測定を行う](docs/gui-quickstart.md)
 
+**[残響時間を調べる](docs/gui-quickstart.md#reverberation)** には「結果」→「インパルス応答」→「残響時間」を開きます。保存済みの測定から、周波数帯域ごとの減衰曲線とT20・T30・T60（参考）を確認できます。算出できない欄は「—」で示し、選ぶと理由が表示されます。
+
 **保存した測定を「結果」で見比べられます。** 初めはインパルス応答の全長を使います。「振幅応答」→「グラフ」で「基本波応答を切り出してFFT」と「切り出さない場合と比較」にチェックを入れると、[同じ測定の振幅応答を2本重ねて](docs/gui-quickstart.md#compare-gate)見られます。振幅と位相の[周波数軸](docs/gui-quickstart.md#frequency-axis)は対数と線形を選べます。[スペクトログラム](docs/gui-quickstart.md#spectrogram)では色の上限と下限を調整できます。
 
 **測定前にマイクの反応を確認できます。** 「測定」→「レベルモニター」→「無音で開始」で、測定音を鳴らさずに入力を確認できます。出力も確認したいときは一度停止し、機器の音量を下げてから「測定信号を反復（音が出ます）」を押します。[使い方と画面例](docs/gui-quickstart.md#monitor)／[測定値の定義](docs/level-monitor.md)

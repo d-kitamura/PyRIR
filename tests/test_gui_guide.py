@@ -23,7 +23,7 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
-    assert {f"p{i:02d}" for i in range(1, 61)} <= topics.keys()
+    assert {f"p{i:02d}" for i in range(1, 62)} <= topics.keys()
     assert topics["p37"] is topics["p38"]
     assert topics["p37"].numbers == "P37 / P38"
     assert not topics["plot"].numbers
@@ -66,7 +66,18 @@ def test_installed_topic_anchors_match_guide():
         ("後無音", "p07"),
         ("ホストapi", "p12"),
         ("要求ブロック長", "p43"),
-        ("残響", "p07"),
+        ("残響が切れる", "p07"),
+        ("残響", "p61"),
+        ("残響時間", "p61"),
+        ("響きの長さ", "p61"),
+        ("T20", "p61"),
+        ("Ｔ３０", "p61"),
+        ("T60（参考）", "p61"),
+        ("RT60", "p61"),
+        ("シュレーダー積分", "p61"),
+        ("EDC", "p61"),
+        ("雑音を確認", "p61"),
+        ("開始点を確認", "p61"),
         ("マイク", "p13"),
         ("クリップ", "level-check"),
         ("音量", "p05"),
@@ -146,7 +157,7 @@ def test_search_prioritizes_controls_and_everyday_words(query, first):
 
 def test_number_search_ignores_cross_references():
     topics = guide_topics()
-    for number in range(1, 61):
+    for number in range(1, 62):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
     assert search_topics("P 38", topics) == [topics["p37"]]
@@ -283,6 +294,37 @@ def test_response_axis_help_distinguishes_graph_and_spectrogram(qapp):
     finally:
         page.deleteLater()
         qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_reverberation_help_distinguishes_times_and_links_to_recording_duration(qapp):
+    window = QWidget()
+    dialog = open_guide(window, "plot")
+    try:
+        topics = guide_topics()
+        for key in ("plot", "history", "compare"):
+            assert "p61" in topics[key].related
+        assert "#p61" in topics["p07"].markdown and "#p61" in topics["p59"].markdown
+        dialog.body.anchorClicked.emit(QUrl("#p61"))
+        short = dialog.body.toPlainText()
+        assert "1 kHz" in short and "T30" in short and "60 dB" in short
+        assert "「—」" in short and "T20" in short and "T60" in short
+        assert "シュレーダー積分" not in short
+        dialog.details.click()
+        details = dialog.body.toPlainText()
+        for interval in ("−5〜−25 dB", "−5〜−35 dB", "−5〜−65 dB"):
+            assert interval in details
+        assert "T60（参考）" in details and "0.8秒" in details
+        assert "シュレーダー積分" in details and "暗騒音" in details
+        assert "雑音を確認" in details and "要確認" in details
+        assert "開始点を確認" in details and "未補正" in details
+        assert "後期の傾き" in details and "最も強い区間" in details
+        assert "複数の測定" in details and "FFT用の切り出し" in details
+        assert "#p07" in topics["p61"].markdown
+        dialog.body.anchorClicked.emit(QUrl("#p07"))
+        assert topics["p07"].title in dialog.body.toPlainText()
+    finally:
+        dialog.close()
+        window.close()
 
 
 def test_spectrogram_help_links_overview_to_calculation_details(qapp):

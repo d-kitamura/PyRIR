@@ -24,6 +24,7 @@ class FundamentalGate:
     peak_lag_samples: int
     second_harmonic_lag_samples: float
     warning: str
+    peak_found: bool = True
 
 
 def _peak_lag(
@@ -84,6 +85,8 @@ def propose_gate(
         raise TypeError("search must provide the peak search settings")
 
     peak, warning = _peak_lag(samples, offset, config.sample_rate_hz, peak_lag_samples, search)
+    # 編集できるFFT窓は目印を仮置きできるが、残響解析では到来の代用にしない。
+    peak_found = not warning
     counts = config.sample_counts()
     # Farina (2000) p.6 の Δt₂ = T ln(2) / ln(f₂/f₁) を標本単位で評価する。
     # Tには励振生成と同じ整数化後の有音長を使い、前後無音や反復数は含めない。
@@ -109,7 +112,7 @@ def propose_gate(
         last = peak + half_gap
         warning += "再生後の録音が短いため、主ピークより後の範囲を確認してください。"
     stop = min(samples.size - offset, last + 1)
-    return FundamentalGate(start, stop, peak, peak - separation, warning)
+    return FundamentalGate(start, stop, peak, peak - separation, warning, peak_found)
 
 
 def taper_alpha(
