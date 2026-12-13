@@ -61,13 +61,20 @@ class GatePanel(QWidget):
         )
         self.target.setMinimumContentsLength(2)
         self.target.setMaximumWidth(200)
-        self.edit = QPushButton("範囲を調整")
+        self.compare = QCheckBox("切り出さない場合と比較")
+        self.compare.hide()
+        self._primary = QHBoxLayout()
+        self._primary.addWidget(self.toggle)
+        self._primary.addWidget(help_button(self.toggle, "p59"))
+        self._primary.addWidget(self.target, 1)
+        self._choices = QBoxLayout(QBoxLayout.Direction.TopToBottom)
+        self._choices.addLayout(self._primary)
+        self._choices.addWidget(self.compare, 0, Qt.AlignmentFlag.AlignLeft)
         header = QHBoxLayout()
-        header.addWidget(self.toggle)
-        header.addWidget(help_button(self.toggle, "p59"))
-        header.addWidget(self.target, 1)
-        header.addWidget(self.edit)
-        header.addStretch()
+        header.addLayout(self._choices)
+        header.addStretch(1)
+        self._amplitude_graph = False
+        self._spectrum_graph = False
         self.fields = QWidget()
         self._rows = QBoxLayout(QBoxLayout.Direction.TopToBottom, self.fields)
         self._rows.setContentsMargins(0, 0, 0, 0)
@@ -108,7 +115,7 @@ class GatePanel(QWidget):
             self.stop,
             self.reset,
             self.enlarge,
-            self.edit,
+            self.compare,
         ):
             attach_help(control, "p59")
 
@@ -124,11 +131,21 @@ class GatePanel(QWidget):
 
     def resizeEvent(self, event):
         super().resizeEvent(event)
+        self._fit_choices()
         # なじみのある秒数を途中で切らないよう、狭いときはボタンを1段下へ移す。
         self._rows.setDirection(
             QBoxLayout.Direction.LeftToRight
             if self.width() >= self.fontMetrics().horizontalAdvance("0") * 54 + 80
             else QBoxLayout.Direction.TopToBottom
+        )
+
+    def _fit_choices(self):
+        # 狭い画面では2段にし、比較欄を出す前から同じ高さを確保する。
+        width = self._primary.sizeHint().width() + self.compare.sizeHint().width() + 12
+        self._choices.setDirection(
+            QBoxLayout.Direction.TopToBottom
+            if self._amplitude_graph and self.width() < width
+            else QBoxLayout.Direction.LeftToRight
         )
 
     @property
@@ -168,13 +185,27 @@ class GatePanel(QWidget):
         gate = self.analysis.entries.get(id(report))
         return gate.result if gate is not None else None
 
-    def show_for(self, kind, *, waveform):
-        self._editing = kind == "ir" and waveform
+    def show_for(self, kind, *, graph):
+        self._editing = kind == "ir" and graph
         spectral = kind in ("magnitude", "phase", "phase_corrected")
+        self._spectrum_graph = spectral and graph
         self.setVisible(bool(self._reports) and (self._editing or spectral))
         self.fields.setVisible(self.active and self._editing and self.current is not None)
         self.target.setVisible(self.active and self._editing and len(self._reports) > 1)
-        self.edit.setVisible(self.active and spectral)
+        amplitude = kind == "magnitude" and graph
+        if amplitude != self._amplitude_graph:
+            self._amplitude_graph = amplitude
+            policy = self.compare.sizePolicy()
+            policy.setRetainSizeWhenHidden(amplitude)
+            self.compare.setSizePolicy(policy)
+        self.compare.setVisible(self.active and amplitude)
+        first = self._reports.get("A")
+        can_compare = first is not None and "magnitude" in first["plots"]
+        self.compare.setEnabled(can_compare or self.compare.isChecked())
+        self.compare.setToolTip(
+            self.compare.accessibleDescription() if can_compare else "Aの全長の振幅応答が必要です。"
+        )
+        self._fit_choices()
         self._describe()
 
     def _toggle(self):
@@ -192,24 +223,15 @@ class GatePanel(QWidget):
         warnings = []
         gate = self.current
         if self.active:
-            if gate is None:
-                notes.append("自動設定できない測定はFFTから外しています。")
-            elif self._editing:
+            if gate is not None and self._editing:
                 how = "自動" if gate.limits == gate.suggested else "手動"
                 notes.append(f"{how}　左右の縦線をドラッグして範囲を調整できます。")
-            elif len(self._reports) == 1:
-                start, stop = gate.limits
-                notes.append(
-                    f"FFTの範囲　{_seconds(start / gate.rate, gate.rate)} ～ {_seconds(stop / gate.rate, gate.rate)} 秒"
-                )
-            else:
-                notes.append("各測定で選んだ範囲から振幅と位相を計算します。")
             for letter, report in self._reports.items():
                 item = self.analysis.entries.get(id(report))
                 issue = (item.error or item.warning) if item else self.analysis.failures[id(report)]
                 if issue and (not self._editing or item is gate or not item or item.error):
                     warnings.append((letter + "　" if len(self._reports) > 1 else "") + issue)
-            if any(g.pending for g in self.analysis.entries.values()):
+            if self._editing and self.pending:
                 notes.append("FFTを計算中…")
         self.note.setText("　".join(notes))
         self.note.setVisible(bool(notes))
@@ -218,7 +240,12 @@ class GatePanel(QWidget):
             message += f"　ほか{len(warnings) - 2}件"
         self.warning.setText(message)
         self.warning.setToolTip("\n".join(warnings))
-        self.warning.setVisible(bool(message))
+        # 周波数応答の図では下の注記欄を使い、案内の有無で図を動かさない。
+        self.warning.setVisible(bool(message) and not self._spectrum_graph)
+
+    @property
+    def pending(self):
+        return self.active and any(g.pending for g in self.analysis.entries.values())
 
     def _choose_target(self):
         self._select()

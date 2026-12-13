@@ -151,8 +151,8 @@ class MainWindow(QMainWindow):
         self.history.scan_requested.connect(self._scan_history)
         self.history.selection_changed.connect(self.display.select)
         self.results.gate.target_chosen.connect(self.history.focus_checked)
-        self.history.details_requested.connect(self.results.leave_spectrogram)
-        self.results.spectrogram_mode_changed.connect(self._spectrogram_mode_changed)
+        self.history.details_requested.connect(self.results.leave_single)
+        self.results.single_mode_changed.connect(self._single_mode_changed)
         self.display.changed.connect(self._display_changed)
         self.results.calibration_requested.connect(self._review_calibration)
         self.runner.progress.connect(self._progress)
@@ -245,7 +245,7 @@ class MainWindow(QMainWindow):
 
     def _navigate(self, index: int) -> None:
         if index != 2:
-            self.results.leave_spectrogram()
+            self.results.leave_single()
         button = self.navigation.button(index)
         self.history.setVisible(index == 2)
         self.pages.setCurrentIndex(index)
@@ -378,14 +378,11 @@ class MainWindow(QMainWindow):
             return
         self._start("history", {"path": path})
 
-    def _spectrogram_mode_changed(self, single):
+    def _single_mode_changed(self, single):
         self.display.keep_comparison(single)
         self.history.set_single(single)
-        if (
-            not single
-            and (self.display.pending or self.display.errors)
-            and not self.display.selected
-        ):
+        if not single and self.results.waiting_for_single:
+            # 単独の測定で読込待ち・失敗・振幅なしのまま抜けても、通常表示に戻す。
             self._display_changed()
 
     def _display_changed(self):
@@ -399,9 +396,14 @@ class MainWindow(QMainWindow):
             if warnings:
                 report["source_warnings"] = warnings
         if chosen:
-            self.results.show_results(chosen, current)
-        elif self.results.tabs.currentWidget() is self.results.spectrogram:
-            self.results.show_spectrogram_message(
+            if self.results.comparing and "magnitude" not in chosen[0][1]["plots"]:
+                self.results.show_single_message(
+                    "この測定には比較できる全長の振幅応答がありません。"
+                )
+            else:
+                self.results.show_results(chosen, current)
+        elif self.results.single_mode:
+            self.results.show_single_message(
                 "測定を開けません。一覧で別の測定を選んでください。"
                 if errors
                 else "測定を読み込んでいます…"
@@ -517,7 +519,7 @@ class MainWindow(QMainWindow):
             self.activity.message("保存済みの測定信号の条件を読み込みました。")
         elif kind == "history":
             # 読めない場所を指定しても、それまでの履歴と表示の対応を失わない。
-            self.results.leave_spectrogram()
+            self.results.leave_single()
             self.display.clear()
             self.results.clear()
             self._display_warnings.clear()
@@ -527,7 +529,7 @@ class MainWindow(QMainWindow):
             )
             self.history.show_history(report)
         elif kind == "open":
-            self.results.leave_spectrogram()
+            self.results.leave_single()
             self.display.clear()
             if self._source_warnings and "session_id" in report["document"]:
                 self._display_warnings[report["document"]["session_id"]] = self._source_warnings
@@ -582,7 +584,7 @@ class MainWindow(QMainWindow):
         if kind == "history":
             self.history.scan_failed(hint)
         elif kind == "open":
-            self.results.leave_spectrogram()
+            self.results.leave_single()
             self.display.clear()
             self.results.open_failed(self._open_path, hint)
             message = f"{self._open_path}\n{message}"

@@ -85,8 +85,11 @@ class PlotZoom(QObject):
         self._ticks = None
         # FFTを待つ間は古い系列を破棄し、同じ周波数帯を見比べるための倍率と位置だけ残す。
         if not keep_limits:
+            self._zoom_frame = None
             self._kind = None
             self._limits = None
+            self._magnitude_sources = frozenset()
+            self.held_scale = False
 
     @property
     def active(self):
@@ -95,8 +98,20 @@ class PlotZoom(QObject):
     def bind(self, axes, kind: str, reports, *, keep=False):
         """描画直後の範囲を記憶する。reportsは描画線と同順。位相の切替時は範囲を保てる。"""
         same_axis = self._kind == kind or (self._kind in _PHASES and kind in _PHASES)
-        limits = self._limits if keep and same_axis else None
+        limits = self._limits if keep and same_axis and not self.held_scale else None
+        zoom_frame = self._zoom_frame
+        # 同じ測定なら初めて切り出したときも縦軸を固定する。全長と切り出しは
+        # _fft_source を共有するので、2本を重ねたときも測定の集合は変わらない。
+        sources = (
+            frozenset(id(r.get("_fft_source", r)) for r in reports)
+            if kind == "magnitude"
+            else frozenset()
+        )
+        previous_y = None
+        if keep and sources and sources == self._magnitude_sources and limits is None:
+            previous_y = (self._limits or self._home)[1]
         self.clear()
+        self._magnitude_sources = sources
         self._axes = axes
         self._kind = kind
         self._reports = tuple(reports)
@@ -105,7 +120,21 @@ class PlotZoom(QObject):
             axis: (axis.get_major_locator(), axis.get_major_formatter(), axis.get_minor_formatter())
             for axis in (axes.xaxis, axes.yaxis)
         }
+        if previous_y is not None and previous_y != self._home[1]:
+            # 表示から外れる新しい極値はリセット操作で見られるようにする。
+            # 横軸には手を触れず、拡大前の目盛と表示点をそのまま使う。
+            self.held_scale = True
+            self._limits = self._home[0], previous_y
+            axes.set_ylim(previous_y)
+        # 線形軸を移動・縮小すると左端が0 Hz以下になり得る。対数に戻すときは
+        # その場合だけ横軸を全域に戻し、縦方向の拡大や移動は保つ。
+        if limits is not None and axes.get_xscale() == "log" and limits[0][0] <= 0:
+            limits = (self._home[0], limits[1]) if limits[1] != self._home[1] else None
         if limits is not None:
+            if zoom_frame is not None:
+                # 目盛の桁数が拡大前と違っても、再描画で枠を左右に動かさない。
+                axes.set_position(zoom_frame)
+                self._zoom_frame = zoom_frame
             self._apply(limits)
 
     def set_gate(
@@ -157,9 +186,14 @@ class PlotZoom(QObject):
         """数値表にもグラフに使ったのと同じ標本を渡す。"""
         if kind == self._kind and id(report) in self._points:
             return self._points[id(report)]
+        if self._axes is not None and kind in ("magnitude", *_PHASES):
+            from .results_data import frequency_series
+
+            return frequency_series(report, kind, logarithmic=self._axes.get_xscale() == "log")
         return report["plots"][kind]
 
     def _resize(self, event):
+        self._zoom_frame = None
         if self._axes is not None:
             self._axes.set_in_layout(True)
 
@@ -301,7 +335,10 @@ class PlotZoom(QObject):
             return
         # 操作中に目盛文字の長さで軸枠が動くと、ポインタの直下がずれてしまう。
         # 画面サイズを変えた時とリセット時には自動配置に戻す。
+        self.held_scale = False
         self._axes.set_in_layout(limits is None)
+        if self._kind in ("magnitude", *_PHASES):
+            self._zoom_frame = self._axes.get_position().frozen() if limits is not None else None
         self._apply(limits)
         self.changed.emit()
         self.canvas.draw_idle()
@@ -345,6 +382,8 @@ class PlotZoom(QObject):
         self._points.clear()
         for report, line in zip(self._reports, axes.lines, strict=True):
             if self.active:
-                self._points[id(report)] = visible_series(report, self._kind, xlim)
+                self._points[id(report)] = visible_series(
+                    report, self._kind, xlim, logarithmic=axes.get_xscale() == "log"
+                )
             points = self.series(report, self._kind)
             line.set_data(points["x"], plot_values(self._kind, points))

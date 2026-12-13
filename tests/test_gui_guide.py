@@ -23,7 +23,7 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
-    assert {f"p{i:02d}" for i in range(1, 60)} <= topics.keys()
+    assert {f"p{i:02d}" for i in range(1, 61)} <= topics.keys()
     assert topics["p37"] is topics["p38"]
     assert topics["p37"].numbers == "P37 / P38"
     assert not topics["plot"].numbers
@@ -112,12 +112,18 @@ def test_installed_topic_anchors_match_guide():
         ("高調波ひずみ", "p59"),
         ("高調波歪み", "p59"),
         ("切り出し範囲", "p59"),
-        ("範囲を調整", "p59"),
+        ("切り出さない場合と比較", "p59"),
+        ("切り出しあり", "p59"),
+        ("切り出しなし", "p59"),
+        ("範囲を拡大", "p59"),
         ("調整する測定", "p59"),
         ("切り出しの開始時刻（秒）", "p59"),
         ("切り出しの終了時刻（秒）", "p59"),
         ("自動に戻す", "p59"),
         ("振幅応答", "spectrum"),
+        ("振幅応答の周波数軸", "p60"),
+        ("位相応答の周波数軸", "p60"),
+        ("横軸 線形", "p60"),
         ("ズームをリセット", "plot"),
         ("ホイール", "plot"),
         ("左ドラッグ", "plot"),
@@ -137,7 +143,7 @@ def test_search_prioritizes_controls_and_everyday_words(query, first):
 
 def test_number_search_ignores_cross_references():
     topics = guide_topics()
-    for number in range(1, 60):
+    for number in range(1, 61):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
     assert search_topics("P 38", topics) == [topics["p37"]]
@@ -171,6 +177,7 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "3件以上" in comparison and "数値表" in comparison
     assert "最初にチェックしたA" in comparison and "表の上" in comparison
     for text in (history, comparison):
+        assert "切り出さない場合と比較" in text
         assert "スペクトログラム" in text and "名前かチェック欄" in text
         assert "元のチェックと順番" in text
     spectrum = "".join(topics["spectrum"].summary)
@@ -194,12 +201,16 @@ def test_fundamental_fft_help_explains_default_range_editing_and_time_reference(
         dialog.body.anchorClicked.emit(QUrl("#p59"))
         short = dialog.body.toPlainText()
         assert "初めはインパルス応答の全長" in short and "チェックを外す" in short
-        assert "時間波形" in short and "範囲を調整" in short
+        assert "時間波形" in short and "切り出さない場合と比較" in short
+        assert "Aだけ" in short
         assert "ドラッグ" in short and "秒数" in short and "自動に戻す" in short
         dialog.details.click()
         details = dialog.body.toPlainText()
         assert "調整する測定" in details and "比較中の測定に共通" in details
         assert "第2高調波" in details and "その影響は残ります" in details
+        assert "切り出しあり" in details and "切り出しなし" in details and "凡例" in details
+        assert "元のチェックと順番" in details and "最初にチェックしたA" in details
+        assert "4秒遅れ" in details and "録り逃します" in details
         assert "終了のサンプルは含みません" in details and "最短は2サンプル" in details
         assert "元のIRの0秒" in details and "未補正ラグ" in details
         assert "I/O遅延の補正" in details and "Tukey窓" in details
@@ -218,13 +229,52 @@ def test_gate_controls_link_to_the_same_gui_help(qapp):
         topic = guide_topics()["p59"]
         assert not panel.toggle.isChecked()
         assert panel.toggle.text() == topic.title
-        for field in (panel.toggle, panel.target, panel.start, panel.stop, panel.reset, panel.edit):
+        assert not panel.compare.isChecked() and panel.compare.isHidden()
+        for field in (
+            panel.toggle,
+            panel.compare,
+            panel.target,
+            panel.start,
+            panel.stop,
+            panel.reset,
+            panel.enlarge,
+        ):
             assert help_topic(field) == "p59"
             assert topic.summary[0] in field.accessibleDescription()
-        for label in (panel.edit.text(), panel.reset.text(), panel.target.accessibleName()):
+        for label in (
+            panel.compare.text(),
+            panel.reset.text(),
+            panel.enlarge.text(),
+            panel.target.accessibleName(),
+        ):
             assert label and label in topic.markdown
         for field in (panel.start, panel.stop):
             assert search_topics(field.accessibleName(), guide_topics())[0] is topic
+    finally:
+        page.deleteLater()
+        qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+def test_response_axis_help_distinguishes_graph_and_spectrogram(qapp):
+    from pyrir.gui.results import ResultsPage
+
+    page = ResultsPage()
+    try:
+        topics = guide_topics()
+        topic = topics["p60"]
+        assert "p60" in topics["spectrum"].related
+        assert "#p60" in topics["p22"].markdown and "#p60" in topics["p58"].markdown
+        axis = page.frequency
+        assert help_topic(axis) == "p60" and axis.accessibleName() == topic.title
+        assert topic.summary[0] in axis.toolTip()
+        assert axis.currentText() == "対数" and "対数（初期設定）" in topic.markdown
+        assert {axis.itemText(i) for i in range(axis.count())} == {"対数", "線形"}
+        summary = "".join(topic.summary)
+        assert "振幅応答" in summary and "位相応答" in summary
+        assert "線形" in summary and "横軸" in summary and "スペクトログラムの縦軸" in summary
+        assert "評価帯域" in topic.markdown and "#p26" in topic.markdown
+        assert search_topics(axis.accessibleName(), topics)[0] is topic
+        assert topic in search_topics("周波数軸", topics)
     finally:
         page.deleteLater()
         qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)

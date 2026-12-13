@@ -239,12 +239,12 @@ def test_missing_or_invalid_samples_do_not_show_the_previous_map(page, measureme
 def test_waiting_for_a_new_selection_never_redraws_the_previous_signal(page, measurement):
     report = read_display(measurement.path)
     changes = []
-    page.spectrogram_mode_changed.connect(changes.append)
+    page.single_mode_changed.connect(changes.append)
     page.show_result(report)
     view = page.spectrogram
     page.tabs.setCurrentWidget(view)
     _wait(view)
-    page.show_spectrogram_message("測定を読み込んでいます…")
+    page.show_single_message("測定を読み込んでいます…")
     for kind in ("raw", "ir"):
         page.plot_choice.setCurrentIndex(page.plot_choice.findData(kind))
         assert view._report is None and not view.pending

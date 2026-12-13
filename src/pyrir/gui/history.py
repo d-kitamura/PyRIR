@@ -326,7 +326,7 @@ class HistoryPanel(QWidget):
                 return
 
     def set_single(self, enabled: bool) -> None:
-        """スペクトログラムの間だけAを選ぶ。表示順ではなくチェック順で復元する。"""
+        """スペクトログラムと全長との比較ではAだけを選び、元のチェック順で復元する。"""
         if enabled == self._single:
             return
         self._single = enabled

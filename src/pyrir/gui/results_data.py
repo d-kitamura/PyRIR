@@ -250,9 +250,11 @@ def read_spectrum(path) -> dict:
     }
 
 
-def _frequency_indices(frequency, values, other=None):
-    """Hz軸は対数。補正前後で折り返し位置が変わるため両方の極値・未定義点を残す。"""
-    boundaries = np.geomspace(frequency[0], frequency[-1], _DISPLAY_BINS + 1)
+def _frequency_indices(frequency, values, other=None, *, logarithmic=True):
+    """横軸を画面上で等幅に分け、補正前後の極値・未定義点を同じ周波数で残す。"""
+    # 対数では周波数の比、線形では差を一定にする。境界値への補間はしない。
+    space = np.geomspace if logarithmic else np.linspace
+    boundaries = space(frequency[0], frequency[-1], _DISPLAY_BINS + 1)
     edges = np.unique(np.append(np.searchsorted(frequency, boundaries), frequency.size))
     indices = _extrema_indices(values, edges)
     if other is not None:
@@ -325,7 +327,8 @@ def cropped_spectrum(
         if kind in report["_zoom"]:
             detail[kind] = report["_zoom"][kind]
             result["plots"][kind] = report["plots"][kind]
-    cropped = {**report, **result, "_zoom": detail}
+    # FFT長の変化で周波数格子も変わる。線形軸の表示点も全長から引き継がない。
+    cropped = {**report, **result, "_zoom": detail, "_linear_plots": {}}
     cropped.pop("spectrum_error", None)
     cropped["_crop"] = (first, stop)
     cropped["_taper_alpha"] = alpha
@@ -338,7 +341,7 @@ def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
     frequency = spectrum.frequencies_hz[band]
     if not frequency.size:
         raise ValueError("指定された評価帯域内にFFTの格子点がありません")
-    # Hz軸は対数。区間ごとの最小・最大を「元の格子点」のまま表示し、
+    # 既定の対数軸の表示点を先に用意する。区間ごとの最小・最大を元の格子点で示し、
     # 平滑化や、描画点を使った位相補間は行わない。
     count = int(frequency.size)
     magnitude = spectrum.magnitude_db[band]
@@ -378,23 +381,42 @@ def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
     }
 
 
-def visible_series(report: dict, kind: str, limits: tuple[float, float]) -> dict:
+def frequency_series(report: dict, kind: str, *, logarithmic: bool = True) -> dict:
+    """周波数軸の尺度に合わせた全帯域の表示点。図と数値表で共有する。"""
+    overview = report["plots"][kind]
+    detail = report.get("_zoom", {})
+    if (
+        logarithmic
+        or kind in ("raw", "ir")
+        or kind not in detail
+        or len(overview["x"]) == overview["count"]
+    ):
+        return overview
+    # 切り替えのたびに長いFFT結果を走査しないよう、線形軸は必要なときだけ作る。
+    cache = report.setdefault("_linear_plots", {})
+    if kind not in cache:
+        cache[kind] = _frequency_view(detail, kind, 0, overview["count"], logarithmic=False)
+    return cache[kind]
+
+
+def visible_series(
+    report: dict, kind: str, limits: tuple[float, float], *, logarithmic: bool = True
+) -> dict:
     """元の時刻・周波数格子で表示範囲の極値を再選択する。再解析・補間は行わない。"""
     overview = report["plots"][kind]
     left, right = limits
     detail = report.get("_zoom", {})
     if kind not in detail or (left <= overview["x"][0] and right >= overview["x"][-1]):
-        return overview
+        return frequency_series(report, kind, logarithmic=logarithmic)
     if right < overview["x"][0] or left > overview["x"][-1]:
         return {"x": [], "y": [], "count": overview["count"]}
     # 線が左右の端で途切れないよう、表示区間のすぐ外の標本も1点ずつ含める。
-    values = detail[kind]
     if kind in ("raw", "ir"):
         rate = report["document"]["settings"]["measurement"]["sample_rate_hz"]
         offset = report["offset_samples"] if kind == "ir" else 0
         first = max(0, math.floor(left * rate) + offset)
         stop = math.ceil(right * rate) + offset + 1
-        return _waveform(values, rate, offset, first=first, stop=stop)
+        return _waveform(detail[kind], rate, offset, first=first, stop=stop)
 
     frequency = detail["frequency"]
     first = int(np.searchsorted(frequency, left))
@@ -404,9 +426,16 @@ def visible_series(report: dict, kind: str, limits: tuple[float, float]) -> dict
     elif first == stop:
         # 位相は線で結ばない。格子点間まで拡大したとき、枠外の点を表に残さない。
         return {"x": [], "y": [], "count": overview["count"]}
+    return _frequency_view(detail, kind, first, stop, logarithmic=logarithmic)
+
+
+def _frequency_view(detail, kind, first, stop, *, logarithmic):
+    """全体表示でも拡大表示でも、同じ規則で元のFFT格子から点を取り出す。"""
+    frequency = detail["frequency"][first:stop]
+    values = detail[kind][first:stop]
     other = None
     if kind != "magnitude" and "phase_corrected" in detail:
         other = detail["phase" if kind == "phase_corrected" else "phase_corrected"][first:stop]
-    idx = _frequency_indices(frequency[first:stop], values[first:stop], other) + first
+    idx = _frequency_indices(frequency, values, other, logarithmic=logarithmic)
     y = values[idx] if kind == "magnitude" else np.rad2deg(values[idx])
-    return _series(frequency[idx], y, int(values.size))
+    return _series(frequency[idx], y, int(detail[kind].size))

@@ -4,7 +4,6 @@ from html import escape
 from pathlib import Path
 
 from matplotlib import get_data_path
-from matplotlib.ticker import NullFormatter, StrMethodFormatter
 from PySide6.QtCore import QAbstractTableModel, QSignalBlocker, Qt, Signal
 from PySide6.QtGui import (
     QFont,
@@ -34,6 +33,7 @@ from ._comparison import ComparisonPanel
 from ._gate_panel import GatePanel
 from ._phase import PhaseControl, phase_reference
 from ._plot_area import PlotArea
+from ._response_plot import plot_gate_comparison, set_response_axes
 from ._spectrogram import SpectrogramView
 from ._zoom import plot_values
 from .common import attach_help
@@ -404,7 +404,7 @@ class _QuantityTabs(QTabBar):
 
 class ResultsPage(QWidget):
     calibration_requested = Signal(dict)
-    spectrogram_mode_changed = Signal(bool)
+    single_mode_changed = Signal(bool)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -425,7 +425,19 @@ class ResultsPage(QWidget):
         self.figure = self.graph.figure
         self.zoom = self.graph.zoom
         self.gate = GatePanel(self.zoom)
-        self.gate.edit.clicked.connect(self._edit_gate)
+        self.gate.compare.toggled.connect(self._compare_changed)
+        self.frequency_label = QLabel("周波数軸")
+        self.frequency = QComboBox()
+        self.frequency_label.setBuddy(self.frequency)
+        self.frequency.setAccessibleName("振幅応答・位相応答の周波数軸")
+        self.frequency.addItem("対数", "log")
+        self.frequency.addItem("線形", "linear")
+        self.frequency.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
+        attach_help(self.frequency, "p60")
+        self.frequency.currentIndexChanged.connect(lambda: self._draw(keep=True))
+        self.graph.tools.insertWidget(0, self.frequency_label)
+        self.graph.tools.insertWidget(1, self.frequency)
+        self.graph.tools.insertSpacing(2, 6)
         self.gate.changed.connect(self._gate_changed)
         self.canvas = self.graph.canvas
         self.reset_zoom = self.graph.reset_zoom
@@ -463,6 +475,7 @@ class ResultsPage(QWidget):
         self.conditions = ComparisonPanel(self.tabs)
         self.conditions.hide()
         self._map_mode = False
+        self.waiting_for_single = False
         self._changing_mode = False
         self.tabs.currentChanged.connect(self._select_view)
         self.comparison_note = QLabel()
@@ -504,7 +517,8 @@ class ResultsPage(QWidget):
         self.calibration_button.setEnabled(not busy)
 
     def clear(self, *, loading=False):
-        self.leave_spectrogram()
+        self.leave_single()
+        self.waiting_for_single = False
         self._selected = []
         self._table_target = None
         self._report = {}
@@ -539,7 +553,7 @@ class ResultsPage(QWidget):
             self.conditions.show_many(self._selected)
             if index < 0:
                 self.tabs.addTab(self.conditions, "条件を比較")
-        elif index >= 0 and not self._map_mode:
+        elif index >= 0 and not self.single_mode:
             if self.tabs.currentWidget() is self.conditions:
                 self.tabs.setCurrentIndex(0)
             self.tabs.removeTab(index)
@@ -550,6 +564,7 @@ class ResultsPage(QWidget):
 
     def show_results(self, selected, current):
         """記号の順序と詳細の対象を独立に保つ。読込が済んだ系列だけを表示する。"""
+        self.waiting_for_single = False
         previous = self.plot_choice.currentData()
         # 同じ測定の選択を保ったまま系列を追加・削除した場合、表示していた軸を維持する。
         shared = bool({id(r) for _, r in self._selected} & {id(r) for _, r in selected})
@@ -562,7 +577,7 @@ class ResultsPage(QWidget):
         if not self._map_mode:
             self.gate.select(selected, report if changed else None)
         available = self._available_quantities()
-        keep_view = shared or self._map_mode or self._changing_mode
+        keep_view = shared or self.single_mode or self._changing_mode
         if keep_view and previous in available:
             preferred = previous
         elif all("ir" in r["plots"] for _, r in selected):
@@ -735,17 +750,44 @@ class ResultsPage(QWidget):
                     self.tabs.setCurrentWidget(self.graph)
                 self.tabs.removeTab(index)
 
-    def leave_spectrogram(self):
+    @property
+    def comparing(self):
+        return self.gate.compare.isChecked()
+
+    @property
+    def single_mode(self):
+        return self._map_mode or self.comparing
+
+    def leave_single(self):
         if self._map_mode:
             self.tabs.setCurrentWidget(self.graph)
+        self.gate.compare.setChecked(False)
 
-    def _edit_gate(self):
-        self.plot_choice.setCurrentIndex(self.plot_choice.findData("ir"))
-        self.tabs.setCurrentWidget(self.graph)
-        self.gate.start.setFocus()
+    def _notify_single_mode(self):
+        # 一覧がチェックを更新すると、show_resultsが同期的に呼ばれる。
+        # 元の比較に含まれない測定に移っていても、選んだタブを維持する。
+        self._changing_mode = True
+        try:
+            self.single_mode_changed.emit(self.single_mode)
+        finally:
+            self._changing_mode = False
+
+    def _compare_changed(self, checked):
+        previous = self._selected
+        if checked:
+            self.gate.analysis.keep_comparison(len(self._selected) > 1)
+        self._notify_single_mode()
+        if not checked:
+            self.gate.analysis.keep_comparison(False)
+        if previous is self._selected and self._selected:
+            # もともと1件だけの場合は一覧の更新通知がない。
+            self._draw(keep=True)
 
     def _gate_changed(self):
         # 裏でFFTが終わっても、ドラッグ中の縦線や入力途中の秒数はそのままにする。
+        if self.comparing and not self.gate.toggle.isChecked():
+            self.gate.compare.setChecked(False)
+            return
         if not self._selected or self._map_mode:
             return
         previous = self.plot_choice.currentData()
@@ -756,29 +798,23 @@ class ResultsPage(QWidget):
         if previous != preferred or self._display_kind() in _SPECTRA:
             self._draw(keep=True)
         else:
-            self.gate.show_for(
-                self._display_kind(), waveform=self.tabs.currentWidget() is self.graph
-            )
+            self.gate.show_for(self._display_kind(), graph=self.tabs.currentWidget() is self.graph)
         if self.tabs.currentWidget() is self.details:
             self._show_overview(self._report)
 
     def _select_quantity(self):
         # 子タブを取り外す前に元の比較へ戻す。録音とIRの間は単独表示を保つ。
-        if self._display_kind() not in ("raw", "ir"):
-            self.leave_spectrogram()
+        if self.comparing or self._display_kind() not in ("raw", "ir"):
+            self.leave_single()
         self._draw()
 
     def _select_view(self):
+        if self.tabs.currentWidget() is not self.graph:
+            self.gate.compare.setChecked(False)
         single = self.tabs.currentWidget() is self.spectrogram
         if self._map_mode != single:
             self._map_mode = single
-            # 選択変更の通知からshow_resultsが同期的に呼ばれる。元の比較に
-            # 含まれない測定を見ていても、今選んだ子タブを維持する。
-            self._changing_mode = True
-            try:
-                self.spectrogram_mode_changed.emit(single)
-            finally:
-                self._changing_mode = False
+            self._notify_single_mode()
             if not single:
                 # 単独表示中に一時的に外れた系列の手動範囲をここで復帰させる。
                 self.gate.select(self._selected, self._report)
@@ -789,22 +825,36 @@ class ResultsPage(QWidget):
 
     def _update_table_selector(self):
         view = self.tabs.currentWidget()
-        self.gate.show_for(self._display_kind(), waveform=view is self.graph)
+        self.gate.show_for(self._display_kind(), graph=view is self.graph)
+        spectrum = self._display_kind() in _SPECTRA and view is self.graph
+        self.frequency_label.setVisible(spectrum)
+        self.frequency.setVisible(spectrum)
+        self.plot_note.single_line(spectrum)
+        self.graph.gesture.single_line(spectrum)
         self.table_source.setVisible(view is self.table and len(self._plotted) > 1)
         self.spectrogram.select(
             self._plotted.get("A"), self._display_kind(), view is self.spectrogram
         )
 
-    def show_spectrogram_message(self, message):
+    def show_single_message(self, message):
         """単独表示の読込中や失敗時に、前の測定の図を残さず他のタブへ戻れるようにする。"""
-        # 読込中に録音とIRを切り替えても、直前のデータから図を作り直さない。
+        # 読込中にタブを切り替えても、直前のデータから図を作り直さない。
+        self.waiting_for_single = True
         self._selected = []
         self._table_target = None
         self._report = {}
         self._plots = {}
         self._plotted = {}
         self.spectrogram.clear()
-        self.gate.hide()
+        if self.comparing:
+            # エラーの場合にも「比較」を解除する操作を残す。
+            self.figure.clear()
+            self.zoom.clear()
+            self._show_table()
+            self.canvas.draw_idle()
+            self.gate.warning.hide()
+        else:
+            self.gate.hide()
         self.summary.setText(message)
         _set_path_hint(self.summary, "")
         self.comparison_note.hide()
@@ -825,8 +875,10 @@ class ResultsPage(QWidget):
         self.reset_zoom.setEnabled(self.zoom.active)
         kind = self._display_kind()
         report = self._plotted.get(self.table_source.currentData())
+        warning = self.gate.warning.text() if kind in _SPECTRA else ""
         if report is None or not kind:
-            self.plot_note.clear()
+            pending = kind in _SPECTRA and self.gate.pending and not self.waiting_for_single
+            self.plot_note.setText(warning or ("FFTを計算中…" if pending else ""))
             self.points.set_series("raw", {"x": [], "y": []})
             return
         series = self.zoom.series(report, kind)
@@ -834,28 +886,37 @@ class ResultsPage(QWidget):
         # 横軸の表示範囲が変わるたびに、同じ表示点を表にも反映する。
         counts = [self.zoom.series(r, kind) for r in self._plotted.values()]
         prefix = f"{len(counts)}件　" if len(counts) > 1 else ""
+        if self.comparing:
+            counts.append(self.zoom.series(self._selected[0][1], kind))
+            prefix = "A　切り出しあり・なし　"
         note = (
             prefix
             + f"表示点 {sum(len(s['x']) for s in counts):,} ／ 全 {sum(s['count'] for s in counts):,} 点。"
         )
-        note += " 点が多い範囲は極値などを表示します。"
-        if kind == "magnitude":
-            note += " グラフの下限は −120 dB re 1 です。"
-        elif kind == "phase_corrected":
-            note += " I/O遅延だけを除き、音の伝わる時間は残します。"
-        elif kind == "phase":
-            note += " I/O遅延を含みます。"
-        elif kind == "ir":
+        if kind in _SPECTRA:
+            if self.gate.pending:
+                note = "FFTを計算中…　" + note
+            elif not self.comparing:
+                note += " 切り出し後のFFT。" if self.gate.active else " 全長IRのFFT。"
+            note += " 評価帯域のみ。"
+            if kind == "magnitude":
+                if self.zoom.held_scale:
+                    note = "縦軸を維持しています。「ズームをリセット」で全体を表示。　" + note
+                note += " 表示下限 −120 dB re 1。"
+            elif kind == "phase_corrected":
+                note += " 音の伝わる時間は残します。"
+            else:
+                note += " I/O遅延を含みます。"
+        else:
+            note += " 点が多い範囲は極値などを表示します。"
+        if kind == "ir":
             note += " I/O遅延を含む元の波形です。"
-        elif any(
+        elif kind == "raw" and any(
             r["document"].get("repetitions", 1) > 1 and "ir" in r["plots"]
             for r in self._plotted.values()
         ):
             note += " 複数回の測定は平均した1回分を表示します。"
-        if kind in _SPECTRA:
-            note += " 切り出し後のFFT。" if self.gate.active else " 全長IRのFFT。"
-            note += " 評価帯域だけを表示します。"
-        self.plot_note.setText(note)
+        self.plot_note.setText(f"{warning}　{note}" if warning else note)
 
     def _draw(self, *, keep=False, follow_current=False):
         # チェックを外すと記号が詰まる。数値表は同じ測定を追い、名前の選択時はその測定に移る。
@@ -877,6 +938,9 @@ class ResultsPage(QWidget):
             return
         self._set_child_tabs(kind)
         labels = {series_style(i)[0]: r for i, r in self._selected}
+        if self.comparing:
+            # 一覧を経由せずに直接表示した場合も、A以外の測定を混ぜない。
+            labels = {k: r for k, r in labels.items() if k == "A"}
         # グラフ、数値表、拡大表示には同じFFTの格子を渡す。波形と保存物は常に全長。
         self._plotted = {}
         skipped = []
@@ -901,9 +965,11 @@ class ResultsPage(QWidget):
             note += "表示できない測定量があります。各測定の詳細を確認してください。"
         self.comparison_note.setText(note)
         self.comparison_note.setVisible(bool(warnings))
-        if kind in _PHASES and self._plotted:
+        if kind in _PHASES and (self._plotted or (labels and self.gate.pending)):
+            # 計算中も参照値は同じ。位相の操作欄を隠して図を上下させない。
+            references = self._plotted or labels
             self.phase.show_mode(
-                {key: phase_reference(r["document"]) for key, r in self._plotted.items()},
+                {key: phase_reference(r["document"]) for key, r in references.items()},
                 multiple=len(labels) > 1,
             )
         else:
@@ -920,37 +986,40 @@ class ResultsPage(QWidget):
             self.table_source.setCurrentIndex(max(0, self.table_source.findData(key)))
         self._update_table_selector()
         axes = self.figure.subplots()
+        scale = self.frequency.currentData()
         if kind in _SPECTRA:
-            axes.set_xscale("log")
-            axes.xaxis.set_major_formatter(StrMethodFormatter("{x:g}"))
-            axes.xaxis.set_minor_formatter(NullFormatter())
-        if kind == "magnitude":
-            # 平坦な応答でも、差分だけでなく実際のdB値を各目盛に示す。
-            axes.ticklabel_format(axis="y", useOffset=False)
-        if kind in _PHASES and self._plotted:
-            axes.set_yticks([-180, -90, 0, 90, 180])
-            axes.set_ylim(-185, 185)
-        # 先に実線、後から破線を描くことで値が重なった場合も見分けやすくする。
+            set_response_axes(axes, kind, scale, labels.values(), self.gate.analysis.entries)
+        # 拡大時も、線と元データを同じ順番で扱う。Aの2曲線は別の測定として数えない。
         reports = []
-        for i, _ in reversed(self._selected):
-            r = self._plotted.get(series_style(i)[0])
-            if r is not None:
-                _plot_series(axes, kind, r["plots"][kind], i, len(labels) > 1)
+        if self.comparing and "A" in self._plotted:
+            reports = [labels["A"], self._plotted["A"]]
+            plot_gate_comparison(axes, *reports, logarithmic=scale == "log")
+        else:
+            for i, _ in reversed(self._selected):
+                r = self._plotted.get(series_style(i)[0])
+                if r is None:
+                    continue
+                series = r["plots"][kind]
+                if kind in _SPECTRA and scale == "linear":
+                    from .results_data import frequency_series
+
+                    series = frequency_series(r, kind, logarithmic=False)
+                _plot_series(axes, kind, series, i, len(labels) > 1)
                 reports.append(r)
         axes.set_xlabel(_PLOTS[kind][1])
         axes.set_ylabel(_PLOTS[kind][2])
         axes.grid(True, alpha=0.6, color="#c5d7e3")
         font = self.graph.plot_font()
         # 多数の凡例でプロットが隠れないよう、多数の場合は左の同色の記号を凡例とする。
-        if reports and 1 < len(labels) <= 8:
+        if reports and (self.comparing or 1 < len(labels) <= 8):
             axes.legend(
                 prop=font,
                 ncols=min(4, len(reports)),
                 reverse=True,
                 columnspacing=0.9,
                 handletextpad=0.45,
-                handlelength=1.6,
-            )
+                handlelength=2.2 if self.comparing else 1.6,
+            ).set_in_layout(False)
         self.graph.style_axes(axes)
         if reports:
             self.zoom.bind(axes, kind, reports, keep=keep)

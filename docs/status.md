@@ -1,8 +1,10 @@
 # 現在地
 
-更新: 2026-12-13（Asia/Tokyo）。計画版 0.48。
+更新: 2026-12-13（Asia/Tokyo）。計画版 0.49。
 
 ## 今回の到達点
+
+**同じ測定の振幅応答を2本重ねて比べられる。** 「振幅応答」→「グラフ」で「基本波応答を切り出してFFT」を選び、隣の「切り出さない場合と比較」を選ぶ。青い破線は切り出しあり、橙の実線は全長。両軸の範囲と図の位置を保つ。比較中はAだけにチェックが付き、終えると元の複数選択に戻る。振幅と位相で共通の周波数軸は対数・線形から選べる。[比較の画面例](gui-quickstart.md#compare-gate)／[周波数軸](gui-quickstart.md#frequency-axis)／[要求と自動の終端を維持した根拠](history/2026-12-13.md#p73-comparison)
 
 **基本波応答を切り出して振幅・位相を確認できる。** 初期設定は全長IRのFFT。「インパルス応答」→「時間波形」で「基本波応答を切り出してFFT」にチェックを入れると、測定ごとに自動で区間を選ぶ。両端の縦線か開始・終了の秒数で調整できる。時間原点と保存したデータを保ち、I/O遅延補正も切り替えられる。[操作と画面例](gui-quickstart.md#fundamental)／[D076](decisions.md#d076)／[根拠と限界](research/p7-3-fundamental.md)／[要求と検証](history/2026-12-13.md#p73-gate)
 
@@ -259,6 +261,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 今回具体化した判断
 
+- [D078](decisions.md#d078)で全長と切り出しの重ね表示と選択の復元、[D079](decisions.md#d079)で振幅・位相の共通の横軸と表示点を定めた。
 - [D076](decisions.md#d076)で自動範囲と窓、比較中の調整、位相基準、[D077](decisions.md#d077)で色の上限と入力条件を具体化した。
 - [D073](decisions.md#d073)で一覧・子タブ、移動操作、接続の1行表示、固定欄の色を決めた。
 - [D075](decisions.md#d075)でスペクトログラムの選択欄の配置、カラー下限の入力と再描画、一時的な単独表示と比較の復元を具体化した。
@@ -312,8 +315,11 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 実施した確認と未実施
 
+- **全長との比較と周波数軸（D078、D079）**　Linuxの導入済みwheelで2,589件成功、Windows固有の1件は対象外。Windowsスタイル・150%で関連214件成功。その後、48 kHzの模擬測定で拡大した図の左端が約9ピクセル動く現象を修正した。修正後の関連42件は通常表示と再ビルドしたwheelの150%表示の両方で成功。Ruff、整形、依存検査、文書リンク、模擬データ3件を確認した。[詳細と実機での残件](history/2026-12-13.md#p73-comparison)／[比較の検証項目](validation-plan.md#compare-gate)
+
+- **D076・D077の検証時点**　`b8ba96d` の[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49004083436)に成功。利用者から実測の振幅応答2画面を受領した。
 - **基本波応答の切り出しとカラー上限（D076、D077）**　[既知の応答との比較](research/p7-3-fundamental.md)、ドラッグ・入力・比較、位相補正、色の復元を検証した。Linuxのwheelで2,570件成功、Windows専用1件を除外。その後、初回のFFT待ちを挟んでも拡大範囲を保つ変更を加え、関連66件とQtのWindowsスタイル・150%で189件が成功した。Windows 11実機と実際の残響での評価は未実施。[実施記録](history/2026-12-13.md#p73-gate)
-- **前回のCI**　D075の `8375b7e` は[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/48999967940)に成功した。
+- **D075の検証時点**　D075の `8375b7e` は[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/48999967940)に成功した。
 - **カラー下限と比較の復元（D075）**　LinuxのQtで最大化相当と狭い画面を確認し、Windowsスタイル・150%で関連159件が成功。下限の小数表示を調整後、導入したwheelで配置・色・選択・ヘルプなど105件が成功。Ruff、整形、ビルド、依存検査と文書リンクの確認も完了。[模擬信号の高調波](design/p7-3-ess-harmonics.png)は第2・第3とも主ピークとの間隔が理論値と1標本未満の差だった。Windows 11実機での改訂後の操作は未確認。[実施記録](history/2026-12-13.md#p73-floor)
 - **D073・D074の検証時点**　D073・D074の `1e0d473` は[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/48996186819)に成功。利用者から自宅の10回平均の録音を開いた画像を受領した。
 - **P7.3の画面とスペクトログラム（D073、D074）**　Linuxで数値と画面67件、150%表示の関連65件、選択の連動修正前のwheelで2,521件成功・Windows専用1件を除外。修正後のwheelで一覧と図の関連試験12件が成功し、3件比較と録音・IR間の選択の保持を確認した。模擬録音の[対数表示](design/p7-3-spectrogram.png)と[線形表示](design/p7-3-linear.png)、全長IR、窓の切替、拡大と移動を確認。Windows 11での実測の表示は未確認。[検証内容](history/2026-12-13.md#p73-display)
@@ -384,7 +390,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 次の一歩
 
-- **次は改訂後のP7.3をWindows 11で確認する。** 保存した測定や模擬データで[切り出し](gui-quickstart.md#fundamental)の両端を動かし、振幅・位相と全長に戻した結果を見比べる。[スペクトログラム](gui-quickstart.md#spectrogram)で最大化時の配置、カラー上下限の変更、[複数比較](gui-quickstart.md#compare)に戻ったときのチェックと図を確認する。録再は不要。
+- **次は改訂後のP7.3をWindows 11で確認する。** 保存済みの測定で[全長・切り出しの重ね表示](gui-quickstart.md#compare-gate)、目盛の固定、比較終了時の選択復元、[線形表示](gui-quickstart.md#frequency-axis)を確認する。[切り出し](gui-quickstart.md#fundamental)の両端を動かし、振幅・位相と全長に戻した結果を見比べる。[スペクトログラム](gui-quickstart.md#spectrogram)で最大化時の配置、カラー上下限の変更、[複数比較](gui-quickstart.md#compare)に戻ったときのチェックと図を確認する。録再は不要。
 - **実機での反復測定は未確認。** マイク、スピーカー、ゲインを固定し、1回と複数回で主ピークの時刻・高域・無音部の雑音、全回の取得状態、合計時間、中断時の保存を確認する。機器ごとの同期精度と雑音低減量は未確定。[検証計画](validation-plan.md#sweep-averaging)
 - **P7.2bのWindows 11で残る確認。** 未補正に戻したときの表示、数値表の選択行、2件比較での参照値。[学校の音響測定01〜03](research/p5-4-school-acoustic-ir-repeats.md)の保存データを使って確認できる。
 - **P7.2aの実機確認で残る範囲。** 初回表示までの時間は確認済み。停止操作から消音・解放までの時間と反復周期は未計測。表示の出力値から音圧や再生完了を推定しない。

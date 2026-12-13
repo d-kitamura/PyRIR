@@ -105,6 +105,11 @@ class GateAnalysis(QObject):
         self.enabled = False
         self.entries: dict[int, Gate] = {}
         self.failures: dict[int, str] = {}
+        self._saved: dict[int, Gate] = {}
+
+    def keep_comparison(self, enabled: bool):
+        # 一覧で一時的にAだけを選ぶ間も、元の各測定の手動範囲と計算結果を保つ。
+        self._saved = self.entries.copy() if enabled else {}
 
     def select(self, reports, enabled):
         # 同じフォルダを開き直したときも、再検査前の値を使い回さない。
@@ -115,6 +120,8 @@ class GateAnalysis(QObject):
             key = id(report)
             if key in self.entries:
                 entries[key] = self.entries[key]
+            elif key in self._saved:
+                entries[key] = self._saved[key]
             elif enabled:
                 try:
                     entries[key] = Gate.propose(report)

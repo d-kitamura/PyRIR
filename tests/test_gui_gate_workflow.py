@@ -58,9 +58,10 @@ def test_range_edit_applies_to_both_spectra_and_table_and_preserves_full_ir(
     assert gate.result is not None and gate.limits == gate.suggested
     assert gate.limits[0] < 8 < gate.limits[1]
     assert page.points.series is gate.result["plots"]["magnitude"]
-    assert panel.edit.isVisible()
+    assert panel.compare.isVisible()
     page.tabs.setCurrentWidget(page.table)
-    panel.edit.click()
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
+    page.tabs.setCurrentWidget(page.graph)
     assert page.plot_choice.currentData() == "ir" and page.tabs.currentWidget() is page.graph
     assert page.points.series is source["plots"]["ir"]
     assert panel.fields.isVisible() and not panel.target.isVisible()
@@ -87,7 +88,8 @@ def test_range_edit_applies_to_both_spectra_and_table_and_preserves_full_ir(
     assert page.points.series is source["plots"]["phase_corrected"]
     panel.toggle.click()
     assert page.points.series is gate.result["plots"]["phase_corrected"]
-    panel.edit.click()
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
+    page.tabs.setCurrentWidget(page.graph)
     panel.reset.click()
     _wait(panel)
     assert gate.limits == gate.suggested and not panel.warning.isVisible()
@@ -188,7 +190,8 @@ def test_pending_or_failed_crops_never_display_a_previous_fft(page, measurement,
     assert not page._plotted and panel.current.pending and len(jobs) == 1
     jobs.pop().run()
     assert page._plotted["A"]["_crop"][0] == -20
-    panel.edit.click()
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
+    page.tabs.setCurrentWidget(page.graph)
     _input(panel.start, "-0.03")
     page.plot_choice.setCurrentIndex(2)
     with monkeypatch.context() as patch:
@@ -200,7 +203,8 @@ def test_pending_or_failed_crops_never_display_a_previous_fft(page, measurement,
         jobs.pop().run()
     assert "範囲を広げて" in panel.warning.text()
     assert not page._plotted and not page.figure.axes[0].lines and page.points.rowCount() == 0
-    panel.edit.click()
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("ir"))
+    page.tabs.setCurrentWidget(page.graph)
     panel.reset.click()
     panel.toggle.click()
     page.plot_choice.setCurrentIndex(2)
@@ -246,7 +250,7 @@ def test_phase_switch_waits_for_gate_and_keeps_the_calibration_choice(
     panel.toggle.click()
     page._draw()
     assert panel.current.pending and not page._plotted and page.points.rowCount() == 0
-    assert page.phase.toggle.isChecked() and page.phase.isHidden()
+    assert page.phase.toggle.isChecked() and not page.phase.isHidden()
     jobs.pop().run()
     assert page.points.series is panel.current.result["plots"]["phase_corrected"]
     assert not page.phase.isHidden()
