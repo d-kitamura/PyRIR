@@ -323,7 +323,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 実施した確認と未実施
 
-- **残響時間（D082）**　[既知解、3,400試行、実際の励振と逆処理を含む模擬測定](research/p7-4-decay-checks.md)を検査。広帯域の誤算出と末尾のゼロ列への対策を追加した。LinuxのQtで模擬3件の比較、狭い画面、判定理由、雑音図、開始点の確認、ズーム、非同期処理を検査。[作業履歴](history/2026-12-13.md#p74-implementation)／[試験計画と未実施の範囲](validation-plan.md#p74-rt)。実室・外部データの精度検証と規格適合確認は未実施。
+- **残響時間（D082）**　[既知解、3,400試行、実際の励振と逆処理を含む模擬測定](research/p7-4-decay-checks.md)を検査。広帯域の誤算出と末尾のゼロ列への対策を追加した。初回の全体試験で一部の画面項目名からヘルプを検索できず、検索語を補って関連126件の成功を確認。LinuxのQtで模擬3件の比較、狭い画面、判定理由、雑音図、開始点の確認、ズーム、非同期処理を検査。[作業履歴](history/2026-12-13.md#p74-implementation)／[試験計画と未実施の範囲](validation-plan.md#p74-rt)。実室・外部データの精度検証と規格適合確認は未実施。
 - **残響時間の設計案（D081）**　指数減衰の有限積分、雑音、補完、二段減衰を数値積分で検算した。既定の逆処理後の雑音分散は理論と模擬信号で照合。帯域別の確認時間も予備検討した。この段階の[CI](https://github.com/d-kitamura/PyRIR/actions/runs/49099812224)はUbuntu・Windowsともに成功。
 - **結果の配置（D080）**　改訂後に問題なしとの回答を受領。`4eaae09`は[Ubuntu・WindowsのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49095804244)に成功。　[検証項目](validation-plan.md#result-layout)に沿って、模擬測定3件で4種類の親タブと子タブの座標、測定の選択欄、詳細、条件表、停止とエラーを確認した。Linuxの関連87件と追加3件、Windowsスタイル・150%表示の関連235件が成功。[手順・数値確認・残件](history/2026-12-13.md#p73-layout)
 - **前版の確認**　`08c49ff` の[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49051108481)に成功。利用者が一通り操作し、自宅の実測のスペクトログラムと今回の要望を共有した。
