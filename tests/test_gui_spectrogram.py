@@ -50,6 +50,7 @@ def test_child_tabs_and_axes_follow_the_selected_quantity(qapp, page, measuremen
         axes = view._axes
         assert axes.get_yscale() == "log" and axes.get_xscale() == "linear"
         assert axes.get_ylabel() == "周波数 [Hz]" and "[s]" in axes.get_xlabel()
+        assert ("I/O遅延を含む" in axes.get_xlabel()) == (kind == "ir")
         assert view.figure.axes[1].get_ylabel() == f"振幅 [{unit}]"
         assert view._mesh.get_cmap().name == "viridis"
         assert view._mesh.get_clim() == (-120, 0)
@@ -228,7 +229,10 @@ def test_missing_or_invalid_samples_do_not_show_the_previous_map(page, measureme
     _wait(view)
     view.select({**report, "_zoom": {}}, "raw", True)
     assert not view.pending and view._mesh is None
-    assert "全標本がありません" in view.note.text()
+    assert (
+        "波形がありません" in view.note.text()
+        and "「測定データ一覧」から開き直して" in view.note.text()
+    )
     view.select({**report, "_zoom": {"raw": np.array([np.nan])}}, "raw", True)
     deadline = monotonic() + 10
     while view.pending:

@@ -141,7 +141,7 @@ def test_stop_on_other_page_and_wait_for_save_before_closing(qapp, monkeypatch):
     window.stop.click()
     assert jobs.control.cancel_requested and not window.stop.isEnabled()
     jobs.progress.emit({"phase": "quality_diagnostics"})
-    assert "停止を要求" in window.notice.text()
+    assert "停止中" in window.notice.text()
     monkeypatch.setattr(QMessageBox, "question", lambda *a: QMessageBox.StandardButton.Yes)
     window.close()
     assert window.isVisible()
@@ -244,7 +244,7 @@ def test_connection_status_tracks_check_and_settings_without_starting_audio(qapp
             "duplex_probe": {"status": "passed"},
         },
     )
-    assert "成功" in prep.test.text()
+    assert "同時に接続できました" in prep.test.text()
     con.check.click()
     jobs.failed.emit("check", "機器が応答しません")
     assert "失敗" in prep.test.text()
@@ -313,5 +313,43 @@ def test_search_can_find_settings_and_actions_by_their_screen_names(qapp):
             if label:
                 matches = search_topics(label, topics)
                 assert matches and matches[0] is topics[key], label
+    finally:
+        window.close()
+
+
+def test_connection_check_fills_only_the_confirmed_asio_name(qapp, monkeypatch):
+    from pyrir import audio_devices as audio
+    from tests.test_audio_devices import _Backend
+    from tests.test_gui_connection import _choose
+
+    # 画面から要求を組み立て、実際の接続テストの戻り値を測定画面まで渡す。
+    backend = _Backend()
+    monkeypatch.setattr(audio, "_load_sounddevice", lambda **kwargs: backend)
+    jobs = QueuedJob()
+    window = MainWindow(jobs)
+    try:
+        connection = window.connection
+        connection.set_inventory(audio.discover_audio_devices())
+        _choose(connection.host, 0)
+        for route in (connection.input, connection.output):
+            _choose(route.device, 0)
+            _choose(route.channel, 1)
+        driver = window.measurement.setup_fields["driver"]
+        assert not driver.text()
+        connection.check.click()
+        assert jobs.complete()["status"] == "passed"
+        assert driver.text() == "Synthetic ASIO"
+        connection.check.click()
+        jobs.failed.emit("check", "応答がありません")
+        assert not driver.text()
+        connection.probe.click()
+        assert jobs.complete()["duplex_probe"]["status"] == "passed"
+        assert driver.text() == "Synthetic ASIO"
+        _choose(connection.output.channel, 2)
+        assert not driver.text()
+        driver.setText("手入力した名前")
+        connection.check.click()
+        jobs.complete()
+        assert driver.text() == "手入力した名前"
     finally:
         window.close()

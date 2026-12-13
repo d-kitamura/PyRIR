@@ -103,7 +103,7 @@ def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
             assert page.points.series == spectrum["plots"][kind]
     details = page.details.toPlainText()
     assert "周波数応答の計算" in details
-    assert f"全長・矩形のFFT　{spectrum['fft_length']} 点" in details
+    assert f"全長IRのFFT（矩形窓）　{spectrum['fft_length']} 点" in details
     assert "magnitude" == page.plot_choice.currentData()
     phase = spectrum["plots"]["phase"]
     assert page.plot_choice.findData("phase") >= 0
@@ -142,7 +142,8 @@ def test_detail_headings_keep_saved_diagnostics_as_plain_text(
     page.show_result(report)
     assert page.details.isReadOnly()
     text = page.details.toPlainText()
-    assert message in text and "<b>音声機器</b>" in text
+    assert message in text and "ドライバ名　<b>音声機器</b>" in text
+    assert "出力予定の信号" in text and "ピーク / RMS" in text and "計画出力" not in text
     assert all(file["path"] in text for file in report["files"])
     assert "録音信号　" in text and "再生後の録音" in text
     doc = page.details.document()
@@ -164,7 +165,7 @@ def test_detail_headings_keep_saved_diagnostics_as_plain_text(
         "I/O遅延と補正",
         "保存ファイル",
         "測定条件",
-        "機器と接続の記録",
+        "機器の設定と配線の記録",
     ]
     assert page.details.textCursor().atStart()
     # 読み替えた結果に前の警告やFFTの情報が残らない。
@@ -355,22 +356,23 @@ def test_correction_status_distinguishes_selection_and_application(
     _capture_delayed(monkeypatch, 8)
     applied = _run(tmp_path / "applied", apparatus, **options)
     page.show_result(read_result(applied.path))
-    assert "主ピークの時間にI/O遅延の暫定補正を適用済み" in page.details.toPlainText()
+    assert "主ピークの時刻からI/O遅延を差し引きました（暫定）" in page.details.toPlainText()
     assert "I/O遅延を含む元の波形" in page.plot_note.text()
     page.show_result(read_display(applied.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert "校正時と経路が異なります" in page.phase.note.text()
+    assert "校正時と信号の通り道が異なる" in page.details.toPlainText()
     page.phase.toggle.click()
     assert "暫定補正" in page.phase.state.text()
     assert "校正時と経路が異なります" in page.phase.note.text()
     _install_capture(monkeypatch, lambda r: replace(r, reported_input_latency_s=0.03))
     failed = _run(tmp_path / "failed", apparatus, **options)
     page.show_result(read_result(failed.path))
-    assert "校正を選択・I/O遅延の補正は不成立" in page.details.toPlainText()
+    assert "校正を選びましたが、I/O遅延を補正できませんでした。" in page.details.toPlainText()
     page.show_result(read_display(failed.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert not page.phase.toggle.isEnabled()
-    assert "補正が成立しませんでした" in page.phase.note.text()
+    assert "I/O遅延を補正できませんでした" in page.phase.note.text()
 
 
 def test_missing_wav_and_corrupt_master_are_separate(page, tmp_path, apparatus, monkeypatch):
@@ -381,8 +383,8 @@ def test_missing_wav_and_corrupt_master_are_separate(page, tmp_path, apparatus, 
     report["source_warnings"] = [{"code": "source_issue", "message": "励振元のWAV"}]
     page.show_result(report)
     assert set(report["plots"]) == {"raw"}
-    assert "WAV 読込検査失敗" in page.details.toPlainText()
-    assert "今回読み込んだ保存励振" in page.details.toPlainText()
+    assert "WAV ファイルを確認できませんでした" in page.details.toPlainText()
+    assert "今回読み込んだ測定信号" in page.details.toPlainText()
     assert report["document"]["result_verified"]
     assert page.plot_choice.findData("magnitude") < 0
     next((run.path / "raw").rglob("*.npy")).unlink()
@@ -391,7 +393,7 @@ def test_missing_wav_and_corrupt_master_are_separate(page, tmp_path, apparatus, 
     page.open_failed(str(run.path), "必須NPYの欠落")
     assert page.plot_choice.isHidden() and page.plot_choice.currentData() is None
     assert page.points.rowCount() == 0
-    assert "読込検査に失敗" in page.summary.text() and not page.summary.isHidden()
+    assert "保存データを確認できませんでした" in page.summary.text() and not page.summary.isHidden()
     assert not page.details.toPlainText()
 
 
@@ -438,7 +440,7 @@ def test_old_measurement_without_quality_and_correction_fields(
     assert entry["kind"] == "level_check" and entry["has_raw"]
     page.show_result(read_result(run.path))
     assert "品質診断の記録なし" in page.details.toPlainText()
-    assert "I/O遅延参照　記録なし" in page.details.toPlainText()
+    assert "参照した校正・代表候補の記録ID　記録なし" in page.details.toPlainText()
 
 
 def test_calibration_requires_explicit_action_and_keeps_all_attempts(
@@ -456,6 +458,8 @@ def test_calibration_requires_explicit_action_and_keeps_all_attempts(
     assert "校正の判定" in details and "各試行と保存ファイル" in details
     assert f"校正の保存先　{opened['document']['result_bundle']['path']}" in details
     assert "代表候補 8 / 10" in details
+    assert details.count("測定前の校正だけを使うので") == 1
+    assert "provisional_pre_only" not in details and "代表候補の記録ID" in details
     for trial in run.attempts:
         assert trial.trial_id in details
     assert not page.calibration_button.isHidden()
@@ -483,6 +487,6 @@ def test_loopback_checkpoint_survives_final_bundle_write_failure(
     monkeypatch.setattr(calibration_module, "save_bundle", fail_final)
     run = test_loopback._run(tmp_path / "unfinished-calibration", loopback_apparatus, wav=False)
     page.show_result(read_result(run.path))
-    assert "校正正本なし" in page.details.toPlainText()
+    assert "校正結果の保存なし" in page.details.toPlainText()
     assert "録音信号 trial-005" in page.details.toPlainText()
     assert page.calibration_button.isHidden()

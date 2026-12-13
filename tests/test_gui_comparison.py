@@ -54,7 +54,9 @@ def test_conditions_filter_and_keyboard_access_to_full_cell(
     assert (
         panel.value.y() <= panel.filter.geometry().center().y() <= panel.value.geometry().bottom()
     )
-    assert help_topic(panel.table) == help_topic(panel.filter) == "compare-conditions"
+    assert help_topic(panel.table) == "compare-conditions"
+    assert help_topic(panel.filter) == "compare-filter"
+    assert help_topic(panel.value) == "compare-value"
     assert panel.value.isReadOnly() and panel.value.text() == a["path"]
     assert "<img" not in panel.table.currentItem().toolTip()
     QTest.keyClick(panel.table, Qt.Key.Key_Right)
@@ -110,7 +112,7 @@ def test_missing_record_and_zero_are_not_treated_as_the_same_level(
     rows = _visible(panel)
     assert rows["実行状態"] == ("中断", "完了", "異なる")
     assert rows["録音"] == ("無効", "有効", "異なる")
-    assert rows["録音のピーク"] == ("非有限標本あり", "−∞ dBFS（全ゼロ）", "不明")
+    assert rows["録音のピーク"] == ("無効な値あり（NaN・∞）", "無音（全ゼロ）　−∞ dBFS", "不明")
     assert rows["録音のRMS"] == rows["録音のピーク"]
     assert rows["クリップ候補"] == ("記録なし", "記録なし", "不明")
     assert rows["I/O遅延（保存時）"] == rows["クリップ候補"]
@@ -130,7 +132,7 @@ def test_saved_delay_keeps_path_notice_and_distinguishes_level_check(
     level = _run(tmp_path / "確認", apparatus, mode="level_check")
     panel.show_pair(read_result(measured.path), read_result(level.path))
     rows = _visible(panel)
-    assert rows["種類"] == ("音響測定", "単発レベル確認", "異なる")
+    assert rows["種類"] == ("音響測定", "レベル確認", "異なる")
     assert rows["全長IR"] == ("保存済み", "保存なし", "異なる")
     reference = measured.delay_analysis["reference"]["delay_s"] * 1000
     assert rows["I/O遅延（保存時）"] == (

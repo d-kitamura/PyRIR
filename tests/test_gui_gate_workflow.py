@@ -81,10 +81,10 @@ def test_range_edit_applies_to_both_spectra_and_table_and_preserves_full_ir(
     page.tabs.setCurrentWidget(page.table)
     assert page.points.series is gate.result["plots"]["phase_corrected"]
     page.tabs.setCurrentWidget(page.details)
-    assert "切り出しのFFT　64 点" in page.details.toPlainText()
+    assert "切り出し後のFFT　64 点" in page.details.toPlainText()
     assert "−20" in page.details.toPlainText().replace("-", "−")
     panel.toggle.click()
-    assert "全長・矩形のFFT" in page.details.toPlainText()
+    assert "全長IRのFFT（矩形窓）" in page.details.toPlainText()
     assert page.points.series is source["plots"]["phase_corrected"]
     panel.toggle.click()
     assert page.points.series is gate.result["plots"]["phase_corrected"]

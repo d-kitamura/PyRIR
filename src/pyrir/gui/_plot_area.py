@@ -84,7 +84,7 @@ class PlotArea(QScrollArea):
         self.reset_zoom.clicked.connect(self.zoom.reset)
         self.zoom.changed.connect(self.update_reset)
         attach_help(self, topic)
-        attach_help(self.reset_zoom, "plot")
+        attach_help(self.reset_zoom, "zoom-reset")
         self.tools = QHBoxLayout()
         self.gesture = _PlotNote()
         self.gesture.compact = "図の操作 ⓘ"

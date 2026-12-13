@@ -1,9 +1,18 @@
 """同梱ガイドの短い説明から詳細へ進める、検索付きの設定ヘルプ。"""
 
 from html import escape
+from pathlib import Path
 
 from PySide6.QtCore import Qt, QUrl
-from PySide6.QtGui import QKeySequence, QShortcut, QTextBlockFormat, QTextCursor
+from PySide6.QtGui import (
+    QKeySequence,
+    QShortcut,
+    QTextBlockFormat,
+    QTextCursor,
+    QTextFormat,
+    QTextImageFormat,
+    QTextLength,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QDialog,
@@ -104,9 +113,9 @@ class GuideDialog(QDialog):
         matches = search_topics(query, self.topics)
         self.count.setText(f"{len(matches)} 件")
         for entry in matches:
-            label = f"{entry.title}　{entry.numbers}" if entry.numbers else entry.title
+            label = f"{entry.title}　{entry.number}" if entry.number else entry.title
             item = QListWidgetItem(label)
-            item.setData(Qt.ItemDataRole.UserRole, entry.keys[0])
+            item.setData(Qt.ItemDataRole.UserRole, entry.key)
             self.topics_list.addItem(item)
         if matches:
             self.topics_list.setCurrentRow(0)
@@ -130,13 +139,33 @@ class GuideDialog(QDialog):
         parts.extend(f"<p>{escape(line)}</p>" for line in entry.summary[1:])
         if entry.related:
             parts.append("<p><b>関連する項目</b></p>")
-            parts.extend(
-                f'<p><a href="#{key}">{escape(self.topics[key].title)}</a></p>'
-                for key in entry.related
-            )
-        if entry.numbers:
-            parts.append(f"<p>設定ガイド　{entry.numbers}</p>")
+            links = [
+                f'<a href="#{key}">{escape(self.topics[key].title)}</a>' for key in entry.related
+            ]
+            parts.append("<p>" + "　".join(links) + "</p>")
+        if entry.number:
+            parts.append(f"<p>設定ガイド　{entry.number}</p>")
         return "".join(parts)
+
+    def _insert_loopback_diagram(self) -> None:
+        # 見出しと最初の説明の直後。本文の幅に合わせて縮め、ケーブルの両端を見せる。
+        path = Path(__file__).parent / "assets" / "loopback.svg"
+        image = QTextImageFormat()
+        image.setName(QUrl.fromLocalFile(str(path)).toString())
+        image.setMaximumWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
+        image.setProperty(
+            QTextFormat.Property.ImageAltText,
+            "同じ機器のLINE OUT 1からLINE IN 1へケーブルを1本つなぐ例",
+        )
+        cursor = QTextCursor(self.body.document())
+        cursor.movePosition(QTextCursor.MoveOperation.NextBlock, n=2)
+        cursor.insertImage(image)
+        cursor.insertBlock()
+        # 本文の行間を画像の高さにも乗せると、図の下に大きな空白ができる。
+        cursor.movePosition(QTextCursor.MoveOperation.PreviousBlock)
+        block = QTextBlockFormat()
+        block.setLineHeight(100, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+        cursor.mergeBlockFormat(block)
 
     def _render(self) -> None:
         item = self.topics_list.currentItem()
@@ -157,6 +186,8 @@ class GuideDialog(QDialog):
         block.setLineHeight(150, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
         block.setBottomMargin(10)
         cursor.mergeBlockFormat(block)
+        if entry.key == "loopback":
+            self._insert_loopback_diagram()
         self.body.verticalScrollBar().setValue(0)
 
     def _follow(self, link: QUrl) -> None:
@@ -169,7 +200,7 @@ class GuideDialog(QDialog):
         entry = self.topics.get(key.lower(), self.topics["start"])
         for row in range(self.topics_list.count()):
             item = self.topics_list.item(row)
-            if item.data(Qt.ItemDataRole.UserRole) == entry.keys[0]:
+            if item.data(Qt.ItemDataRole.UserRole) == entry.key:
                 if item is self.topics_list.currentItem():
                     self._read(item)
                 else:

@@ -28,6 +28,7 @@ from pyrir.audio_devices import AudioInventory
 from ._activity import Activity, failure_hint
 from ._display_loader import DisplayLoader
 from ._guide_topics import guide_topics
+from ._result_messages import state_text
 from .common import attach_help, brand_icon, brand_widget, help_topic, show_help
 from .connection import ConnectionPage
 from .history import HistoryPanel
@@ -44,21 +45,21 @@ _OPERATIONS = {
     "open": "保存結果を検査中",
     "history": "測定データ一覧を取得中",
     "monitor": "レベルモニター",
-    "level_check": "単発レベル確認",
+    "level_check": "レベル確認（1回）",
     "measure": "音響測定",
     "calibrate": "ループバック校正",
 }
 # 通知は段階単位。取得後の保存を含む区間では進捗率や残り時間を推測しない。
 _PHASES = {
     "design_inverse": "逆フィルタを準備中",
-    "acquire": "録再・録音信号の保存中",
+    "acquire": "再生・録音と保存を実行中",
     "level_summary": "録音レベルを集計中",
     "quality_diagnostics": "録音の品質を確認中",
-    "analyze": "IRの解析・結果の保存中",
-    "save_delay_analysis": "I/O遅延を照合し、結果を保存中",
-    "assess_initial": "初回5試行を判定中",
+    "analyze": "インパルス応答を計算し、結果を保存中",
+    "save_delay_analysis": "校正時の設定を確認し、結果を保存中",
+    "assess_initial": "最初の5回の結果を確認中",
     "save_initial": "初回の結果を保存中",
-    "additional_trials": "追加の5試行を準備中",
+    "additional_trials": "追加の5回を準備中",
 }
 
 
@@ -126,6 +127,7 @@ class MainWindow(QMainWindow):
         self.title.setObjectName("pageTitle")
         self.route = _RouteLabel()
         self.activity = Activity()
+        attach_help(self.activity.details_button, "error-details")
         self.notice = self.activity.notice
         self.activity.message(
             "「デバイス情報を更新」から始めます。保存済みの測定は「結果」で開けます。"
@@ -165,6 +167,13 @@ class MainWindow(QMainWindow):
         ):
             shortcut = QShortcut(QKeySequence(key), self)
             shortcut.activated.connect(callback)
+        # タブ間を矢印で移ると、フォーカスは同じタブバーに残る。
+        for bar in (
+            self.measurement.tabs.tabBar(),
+            self.results.plot_choice,
+            self.results.tabs.tabBar(),
+        ):
+            bar.currentChanged.connect(self._tab_changed)
         QApplication.instance().focusChanged.connect(self._focus_changed)
         self._navigate(0)
         self._update_preparation()
@@ -183,10 +192,15 @@ class MainWindow(QMainWindow):
         side.addWidget(brand_widget())
         side.addSpacing(14)
         self.navigation = QButtonGroup(self)
-        for index, (title, widget) in enumerate(
-            (("接続", self.connection), ("測定", self.measurement), ("結果", self.results))
+        for index, (topic, widget) in enumerate(
+            (
+                ("connection-page", self.connection),
+                ("measurement-page", self.measurement),
+                ("results-page", self.results),
+            )
         ):
-            button = QPushButton(title)
+            button = QPushButton(guide_topics()[topic].title)
+            attach_help(button, topic)
             button.setProperty("nav", True)
             button.setCheckable(True)
             button.setMinimumWidth(92)
@@ -252,13 +266,18 @@ class MainWindow(QMainWindow):
         button.setChecked(True)
         self.title.setText(button.text())
         self._update_footer()
-        self._show_tip("")
+        self._show_tip(help_topic(button))
 
     def _update_footer(self) -> None:
         # 閲覧時は下端まで結果に使う。別画面から移動しても、録再中は停止できる。
         results = self.pages.currentWidget() is self.results
         self.stop.setVisible(not results or self._active in _STOPPABLE)
         self.activity.set_quiet(results and self._active is None)
+
+    def _tab_changed(self) -> None:
+        focused = QApplication.focusWidget()
+        if focused is self.sender():
+            self._show_tip(help_topic(focused))
 
     def _focus_changed(self, previous: QWidget | None, current: QWidget | None) -> None:
         if current is not None and current.window() == self:
@@ -488,11 +507,9 @@ class MainWindow(QMainWindow):
             self.stop.setEnabled(False)
             if self._active == "monitor":
                 self.measurement.monitor.stopping()
-                self.activity.message("モニターを停止し、機器の解放を待っています。")
+                self.activity.message("モニターを停止し、機器との接続を閉じています。")
             else:
-                self.activity.message(
-                    "停止を要求しました。取得済みのデータの保存と終了処理を待っています。"
-                )
+                self.activity.message("停止中です。ここまでの録音を保存してから終了します。")
             self.runner.cancel()
 
     def _idle(self) -> None:
@@ -511,6 +528,7 @@ class MainWindow(QMainWindow):
             self.activity.message(self.connection.inventory_status.text())
         elif kind == "check":
             self.connection.set_check_result(report)
+            self.measurement.set_connection_check(report)
             self._update_preparation()
             # 操作が完了しても、形式の照会や機器の解放が成功したとは限らない。
             if any(
@@ -545,12 +563,7 @@ class MainWindow(QMainWindow):
             self.display.seed(report)
             self.history.add_result(report)
             doc = report["document"]
-            status = {
-                "completed": "完了",
-                "cancelled": "中断",
-                "failed": "失敗",
-                "running": "途中の記録",
-            }.get(doc["status"], doc["status"])
+            status = state_text(doc["status"])
             warnings = doc.get("warnings") or doc.get("bundle_warnings") or self._source_warnings
             attention = "　警告あり" if warnings else ""
             # 長いパスは「取得・品質・保存の詳細」で全文を確認できる。
@@ -572,7 +585,7 @@ class MainWindow(QMainWindow):
             self.measurement.set_level(report)
         # 校正の不成立・録再の中断・WAVのみ失敗も、保存されたセッションへ進める。
         if any("audio catalog changed" in reason for reason in report.get("reasons", [])):
-            self.connection.inventory_failed("録再時にデバイス一覧が変わりました。")
+            self.connection.inventory_failed("録音・再生時にデバイス一覧が変わりました。")
         if kind != "level_check":
             self._navigate(2)
         self._source_warnings = report.get("source_warnings", [])
@@ -589,6 +602,7 @@ class MainWindow(QMainWindow):
             self.connection.inventory_failed(hint)
         elif kind == "check":
             self.connection.check_failed(hint)
+            self.measurement.set_connection_check(None)
             self._update_preparation()
         if kind == "history":
             self.history.scan_failed(hint)

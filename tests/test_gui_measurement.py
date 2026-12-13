@@ -4,10 +4,15 @@ from dataclasses import asdict, replace
 from pathlib import Path
 
 import pytest
+from PySide6.QtWidgets import QPushButton
 
+from pyrir.audio_devices import check_audio_configuration
 from pyrir.config import MeasurementConfig
 from pyrir.gui.common import help_topic
 from pyrir.gui.measurement import MeasurementPage
+from tests.test_audio_devices import _selection, _wasapi
+from tests.test_audio_devices import backend as backend
+from tests.test_audio_devices import inventory as inventory
 
 
 @pytest.fixture
@@ -126,6 +131,53 @@ def test_new_destination_and_separate_actions(page):
         page.parameters("measure", 48000)
 
 
+def test_setup_examples_and_loopback_help_never_fill_the_form(page):
+    assert all(entry.placeholderText() and not entry.text() for entry in page.setup_fields.values())
+    buttons = page.findChildren(QPushButton)
+    help_buttons = [b for b in buttons if b.property("helpButton") and help_topic(b) == "loopback"]
+    assert len(help_buttons) == 1
+    assert help_topic(page.calibrate) == "calibrate"
+    assert page.parameters("measure", 48_000)["setup"] is None
+
+
+def test_checked_asio_display_name_is_an_editable_suggestion(page, inventory):
+    report = check_audio_configuration(inventory, _selection()).to_dict()
+    page.set_connection_check(report)
+    driver = page.setup_fields["driver"]
+    assert not driver.isReadOnly() and driver.text() == "Synthetic ASIO"
+    assert "ASIOの表示名" in page.setup_hint.text()
+    assert page.parameters("measure", 48_000)["setup"] == {"driver": "Synthetic ASIO"}
+    # PortAudioの版やブロック長から、未確認の設定を推測して通してはいけない。
+    with pytest.raises(ValueError, match="ドライバのバージョン"):
+        page.parameters("calibrate", 48_000)
+    page.invalidate_connection()
+    assert not driver.text()
+    page.set_connection_check(report)
+    page.set_connection_check(dict(report, status="failed"))
+    assert not driver.text()
+
+
+def test_manual_driver_survives_rechecks_and_invalidation(page, inventory):
+    report = check_audio_configuration(inventory, _selection()).to_dict()
+    page.set_connection_check(report)
+    driver = page.setup_fields["driver"]
+    driver.setText("実際のドライバ名")
+    page.set_connection_check(report)
+    page.set_connection_check(None)
+    page.invalidate_connection()
+    page.set_connection_check(report)
+    assert driver.text() == "実際のドライバ名"
+
+
+def test_wasapi_mode_is_only_a_hint_and_device_name_is_not_a_driver(page, inventory):
+    report = check_audio_configuration(inventory, _wasapi()).to_dict()
+    page.set_connection_check(report)
+    assert "排他" in page.setup_hint.text()
+    assert all(not field.text() for field in page.setup_fields.values())
+    with pytest.raises(ValueError, match="ドライバ名"):
+        page.parameters("calibrate", 48_000)
+
+
 def test_bounded_default_and_optional_gain(page):
     with pytest.raises(ValueError, match="ドライバ名"):
         page.parameters("calibrate", 48000)
@@ -172,7 +224,14 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
     )
     assert page.parameters("measure", 48000)["reference"] is None
     assert page.ref_id.text() == (eligible or "")
-    assert status in page.calibration_status.text()
+    verdict = {
+        "stable_provisional": "安定（暫定）",
+        "insufficient_count": "回数不足",
+        "unstable": "不安定",
+    }[status]
+    assert (
+        verdict in page.calibration_status.text() and status not in page.calibration_status.text()
+    )
     assert "参照しない" in page.reference_state.text()
     if candidate:
         assert "9/10" in page.calibration_status.text() and "1.01" in page.calibration_status.text()
@@ -207,7 +266,7 @@ def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
     )
     page.source_id.setText("r_000002")
     page.source_bundle.setText(str(tmp_path))
-    with pytest.raises(ValueError, match="保存済み励振"):
+    with pytest.raises(ValueError, match="保存済みの測定信号"):
         page.parameters("measure", 48000)
     inspected = []
     page.inspect_excitation_requested.connect(inspected.append)
@@ -233,7 +292,7 @@ def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
         page.parameters("measure", 44100)
     page.source_id.setText("r_000003")
     page.set_excitation(report)
-    with pytest.raises(ValueError, match="保存済み励振"):
+    with pytest.raises(ValueError, match="保存済みの測定信号"):
         page.parameters("measure", 48000)
     page.source_mode.setCurrentIndex(0)
     assert page.sweep["output_level_dbfs"].text() == "-24"
@@ -290,7 +349,7 @@ def test_levels_distinguish_digital_silence_missing_and_clips(page):
         }
     )
     summary = page.level_report.text()
-    assert "計画出力" in summary and "-20.00 / -25.00" in summary
+    assert "出力予定の信号" in summary and "-20.00 / -25.00" in summary
     assert "全ゼロ" in summary and "0 標本" in summary
     page.set_level({"levels": {"input": None, "output": None}, "quality_diagnostics": None})
     assert "未取得" in page.level_report.text() and "未評価" in page.level_report.text()

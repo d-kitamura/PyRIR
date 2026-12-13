@@ -127,7 +127,9 @@ def test_one_click_changes_quantity_without_switching_the_child_tab(
     reset = page.reset_zoom
     assert reset.geometry().bottom() < page.canvas.geometry().top()
     assert reset.geometry().right() == page.canvas.geometry().right()
-    assert help_topic(reset) == help_topic(parent) == "plot"
+    assert help_topic(reset) == "zoom-reset"
+    assert help_topic(parent) == "impulse" and help_topic(child) == "waveform"
+    assert help_topic(page.graph) == "plot"
     QTest.mouseClick(
         child, Qt.MouseButton.LeftButton, pos=child.tabRect(page.tabs.indexOf(page.table)).center()
     )
@@ -140,6 +142,13 @@ def test_one_click_changes_quantity_without_switching_the_child_tab(
         QTest.mouseClick(parent, Qt.MouseButton.LeftButton, pos=rect.center())
         qapp.processEvents()
         assert parent.currentData() == page.points.kind == kind
+        assert (
+            help_topic(parent)
+            == {"magnitude": "spectrum", "phase": "phase", "raw": "recording", "ir": "impulse"}[
+                kind
+            ]
+        )
+        assert help_topic(child) == "numeric-table"
         assert page.tabs.currentWidget() is page.table
 
 

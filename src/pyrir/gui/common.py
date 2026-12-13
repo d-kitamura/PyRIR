@@ -15,7 +15,7 @@ from PySide6.QtGui import (
     QPixmap,
     QPolygonF,
 )
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QWidget
+from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QTabBar, QWidget
 
 from ._guide_topics import guide_topics
 from .guide import open_guide
@@ -171,11 +171,35 @@ def brand_widget() -> QWidget:
     return widget
 
 
+# 測定データによって子タブの並びが変わるため、位置に依存せず画面の名前で引く。
+_TAB_TOPICS = {
+    "測定条件": "conditions",
+    "詳細設定": "advanced",
+    "I/O遅延": "delay",
+    "レベルモニター": "p56",
+    "録音信号": "recording",
+    "インパルス応答": "impulse",
+    "振幅応答": "spectrum",
+    "位相応答": "phase",
+    "時間波形": "waveform",
+    "グラフ": "plot",
+    "スペクトログラム": "p58",
+    "残響時間": "p61",
+    "数値表": "numeric-table",
+    "取得・品質・保存の詳細": "result-details",
+    "条件を比較": "compare-conditions",
+}
+
+
 def help_topic(widget: QWidget | None) -> str:
     """スピンボックス内部のエディタ等も、親の設定項目へ結び付ける。"""
     while widget is not None:
+        if isinstance(widget, QTabBar):
+            return _TAB_TOPICS.get(widget.tabText(widget.currentIndex()), "")
         if topic := widget.property("pyrirHelp"):
             return str(topic)
+        if widget.isWindow():
+            break
         widget = widget.parentWidget()
     return ""
 
@@ -205,5 +229,11 @@ def help_button(widget: QWidget, topic: str) -> QPushButton:
     button.setProperty("pyrirHelp", key)
     button.setAccessibleName(f"{entry.title}のヘルプ")
     button.setToolTip(entry.summary[0] if entry.summary else button.accessibleName())
-    button.clicked.connect(lambda: open_guide(widget, key))
+
+    def open_topic():
+        # 説明図の案内や無効な入力欄など、元の項目を選べないときは「?」へ戻す。
+        can_focus = widget.isEnabled() and widget.focusPolicy() != Qt.FocusPolicy.NoFocus
+        open_guide(widget if can_focus else button, key)
+
+    button.clicked.connect(open_topic)
     return button

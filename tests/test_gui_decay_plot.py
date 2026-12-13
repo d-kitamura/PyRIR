@@ -218,14 +218,14 @@ def test_details_distinguish_observed_noise_from_trials_and_report_each_effect(a
     text = dialog.findChild(QTextEdit).toPlainText()
     dialog.close()
     assert "1.123000 ～ 1.759000 秒" in text
-    assert "観測範囲 -0.63 ～ +2.34 dB" in text
+    assert "雑音の推定値との差　-0.63 ～ +2.34 dB" in text
     assert "±1 dB、+2.34 dB" in text
     t20 = fit_description(result, band, fits[0])
     assert t20 in text and "最大 1.24%" in t20
     assert "積分の終端を変えたときの時間の差　最大 0.12%" in t20
     assert "交点後の響きを見積もり直したときの時間の差　最大 0.00%（目安5%以下）" in t20
     assert text.count("試算値とその2倍") == 1
-    assert "参考　交点後の成分が回帰下端のエネルギーに占める割合の試算　14.57%" in t20
+    assert "参考　交点後の成分の割合の試算　14.57%（回帰終了時のエネルギーを100%とした値）" in t20
     assert "目安10%" not in text
     assert "参考　補正せずに末尾まで" in t20 and "1217.32%（判定には使いません）" in t20
     t30 = fit_description(result, band, fits[1])

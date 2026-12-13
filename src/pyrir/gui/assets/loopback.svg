@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink"
+     width="560" height="236" viewBox="0 0 560 236">
+  <title>電気ループバック接続の例</title>
+  <desc>同じオーディオインターフェースのライン出力1からライン入力1へ、ケーブル1本で信号を戻します。</desc>
+  <defs>
+    <linearGradient id="panel" x2="0" y2="1">
+      <stop stop-color="#244760"/>
+      <stop offset="1" stop-color="#142f47"/>
+    </linearGradient>
+    <linearGradient id="metal" x2="1" y2="0">
+      <stop stop-color="#668298"/>
+      <stop offset=".22" stop-color="#f0f6fa"/>
+      <stop offset=".5" stop-color="#bfd0db"/>
+      <stop offset=".87" stop-color="#698298"/>
+      <stop offset="1" stop-color="#c6d7e3"/>
+    </linearGradient>
+    <g id="screw">
+      <circle r="5" fill="#658399" stroke="#0a2236"/>
+      <path d="M-2.5 2.5 L2.5 -2.5" stroke="#0a2236" stroke-width="2"/>
+    </g>
+    <!-- ジャックの中心にプラグを挿した状態。左右とも同じ形状を使う。 -->
+    <g id="jack">
+      <circle r="30" fill="#0b2235" stroke="#517188" stroke-width="2"/>
+      <path d="M-13 -23 H13 L26 0 L13 23 H-13 L-26 0 Z" fill="url(#metal)"/>
+      <circle r="20" fill="#081d2c" stroke="#ffffff" stroke-width="2"/>
+      <circle r="14" fill="url(#metal)"/>
+      <rect x="-11" y="-1" width="22" height="19" fill="url(#metal)"/>
+      <rect x="-13" y="10" width="26" height="35" rx="4" fill="url(#metal)" stroke="#142f47"/>
+      <path d="M-12 16 H12 M-12 21 H12 M-12 26 H12" stroke="#50687a" stroke-width="1.5"/>
+      <rect x="-13" y="33" width="26" height="7" fill="#097aa7"/>
+      <path d="M-11 45 H11 L9 65 H-9 Z" fill="#142f47"/>
+      <path d="M-9 50 H9 M-9 55 H9 M-8 60 H8" stroke="#52748c" stroke-width="2"/>
+    </g>
+  </defs>
+
+  <!-- 1台の本体にある2つの端子を使う。 -->
+  <rect x="18" y="12" width="524" height="132" rx="14" fill="#0b2235"/>
+  <rect x="18" y="8" width="524" height="130" rx="14" fill="url(#panel)" stroke="#0b2235"/>
+  <path d="M34 11 H526" stroke="#53768f" stroke-width="2"/>
+  <use xlink:href="#screw" x="35" y="25"/>
+  <use xlink:href="#screw" x="35" y="121"/>
+  <use xlink:href="#screw" x="525" y="25"/>
+  <use xlink:href="#screw" x="525" y="121"/>
+  <g fill="#ffffff" font-size="21" font-weight="bold" text-anchor="middle">
+    <text x="128" y="44">LINE OUT 1</text>
+    <text x="432" y="44">LINE IN 1</text>
+  </g>
+  <path d="M246 77 H257 L262 57 L268 93 L274 68 L280 84 L286 73 L292 79 L297 77 H314"
+        fill="none" stroke="#91dafa" stroke-width="4" stroke-linejoin="round" stroke-linecap="round"/>
+
+  <!-- 1本のケーブルと、その上に重ねた信号の向き。 -->
+  <path d="M128 142 V165 Q128 201 164 201 H396 Q432 201 432 165 V142"
+        fill="none" stroke="#07496a" stroke-width="15"/>
+  <path d="M128 142 V165 Q128 201 164 201 H396 Q432 201 432 165 V142"
+        fill="none" stroke="#0d82b0" stroke-width="10"/>
+  <path d="M266 182 L296 201 L266 220" fill="none" stroke="#ffffff" stroke-width="14"
+        stroke-linejoin="round"/>
+  <path d="M266 182 L296 201 L266 220" fill="none" stroke="#07496a" stroke-width="8"
+        stroke-linejoin="round"/>
+  <use xlink:href="#jack" x="128" y="87"/>
+  <use xlink:href="#jack" x="432" y="87"/>
+</svg>

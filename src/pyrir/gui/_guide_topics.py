@@ -12,15 +12,14 @@ from pathlib import Path
 class Topic:
     title: str
     summary: tuple[str, ...]
-    keys: tuple[str, ...]
+    key: str
     heading: str = ""
     markdown: str = ""
     related: tuple[str, ...] = ()
 
     @property
-    def numbers(self) -> str:
-        """本文を共有する P37 と P38 は両方の番号を案内する。"""
-        return " / ".join(key.upper() for key in self.keys if re.fullmatch(r"p[0-9]{2}", key))
+    def number(self) -> str:
+        return self.key.upper() if re.fullmatch(r"p[0-9]{2}", self.key) else ""
 
 
 # 設定値の説明は共通ガイドに置き、ここではGUIでボタンを押したときの動作を案内する。
@@ -37,8 +36,58 @@ _ACTIONS = (
             "音量と「本測定のスイープ回数」を確かめて「測定開始」を押します。",
             "4. 「結果」でグラフを確認します。過去の測定も開けます。",
         ),
-        ("start",),
-        related=("refresh", "monitor", "level-check", "measure"),
+        "start",
+        related=("refresh", "monitor", "level-check", "measure", "history"),
+    ),
+    Topic(
+        "接続",
+        (
+            "録音に使う入力と、測定音を出す出力を選びます。",
+            "「デバイス情報を更新」を押し、接続方式を選びます。マイクとスピーカーをつないだ機器と端子を指定します。",
+            "「接続テスト」で選んだ条件を確認できます。テストでは測定音は出ません。",
+        ),
+        "connection-page",
+        related=("refresh", "p12", "wasapi-mode", "p13", "output-device", "check"),
+    ),
+    Topic(
+        "測定",
+        (
+            "測定音と保存先を決め、音量を確かめてから録音します。",
+            "「測定条件」で測定音の長さや大きさを選びます。「レベルモニター」で音量を調整し、モニターを止めてから測定します。",
+            "機器の遅れを差し引くときだけ「I/O遅延」を設定してください。",
+        ),
+        "measurement-page",
+        related=("conditions", "p56", "destination", "measure", "delay"),
+    ),
+    Topic(
+        "結果",
+        (
+            "録音やグラフを確認します。機器をつながずに過去の測定も開けます。",
+            "「測定データ一覧」の「フォルダを開く」で、測定を保存した場所を選びます。比べたい測定にチェックを入れてください。",
+            "上のタブで波形や周波数ごとの応答を選びます。残響時間は「インパルス応答」で確認できます。",
+        ),
+        "results-page",
+        related=("history", "compare", "impulse", "p61", "result-details"),
+    ),
+    Topic(
+        "今回の保存先",
+        (
+            "このあと録音するデータの保存場所を確認できます。",
+            "「測定条件」で選んだ親フォルダと新規セッション名を組み合わせて表示します。変更するときは元の欄に戻ります。",
+            "既に同じ名前のフォルダがあるときは、新しい名前を付けてください。",
+        ),
+        "destination",
+        related=("p29", "session-name", "open-result"),
+    ),
+    Topic(
+        "エラーの詳細",
+        (
+            "操作に失敗したときのメッセージを全文で確認できます。",
+            "まず画面下の案内を確認してください。解決しないときは「原文をコピー」で詳しい内容を控えられます。",
+            "人に見せる前に、ファイルの場所や利用者名などの個人情報が含まれていないか確かめてください。",
+        ),
+        "error-details",
+        related=("check", "destination", "result-details"),
     ),
     Topic(
         "デバイス情報を更新",
@@ -48,8 +97,8 @@ _ACTIONS = (
             "つなぎ直したときは、一覧が同じでも「設定をリセット」を押し、"
             "機器と使う端子を選び直してください。",
         ),
-        ("refresh",),
-        related=("reset", "p12", "p13"),
+        "refresh",
+        related=("reset", "p12", "p13", "output-device"),
     ),
     Topic(
         "設定をリセット",
@@ -59,7 +108,7 @@ _ACTIONS = (
             "接続の確認をやり直してください。",
             "機器をつなぎ直したときは、先に「デバイス情報を更新」を押します。",
         ),
-        ("reset",),
+        "reset",
         related=("refresh", "p01", "check"),
     ),
     Topic(
@@ -70,8 +119,8 @@ _ACTIONS = (
             "両方とも成功したら、入力と出力を同時に使えるかも無音で確認できます。"
             "マイクの反応は「測定」の「レベルモニター」で確かめます。",
         ),
-        ("check",),
-        related=("p41", "p14", "p01", "monitor"),
+        "check",
+        related=("p41", "p14", "output-channel", "p01", "monitor"),
     ),
     Topic(
         "レベルモニターを無音で開始",
@@ -84,7 +133,7 @@ _ACTIONS = (
             "録音を保存したりしません。",
             "「モニター停止」を押すと、最初の表示までに何秒かかったか確認できます。",
         ),
-        ("monitor",),
+        "monitor",
         related=("p56", "monitor-repeat", "p14", "level-check"),
     ),
     Topic(
@@ -100,8 +149,8 @@ _ACTIONS = (
             "録音は保存しません。「モニター停止」を押し、停止後に「測定条件」に戻ります。"
             "保存先を確かめて「測定開始」を押します。",
         ),
-        ("monitor-repeat",),
-        related=("p56", "p05", "p48", "stop"),
+        "monitor-repeat",
+        related=("p56", "p05", "p48", "monitor-stop"),
     ),
     Topic(
         "レベル確認（音が出ます）",
@@ -112,7 +161,7 @@ _ACTIONS = (
             "ここではインパルス応答（IR）を計算しません。「測定開始」を押すと、"
             "もう一度音が出て、別の録音が保存されます。",
         ),
-        ("level-check",),
+        "level-check",
         related=("p05", "monitor", "measure", "p51"),
     ),
     Topic(
@@ -125,20 +174,61 @@ _ACTIONS = (
             "測定中はマイクやスピーカーを動かさないでください。",
             "途中で止めるには「停止」を押します。保存処理が終わるまでお待ちください。",
         ),
-        ("measure",),
+        "measure",
         related=("p57", "monitor", "level-check", "p29", "p51"),
     ),
     Topic(
-        "事前校正を開始（音が出ます）",
+        "測定条件",
         (
-            "機器の出力を入力へ戻して、信号が往復する時間を測ります。校正は任意です。",
-            "開始前にスピーカーへの出力と入力の送り返しを止め、機器の説明書で"
-            "端子と信号レベルが適切か確認してください。通常のマイク測定とは配線が異なります。",
-            "測定時にこの校正を使うには、同じ接続と起動状態が続いていることを確認し、"
-            "参照する校正を選びます。",
+            "何秒間、どのくらいの大きさで音を鳴らすかを決め、保存先を選びます。",
+            "初めは音量を下げ、1回だけ鳴らす「レベル確認」を使います。録音が大きすぎないことを確かめてから「測定開始」を押します。",
         ),
-        ("calibrate",),
-        related=("p17", "p49", "p21", "p55"),
+        "conditions",
+        related=("p05", "p04", "p57", "p29", "level-check", "measure"),
+    ),
+    Topic(
+        "詳細設定",
+        (
+            "測定音の始まりや終わり、計算に使う周波数の範囲などを調整できます。",
+            "初めは既定のまま試してください。前に保存した測定信号を使う場合は、ここで「測定信号の選び方」を変更します。",
+        ),
+        "advanced",
+        related=("p48", "p08", "p09", "p10", "p11", "p15", "p16", "p52"),
+    ),
+    Topic(
+        "I/O遅延",
+        (
+            "録音と再生にかかる機器の遅れを測り、音が届くまでの時間と区別できます。",
+            "部屋の響きを調べるだけなら、このタブは空欄で構いません。",
+            "機器の遅れを差し引きたいときは「機器の設定と配線の記録」に記入し、下の「ループバックのつなぎ方」で配線図を確認します。",
+            "校正と本測定の間は機器の電源や接続、ドライバの設定を保ってください。校正だけで補正が自動で有効になることはありません。",
+        ),
+        "delay",
+        related=("loopback", "p49", "calibrate", "p21", "p22"),
+    ),
+    Topic(
+        "ループバックのつなぎ方",
+        (
+            "機器の遅れを測るため、同じ機器の出力と入力をケーブルでつなぎます。先に音量を下げ、以下の手順を確認してください。",
+            "① 先にアンプやスピーカーをミュートし、機器の出力音量と入力ゲインを下げます。入力音を出力に戻す機能（ダイレクトモニターなど）を切ります。音が回り続けるのを防ぐためです。",
+            "② マイク用の電源（+48 V）を切り、入力をLINEにします。機器に合うケーブルで、ライン出力（LINE OUT）とライン入力（LINE IN）をつなぎます。図はどちらも1番の例です。アンプのスピーカー出力は使わないでください。",
+            "③ 「接続」で、つないだ端子のチャンネルを選びます。「測定」の「I/O遅延」で機器の設定を記録し、保存先を確認します。",
+            "④ 小さな音量から始めます。「レベルモニター」で「測定信号を反復」を使うと、入力の反応を確認できます。クリップ候補が増えるときは音量を下げます。",
+            "⑤ 「モニター停止」を押し、「I/O遅延」で「事前校正を開始」を押します。校正が終わったら音量を下げてケーブルを外し、マイクとスピーカーの配線に戻します。",
+        ),
+        "loopback",
+        related=("calibrate", "p49", "p14", "output-channel", "monitor-repeat", "p21"),
+    ),
+    Topic(
+        "事前校正を開始（測定信号を出力）",
+        (
+            "測定信号がケーブルを通って機器に戻るまでの時間を測ります。通常は5回です。",
+            "先に「ループバックのつなぎ方」で図を確認してください。スピーカーを消音し、入力音を出力に戻す機能も切ります。",
+            "保存先と測定信号の設定を確かめてから押します。終わったら、各回の結果とばらつきを「結果」で確認します。",
+            "補正を使うときは、接続や設定が校正時と同じかを確かめて「測定時の参照」を選びます。",
+        ),
+        "calibrate",
+        related=("loopback", "p17", "p49", "p21", "p55"),
     ),
     Topic(
         "保存済みの測定信号を確認（無音）",
@@ -148,8 +238,8 @@ _ACTIONS = (
             "出力レベル、長さ、サンプルレートを確かめてください。",
             "信号を作り直すときは「測定信号の選び方」を「画面の設定から生成」に戻します。",
         ),
-        ("inspect-excitation",),
-        related=("p48", "p05", "p01"),
+        "inspect-excitation",
+        related=("p48", "signal-folder", "signal-id", "p05", "p01"),
     ),
     Topic(
         "フォルダを開く",
@@ -158,7 +248,7 @@ _ACTIONS = (
             "測定のフォルダを1つ選んでも、同じ場所にあるほかの測定を探せます。",
             "測定に使った機器は不要です。録音や測定条件のファイルはまとめて保管してください。",
         ),
-        ("open-result",),
+        "open-result",
         related=("history", "compare", "p29"),
     ),
     Topic(
@@ -174,8 +264,35 @@ _ACTIONS = (
             "Ctrl+Hで一覧に移ります。上下の矢印で移動し、スペースでチェックを切り替え、"
             "Enterで名前を選べます。",
         ),
-        ("history",),
-        related=("open-result", "compare", "compare-conditions", "plot", "p58", "p59", "p61"),
+        "history",
+        related=(
+            "open-result",
+            "history-refresh",
+            "compare",
+            "compare-conditions",
+            "plot",
+            "p58",
+            "p59",
+            "p61",
+        ),
+    ),
+    Topic(
+        "開いているフォルダを更新",
+        (
+            "保存したばかりの測定が一覧にないときは「更新」を押します。",
+            "今開いている場所をもう一度調べます。別の場所に保存した場合は「フォルダを開く」で選び直してください。",
+        ),
+        "history-refresh",
+        related=("history", "open-result"),
+    ),
+    Topic(
+        "この校正を測定画面で確認",
+        (
+            "開いた校正結果を「測定」の「I/O遅延」に表示します。",
+            "この操作だけでは補正は有効になりません。校正後に機器をつなぎ直したり、設定を変えたりしていないか確かめてから、測定時の参照を選びます。",
+        ),
+        "review-calibration",
+        related=("p21", "calibration-id", "p50", "p22"),
     ),
     Topic(
         "条件を比較",
@@ -185,33 +302,130 @@ _ACTIONS = (
             "同じ表示でも、機器のつなぎ方やマイクの位置まで同じとは限りません。"
             "録音の大きさを比べるときは、出力レベルや録音時のゲインも確かめてください。",
         ),
-        ("compare-conditions",),
-        related=("compare", "history", "p57", "p22"),
+        "compare-conditions",
+        related=("compare-filter", "compare-value", "compare", "history", "p57", "p22"),
     ),
     Topic(
-        "グラフと数値表",
+        "違い・不明のみ",
         (
-            "上の「録音信号」「インパルス応答」では、下の「時間波形」「スペクトログラム」を選べます。"
-            "「振幅応答」「位相応答」は「グラフ」で見られます。",
-            "「インパルス応答」→「残響時間」では、低い音と高い音で響きの長さを比べられます。",
-            "見たい位置にマウスを合わせ、ホイールを回すと横方向に拡大・縮小できます。"
-            "Ctrlを押しながら回すと、縦と横を同じ倍率で拡大・縮小できます。",
-            "マウスの左ボタンを押したままドラッグすると、見たい位置までグラフを動かせます。"
-            "「ズームをリセット」で最初の表示に戻ります。",
-            "「インパルス応答」→「時間波形」を開くと、タブの下に「基本波応答を切り出してFFT」があります。"
-            "チェックを入れ、波形の上で左右の線をドラッグすると、"
-            "振幅・位相の計算に使う範囲を変えられます。",
-            "「録音信号」の0秒は録音開始です。スイープを繰り返したときは平均した波形を表示します。",
-            "「インパルス応答」の時間波形は、測定音から求めた音の伝わり方です。"
-            "0秒は計算で生じる遅れを引いた位置です。入出力機器の遅れは波形に残ります。",
-            "点が多いときは一部を表示します。「数値表」で波形や周波数応答の表示点を確認できます。",
-            "録音が有効か、クリップ候補があるか、何を保存できたかは「取得・品質・保存の詳細」で確認します。",
+            "測定によって値が違う行と、記録が足りずに比べられない行を残します。",
+            "同じ値の行も見たいときはチェックを外します。チェックを変えても、グラフに重ねる測定は変わりません。",
         ),
-        ("plot",),
-        related=("p58", "p61", "p59", "spectrum", "p22", "compare", "p57", "p23"),
+        "compare-filter",
+        related=("compare-conditions", "compare-value"),
     ),
     Topic(
-        "振幅応答と位相の見方",
+        "選択したセルの全文",
+        (
+            "「条件を比較」でセルを選ぶと、表に収まらない長い名前やメモもここで読めます。",
+            "この欄をクリックし、Ctrl+Aで全文を選び、Ctrl+Cでコピーできます。保存した内容は編集できません。",
+        ),
+        "compare-value",
+        related=("compare-conditions", "compare-filter"),
+    ),
+    Topic(
+        "録音信号",
+        (
+            "マイクなどから録音した音を、録音開始を0秒として表示します。",
+            "「時間波形」で音が入った時刻や大きさを、「スペクトログラム」で音の高さの変化を確認できます。",
+            "スイープを繰り返した測定では、各回の波形を平均した1回分を表示します。",
+        ),
+        "recording",
+        related=("plot", "p58", "p57", "result-details"),
+    ),
+    Topic(
+        "インパルス応答",
+        (
+            "測定音と録音信号から、音が届いてから消えるまでの様子を求めたものです。",
+            "「時間波形」の0秒は計算で生じる遅れを差し引いた位置です。機器の遅れと音が伝わる時間は残ります。",
+            "「残響時間」で帯域ごとの響きの長さを確認できます。レベル確認だけの録音にはインパルス応答はありません。",
+        ),
+        "impulse",
+        related=("plot", "p58", "p61", "p59", "spectrum"),
+    ),
+    Topic(
+        "グラフの拡大と移動",
+        (
+            "見たい位置にマウスを合わせ、ホイールを回すと横方向に拡大・縮小できます。",
+            "Ctrlを押しながら回すと、縦と横を同じ倍率で拡大・縮小できます。",
+            "左ボタンを押したままドラッグすると、グラフを動かせます。「ズームをリセット」で最初の表示に戻ります。",
+            "「インパルス応答」→「時間波形」で「基本波応答を切り出してFFT」を選んだときは、切り出しの線から離れた場所をドラッグします。",
+            "「数値表」には、いまの横軸の範囲で表示している点が並びます。",
+        ),
+        "plot",
+        related=(
+            "zoom-reset",
+            "numeric-table",
+            "recording",
+            "impulse",
+            "p58",
+            "p61",
+            "p59",
+            "spectrum",
+            "p22",
+            "compare",
+        ),
+    ),
+    Topic(
+        "時間波形",
+        (
+            "音の振れ幅が時間とともにどう変わるかを確認します。",
+            "「録音信号」の横軸は録音開始からの時間です。「インパルス応答」では、機器の遅れを含む時刻で音の到着や反射を見られます。",
+            "細かく見るにはマウスを合わせてホイールを回します。周波数ごとの変化は「スペクトログラム」で確認できます。",
+        ),
+        "waveform",
+        related=("recording", "impulse", "plot", "p58", "p59"),
+    ),
+    Topic(
+        "ズームをリセット",
+        (
+            "拡大や移動をしたグラフを、最初の表示範囲に戻します。",
+            "切り出し範囲や解析の設定は変わりません。「開始点を確認」の画面では、音が届く前後に戻ります。",
+        ),
+        "zoom-reset",
+        related=("plot", "gate-zoom", "gate-reset"),
+    ),
+    Topic(
+        "数値表",
+        (
+            "グラフに描いた点の時刻や周波数と、その位置での値を表で確認できます。",
+            "点が多いときは、区間ごとの最大・最小などを表示します。細かく見るにはグラフを横方向に拡大してから、表に戻ってください。",
+            "複数の測定を比べているときは、表の上で表示する測定を選べます。",
+        ),
+        "numeric-table",
+        related=("table-source", "plot", "p22", "result-details"),
+    ),
+    Topic(
+        "数値表に表示する測定",
+        (
+            "A、Bなどの記号と名前を見て、数値を読みたい測定を1件選びます。",
+            "グラフに重ねる測定は変わりません。別の測定と比べるときは、行番号が同じでも時刻や周波数が合うか確認してください。",
+        ),
+        "table-source",
+        related=("numeric-table", "compare"),
+    ),
+    Topic(
+        "取得・品質・保存の詳細",
+        (
+            "録音が有効か、音が大きすぎた可能性（クリップ候補）があるか、何を保存できたかを確認します。",
+            "複数の測定を選んでいるときは、一覧でチェック済みの名前を押すと、その測定の詳細に切り替わります。",
+            "条件を並べて確認するには「条件を比較」を開きます。",
+        ),
+        "result-details",
+        related=("p51", "history", "compare-conditions"),
+    ),
+    Topic(
+        "位相応答",
+        (
+            "周波数ごとに、測定音と録音から求めた波のずれを角度で示します。",
+            "位相は1回転ごとに折り返すので、180°付近から−180°付近に点が飛ぶことがあります。",
+            "最初は機器の遅れも含みます。測定時に校正を適用できた場合は「I/O遅延を除いて表示」で切り替えられます。",
+        ),
+        "phase",
+        related=("p22", "p60", "spectrum", "p59"),
+    ),
+    Topic(
+        "振幅応答",
         (
             "「振幅応答」で音の伝わりやすさを、「位相応答」で波のずれを周波数ごとに見られます。",
             "インパルス応答のある測定を選ぶと、両方を自動で計算します。"
@@ -225,8 +439,8 @@ _ACTIONS = (
             "グラフは測定に使った評価帯域を表示します。最初に表示する位相には機器の遅れも含まれます。"
             "校正を適用できた測定では「I/O遅延を除いて表示」を選べます。",
         ),
-        ("spectrum",),
-        related=("p59", "p60", "plot", "p22", "compare", "p10", "p26", "p27"),
+        "spectrum",
+        related=("p59", "p60", "plot", "phase", "p22", "compare", "p10", "p26", "p27"),
     ),
     Topic(
         "重ねて比較",
@@ -246,8 +460,17 @@ _ACTIONS = (
             "「I/O遅延を除いて表示」を選ぶと、補正できる測定だけを表示します。"
             "補正値はそれぞれの測定で保存した値です。",
         ),
-        ("compare",),
+        "compare",
         related=("history", "compare-conditions", "plot", "p58", "p61", "p59", "spectrum", "p22"),
+    ),
+    Topic(
+        "モニター停止",
+        (
+            "入力の監視と測定音の繰り返しを止めます。録音は保存しません。",
+            "停止後も最大ピークとクリップ候補の数を確認できます。実際に測るときは「測定条件」に戻ります。",
+        ),
+        "monitor-stop",
+        related=("p56", "measure", "stop"),
     ),
     Topic(
         "停止",
@@ -258,7 +481,7 @@ _ACTIONS = (
             "レベル確認、測定、事前校正では、途中まで録音したデータの保存を待ってください。"
             "保存できた内容は「結果」で確認します。",
         ),
-        ("stop",),
+        "stop",
         related=("p56", "open-result"),
     ),
 )
@@ -271,66 +494,157 @@ _ALIASES = {
     "monitor": "連続レベルモニター レベルメーター リアルタイム 入力レベル",
     "monitor-repeat": "繰り返し再生 測定音を繰り返す 連続再生 音が出ない",
     "level-check": "クリップ クリッピング 音割れ ひずみ 歪み 録音レベル",
-    "stop": "中止 モニター停止",
-    "compare": "比較 結果比較 重ねる 重ね合わせ 複数選択 チェックボックス 数値表に表示する測定 "
+    "stop": "中止",
+    "loopback": "ケーブルで機器の遅れを測る 電気ループバックによる事前測定 ケーブル 配線図 つなぎ方 ライン入力 ライン出力",
+    "compare": "比較 結果比較 重ねる 重ね合わせ 複数選択 チェックボックス "
     "チェックが消えた チェックを戻す 比較に戻る Aだけ",
-    "history": "結果 測定結果 過去の測定 Ctrl+H 開いているフォルダを更新",
-    "compare-conditions": "条件の違い 違い・不明のみ",
+    "history": "結果 測定結果 過去の測定 Ctrl+H",
+    "history-refresh": "更新",
+    "compare-conditions": "条件の違い 測定条件と録音結果の比較",
+    "compare-value": "選択した値",
+    "numeric-table": "グラフと同じ点の数値表",
     "spectrum": "振幅応答 振幅と位相 周波数応答 FFT 周波数特性",
-    "plot": "表示する測定量 録音信号 インパルス応答 時間波形 ズームをリセット 拡大 縮小 ホイール "
-    "Ctrl 左ドラッグ 平行移動 パン "
-    "取得・品質・保存の詳細",
+    "plot": "表示する測定量 選択した測定量のグラフ グラフ 拡大 縮小 ホイール Ctrl 左ドラッグ 平行移動 パン",
     "p05": "音量 音が小さい 音が大きい 公称出力レベル",
     "p06": "録音開始",
     "p07": "残響が切れる 反射 余韻 響きが切れる",
-    "p12": "WASAPIのモード 共有 排他",
-    "p13": "マイク スピーカー 入力デバイス 出力デバイス",
-    "bit-depth": "機器のビット深度",
-    "p14": "入力チャンネル 出力チャンネル 端子",
-    "p21": "校正結果のフォルダを選択 校正・代表候補の記録ID 測定時の参照 この校正を測定画面で確認",
-    "p22": "位相応答 位相補正 補正前 補正後 未補正 時間軸の補正 機器の遅れ",
-    "p29": "保存先の親フォルダを選択 新規セッション名",
-    "p30": "WAVの保存",
-    "p37": "ドライバで開く入力チャンネル数 ドライバで開く出力チャンネル数",
-    "p40": "校正時のクロック申告 共通クロック：入力と出力に同じオーディオインターフェースを使用する",
+    "p12": "オーディオ接続方式 ホストAPI",
+    "wasapi-mode": "共有 排他 WASAPI共有 WASAPI排他 共有モード 排他モード",
+    "p13": "マイク 録音デバイス",
+    "output-device": "スピーカー アンプ 再生デバイス",
+    "bit-depth": "float32 PyRIRの入出力形式",
+    "p14": "入力端子 端子",
+    "output-channel": "出力端子",
+    "p21": "測定時の参照",
+    "calibration-folder": "校正結果のフォルダを選択",
+    "calibration-id": "校正・代表候補の記録ID",
+    "p53": "継続する測定ブロックのID",
+    "calibration-clock": "校正時のクロック申告 校正時のクロックの記録",
+    "p22": "位相補正 補正前 補正後 未補正 時間軸の補正 機器の遅れ",
+    "p29": "保存先の親フォルダを選択",
+    "p30": "WAVの保存 他のソフトで使うWAVファイル",
+    "p40": "共通クロック：同じ機器とドライバを使い、入出力のクロックも共通です",
     "p41": "全二重ストリームの開閉を確認",
     "p43": "フレーム",
     "p44": "待ち時間 音切れ",
-    "p48": "測定信号の選び方 測定信号の取得元 信号の記録ID 保存済みの測定信号フォルダを選択",
-    "p49": "ドライバ名 ドライバ版 ドライバのモード・バッファ 入力モード DSPの設定 "
-    "入力ゲインのメモ 出力ゲインのメモ",
-    "p56": "ピーク 最大ピーク RMS クリップ候補 メーターの見方 準備中 未取得 初回表示",
+    "p48": "測定信号の取得元 測定信号の再利用",
+    "signal-folder": "保存済みの測定信号フォルダを選択 raw",
+    "signal-id": "励振ID excitation",
+    "input-gain": "入力ゲイン 入力ゲインのメモ マイク感度 HA",
+    "output-gain": "出力ゲイン 出力ゲインのメモ アンプの音量",
+    "p49": "機器と経路の記録 機器と接続の記録 校正の記入例",
+    "p50": "接続名 機器の接続・起動識別子 接続識別子",
+    "driver-version": "ドライバ版",
+    "driver-buffer": "ドライバのモード・バッファ バッファ ASIOバッファ バッファサイズ BufferSize",
+    "input-mode": "入力モード LINE MIC",
+    "dsp-settings": "DSPの設定 DSP ダイレクトモニター",
+    "p55": "上限付きの取得 追加測定 遅れがばらついたら5回追加",
+    "p56": "レベルモニター ピーク 最大ピーク RMS クリップ候補 メーターの見方 準備中 未取得 初回表示",
     "p57": "平均 反復平均 同期加算平均 スイープ回数 反復回数 ノイズ低減 雑音を減らす 3回 5回",
-    "p58": "STFT 短時間フーリエ変換 時間周波数 色の意味 音の高さ viridis FFT長 窓長 シフト長 "
-    "窓関数 矩形窓 ハン窓 ハミング窓 ブラックマン窓 Hann Hamming Blackman "
-    "周波数軸 対数 線形 対数目盛 線形目盛 直流成分 カラー上限 カラー下限 カラーバー "
-    "色の上限 色の下限 色の範囲 振幅[dBre1] dBre1 dBrel",
+    "p58": "STFT 短時間フーリエ変換 時間周波数 色の意味 音の高さ viridis "
+    "カラーバー 色の範囲 振幅[dBre1] dBre1 dBrel",
+    "spec-fft": "窓長",
+    "spec-window": "矩形窓 ハン窓 ハミング窓 ブラックマン窓 Hann Hamming Blackman",
+    "spec-axis": "周波数軸 対数 線形 対数目盛 線形目盛 直流成分",
+    "color-ceiling": "色の上限",
+    "color-floor": "色の下限",
     "p59": "基本波 基本波応答 切り出し 切り出し範囲 全長IR 高調波 高調波ひずみ 高調波歪み "
-    "切り出さない場合と比較 切り出しあり 切り出しなし 範囲を拡大 自動に戻す 調整する測定 "
-    "開始位置 終了位置 時間窓 ゲート "
-    "切り出しの開始時刻 切り出しの終了時刻",
+    "切り出しあり 切り出しなし 時間窓 ゲート",
+    "gate-start": "開始位置",
+    "gate-stop": "終了位置",
     "p60": "横軸 振幅応答の周波数軸 位相応答の周波数軸 対数軸 線形軸",
     "p61": "残響 響きの長さ T20 T30 T60 RT60 EDC 残響エネルギー減衰曲線 シュレーダー積分 "
-    "Schroeder 回帰直線 帯域 開始点を確認 オクターブ 広帯域 要確認 R² 決定係数 "
-    "残響時間の帯域 残響時間の回帰 残響時間の測定 測定・帯域ごとの残響時間と判定 "
-    "残響エネルギー減衰曲線と回帰直線 残響解析の開始位置と時間波形 "
+    "Schroeder 回帰直線 要確認 R² 決定係数 "
+    "残響エネルギー減衰曲線と回帰直線 "
     "一部算出 算出不可 未補正の曲線 試算 無補正 オレンジの横線 再推定 手前の1区間 自宅 生活音 "
     "推定し直した区間 低音の響きがゆっくり減る区間から、交点を推定し直しました。 "
     "積分の終端を変えたときの時間の差 雑音の推定値を変えたときの時間の差 "
     "交点後の成分が回帰下端のエネルギーに占める割合の試算 補正せずに末尾まで積分したときの時間の差",
+    "decay-band": "帯域 オクターブ 広帯域",
+    "decay-interval": "回帰",
+    "decay-start": "残響解析の開始位置と時間波形",
     "decay-noise": "雑音 雑音の確認 雑音との交点 交点 暗騒音 後期の傾き 区間パワー 区間パワー[dB] "
     "短区間の平均パワー 最大0dB 雑音を測った区間 雑音の推定値 薄緑の帯 "
     "交点候補 確認区間 強い点 赤丸 赤い丸 オレンジの帯 橙色 観測範囲外 不採用 "
     "低域の再推定 通常の区間 再推定の区間 紫の斜線 低下幅",
-    "decay-trials": "時間の差 エネルギーの割合 交点後の響き 交点後のエネルギー "
+    "decay-trials": "残響時間の判定と回帰区間 時間の差 エネルギーの割合 交点後の響き 交点後のエネルギー "
     "交点後の響きを見積もり直したときの時間の差 回帰終了時に残るエネルギーのうち補った割合",
 }
 
-# 減衰曲線と雑音の図、試算の読み方を、短い説明からも相互に参照できるようにする。
+# まとめて読む項目から各欄へ進み、各欄からも操作手順に戻れるようにする。
 _RELATED = {
-    "p61": ("decay-noise", "decay-trials"),
+    "p12": ("wasapi-mode", "p39", "p13", "output-device"),
+    "wasapi-mode": ("p12", "p01", "check"),
+    "p13": ("p14", "output-device", "p40"),
+    "output-device": ("output-channel", "p13", "p40"),
+    "p14": ("p13", "p37", "output-channel", "monitor"),
+    "output-channel": ("output-device", "p38", "p14", "monitor-repeat"),
+    "stream-settings": ("p37", "p38", "bit-depth", "p43", "p44"),
+    "p37": ("p14", "p38", "stream-settings"),
+    "p38": ("output-channel", "p37", "stream-settings"),
+    "p40": ("calibration-clock", "p41"),
+    "p41": ("check", "p40", "monitor"),
+    "p56": ("monitor", "monitor-repeat", "monitor-stop"),
+    "p48": ("signal-folder", "signal-id", "inspect-excitation"),
+    "signal-folder": ("signal-id", "p48", "inspect-excitation"),
+    "signal-id": ("signal-folder", "p48", "inspect-excitation"),
+    "p21": ("calibration-folder", "calibration-id", "calibration-clock", "loopback", "p22"),
+    "calibration-folder": ("calibration-id", "p21"),
+    "calibration-id": ("calibration-folder", "p21", "p54"),
+    "calibration-clock": ("p40", "p21"),
+    "p29": ("session-name", "open-result"),
+    "session-name": ("p29", "open-result"),
+    "p49": (
+        "driver-name",
+        "driver-version",
+        "driver-buffer",
+        "input-mode",
+        "dsp-settings",
+        "p50",
+        "input-gain",
+        "output-gain",
+        "loopback",
+    ),
+    "driver-name": ("driver-version", "driver-buffer", "p49"),
+    "driver-version": ("driver-name", "p49"),
+    "driver-buffer": ("p43", "wasapi-mode", "p49"),
+    "p50": ("p49", "p21"),
+    "input-mode": ("input-gain", "loopback", "p49"),
+    "dsp-settings": ("input-mode", "p49"),
+    "input-gain": ("output-gain", "p49", "monitor"),
+    "output-gain": ("input-gain", "p49", "level-check"),
+    "p17": ("loopback", "calibrate", "p21"),
+    "p58": ("spec-fft", "spec-shift", "spec-window", "spec-axis", "color-ceiling", "color-floor"),
+    "spec-fft": ("spec-shift", "spec-window", "p58"),
+    "spec-shift": ("spec-fft", "p58"),
+    "spec-window": ("spec-fft", "p58"),
+    "spec-axis": ("p58", "p60"),
+    "color-ceiling": ("color-floor", "p58"),
+    "color-floor": ("color-ceiling", "p58"),
+    "p59": ("gate-target", "gate-start", "gate-stop", "gate-reset", "gate-zoom", "gate-compare"),
+    "gate-target": ("p59", "gate-start", "gate-stop"),
+    "gate-start": ("gate-stop", "gate-zoom", "gate-reset", "p59"),
+    "gate-stop": ("gate-start", "gate-zoom", "gate-reset", "p59"),
+    "gate-reset": ("p59", "gate-zoom"),
+    "gate-zoom": ("p59", "zoom-reset"),
+    "gate-compare": ("p59", "compare"),
+    "p60": ("spectrum", "spec-axis"),
+    "p61": (
+        "decay-band",
+        "decay-interval",
+        "decay-source",
+        "decay-table",
+        "decay-noise",
+        "decay-start",
+        "decay-trials",
+    ),
+    "decay-band": ("p61", "decay-interval"),
+    "decay-interval": ("p61", "decay-band", "decay-table"),
+    "decay-source": ("p61", "compare"),
+    "decay-start": ("p61", "decay-trials", "decay-noise"),
+    "decay-table": ("p61", "decay-start", "decay-trials"),
     "decay-noise": ("p61", "decay-trials"),
-    "decay-trials": ("p61", "decay-noise"),
+    "decay-trials": ("p61", "decay-noise", "decay-start"),
 }
 
 
@@ -357,11 +671,13 @@ def _guide_path() -> Path:
 @cache
 def guide_topics() -> dict[str, Topic]:
     document = _guide_path().read_text(encoding="utf-8")
-    # 原稿の安定したアンカーから項目を選ぶ。P37/P38 のように一つの本文を共有するIDもある。
-    headings = re.finditer(r'^((?:<a name="[^"]+"></a>)+)\n\n### (.+)$', document, re.M)
-    result = {entry.keys[0]: entry for entry in _ACTIONS}
+    # 見出しごとに専用のIDを持たせる。重複時の上書きで別の説明を開かないようにする。
+    headings = re.finditer(r'^<a name="([^"]+)"></a>\n\n### (.+)$', document, re.M)
+    result = {entry.key: entry for entry in _ACTIONS}
     for heading in headings:
-        keys = tuple(re.findall(r'<a name="([^"]+)"></a>', heading[1]))
+        key = heading[1]
+        if key in result:
+            raise ValueError(f"ヘルプの見出しが重複しています。{key}")
         text = document[heading.end() :]
         boundary = re.search(r"^(?:<a name=|#{1,3} )", text, re.M)
         body = text[: boundary.start()] if boundary else text
@@ -372,12 +688,11 @@ def guide_topics() -> dict[str, Topic]:
         if intro:
             summary = tuple(line[2:] for line in intro[2].splitlines())
             details = body.lstrip()[intro.end() :].strip()
-            entry = Topic(intro[1], summary, keys, heading[2], details, _RELATED.get(keys[0], ()))
+            entry = Topic(intro[1], summary, key, heading[2], details, _RELATED.get(key, ()))
         else:
             # 更新前の共通ガイドでも本文を読めるようにする。
-            entry = Topic(heading[2], (), keys, heading[2], body.strip())
-        for key in keys:
-            result[key] = entry
+            entry = Topic(heading[2], (), key, heading[2], body.strip())
+        result[key] = entry
     return result
 
 
@@ -390,7 +705,7 @@ def _terms(topic: Topic) -> tuple[str, ...]:
     # 毎キー入力で全文の正規化を繰り返さない。
     return (
         _normalize(topic.title),
-        " ".join(_normalize(alias) for alias in _ALIASES.get(topic.keys[0], "").split()),
+        " ".join(_normalize(alias) for alias in _ALIASES.get(topic.key, "").split()),
         _normalize(topic.heading),
         _normalize(" ".join(topic.summary)),
         _normalize(topic.markdown),
@@ -400,6 +715,7 @@ def _terms(topic: Topic) -> tuple[str, ...]:
 def search_topics(query: str, topics: dict[str, Topic]) -> list[Topic]:
     """複数語はすべてに一致する項目を返す。P番号のみの検索では本文中の参照を除く。"""
     query = unicodedata.normalize("NFKC", query).strip().casefold()
+    original = _normalize(query)
     # 単位などの付いたラベルをそのまま貼り付けた場合も、設定名から引ける。
     if label := re.fullmatch(r"(.+?)\([^()]+\)", query):
         query = label[1].strip()
@@ -408,14 +724,13 @@ def search_topics(query: str, topics: dict[str, Topic]) -> list[Topic]:
         return [topics[key]] if key in topics else []
     words = query.split()
     ranked = []
-    for key, topic in topics.items():
-        if key != topic.keys[0]:
-            continue
+    for topic in topics.values():
         fields = _terms(topic)
         ranks = [next((i for i, text in enumerate(fields) if word in text), -1) for word in words]
-        if -1 not in ranks:
-            # 「インパルス応答」のようなタブ名の完全一致は、
-            # 「インパルス応答の切り出し開始位置」等の部分一致より先に案内する。
-            exact = query == fields[0] or query in fields[1].split()
-            ranked.append(((not exact, sum(ranks)), topic))
+        # 同名の設定やタブを、説明中の部分一致より先に案内する。
+        names = (fields[0], *fields[1].split())
+        if original in names or query in names:
+            ranked.append(((0, 0), topic))
+        elif -1 not in ranks:
+            ranked.append(((1, sum(ranks)), topic))
     return [topic for _, topic in sorted(ranked, key=lambda pair: pair[0])]

@@ -122,9 +122,14 @@ def test_details_zoom_and_reset_keep_the_actual_start_and_signal(page, report, q
     view.inspect.click()
     dialog = view.findChild(DecayDetails)
     graph = dialog.graph
+    explanation = dialog.findChild(QTextEdit).toPlainText()
+    assert "赤い破線を0秒" in explanation
+    assert explanation.index("選択中　T30") < explanation.index("※ 録音にクリップ候補")
+    assert explanation.index("※ 録音にクリップ候補") < explanation.index("回帰区間")
     qapp.processEvents()
     graph.canvas.draw()
     axes = graph.figure.axes[0]
+    assert "I/O遅延を含む" in axes.get_xlabel()
     wave, marker = axes.lines
     x = np.array(wave.get_xdata())
     start = (2000 - 48) / 48_000
@@ -307,3 +312,31 @@ def test_withheld_after_tail_trial_does_not_imply_the_original_did_not_reach_tar
     text = dialog.findChild(QTextEdit).toPlainText()
     dialog.close()
     assert text.index("選択中　T60") < text.index("7.20%") < text.index("T20　")
+
+
+def test_decay_details_f1_opens_help_for_focused_item(page, report, qapp):
+    from PySide6.QtCore import Qt
+    from PySide6.QtTest import QTest
+
+    from pyrir.gui.guide import GuideDialog, guide_topics
+
+    page.show_results([(0, report)], report)
+    view = page.decay
+    page.tabs.setCurrentWidget(view)
+    _wait(view)
+    view.inspect.click()
+    dialog = view.findChild(DecayDetails)
+    try:
+        dialog.activateWindow()
+        info = dialog.findChild(QTextEdit)
+        info.setFocus()
+        qapp.processEvents()
+        QTest.keyClick(info, Qt.Key.Key_F1)
+        qapp.processEvents()
+        guide = dialog.findChild(GuideDialog)
+        assert guide_topics()["decay-trials"].title in guide.body.toPlainText()
+        QTest.keyClick(guide, Qt.Key.Key_Escape)
+        qapp.processEvents()
+        assert dialog.isVisible() and info.hasFocus()
+    finally:
+        dialog.close()

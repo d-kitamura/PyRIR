@@ -17,22 +17,9 @@ from PySide6.QtWidgets import (
 )
 
 from ._phase import phase_reference
+from ._result_messages import OPERATION_LABELS, SETUP_LABELS, state_text
 from .common import attach_help, help_button
 from .history import series_style
-
-_RUN = {"completed": "完了", "cancelled": "中断", "failed": "失敗", "running": "途中状態"}
-_SETUP = {
-    "placement": "音響配置メモ",
-    "routing": "機器の配線メモ",
-    "driver": "ドライバ名",
-    "driver_version": "ドライバ版",
-    "driver_buffer": "バッファのメモ",
-    "input_mode": "入力モード",
-    "input_gain": "入力ゲインのメモ",
-    "output_gain": "出力ゲインのメモ",
-    "dsp": "DSPの設定",
-    "connection_id": "接続・起動識別子",
-}
 
 
 @dataclass(frozen=True)
@@ -46,11 +33,15 @@ def _level(levels: dict | None, key: str) -> str | _Missing:
     if not levels:
         return _Missing()
     if levels["state"] == "zero":
-        return "−∞ dBFS（全ゼロ）"
+        return "無音（全ゼロ）　−∞ dBFS"
     if levels["state"] == "finite":
         return f"{levels[key]:.3f} dBFS"
     return _Missing(
-        {"missing": "未取得", "empty": "0標本", "nonfinite": "非有限標本あり"}[levels["state"]]
+        {
+            "missing": "未取得",
+            "empty": "データなし（0標本）",
+            "nonfinite": "無効な値あり（NaN・∞）",
+        }[levels["state"]]
     )
 
 
@@ -63,9 +54,9 @@ def _delay(doc: dict) -> str | _Missing:
     if not doc["calibration_selection"]:
         return "校正未選択"
     if not doc.get("delay_analysis"):
-        return _Missing("校正を選択・補正結果なし")
+        return _Missing("校正を選択（結果の記録なし）")
     reference = phase_reference(doc)
-    return f"暫定補正　{reference}" if reference else "補正不成立"
+    return f"暫定補正　{reference}" if reference else "補正できませんでした"
 
 
 def _fields(report: dict) -> dict[str, str | _Missing]:
@@ -85,8 +76,8 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
     # 設定は末尾の .0 だけを省き、桁を丸めた結果で異なる設定を同じに見せない。
     values = {key: str(value).removesuffix(".0") for key, value in sweep.items()}
     fields = {
-        "種類": "音響測定" if report["kind"] == "measure" else "単発レベル確認",
-        "実行状態": _RUN[doc["status"]],
+        "種類": OPERATION_LABELS[report["kind"]],
+        "実行状態": state_text(doc["status"]),
         "録音": {"valid": "有効", "invalid": "無効"}.get(doc["acquisition_status"], _Missing()),
         "全長IR": "保存済み" if doc["response_record_id"] else "保存なし",
         "サンプルレート": f"{values['sample_rate_hz']} Hz",
@@ -101,13 +92,13 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
         else "対象外",
         "録音の標本数": f"{doc['captured_samples']:,} 標本",
         "スイープ範囲": f"{values['start_frequency_hz']} ～ {values['stop_frequency_hz']} Hz",
-        "評価帯域": f"{values['passband_start_hz']} ～ {values['passband_stop_hz']} Hz",
+        "平坦帯域": f"{values['passband_start_hz']} ～ {values['passband_stop_hz']} Hz",
         "スイープ時間": f"{values['sweep_duration_s']} 秒",
         "再生前の無音": f"{values['pre_silence_s']} 秒",
         "再生後の録音": f"{values['post_silence_s']} 秒",
         "フェードイン": f"{values['fade_in_s']} 秒",
         "フェードアウト": f"{values['fade_out_s']} 秒",
-        "ホストAPI番号": str(route["host_api"]),
+        "接続方式のID": str(route["host_api"]),
         "入力": f"ID {route['input_device']}　ch {route['input_channel']}",
         "出力": f"ID {route['output_device']}　ch {route['output_channel']}",
         "要求ブロック長": f"{block} フレーム" if block else "自動",
@@ -118,12 +109,12 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
     if inverse := settings["inverse"]:
         fields["正則化係数 α"] = str(inverse["regularization_alpha"])
     if route["wasapi_mode"]:
-        fields["WASAPIモード"] = {"exclusive": "排他", "shared": "共有"}[route["wasapi_mode"]]
+        fields["WASAPIのモード"] = {"exclusive": "排他", "shared": "共有"}[route["wasapi_mode"]]
     if selected := doc.get("calibration_selection"):
         # 記録IDは別の保存先で重複し得るので、参照元のIDと対にする。
         fields["校正の参照元"] = f"{selected['source_bundle_id']} ／ {selected['record_id']}"
     setup = doc["setup"] or {}
-    for key, label in _SETUP.items():
+    for key, label in SETUP_LABELS.items():
         if setup.get(key):
             fields[label] = setup[key]
     return fields
@@ -151,12 +142,14 @@ class ComparisonPanel(QWidget):
         self.table.currentItemChanged.connect(self._show_value)
         # 子タブの直下から表が始まるよう、絞り込みとヘルプも下の操作欄にまとめる。
         self.filter = QCheckBox("違い・不明のみ")
+        attach_help(self.filter, "compare-filter")
+        attach_help(self.value, "compare-value")
         self.filter.toggled.connect(self._filter_rows)
         footer = QHBoxLayout()
         footer.addWidget(QLabel("選択した値"))
         footer.addWidget(self.value, 1)
         footer.addWidget(self.filter)
-        footer.addWidget(help_button(self, "compare-conditions"))
+        footer.addWidget(help_button(self.filter, "compare-filter"))
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 4, 0, 0)
         layout.addWidget(self.table, 1)
@@ -183,7 +176,7 @@ class ComparisonPanel(QWidget):
         names = [series_style(i)[0] for i, _ in selected]
         count = len(selected) + 2
         self.table.setColumnCount(count)
-        self.table.setHorizontalHeaderLabels(["項目", *names, "表示値"])
+        self.table.setHorizontalHeaderLabels(["項目", *names, "比較結果"])
         header = self.table.horizontalHeader()
         for column in range(count):
             if column in (0, count - 1):

@@ -55,9 +55,9 @@ class Gate:
     def warning(self):
         start, stop = self.limits
         if not start <= self.automatic.peak_lag_samples < stop:
-            return "主ピークが範囲外です。"
+            return "主ピークが範囲外です。「時間波形」で主ピークの前後まで範囲を広げてください。"
         if start <= self.automatic.second_harmonic_lag_samples < stop:
-            return "第2高調波の予測位置を含みます。"
+            return "第2高調波の予測位置を含みます。「時間波形」で開始位置を確認してください。"
         return self.automatic.warning
 
     @property
@@ -87,7 +87,9 @@ class _Transform(QRunnable):
         except MemoryError:
             self.delivery.ready.emit(self, None, "FFTに必要なメモリが足りません。")
         except Exception as error:
-            self.delivery.ready.emit(self, None, str(error) or "切り出し後のFFTに失敗しました。")
+            self.delivery.ready.emit(
+                self, None, str(error) or "切り出した範囲で振幅と位相を計算できません。"
+            )
         else:
             self.delivery.ready.emit(self, result, "")
 
@@ -126,7 +128,7 @@ class GateAnalysis(QObject):
                 try:
                     entries[key] = Gate.propose(report)
                 except MemoryError:
-                    self.failures[key] = "自動設定に必要なメモリが足りません。"
+                    self.failures[key] = "切り出し範囲を決めるためのメモリが足りません。"
                 except (TypeError, ValueError, OverflowError) as error:
                     self.failures[key] = f"範囲を自動で決められません。{error}"
         self.entries = entries

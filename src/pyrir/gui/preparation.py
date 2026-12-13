@@ -3,6 +3,8 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QLineEdit
 
+from .common import attach_help
+
 
 def _line(text: str = "") -> QLabel:
     label = QLabel(text)
@@ -36,6 +38,7 @@ class PreparationPanel(QFrame):
         self.path.setFrame(False)
         self.path.setMaxLength(2**31 - 1)
         self.path.setAccessibleName("今回の保存先")
+        attach_help(self.path, "destination")
         self.path.textChanged.connect(self.path.setToolTip)
         self.sweep_plan = _line()
         self.sweep_plan.hide()
@@ -52,7 +55,7 @@ class PreparationPanel(QFrame):
         grid.addWidget(self.issue, 4, 0, 1, 3)
         grid.setColumnStretch(1, 2)
         grid.setColumnStretch(2, 3)
-        self.set_connection("「接続」で入出力を選んでください。", "未実施")
+        self.set_connection("「接続」で入力と出力を選んでください。", "未実施")
         self.clear_level()
 
     def set_sweep_plan(self, count: int | None, cycle_seconds: float | None):
@@ -60,7 +63,8 @@ class PreparationPanel(QFrame):
         text = ""
         if count is not None and count > 1 and cycle_seconds is not None:
             text = (
-                f"本測定は音を{count}回鳴らします。合計 {count * cycle_seconds:g} 秒録音し、{count}回分を平均します。"
+                f"本測定では音を{count}回鳴らし、合計 {count * cycle_seconds:g} 秒録音します。"
+                f"{count}回分の録音を平均して解析します。"
                 "レベル確認は1回です。"
             )
         self.sweep_plan.setText(text)
@@ -72,9 +76,9 @@ class PreparationPanel(QFrame):
 
     def set_reference(self, selected: bool):
         self.reference.setText(
-            "次の測定で校正を参照する（適合性は測定時に確認）"
+            "本測定で校正を参照する（条件が合うか測定時に確認）"
             if selected
-            else "次の測定で校正を参照しない"
+            else "本測定で校正を参照しない"
         )
 
     def clear_level(self):
@@ -86,11 +90,11 @@ class PreparationPanel(QFrame):
         recording = report["levels"].get("input") or {}
         count = ((report.get("quality_diagnostics") or {}).get("clipping") or {}).get("count")
         if report.get("acquisition_status") != "valid":
-            message = "録音未完了・要確認"
+            message = "録音が完了していません"
         elif recording.get("state") == "zero":
-            message = "入力が無音・配線を確認"
+            message = "無音です。配線と入力を確認"
         elif recording.get("state") != "finite":
-            message = "入力レベルを評価できません"
+            message = "入力レベルを計算できません"
         elif count:
             message = f"入力にクリップ候補 {count} 標本"
         else:

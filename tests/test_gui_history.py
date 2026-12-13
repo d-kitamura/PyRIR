@@ -223,7 +223,7 @@ def test_calibration_incomplete_and_unreadable_indexes(panel):
         )
     )
     assert panel.checked_rows() == [recording]
-    for index, status in enumerate(("完了", "中断", "途中状態", "失敗", "読めない形式")):
+    for index, status in enumerate(("完了", "中断", "完了の記録なし", "失敗", "読めない形式")):
         assert status in panel.table.item(index, 1).toolTip()
         checkable = panel.table.item(index, 0).flags() & Qt.ItemFlag.ItemIsUserCheckable
         assert bool(checkable) == (index in (1, 3))

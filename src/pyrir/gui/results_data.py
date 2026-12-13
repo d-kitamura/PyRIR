@@ -131,7 +131,7 @@ def _file_rows(manifests, doc):
                     {
                         "kind": label,
                         "path": folder + "/" + paths[array],
-                        "status": "NPY 読込検査済み",
+                        "status": "NPY 確認済み",
                     }
                 )
         damaged = {
@@ -148,9 +148,13 @@ def _file_rows(manifests, doc):
                     ),
                     "path": folder + "/" + (artifact["path"] or artifact["id"]),
                     "status": (
-                        "WAV 読込検査失敗"
+                        "WAV ファイルを確認できませんでした"
                         if artifact["id"] in damaged
-                        else "WAV " + artifact["status"]
+                        else {
+                            "written": "WAV 保存済み",
+                            "failed": "WAV 保存失敗",
+                            "skipped": "WAV 保存を見送り",
+                        }[artifact["status"]]
                     ),
                 }
             )
@@ -340,7 +344,7 @@ def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
     band = spectrum.passband_mask
     frequency = spectrum.frequencies_hz[band]
     if not frequency.size:
-        raise ValueError("指定された評価帯域内にFFTの格子点がありません")
+        raise ValueError("指定した平坦帯域に、FFTで計算した周波数の点がありません。")
     # 既定の対数軸の表示点を先に用意する。区間ごとの最小・最大を元の格子点で示し、
     # 平滑化や、描画点を使った位相補間は行わない。
     count = int(frequency.size)
@@ -353,7 +357,7 @@ def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
     issue = None
     if corrected_phase is not None:
         if not np.isfinite(phase).any():
-            issue = "評価帯域に位相を表示できる点がありません。"
+            issue = "平坦帯域に位相を表示できる点がありません。"
         else:
             try:
                 corrected = corrected_phase()[band]

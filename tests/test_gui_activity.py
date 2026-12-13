@@ -77,7 +77,7 @@ def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
     jobs = window.runner
     jobs.progress.emit({"phase": "acquire", "trial": 6, "planned_trials": 10})
     stage = bar.notice.text()
-    assert "校正" in stage and "6 / 10" in stage and "録再" in stage and "%" not in stage
+    assert "校正" in stage and "6 / 10" in stage and "再生・録音" in stage and "%" not in stage
     assert messages[-1] == stage
     announcements = messages.copy()
     window.navigation.button(2).click()
@@ -89,7 +89,7 @@ def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
     window.stop.click()
     assert jobs.control.cancel_requested and bar._timer.isActive()
     jobs.progress.emit({"phase": "analyze", "trial": 6, "planned_trials": 10})
-    assert "停止を要求" in messages[-1] == bar.notice.text()
+    assert "停止中" in messages[-1] == bar.notice.text()
     jobs.failed.emit("calibrate", "OSError: 保存エラー")
     assert bar.elapsed.isHidden() and not bar._timer.isActive()
     assert bar.details_button.isVisible() and not window.stop.isVisible()

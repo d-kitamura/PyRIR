@@ -12,7 +12,7 @@ class ResultViews(QStackedWidget):
         super().__init__(panel)
         self._bar = QTabBar(panel)
         self._bar.setObjectName("viewTabs")
-        self._bar.setAccessibleName("測定量の表示方法")
+        self._bar.setAccessibleName("信号や応答の表示方法")
         self._bar.setDrawBase(False)
         self._bar.setExpanding(False)
         self._bar.setUsesScrollButtons(True)

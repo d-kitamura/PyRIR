@@ -39,7 +39,7 @@ def test_explicit_controls_and_help(panel):
     assert not panel.stop.isEnabled()
     assert help_topic(panel.silent) == "monitor"
     assert help_topic(panel.repeat) == "monitor-repeat" and "音が出ます" in panel.repeat.text()
-    assert help_topic(panel.stop) == "stop"
+    assert help_topic(panel.stop) == "monitor-stop"
     assert any(help_topic(b) == "p56" for b in panel.findChildren(QPushButton))
     assert requests == []
 

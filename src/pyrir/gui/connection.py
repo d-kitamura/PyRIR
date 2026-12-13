@@ -32,6 +32,7 @@ _CLOCK_DECLARATION = "同一のオーディオインターフェースとドラ�
 _SAME_ENTRY_DECLARATION = (
     "共通クロックで使用する入出力として、利用者が同じデバイス項目を選択（物理同期は未検証）"
 )
+_ASIO_PAIR_HINT = "ASIOでは、入力と出力に同じデバイス項目を選んでください。"
 
 
 def _choices(prompt: str) -> QComboBox:
@@ -89,22 +90,15 @@ class ConnectionPage(QWidget):
         self.refresh = QPushButton("デバイス情報を更新")
         self.refresh.setProperty("primary", True)
         self.reset_button = QPushButton("設定をリセット")
-        self.reset_button.setToolTip(
-            "接続画面の機器選択・録再設定・テスト結果を初期状態に戻します。"
-        )
-        self.inventory_status = _text("デバイス一覧は未取得です。")
-        self.host = _choices("ホストAPIを選択")
-        self.mode = _choices("共有・排他を選択")
+        self.inventory_status = _text("「デバイス情報を更新」を押して、使える機器を調べます。")
+        self.host = _choices("接続方式を選択")
+        self.mode = _choices("共有または排他を選択")
         self.mode.addItem("WASAPI 共有", "shared")
         self.mode.addItem("WASAPI 排他", "exclusive")
         self.input = _Endpoint("入力")
         self.output = _Endpoint("出力")
         self.rate = QLineEdit()
-        self.clock_confirmed = QCheckBox("入力と出力に同じオーディオインターフェースを使用する")
-        self.clock_confirmed.setToolTip(
-            "選んだ入出力が同じドライバとサンプルクロックを使うことを確認してください。"
-            "「接続テスト」はチェックを入れる前にも実行できます。"
-        )
+        self.clock_confirmed = QCheckBox("同じ機器とドライバを使い、入出力のクロックも共通です")
         self.blocksize = QLineEdit()
         self.latency = QComboBox()
         self.latency.setEditable(True)
@@ -112,7 +106,7 @@ class ConnectionPage(QWidget):
         self.check = QPushButton("接続テスト")
         self.probe = QPushButton("入力と出力を同時に使えるか確認（無音）")
         self.test_summary = "未実施"
-        self.check_status = _text("形式・開閉とも未確認")
+        self.check_status = _text("")
         self._build_layout()
 
         self.refresh.clicked.connect(lambda: self.refresh_requested.emit())
@@ -146,16 +140,17 @@ class ConnectionPage(QWidget):
         form.addRow(self.refresh, self.reset_button)
         form.addRow(self.inventory_status)
         add_field(form, "オーディオ接続方式（ホストAPI）", self.host, "p12")
-        add_field(form, "WASAPIのモード", self.mode, "p12")
+        add_field(form, "WASAPIのモード", self.mode, "wasapi-mode")
         form.addRow(
             _text(
-                "録音にはマイクをつないだ入力を、再生にはスピーカーにつながる出力を選びます。"
-                "同じ機器の共通クロックで動く端子を使ってください。"
+                "同じ機器の中から、マイクをつないだ入力とスピーカーにつながる出力を選びます。"
+                "録音と再生には共通のクロックが必要です。"
             )
         )
-        for name, route in (("入力", self.input), ("出力", self.output)):
-            add_field(form, f"{name}デバイス", route.device, "p13")
-            add_field(form, f"{name}チャンネル", route.channel, "p14")
+        add_field(form, "入力デバイス", self.input.device, "p13")
+        add_field(form, "入力チャンネル", self.input.channel, "p14")
+        add_field(form, "出力デバイス", self.output.device, "output-device")
+        add_field(form, "出力チャンネル", self.output.channel, "output-channel")
         add_field(form, "サンプルレート（Hz）", self.rate, "p01")
         self._routes_form = form
         self._clock_row = form.rowCount()
@@ -164,6 +159,7 @@ class ConnectionPage(QWidget):
         page.addWidget(routes)
 
         details_toggle = QCheckBox("ストリーム設定とデータ形式を表示")
+        attach_help(details_toggle, "stream-settings")
         page.addWidget(details_toggle)
         details = QWidget()
         options = QFormLayout(details)
@@ -172,18 +168,19 @@ class ConnectionPage(QWidget):
         add_field(options, "ドライバで開く出力チャンネル数", self.output.stream_channels, "p38")
         options.addRow(
             _text(
-                "通常は「自動」で使えます。ASIOは選んだ1チャンネルを開きます。"
-                "ほかの方式では、例えば入力2を選ぶと入力1〜2を開き、入力2だけを録音します。"
-                "測定信号も選んだ出力1チャンネルだけに送ります。"
+                "通常は「自動」で使えます。例えば入力2を選ぶと、ASIOは入力2だけを、"
+                "ほかの方式は入力1と2を開きます。どちらも録音するのは入力2だけです。"
             )
         )
         add_field(options, "要求ブロック長（フレーム、0で自動）", self.blocksize, "p43")
         add_field(options, "希望レイテンシ（high / low / 秒）", self.latency, "p44")
-        options.addRow(_text("通常はブロック長を0（自動）、希望レイテンシをhighにして試します。"))
+        options.addRow(
+            _text("音が途切れるときは、ブロック長を0（自動）、希望レイテンシをhighにします。")
+        )
         add_field(
             options, "機器のビット深度", _text("機器の設定画面で確認してください。"), "bit-depth"
         )
-        options.addRow("PyRIRの入出力形式", QLabel("float32"))
+        options.addRow("PyRIRの入出力形式", QLabel("float32（32ビット浮動小数点）"))
         page.addWidget(details)
         details.hide()
         details_toggle.toggled.connect(details.setVisible)
@@ -193,13 +190,13 @@ class ConnectionPage(QWidget):
         attach_help(self.probe, "p41")
         checks.addWidget(self.check)
         checks.addWidget(
-            _text("選んだ設定をドライバが受け付けるか、入力と出力を別々に確認します（無音）。")
+            _text("選んだ設定が使えるか、入力と出力を別々に確認します。音は出ません。")
         )
         checks.addWidget(self.probe)
         checks.addWidget(
             _text(
-                "入出力を同時に開いてすぐに閉じます。録音も再生も始まりません。"
-                "この確認ではブロック長0（自動）・希望レイテンシhighを使います。"
+                "入力と出力に同時に接続し、すぐに切断します。録音や再生は始まりません。"
+                "この確認ではブロック長を0（自動）、希望レイテンシをhighに固定します。"
             )
         )
         checks.addWidget(self.check_status)
@@ -268,7 +265,8 @@ class ConnectionPage(QWidget):
                     for index in host.device_indices:
                         device = inventory.devices[index]
                         if getattr(device, f"max_{direction}_channels"):
-                            route.device.addItem(f"{index}  {device.name}", index)
+                            # 一覧のIDを、隣で選ぶチャンネル番号と区別する。
+                            route.device.addItem(f"ID {index}　{device.name}", index)
                 route.device.setCurrentIndex(-1)
                 route.device.setEnabled(bool(route.device.count()))
             route.set_limits(0, asio=False)
@@ -282,7 +280,7 @@ class ConnectionPage(QWidget):
 
     def _forget_test(self) -> None:
         self.test_summary = "未実施"
-        self.check_status.setText("形式・開閉とも未確認")
+        self.check_status.setText("入力と出力は未確認です。")
 
     def _route_changed(self) -> None:
         self._reset_confirmation()
@@ -346,7 +344,7 @@ class ConnectionPage(QWidget):
         self.clock_confirmed.setEnabled(complete and pair == "separate_entries")
         self.probe.setEnabled(complete and self._clock_evidence(pair) is not None)
         if pair == "invalid_asio_pair":
-            self.check_status.setText("ASIOでは、入力と出力に同じデバイス項目を選んでください。")
+            self.check_status.setText(_ASIO_PAIR_HINT)
 
     def _restore_stream_defaults(self) -> None:
         # 起動時とリセット時で同じ既定を使い、まとめて変更する途中の状態は通知しない。
@@ -366,7 +364,7 @@ class ConnectionPage(QWidget):
         self._restore_stream_defaults()
         self._reset_hosts()
         if self.host.count():
-            self.inventory_status.setText("設定をリセットしました。機器の一覧は保持しています。")
+            self.inventory_status.setText("設定をリセットしました。機器の一覧は残しています。")
         self.changed.emit()
 
     def set_inventory(self, inventory: AudioInventory) -> None:
@@ -375,17 +373,18 @@ class ConnectionPage(QWidget):
         if not inventory.devices:
             self._reset_hosts()
             self.inventory_status.setText(
-                "機器が見つかりません。接続後にデバイス情報を更新してください。"
+                "機器が見つかりません。電源と接続を確認して「デバイス情報を更新」を押してください。"
             )
             if previous and previous.devices:
                 self.changed.emit()
         elif previous and previous.catalog_fingerprint == inventory.catalog_fingerprint:
             self.inventory_status.setText(
-                "一覧の記述は同じです。抜き差しや再起動があれば「設定をリセット」で接続先を選び直してください。"
+                "機器の一覧に変更はありません。つなぎ直したり再起動したりした場合は、"
+                "「設定をリセット」を押して選び直してください。"
             )
         else:
             self._reset_hosts()
-            note = "一覧が変わりました。" if previous else "一覧を取得しました。"
+            note = "機器の一覧が変わりました。" if previous else "機器の一覧を更新しました。"
             self.inventory_status.setText(note)
             self.changed.emit()
 
@@ -407,7 +406,9 @@ class ConnectionPage(QWidget):
             widget.currentData() for widget in (self.host, self.input.device, self.output.device)
         )
         if None in (host, src, dst):
-            raise ValueError("ホストAPI、入力デバイス、出力デバイスを選択してください。")
+            raise ValueError(
+                "「接続」で接続方式（ホストAPI）と入力・出力デバイスを選んでください。"
+            )
         input_channel = self.input.channel.currentData()
         output_channel = self.output.channel.currentData()
         if input_channel is None or output_channel is None:
@@ -417,13 +418,20 @@ class ConnectionPage(QWidget):
         evidence = self._clock_evidence(self._device_pair())
         rate = self.sample_rate()
         if rate is None:
-            raise ValueError("サンプルレートには正の有限値（Hz）を入力してください。")
+            raise ValueError("サンプルレートには0より大きい数をHzで入力してください（例 48000）。")
         try:
             blocksize = int(self.blocksize.text())
+        except ValueError as exc:
+            raise ValueError(
+                "要求ブロック長には0以上の整数を入力してください。0で自動になります。"
+            ) from exc
+        try:
             latency_text = self.latency.currentText().strip()
             latency = latency_text if latency_text in ("high", "low") else float(latency_text)
         except ValueError as exc:
-            raise ValueError("要求ブロック長と希望レイテンシの入力値を確認してください。") from exc
+            raise ValueError(
+                "希望レイテンシはhighかlowを選ぶか、秒数を入力してください（例 0.02）。"
+            ) from exc
         selection = AudioSelection(
             host_api=host,
             input_device=src,
@@ -442,17 +450,18 @@ class ConnectionPage(QWidget):
             _transport(inventory, selection)
         except AudioConfigurationError as exc:
             if "same device entry" in str(exc):
-                raise AudioConfigurationError(
-                    f"ASIOでは入出力に同じデバイスを選んでください。（{exc}）"
-                ) from exc
+                raise AudioConfigurationError(_ASIO_PAIR_HINT) from exc
             if "stream channels" in str(exc):
+                side = "入力" if str(exc).startswith("input") else "出力"
+                number = input_channel if side == "入力" else output_channel
                 raise AudioConfigurationError(
-                    f"「ドライバで開くチャンネル数」を自動にするか、選んだ端子の番号以上にしてください。（{exc}）"
+                    f"「ドライバで開く{side}チャンネル数」を「自動」か{number}以上にしてください。"
                 ) from exc
             raise
         if require_clock and evidence is None:
             raise ValueError(
-                "「接続」で入出力が同じ機器に属することを確認し、「共通クロック」にチェックしてください。"
+                "入力と出力が同じ機器・同じクロックで動くことを確かめ、"
+                "「接続」の「共通クロック」にチェックを入れてください。"
             )
         try:
             acquisition = AcquisitionConfig(blocksize=blocksize, latency=latency)
@@ -476,13 +485,13 @@ class ConnectionPage(QWidget):
             "passed": "成功",
             "failed": "失敗",
             "not_requested": "未実施",
-            "not_attempted": "形式照会に失敗したため未実施",
+            "not_attempted": "未実施（入力または出力の設定を確認できませんでした）",
         }
         lines = []
         for title, key in (
-            ("入力形式", "individual_input"),
-            ("出力形式", "individual_output"),
-            ("全二重の開閉", "duplex_probe"),
+            ("入力の設定", "individual_input"),
+            ("出力の設定", "individual_output"),
+            ("入出力の同時接続", "duplex_probe"),
         ):
             result = report[key]
             lines.append(f"{title}：{translated.get(result['status'], result['status'])}")
@@ -493,22 +502,23 @@ class ConnectionPage(QWidget):
         if any(
             report[key]["status"] != "passed" for key in ("individual_input", "individual_output")
         ):
-            self.test_summary = "形式の確認に失敗（接続画面を確認）"
+            self.test_summary = "入力または出力の確認に失敗しました。詳細は「接続」に表示します。"
         elif probe["status"] == "not_requested":
-            self.test_summary = "入出力の形式は成功・同時使用は未確認"
+            self.test_summary = "入力と出力を個別に確認済み。同時接続は未確認です。"
         elif probe["status"] == "passed":
-            self.test_summary = "入出力の形式・同時開閉に成功"
+            self.test_summary = "入力と出力に同時に接続できました。"
         else:
-            self.test_summary = "同時開閉に失敗（接続画面を確認）"
+            self.test_summary = "同時接続のテストに失敗しました。「接続」を確認してください。"
         if probe["status"] == "passed":
+            lines.append("音声ドライバの報告値（実測値ではありません）")
             for key, label, scale, unit in (
-                ("reported_sample_rate_hz", "レート", 1, "Hz"),
+                ("reported_sample_rate_hz", "サンプルレート", 1, "Hz"),
                 ("reported_input_latency_s", "入力レイテンシ", 1000, "ms"),
                 ("reported_output_latency_s", "出力レイテンシ", 1000, "ms"),
             ):
                 value = probe.get(key)
                 if value is not None:
-                    lines.append(f"API報告の{label}：{value * scale:g} {unit}")
+                    lines.append(f"{label}：{value * scale:g} {unit}")
         self.check_status.setText("\n".join(lines))
 
     def set_busy(self, busy: bool) -> None:

@@ -20,11 +20,10 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ._result_messages import OPERATION_LABELS, state_text
 from .common import attach_help, help_button
 from .history_data import history_entry
 
-_KINDS = {"measure": "音響測定", "level_check": "レベル確認", "calibrate": "I/O遅延の校正"}
-_STATES = {"completed": "完了", "cancelled": "中断", "failed": "失敗", "running": "途中状態"}
 _COLORS = ("#08648f", "#ac4913", "#187358", "#854ba5", "#ac3065", "#796300", "#3551af", "#4a5a69")
 _CHECKED = Qt.CheckState.Checked
 _UNCHECKED = Qt.CheckState.Unchecked
@@ -49,7 +48,7 @@ def _comparable(row: dict) -> bool:
 def _describe(row: dict) -> tuple[str, str]:
     """2行目は短い要約にとどめ、日時や警告の詳細はツールチップと読み上げに使う。"""
     if row["issue"]:
-        return "読込不可", row["issue"]
+        return "開けません", row["issue"]
     try:
         # 索引はUTC。閲覧しているPCの時刻で表示する。
         local = datetime.fromisoformat(row["created_at"]).astimezone()
@@ -57,8 +56,8 @@ def _describe(row: dict) -> tuple[str, str]:
         short = local.strftime("%m/%d")
     except (OSError, ValueError, OverflowError):
         date = short = row["created_at"]
-    kind = _KINDS[row["kind"]]
-    status = _STATES[row["status"]]
+    kind = OPERATION_LABELS[row["kind"]]
+    status = state_text(row["status"])
     repeat = row.get("repetitions", 1)
     note = f"{repeat}回平均" if repeat > 1 and row["has_ir"] else ""
     ir = "IRあり" if row["has_ir"] else "IRなし"
@@ -127,6 +126,7 @@ class HistoryPanel(QWidget):
         guide.setMaximumWidth(max(28, 2 * self.fontMetrics().height()))
         self.refresh_button = QPushButton("更新")
         self.refresh_button.setAccessibleName("開いているフォルダを更新")
+        attach_help(self.refresh_button, "history-refresh")
         bar = QHBoxLayout()
         bar.setSpacing(2)
         bar.addWidget(title)

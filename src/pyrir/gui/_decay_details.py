@@ -4,12 +4,14 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QDialog, QDialogButtonBox, QTextEdit, QVBoxLayout
+from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QTextEdit, QVBoxLayout
 
 from pyrir._decay_models import BandDecay, DecayFit, NoiseEstimate, NoiseWindow, ReverberationResult
 
 from ._decay_plot import in_observation
 from ._plot_area import PlotArea
+from .common import attach_help, help_topic, show_help
 from .history import series_style
 
 
@@ -70,7 +72,9 @@ def crossing_failure(result: ReverberationResult, estimate: NoiseEstimate) -> st
         if diagnostic.retry_interval_s is not None:
             start, stop = diagnostic.retry_interval_s
             lines.append(f"再推定の区間　{start:.6f} ～ {stop:.6f} 秒")
-            lines.append("紫の斜線の中でも、図の点は通常の短い区間ごとの平均です。")
+            lines.append(
+                "紫の斜線の中も、図の点は短い区間ごとの平均です。再推定では長めの区間で平均します。"
+            )
     return "\n".join(lines)
 
 
@@ -80,9 +84,9 @@ def _noise_description(window: NoiseWindow) -> str:
     shifts.extend(f"{value:+.2f} dB" for value in window.check_bounds_db if abs(value) > 1)
     return (
         f"雑音を測った区間　{window.start_s:.6f} ～ {window.stop_s:.6f} 秒（終端を除く）\n"
-        f"雑音の推定値との差（交点直後や帯の外も含む）　"
-        f"観測範囲 {window.lower_db:+.2f} ～ {window.upper_db:+.2f} dB\n"
-        f"残響時間の試算で雑音の推定値を変える幅　{'、'.join(shifts)}"
+        f"雑音の推定値との差　{window.lower_db:+.2f} ～ {window.upper_db:+.2f} dB"
+        "（交点直後や薄緑の帯の外も含む）\n"
+        f"試算で雑音の推定値を変えた幅　{'、'.join(shifts)}"
     )
 
 
@@ -91,12 +95,15 @@ def fit_description(result: ReverberationResult, band: BandDecay, fit: DecayFit)
     if fit.time_s is not None:
         rate = result.rate_hz
         # stopは含まない。直線を当てた最後の標本の時刻を示す。
-        text = (
-            f"{name}　{fit.time_s:.3f} 秒　−5 ～ −{5 + fit.width_db} dB\n"
-            f"回帰区間 {fit.start / rate:.6f} ～ {(fit.stop - 1) / rate:.6f} 秒　"
-            f"傾き {fit.slope_db_s:.2f} dB/秒　R² {fit.r_squared:.5f}\n"
-            f"残差のRMS {fit.residual_rms_db:.3f} dB　"
-            f"回帰終了時に残るエネルギーのうち補った割合 {100 * fit.tail_fraction:.3g}%"
+        text = f"{name}　{fit.time_s:.3f} 秒　−5 ～ −{5 + fit.width_db} dB"
+        # 注意の理由を試算の数値より前に置き、選んだ欄の「※」をすぐに確かめられるようにする。
+        for note in cautions(result, band, fit):
+            text += f"\n※ {note}"
+        text += (
+            f"\n回帰区間 {fit.start / rate:.6f} ～ {(fit.stop - 1) / rate:.6f} 秒　"
+            f"直線の傾き {fit.slope_db_s:.2f} dB/秒\n"
+            f"直線への近さ R² {fit.r_squared:.5f}　直線からのずれ（残差のRMS）{fit.residual_rms_db:.3f} dB\n"
+            f"回帰終了時に残るエネルギーのうち補った割合　{100 * fit.tail_fraction:.3g}%"
         )
     else:
         text = f"{name}　—　{fit.reason}"
@@ -113,14 +120,13 @@ def fit_description(result: ReverberationResult, band: BandDecay, fit: DecayFit)
         )
         text += f"\n交点後の響きを見積もり直したときの時間の差　{change}"
         portion = _percent(fit.post_energy_pct)
-        text += f"\n参考　交点後の成分が回帰下端のエネルギーに占める割合の試算　{portion}"
+        text += (
+            f"\n参考　交点後の成分の割合の試算　{portion}（回帰終了時のエネルギーを100%とした値）"
+        )
     if fit.tail_change_pct is not None:
         change = _percent(fit.tail_change_pct)
         text += f"\n参考　補正せずに末尾まで積分したときの時間の差　{change}（判定には使いません）"
-    if fit.time_s is None:
-        return text
-    notes = cautions(result, band, fit)
-    return text + ("\n要確認　" + " ".join(notes) if notes else "")
+    return text
 
 
 class DecayDetails(QDialog):
@@ -140,8 +146,13 @@ class DecayDetails(QDialog):
         letter, color = series_style(index)
         self.setWindowTitle(f"開始点と残響時間の詳細　{letter}　{Path(report['path']).name}")
         self.resize(830, 680)
+        # 詳細は別ウィンドウなので、メイン画面のF1は届かない。
+        shortcut = QShortcut(QKeySequence("F1"), self)
+        shortcut.activated.connect(
+            lambda: show_help(self, help_topic(QApplication.focusWidget()) or "decay-start")
+        )
         layout = QVBoxLayout(self)
-        graph = self.graph = PlotArea("残響解析の開始位置と時間波形", "p61")
+        graph = self.graph = PlotArea("残響解析の開始位置と時間波形", "decay-start")
         layout.addWidget(graph, 3)
         axes = graph.figure.subplots()
         start = result.start_lag_samples / result.rate_hz
@@ -153,8 +164,8 @@ class DecayDetails(QDialog):
         (trace,) = axes.plot(wave["x"], wave["y"], color=color, linewidth=1.1)
         axes.axvline(start, linestyle="--", color="#b42c52", label="解析開始")
         axes.set_xlim(extent)
-        axes.set_xlabel("未補正ラグ [s]")
-        axes.set_ylabel("相対IR係数")
+        axes.set_xlabel("時間（I/O遅延を含む） [s]")
+        axes.set_ylabel("振幅（相対値）")
         axes.grid(True, alpha=0.6, color="#c5d7e3")
         axes.legend(prop=graph.plot_font(), loc="upper right").set_in_layout(False)
         graph.style_axes(axes)
@@ -167,17 +178,18 @@ class DecayDetails(QDialog):
         graph.zoom.bind(axes, "ir", [])
         graph.zoom.changed.connect(redraw_wave)
         graph.note.setText(
-            f"解析開始　{start:.6f} 秒（{result.start_lag_samples:,} 標本）　"
-            f"観測上限　{(result.stop_lag_samples - 1) / result.rate_hz:.6f} 秒"
+            f"解析開始（赤い破線）　{start:.6f} 秒（{result.start_lag_samples:,} 標本）　"
+            f"観測の最終時刻　{(result.stop_lag_samples - 1) / result.rate_hz:.6f} 秒"
         )
         info = QTextEdit()
         info.setReadOnly(True)
         info.setAccessibleName("残響時間の判定と回帰区間")
-        lines = [f"{letter}　{band_name(band.band_hz)}　以下の時刻は解析開始からの秒数です。"]
+        attach_help(info, "decay-trials")
+        lines = [f"{letter}　{band_name(band.band_hz)}　以下の時刻は赤い破線を0秒としています。"]
         if band.curve.corrected:
             lines.append(
                 f"雑音との交点　{band.estimate.intersection_s:.6f} 秒　"
-                f"開始時のエネルギーと末尾の補完量の比　{band.curve.margin_db:.1f} dB"
+                f"開始時のエネルギーと交点後に補った分の比　{band.curve.margin_db:.1f} dB"
             )
         if not any(fit.time_s for fit in band.curve.fits):
             lines.extend(result.warnings)
@@ -191,7 +203,8 @@ class DecayDetails(QDialog):
             lines.append("選択中　" + fit_description(result, band, chosen))
             if any(fit.post_energy_pct is not None for fit in band.curve.fits):
                 lines.append(
-                    "交点後のエネルギーを試算値とその2倍に置き換えて、残響時間を計算し直しました。"
+                    "交点後に響きがもっと残っていた場合を想定し、"
+                    "交点後のエネルギーを試算値とその2倍に替えて、それぞれ残響時間を求めました。"
                 )
             if band.estimate and band.estimate.window is not None:
                 lines.append(_noise_description(band.estimate.window))

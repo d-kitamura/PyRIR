@@ -334,7 +334,7 @@ class DecayPlot:
             axes.text(
                 0.5,
                 0.5,
-                "表示できる区間平均がありません。"
+                "区間ごとの音の強さを表示できません。"
                 if diagnostics
                 else "表示できる減衰曲線がありません。",
                 transform=axes.transAxes,

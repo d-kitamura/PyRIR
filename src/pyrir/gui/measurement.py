@@ -35,7 +35,8 @@ from pyrir.config import (
     MeasurementConfig,
     _parse_sweep_repetitions,
 )
-from pyrir.gui.common import attach_help
+from pyrir.gui._result_messages import SETUP_LABELS, state_text
+from pyrir.gui.common import attach_help, help_button
 from pyrir.gui.forms import add_field
 from pyrir.gui.monitor import MonitorPanel
 from pyrir.gui.overview import MeasurementOverview
@@ -45,8 +46,8 @@ from pyrir.loopback import LoopbackSetup
 # 時間はコアと同じ秒で入力し、標本数の丸め・帯域等の制約はMeasurementConfigに任せる。
 _SWEEP = (
     ("output_level_dbfs", "測定信号の出力レベル（peak dBFS）", "p05"),
-    ("start_frequency_hz", "スイープ開始（Hz）", "p02"),
-    ("stop_frequency_hz", "スイープ終了（Hz）", "p03"),
+    ("start_frequency_hz", "スイープ開始周波数（Hz）", "p02"),
+    ("stop_frequency_hz", "スイープ終了周波数（Hz）", "p03"),
     ("sweep_duration_s", "スイープ時間（秒）", "p04"),
     ("pre_silence_s", "再生前の無音時間（秒）", "p06"),
     ("post_silence_s", "再生後の録音時間（秒）", "p07"),
@@ -55,16 +56,18 @@ _SWEEP = (
     ("passband_start_hz", "平坦帯域の下端（Hz）", "p10"),
     ("passband_stop_hz", "平坦帯域の上端（Hz）", "p11"),
 )
+# 薄い文字の記入例は申告として保存しない。先頭6項目だけが校正・参照時に必要。
 _SETUP = (
-    ("driver", "ドライバ名"),
-    ("driver_version", "ドライバ版"),
-    ("driver_buffer", "ドライバのモード・バッファ"),
-    ("input_mode", "入力モード"),
-    ("dsp", "DSPの設定"),
-    ("connection_id", "機器の接続・起動識別子"),
-    ("input_gain", "入力ゲインのメモ（任意）"),
-    ("output_gain", "出力ゲインのメモ（任意）"),
+    ("driver", "driver-name", "Yamaha Steinberg USB Driver"),
+    ("driver_version", "driver-version", "2.1.6（ドライバの設定画面で確認）"),
+    ("driver_buffer", "driver-buffer", "Standard、256サンプル"),
+    ("input_mode", "input-mode", "入力1・LINE（ライン入力）"),
+    ("dsp", "dsp-settings", "EQとコンプレッサーはオフ"),
+    ("connection_id", "p50", "12月14日・起動1（自分で付ける名前）"),
+    ("input_gain", "input-gain", "入力1のつまみは10時"),
+    ("output_gain", "output-gain", "アンプの音量は−20 dB"),
 )
+_DRIVER_HINT = "ASIOでは「接続テスト」に成功すると、ドライバ名が自動で入ります。"
 
 
 def _text(message: str) -> QLabel:
@@ -73,6 +76,16 @@ def _text(message: str) -> QLabel:
     label.setWordWrap(True)
     label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return label
+
+
+def _help_note(message: str, topic: str) -> QWidget:
+    """入力欄のない説明にも、右端にその手順を開くボタンを置く。"""
+    note = QWidget()
+    row = QHBoxLayout(note)
+    row.setContentsMargins(0, 0, 0, 0)
+    row.addWidget(_text(message), 1)
+    row.addWidget(help_button(note, topic))
+    return note
 
 
 def _form(title: str, layout: QVBoxLayout) -> QFormLayout:
@@ -126,7 +139,9 @@ def _memory_bytes(text: str) -> int:
             raise ValueError
         return budget
     except (InvalidOperation, ValueError) as error:
-        raise ValueError("使用メモリの上限をGiBで入力してください（例：4）。") from error
+        raise ValueError(
+            "「使用メモリの上限」に0より大きい数値を入力してください（4 GiBなら 4）。"
+        ) from error
 
 
 def _required(entry: QLineEdit) -> str:
@@ -199,7 +214,7 @@ class MeasurementPage(QWidget):
 
     def _tab(self, title: str) -> QVBoxLayout:
         page = QWidget()
-        # 長い校正欄だけが縦にスクロールする。保存先・実行ボタンは同じ位置に残る。
+        # 各タブの設定欄をスクロールしても、下の準備状況と実行ボタンは同じ位置に残る。
         scroll = QScrollArea()
         scroll.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
         scroll.setWidgetResizable(True)
@@ -215,7 +230,7 @@ class MeasurementPage(QWidget):
         add_field(basic, "測定に使う信号（励振方式）", self.method, "excitation-method")
         basic.addRow(
             _text(
-                "初めて音を出すときは、アンプやスピーカーの音量を下げてからレベルを確認してください。"
+                "初めて音を出すときは、アンプやスピーカーの音量を下げてから「レベル確認」を試してください。"
             )
         )
         advanced = _form("スイープの詳細", details)
@@ -227,7 +242,7 @@ class MeasurementPage(QWidget):
             self.sweep[key] = entry
             entry.textChanged.connect(self._sweep_changed)
         self.sweep_repetitions = QLineEdit("1")
-        self.sweep_repetitions.setPlaceholderText("1以上の整数。2回以上で録音を平均")
+        self.sweep_repetitions.setPlaceholderText("1以上の整数。2回以上なら録音を平均します")
         add_field(basic, "本測定のスイープ回数", self.sweep_repetitions, "p57")
         self.duration = _text("")
         basic.addRow("本測定の録音時間", self.duration)
@@ -241,13 +256,13 @@ class MeasurementPage(QWidget):
         add_field(inverse_form, "使用メモリの上限（GiB）", self.memory, "p16")
 
     def _build_source(self, details):
-        form = _form("測定信号の選び方", details)
+        form = _form("測定信号の再利用", details)
         self.source_mode = QComboBox()
         self.source_mode.addItems(["画面の設定から生成", "保存済みの測定信号を使う"])
         add_field(form, "測定信号の選び方", self.source_mode, "p48")
-        self.source_bundle = _folder(form, "保存済みの測定信号フォルダ", "p48", self)
+        self.source_bundle = _folder(form, "保存済みの測定信号フォルダ", "signal-folder", self)
         self.source_id = QLineEdit()
-        add_field(form, "信号の記録ID", self.source_id, "p48")
+        add_field(form, "信号の記録ID", self.source_id, "signal-id")
         self.inspect = QPushButton("保存済みの測定信号を確認（無音）")
         attach_help(self.inspect, "inspect-excitation")
         self.inspect.clicked.connect(self._inspect)
@@ -256,36 +271,90 @@ class MeasurementPage(QWidget):
         form.addRow(self.source_summary)
         notes = _form("機器・配置のメモ", details)
         self.placement = QLineEdit()
-        self.placement.setPlaceholderText("例：マイク型番、スピーカーとの距離・向き、室温")
+        self.placement.setPlaceholderText("例　マイクの型番や向き、スピーカーとの距離、室温")
         add_field(notes, "音響配置メモ（任意）", self.placement, "p52")
-        notes.addRow(_text("このメモはレベル確認とI/O遅延を参照しない音響測定に保存されます。"))
+        notes.addRow(
+            _text(
+                "このメモは「レベル確認」で保存します。"
+                "本測定では、I/O遅延の校正を参照しないときに保存します。"
+            )
+        )
         self.source_mode.currentIndexChanged.connect(self._update_source)
         self.source_bundle.textChanged.connect(self._update_source)
         self.source_id.textChanged.connect(self._update_source)
 
     def _build_setup(self, calibration):
-        setup = _form("機器と経路の記録", calibration)
+        setup = _form("機器の設定と配線の記録", calibration)
         setup.addRow(
-            _text(
-                "事前校正または参照を使うときは、ドライバ名から接続・起動識別子までの6項目を記入します。"
+            _help_note(
+                "機器の遅れを測るときや、本測定でその遅れを差し引くときだけ、上から6項目を記入します。\n"
+                "薄い文字は記入例です。ここに書いても機器の設定は変わりません。",
+                "p49",
             )
         )
-        for key, title in _SETUP:
+        self._auto_driver: str | None = None
+        self.setup_hint = _text(_DRIVER_HINT)
+        setup.addRow(self.setup_hint)
+        for key, topic, example in _SETUP:
+            title = SETUP_LABELS[key] + ("（任意）" if key in ("input_gain", "output_gain") else "")
             editor = QLineEdit()
-            add_field(setup, title, editor, "p50" if key == "connection_id" else "p49")
+            editor.setPlaceholderText(f"例　{example}")
+            add_field(setup, title, editor, topic)
             self.setup_fields[key] = editor
+        self.setup_fields["driver"].textChanged.connect(self._keep_driver_edit)
+
+    def _keep_driver_edit(self, text: str) -> None:
+        # 書き換えた値があるときは、次の接続テストでもそのまま残す。
+        if self._auto_driver is not None and self._auto_driver != text:
+            self._auto_driver = None
+            self.setup_hint.setText(
+                "手入力したドライバ名は接続先を替えても残ります。機器を替えたら見直してください。"
+            )
+
+    def set_connection_check(self, report: dict | None) -> None:
+        """接続テストで確認できた表示名だけを、編集できる記録として補う。"""
+        driver = self.setup_fields["driver"]
+        if driver.text().strip() and self._auto_driver is None:
+            self.setup_hint.setText(
+                "入力したドライバ名が、今の接続先と合っているか確認してください。"
+            )
+            return
+        if not report or report.get("status") != "passed":
+            if self._auto_driver is not None:
+                driver.clear()
+            self.setup_hint.setText(_DRIVER_HINT)
+            return
+
+        # ASIOでは入出力に同じドライバの項目を選ぶ。ほかの方式の表示名は
+        # マイクやスピーカーの名前にもなるため、ドライバ名には転記しない。
+        selection = report["selection"]
+        source = report["inventory"]["devices"][selection["input_device"]]
+        if "asio" in source["host_api_name"].casefold():
+            self._auto_driver = source["name"]
+            driver.setText(self._auto_driver)
+            message = "接続テストで選んだASIOの表示名をドライバ名に入れました。書き換えられます。"
+        else:
+            if self._auto_driver is not None:
+                driver.clear()
+            mode = {"shared": "共有", "exclusive": "排他"}.get(selection["wasapi_mode"])
+            message = "接続テストではドライバ名が分からないため、機器の設定画面で確認してください。"
+            if mode:
+                message += f" 今回選んだWASAPIのモードは「{mode}」です。"
+        self.setup_hint.setText(message)
 
     def _build_reference(self, calibration):
-        run = _form("電気ループバックによる事前測定", calibration)
+        run = _form("ケーブルで機器の遅れを測る（事前校正）", calibration)
         run.addRow(
-            _text(
-                "同一機器の出力を適切な入力へ戻し、スピーカーへの出力と入力の送り返しを止めてください。校正対象はI/Oの時間遅延です。"
+            _help_note(
+                "先にスピーカーを消音し、入力音を出力に戻す機能（ダイレクトモニターなど）を切ります。\n"
+                "同じ機器の LINE OUT と LINE IN をケーブルでつなぎます。右の「？」で接続図を確認できます。",
+                "loopback",
             )
         )
         self.repetitions = QLineEdit(str(CalibrationConfig().repetitions))
         add_field(run, "校正の試行数", self.repetitions, "p17")
-        self.bounded = QCheckBox("必要時に固定5回を追加（初回5回、最大10回）")
-        add_field(run, "上限付きの取得", self.bounded, "p55")
+        self.bounded = QCheckBox("遅れがばらついたら5回追加（最大10回）")
+        add_field(run, "校正の追加測定", self.bounded, "p55")
         self._regular_repetitions = self.repetitions.text()
         self.bounded.toggled.connect(self._set_bounded)
         delay = DelayConfig()
@@ -293,7 +362,7 @@ class MeasurementPage(QWidget):
         self.search_stop = QLineEdit(str(delay.search_stop_s))
         add_field(run, "主ピーク探索の下限（秒）", self.search_start, "p19")
         add_field(run, "主ピーク探索の上限（秒）", self.search_stop, "p20")
-        self.calibrate = QPushButton("事前校正を開始（音が出ます）")
+        self.calibrate = QPushButton("事前校正を開始（測定信号を出力）")
         attach_help(self.calibrate, "calibrate")
         self.calibrate.clicked.connect(lambda: self.start_requested.emit("calibrate"))
         run.addRow(self.calibrate)
@@ -301,22 +370,32 @@ class MeasurementPage(QWidget):
         run.addRow(self.calibration_status)
 
         reference = _form("音響測定で参照する校正", calibration)
-        self.ref_bundle = _folder(reference, "校正結果のフォルダ", "p21", self)
+        reference.addRow(
+            _text(
+                "保存した校正は「結果」で開き、「この校正を測定画面で確認」を押すと、下の欄に候補が入ります。\n"
+                "機器をパソコンにつなぎ直したとき、機器を再起動したとき、ドライバの設定を変えたときは、再び校正してください。"
+            )
+        )
+        self.ref_bundle = _folder(reference, "校正結果のフォルダ", "calibration-folder", self)
         self.ref_id = QLineEdit()
-        add_field(reference, "校正・代表候補の記録ID", self.ref_id, "p21")
+        self.ref_id.setPlaceholderText("校正を終えるか、保存した校正を呼び出すと入ります")
+        add_field(reference, "使う校正結果のID", self.ref_id, "calibration-id")
         self.block = QLineEdit()
-        add_field(reference, "継続する測定ブロックのID", self.block, "p53")
+        self.block.setPlaceholderText("校正時にPyRIRが付けたIDが入ります")
+        add_field(reference, "校正時の測定ブロックID", self.block, "p53")
         self.reference_clock = QLineEdit()
         # 旧版とCLIでは空白も含めて記録文をそのまま照合する。長い保存文を
         # QLineEditの既定（32,767文字）で切り詰めて別の条件にしない。
         self.reference_clock.setMaxLength(2**31 - 1)
         self.reference_clock.setPlaceholderText(
-            "旧校正を手動で指定する場合は、保存した申告文を入力"
+            "以前の校正を手動で指定するときは、保存した文をそのまま入力"
         )
         clock_row = reference.rowCount()
-        add_field(reference, "校正時のクロック申告（任意）", self.reference_clock, "p40")
+        add_field(
+            reference, "校正時のクロックの記録（任意）", self.reference_clock, "calibration-clock"
+        )
         reference.setRowVisible(clock_row, False)
-        self.use_reference = QCheckBox("同じ接続・起動状態を確認し、この校正を参照する")
+        self.use_reference = QCheckBox("接続が続いていることを確認し、この校正を使う")
         add_field(reference, "測定時の参照", self.use_reference, "p21")
 
         def reference_changed():
@@ -340,19 +419,19 @@ class MeasurementPage(QWidget):
         form = _form("保存先", main)
         self.directory = _folder(form, "保存先の親フォルダ", "p29", self)
         self.name = QLineEdit(_session_name())
-        add_field(form, "新規セッション名", self.name, "p29")
+        add_field(form, "新規セッション名", self.name, "session-name")
         self.preparation = PreparationPanel()
         self.path_label = self.preparation.path
         self.directory.textChanged.connect(self._update_path)
         self.name.textChanged.connect(self._update_path)
-        wav = _form("交換用WAV", details)
+        wav = _form("他のソフトで使うWAVファイル", details)
         self.wav = QCheckBox("float32 WAVも保存する")
         self.wav.setChecked(True)
         add_field(wav, "WAVの保存", self.wav, "p30")
         self.wav_mode = QComboBox()
         self.wav_mode.addItem("全長IR", "full")
-        self.wav_mode.addItem("① インパルス応答の計算で発生する遅延を除去", "lag_zero")
-        self.wav_mode.addItem("② 計算遅延と事前計測したI/O遅延を除去（未対応）")
+        self.wav_mode.addItem("① 計算による遅れを除去（0秒から保存）", "lag_zero")
+        self.wav_mode.addItem("② 計算による遅れとI/O遅延を除去（未対応）")
         self.wav_mode.model().item(2).setEnabled(False)
         self.wav_mode.setSizeAdjustPolicy(
             QComboBox.SizeAdjustPolicy.AdjustToMinimumContentsLengthWithIcon
@@ -364,8 +443,8 @@ class MeasurementPage(QWidget):
         self.wav_mode.currentIndexChanged.connect(self._update_wav)
 
     def _build_actions(self, main, layout):
-        levels = _form("直近の録音（単発レベル確認・測定）", main)
-        self.level_report = _text("レベル確認は未実施です。")
+        levels = _form("前回の録音（レベル確認・本測定）", main)
+        self.level_report = _text("")
         levels.addRow(self.level_report)
         # スクロールする測定条件と区別し、確認事項と実行ボタンを同じ固定領域に置く。
         self.actions = QWidget()
@@ -397,7 +476,9 @@ class MeasurementPage(QWidget):
             raise ValueError("保存先の親フォルダを確認してください。") from error
         name = _required(self.name)
         if Path(name).name != name or name in (".", ".."):
-            raise ValueError("新規セッション名は親フォルダ内の1つの名前を指定してください。")
+            raise ValueError(
+                "「新規セッション名」には、新しく作るフォルダの名前だけを入力してください。"
+            )
         return parent / name
 
     def _update_path(self):
@@ -424,12 +505,12 @@ class MeasurementPage(QWidget):
 
     def _update_wav(self):
         self.wav_mode.setEnabled(self.wav.isChecked())
-        reason = "②は分数遅延のWAV書出しに未対応です。"
+        reason = "②は校正済みでも現在は選べません。"
         if not self.use_reference.isChecked():
             reason += " このオプション選択はI/O遅延の事前測定が必要です。"
         self.wav_description.setText(
-            "全長NPY正本を保持します。①を選択しても、入出力システムのループバック遅延は残ります。 "
-            + reason
+            "WAVの設定にかかわらず、PyRIRにはインパルス応答（IR）の全長を保存します。"
+            "①のWAVでは0秒より前の部分を省きます。機器の遅れは残ります。" + reason
         )
 
     def _update_reference_state(self):
@@ -439,9 +520,9 @@ class MeasurementPage(QWidget):
     def _clear_selection(self):
         self.use_reference.setChecked(False)
         self.use_reference.setText(
-            "接続・起動状態と上記の申告が今回も同じことを確認し、この校正を参照する"
+            "接続と上記のクロックを確認し、この校正を使う"
             if self.reference_clock.text().strip()
-            else "同じ接続・起動状態を確認し、この校正を参照する"
+            else "接続が続いていることを確認し、この校正を使う"
         )
 
     def _clear_reference_clock(self):
@@ -453,7 +534,7 @@ class MeasurementPage(QWidget):
         self._update_source()
         if not self.source_bundle.text().strip() or not self.source_id.text().strip():
             self.source_summary.setText(
-                "保存済みの測定信号フォルダと信号の記録IDを指定してください。"
+                "測定信号のフォルダを選び、「信号の記録ID」を入力してください。"
             )
             return
         self.inspect_excitation_requested.emit(
@@ -478,7 +559,9 @@ class MeasurementPage(QWidget):
         if not stored:
             self._generated_fields = None
         self.source_summary.setText(
-            "フォルダと信号の記録IDを入力し、再生前に条件を確認してください。" if stored else ""
+            "フォルダと記録IDを指定し、「保存済みの測定信号を確認（無音）」を押してください。"
+            if stored
+            else ""
         )
         self._sweep_changed()
 
@@ -496,11 +579,11 @@ class MeasurementPage(QWidget):
             with QSignalBlocker(entry):
                 entry.setText(str(getattr(config, key)))
         peak = report["output_peak_dbfs"]
-        peak_label = "−∞（全ゼロ）" if peak is None else f"{peak:.2f}"
+        peak_label = "無音（全ゼロ）" if peak is None else f"{peak:.2f} dBFS"
         self.source_summary.setText(
-            f"確認済み　{config.sample_rate_hz:g} Hz・{config.output_level_dbfs:g} dBFS・"
-            f"{config.start_frequency_hz:g}–{config.stop_frequency_hz:g} Hz・{config.sweep_duration_s:g} 秒。 "
-            f"保存した信号のピーク {peak_label} dBFS。"
+            f"確認済み　サンプルレート {config.sample_rate_hz:g} Hz　"
+            f"スイープ {config.start_frequency_hz:g}～{config.stop_frequency_hz:g} Hz、{config.sweep_duration_s:g} 秒\n"
+            f"出力レベルの設定 {config.output_level_dbfs:g} dBFS　保存した信号のピーク {peak_label}"
         )
         self._sweep_changed()
 
@@ -508,68 +591,82 @@ class MeasurementPage(QWidget):
         if self.source_mode.currentIndex() == 1:
             if self._reviewed is None:
                 raise ValueError(
-                    "「詳細設定」で保存済みの測定信号（保存済み励振）を確認してください。"
+                    "「詳細設定」で「保存済みの測定信号を確認（無音）」を押してください。"
                 )
             config = MeasurementConfig(**self._reviewed["measurement"])
             if config.sample_rate_hz != rate:
                 raise ValueError(
-                    f"保存した信号は{config.sample_rate_hz:g} Hz、接続設定は{rate:g} Hzです。"
+                    f"接続設定は {rate:g} Hz です。「接続」でサンプルレートを"
+                    f"保存した信号と同じ {config.sample_rate_hz:g} Hz にしてください。"
                 )
             return config
         values = {key: _number(entry) for key, entry in self.sweep.items()}
         try:
             return MeasurementConfig(sample_rate_hz=rate, **values)
         except ValueError as error:
-            if "frequencies must satisfy" in str(error):
-                bounds = " < ".join(
-                    f"{values[k]:g}"
-                    for k in (
-                        "start_frequency_hz",
-                        "passband_start_hz",
-                        "passband_stop_hz",
-                        "stop_frequency_hz",
-                    )
-                )
+            problem = str(error)
+            if "frequencies must satisfy" in problem:
+                # 画面をまたぐ設定なので、範囲が合わないときは変更するタブも知らせる。
+                start = values["start_frequency_hz"]
+                stop = values["stop_frequency_hz"]
+                if not 0 < start < stop < rate / 2:
+                    raise ValueError(
+                        f"「測定条件」でスイープの範囲を 0 Hz より上、{rate / 2:g} Hz 未満にしてください。"
+                        "終了周波数は開始周波数より高くし、「詳細設定」の平坦帯域もこの範囲に収めます。"
+                    ) from error
                 raise ValueError(
-                    f"帯域は 0 < スイープ開始 < 平坦帯域下端 < 平坦帯域上端 < スイープ終了 "
-                    f"< サンプルレートの半分 (Hz) の順に設定してください。入力は 0 < {bounds} < {rate / 2:g} です。"
+                    f"「詳細設定」で平坦帯域の下端を {start:g} Hz より高く、"
+                    f"上端を {stop:g} Hz より低くしてください。下端は上端より低くします。"
+                ) from error
+            if problem.startswith(("sweep_samples", "sweep_duration_s must be nonnegative")):
+                raise ValueError(
+                    "「スイープ時間」が短すぎます。2標本以上になるように延ばしてください。"
+                ) from error
+            if problem.startswith("fade lengths"):
+                raise ValueError(
+                    "「詳細設定」でフェードインとフェードアウトを確認してください。"
+                    "それぞれ0秒にするか、2標本以上になるように延ばしてください。"
+                ) from error
+            if problem.startswith("combined fade lengths"):
+                raise ValueError(
+                    "「詳細設定」でフェードインとフェードアウトの合計をスイープ時間以内にしてください。"
                 ) from error
             for key, entry in self.sweep.items():
-                if str(error).startswith(key):
-                    if "nonnegative" in str(error):
-                        message = "0以上の値を入力してください。"
-                    elif "0 dBFS" in str(error):
+                if problem.startswith(key):
+                    if "nonnegative" in problem:
+                        message = "0秒以上にしてください。"
+                    elif "0 dBFS" in problem:
                         message = "0 dBFS以下にしてください。"
                     else:
-                        message = "入力した値が大きすぎるか、小さすぎます。"
+                        message = "設定できる範囲を超えています。"
                     raise ValueError(f"「{entry.accessibleName()}」は{message}") from error
-            raise ValueError(
-                "スイープとフェードの長さを確認してください。フェードは両端の合計をスイープ時間以内にし、各端を0または2標本以上に設定します。"
-            ) from error
+            raise ValueError("スイープ時間と前後の録音時間を確認してください。") from error
 
     def _update_duration(self, count: int | None):
         # 回数だけの変更では、1周期の図、直前のレベル確認、モニターの記録を保つ。
         seconds = self._cycle_seconds
         self.preparation.set_sweep_plan(count, seconds)
         if self._rate is None:
-            self.duration.setText("接続でサンプルレートを確認してください。")
+            self.duration.setText("「接続」でサンプルレートを確認してください。")
             return
         if seconds is None or count is None:
             self.duration.setText("計算できません。下の「測定の準備」を確認してください。")
             return
         source = ""
         if self._reviewed:
-            source = f"保存済み・{self._reviewed['measurement']['output_level_dbfs']:g} dBFS・"
+            source = f"保存済みの信号（設定 {self._reviewed['measurement']['output_level_dbfs']:g} dBFS）　"
         total = f"{seconds:g} 秒"
         if count > 1:
             total += f" × {count}回 ＝ {seconds * count:g} 秒"
-        self.duration.setText(f"{source}{total}（解析・保存時間は別）")
+        self.duration.setText(f"{source}{total}（解析と保存にかかる時間を除く）")
 
     def _sweep_changed(self):
         config = None
         self._cycle_seconds = None
         self.monitor.reset()
-        self.monitor_signal.setText("反復するには「接続」と測定信号の設定を確認してください。")
+        self.monitor_signal.setText(
+            "繰り返し再生するには「接続」と「測定条件」を確認してください。"
+        )
         self._sweep_issue = ""
         if self._rate is not None:
             try:
@@ -604,18 +701,24 @@ class MeasurementPage(QWidget):
         def level_text(value):
             state = (value or {}).get("state")
             if state == "zero":
-                return "peak / RMS　−∞ / −∞ dBFS（全ゼロ）"
+                return "無音（全ゼロ）　ピーク / RMS　−∞ / −∞ dBFS"
             if state == "finite":
-                return f"peak / RMS　{value['peak_dbfs']:.2f} / {value['rms_dbfs']:.2f} dBFS"
-            return {"nonfinite": "非有限の標本あり", "empty": "0標本"}.get(state, "未取得")
+                return f"ピーク / RMS　{value['peak_dbfs']:.2f} / {value['rms_dbfs']:.2f} dBFS"
+            return {
+                "nonfinite": "無効な値を含むため計算できません",
+                "empty": "データなし（0標本）",
+            }.get(state, "未取得")
 
         self.preparation.set_level(report)
         levels = report["levels"]
         count = ((report.get("quality_diagnostics") or {}).get("clipping") or {}).get("count")
+        status = {"valid": "有効", "invalid": "無効"}.get(
+            report.get("acquisition_status"), "未取得"
+        )
         self.level_report.setText(
-            f"計画出力　{level_text(levels.get('output'))}\n録音入力　{level_text(levels.get('input'))}"
+            f"出力予定の信号　{level_text(levels.get('output'))}\n録音信号　{level_text(levels.get('input'))}"
             f"\n入力のクリップ候補　{str(count) + ' 標本' if count is not None else '未評価'}"
-            f"　取得状態　{report.get('acquisition_status') or '未取得'}"
+            f"　録音の状態　{status}"
         )
 
     def set_calibration(self, report: dict):
@@ -628,21 +731,15 @@ class MeasurementPage(QWidget):
         assessment = bounded.get("assessment") or {}
         status = calibration.get("status", "未算出")
         attempts = report.get("attempted_trials", 0)
-        label = {
-            "stable_provisional": "安定（暫定）",
-            "unstable": "ばらつきが大きい",
-            "insufficient_count": "試行数が不足",
-        }.get(status)
-        verdict = f"{label}（{status}）" if label else status
-        info = f"読み込んだ校正　実施{attempts}回　全体判定 {verdict}"
+        info = f"校正を{attempts}回実施　全体の判定　{state_text(status)}"
         spread = calibration.get("range_samples")
         if spread is not None:
-            info += f"　全体の範囲 {spread:.6g} 標本"
+            info += f"　遅れの最大値と最小値の差　{spread:.6g} 標本"
         identifier = None
         if status in ("stable_provisional", "insufficient_count"):
             identifier = report.get("calibration_record_id")
             if status == "insufficient_count":
-                info += "（試行数不足の暫定参照）"
+                info += "（回数が少ないため参考値です）"
         elif assessment.get("status") == "representative_candidate":
             identifier = bounded.get("assessment_record_id")
             info += f"　代表候補 {len(assessment['representative_trial_ids'])}/{attempts}回"
@@ -658,6 +755,7 @@ class MeasurementPage(QWidget):
         self.calibration_status.setText(info)
 
     def invalidate_connection(self):
+        self.set_connection_check(None)
         self.monitor.reset()
         if self.ref_bundle.text() or self.ref_id.text() or self.block.text():
             self.calibration_status.setText("接続条件が変わったため、以前の校正候補を外しました。")
@@ -686,9 +784,9 @@ class MeasurementPage(QWidget):
             setup["placement"] = self.placement.text()
         delay = inverse = None
         if kind == "calibrate" or reference is not None:
-            for key, title in _SETUP[:6]:
+            for key, _, _ in _SETUP[:6]:
                 if key not in setup:
-                    raise ValueError(f"I/O遅延の校正・参照には「{title}」が必要です。")
+                    raise ValueError(f"「I/O遅延」の「{SETUP_LABELS[key]}」を記入してください。")
             setup = LoopbackSetup.from_dict(setup).to_dict()
             start = _number(self.search_start)
             stop = _number(self.search_stop)
@@ -720,7 +818,7 @@ class MeasurementPage(QWidget):
 
     def parameters(self, kind: str, sample_rate_hz: float) -> dict:
         if kind not in ("level_check", "measure", "calibrate"):
-            raise ValueError("不明な録再操作です。")
+            raise ValueError("録音・再生の操作を確認してください。")
         # 既存パス・親の存在・同時作成の検査は、ワーカーで保存先を予約するときに行う。
         # ネットワークドライブの応答待ちでGUIのイベントループを止めない。
         destination = self._destination()

@@ -26,9 +26,9 @@ class _Controls(QWidget):
         self._columns = 0
         self._grid.setContentsMargins(0, 6, 0, 0)
         self._pairs = []
-        self.fft = self._field("FFT長")
-        self.shift = self._field("シフト長")
-        self.window_function = self._field("窓関数")
+        self.fft = self._field("FFT長", "spec-fft")
+        self.shift = self._field("シフト長", "spec-shift")
+        self.window_function = self._field("窓関数", "spec-window")
         for divisor in (2, 4, 8):
             self.shift.addItem(f"1/{divisor}", divisor)
         self.shift.setCurrentIndex(1)
@@ -40,7 +40,7 @@ class _Controls(QWidget):
         ):
             self.window_function.addItem(name, key)
         self.window_function.setCurrentIndex(1)
-        self.frequency = self._field("周波数軸")
+        self.frequency = self._field("周波数軸", "spec-axis")
         self.frequency.addItem("対数", "log")
         self.frequency.addItem("線形", "linear")
         self._help = help_button(self, "p58")
@@ -49,13 +49,13 @@ class _Controls(QWidget):
         for box in (self.fft, self.shift, self.window_function):
             box.currentIndexChanged.connect(self.changed)
 
-    def _field(self, title):
+    def _field(self, title, topic):
         label = QLabel(title)
         box = QComboBox()
         box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         label.setBuddy(box)
         box.setAccessibleName(title)
-        attach_help(box, "p58")
+        attach_help(box, topic)
         pair = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         pair.setSpacing(4)
         pair.addWidget(label)
@@ -225,13 +225,13 @@ class SpectrogramView(PlotArea):
         self._color_warning.setWordWrap(True)
         self.widget().layout().addWidget(self._color_warning)
 
-        def add_field(row, title, value):
+        def add_field(row, title, value, topic):
             label = QLabel(title)
             field = QLineEdit(str(value).removesuffix(".0"))
             field.setAccessibleName(title)
             field.setFixedWidth(self.fontMetrics().horizontalAdvance("−120.00") + 28)
             label.setBuddy(field)
-            attach_help(field, "p58")
+            attach_help(field, topic)
             grid.addWidget(label, row, 0)
             grid.addWidget(field, row, 1)
             grid.addWidget(QLabel("dB"), row, 2)
@@ -239,8 +239,8 @@ class SpectrogramView(PlotArea):
             field.editingFinished.connect(lambda: self._apply_color_limit(field))
             return field
 
-        self.color_ceiling = add_field(0, "カラー上限", self._ceiling_db)
-        self.color_floor = add_field(1, "カラー下限", self._floor_db)
+        self.color_ceiling = add_field(0, "カラー上限", self._ceiling_db, "color-ceiling")
+        self.color_floor = add_field(1, "カラー下限", self._floor_db, "color-floor")
 
     def _apply_color_limit(self, field: QLineEdit):
         # 一方を変更しても他方を動かさず、矛盾する場合は編集した値だけを戻す。
@@ -250,7 +250,7 @@ class SpectrogramView(PlotArea):
             value = _color_limit_db(field.text())
         except (ValueError, InvalidOperation):
             example = "-20" if upper else "-65"
-            error = f"{field.accessibleName()}は「{example}」のような数値を入力してください。"
+            error = f"「{field.accessibleName()}」には {example} のような数値を入力してください。"
         else:
             if upper:
                 ceiling = value
@@ -258,9 +258,9 @@ class SpectrogramView(PlotArea):
                 floor = value
             if floor >= ceiling:
                 error = (
-                    "カラー上限は下限より大きい値にしてください。"
+                    f"カラー上限は下限（{floor:g} dB）より大きい値にしてください。"
                     if upper
-                    else "カラー下限は上限より小さい値にしてください。"
+                    else f"カラー下限は上限（{ceiling:g} dB）より小さい値にしてください。"
                 )
             elif math.isclose(floor, ceiling, rel_tol=1e-9):
                 # 有効数字10桁の目盛で上下限が同じ表示になるような範囲を避ける。
@@ -324,7 +324,9 @@ class SpectrogramView(PlotArea):
         self.canvas.draw_idle()
         self._samples = report.get("_zoom", {}).get(kind)
         if self._samples is None:
-            self.note.setText("表示用の全標本がありません。測定データ一覧から開き直してください。")
+            self.note.setText(
+                "計算に必要な波形がありません。「測定データ一覧」から開き直してください。"
+            )
             return
         self._rate = report["document"]["settings"]["measurement"]["sample_rate_hz"]
         self._offset = report["offset_samples"] if kind == "ir" else 0
@@ -419,7 +421,7 @@ class SpectrogramView(PlotArea):
     def _setup_axes(self):
         axes = self._axes = self.figure.subplots()
         raw = self._kind == "raw"
-        axes.set_xlabel("録音開始からの時間 [s]" if raw else "未補正ラグ [s]")
+        axes.set_xlabel("録音開始からの時間 [s]" if raw else "時間（I/O遅延を含む） [s]")
         axes.set_ylabel("周波数 [Hz]")
         # 測定を切り替えても同じ色の範囲を使う。無音の−∞は描画時だけ下端の色にする。
         self._scale = ScalarMappable(
@@ -457,7 +459,7 @@ class SpectrogramView(PlotArea):
         hop = width // self.controls.shift.currentData()
         self.note.setText(
             f"窓の長さ {1000 * width / self._rate:.2f} ms　"
-            f"シフト {hop:,} 標本（{1000 * hop / self._rate:.2f} ms）　"
+            f"シフト長 {hop:,} 標本（{1000 * hop / self._rate:.2f} ms）　"
             f"周波数の刻み {self._rate / width:.2f} Hz"
         )
         self.canvas.draw_idle()

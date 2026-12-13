@@ -192,6 +192,10 @@ def test_invalid_range_keeps_both_limits_and_all_cell_colors(view):
     ):
         _enter(view, text, upper=upper)
         assert view._color_warning.isVisible()
+        if text in ("-65", "90"):
+            assert "下限（-65 dB）" in view._color_warning.text()
+        elif text in ("20", "-12"):
+            assert "上限（-20 dB）" in view._color_warning.text()
         _check_scale(view, -65, -20)
         np.testing.assert_array_equal(view._mesh.get_facecolors(), colors)
     view.color_ceiling.setText("－２１．１２５")

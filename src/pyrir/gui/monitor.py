@@ -116,19 +116,33 @@ class _Channel(QGroupBox):
         self.rms = QLabel()
         self.peak_bar = _Bar(self)
         self.rms_bar = _Bar(self, rms=True)
-        for row, (name, value, bar) in enumerate(
-            (("ピーク", self.peak, self.peak_bar), ("RMS", self.rms, self.rms_bar))
-        ):
-            value.setAccessibleDescription(f"{title}の{name}")
+        rows = (
+            (
+                "ピーク",
+                self.peak,
+                self.peak_bar,
+                "約0.1秒間で最も大きかった信号の振幅です。太線は開始後の最大ピークです。",
+            ),
+            ("RMS", self.rms, self.rms_bar, "約0.1秒間の信号全体の強さを表す実効値です。"),
+        )
+        for row, (name, value, bar, hint) in enumerate(rows):
+            label = QLabel(name)
+            for part in (label, value, bar):
+                part.setToolTip(hint)
+            value.setAccessibleDescription(f"{title}の{name}。{hint}")
             value.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             value.setMinimumWidth(value.fontMetrics().horizontalAdvance("-888.8 dBFS"))
-            grid.addWidget(QLabel(name), row, 0)
+            grid.addWidget(label, row, 0)
             grid.addWidget(bar, row, 1)
             grid.addWidget(value, row, 2)
         grid.addWidget(_Scale(self), 2, 1)
         summary = QHBoxLayout()
         self.maximum = QLabel()
         self.clipping = QLabel()
+        self.clipping.setToolTip(
+            "開始後、信号が−0.1 dBFS以上になった標本の合計です。"
+            "数が増えるときは音がひずんでいる可能性があります。"
+        )
         summary.addWidget(self.maximum)
         summary.addStretch()
         summary.addWidget(self.clipping)
@@ -207,7 +221,7 @@ class MonitorPanel(QWidget):
             controls.addWidget(button, 1)
             controls.addWidget(help_button(button, topic))
             controls.addSpacing(8)
-        attach_help(self.stop, "stop")
+        attach_help(self.stop, "monitor-stop")
         controls.addWidget(self.stop)
         layout.addLayout(controls)
 
@@ -221,7 +235,7 @@ class MonitorPanel(QWidget):
         layout.addWidget(self.warning)
         legend = QHBoxLayout()
         note = QLabel(
-            "約0.1秒ごとのデジタル値（dBFS）です。音圧は分かりません。"
+            "約0.1秒ごとの信号の強さ（dBFS）を表示します。音圧は測れません。"
             "クリップ候補は開始からの合計です。"
         )
         note.setProperty("muted", True)
@@ -230,6 +244,10 @@ class MonitorPanel(QWidget):
         legend.addWidget(help_button(self, "p56"))
         layout.addLayout(legend)
         self.timing = QLabel()
+        self.timing.setToolTip(
+            "開始ボタンを押してから最初の値が届くまでの時間です。"
+            "録音や再生の遅れを測った値ではありません。"
+        )
         self.timing.setProperty("muted", True)
         self.timing.setWordWrap(True)
         self.timing.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
@@ -247,7 +265,7 @@ class MonitorPanel(QWidget):
         self.repeat.setEnabled(True)
         self.stop.setEnabled(False)
         self.status.setText(
-            "まずは無音で入力を確認できます。音を出す前に機器の音量を下げてください。"
+            "まず「無音で開始」で入力を確認します。測定音を出す前に、機器の音量を下げてください。"
         )
         for channel in (self.input, self.output):
             channel.show_current(None)
@@ -305,7 +323,7 @@ class MonitorPanel(QWidget):
         self.status.setText(
             "停止するまで、前後の無音を含めて測定信号を繰り返し再生します。"
             if self._repeat
-            else "出力を無音にして入力を確認しています。"
+            else "出力は無音です。マイクに向かって話し、声に合わせて入力の棒が動くか確認してください。"
         )
         self._notice("動作中")
 
@@ -329,7 +347,7 @@ class MonitorPanel(QWidget):
         self.warning.setVisible(bool(targets))
         if targets:
             self.warning.setText(
-                f"停止した状態で{'と'.join(targets)}を下げて、もう一度確認してください。"
+                f"モニターを止めてから{'と'.join(targets)}を下げ、もう一度確認してください。"
             )
 
     def stopping(self) -> None:
@@ -352,7 +370,7 @@ class MonitorPanel(QWidget):
             if report:
                 self._show_summary(report)
             self.status.setText(
-                "停止しました。本測定を始めるには、「測定条件」に戻って設定を確認してください。"
+                "録音は保存していません。本測定を始めるには「測定条件」に戻ってください。"
             )
         self.silent.setEnabled(True)
         self.repeat.setEnabled(True)

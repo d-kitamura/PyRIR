@@ -34,6 +34,7 @@ from ._gate_panel import GatePanel
 from ._phase import PhaseControl, phase_reference
 from ._plot_area import PlotArea
 from ._response_plot import plot_gate_comparison, set_response_axes
+from ._result_messages import OPERATION_LABELS, SETUP_LABELS, diagnostic_text, state_text
 from ._result_views import ResultViews
 from ._spectrogram import SpectrogramView
 from ._zoom import plot_values
@@ -41,48 +42,25 @@ from .common import attach_help
 from .history import series_style
 
 _PLOTS = {
-    "raw": ("録音信号", "録音開始からの時間 [s]", "録音入力 [FS]"),
-    "ir": ("インパルス応答", "未補正ラグ [s]", "相対IR係数"),
+    "raw": ("録音信号", "録音開始からの時間 [s]", "振幅 [FS]"),
+    "ir": ("インパルス応答", "時間（I/O遅延を含む） [s]", "振幅（相対値）"),
     "magnitude": ("振幅応答", "周波数 [Hz]", "振幅 [dB re 1]"),
     "phase": ("位相応答", "周波数 [Hz]", "未補正の位相 [°]"),
     "phase_corrected": ("補正後の位相", "周波数 [Hz]", "暫定補正後の位相 [°]"),
 }
 _PHASES = ("phase", "phase_corrected")
 _SPECTRA = ("magnitude", *_PHASES)
-_OPERATIONS = {"measure": "音響測定", "level_check": "単発レベル確認", "calibrate": "I/O遅延の校正"}
 _NUMERIC_ALIGNMENT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
-_STATES = {
-    "completed": "完了",
-    "cancelled": "中断",
-    "failed": "失敗",
-    "running": "途中状態",
-    "valid": "有効",
-    "invalid": "無効",
-    "unknown": "不明",
-    "empty": "0標本",
-    "nonfinite": "非有限標本あり",
-    "missing": "未取得",
-    "stable_provisional": "暫定安定",
-    "unstable": "不安定",
-    "insufficient_count": "回数不足",
-    "additional_trials_required": "追加の試行が必要",
-    "representative_candidate": "代表候補あり",
-    "rejected": "代表候補なし",
-}
-
-
-def _state(value):
-    return "記録なし" if value is None else _STATES.get(value, value)
 
 
 def _correction_state(doc):
     """校正を選んだだけでは、保存結果に補正が適用されたとは限らない。"""
     if doc.get("delay_analysis"):
         if doc["delay_analysis"]["status"] == "applied":
-            return "主ピークの時間にI/O遅延の暫定補正を適用済み"
-        return "校正を選択・I/O遅延の補正は不成立"
+            return "主ピークの時刻からI/O遅延を差し引きました（暫定）"
+        return "校正を選びましたが、I/O遅延を補正できませんでした。"
     if doc.get("calibration_selection"):
-        return "校正を選択・補正結果なし"
+        return "校正を選びましたが、補正結果の記録がありません。"
     if "calibration_selection" not in doc:
         return "I/O遅延の補正記録なし"
     return "I/O遅延の補正なし（校正未選択）"
@@ -98,10 +76,10 @@ def _level(levels):
     if not levels:
         return "記録なし"
     if levels["state"] == "zero":
-        return "−∞ dBFS（全ゼロ）"
+        return "無音（全ゼロ）　ピーク / RMS　−∞ / −∞ dBFS"
     if levels["state"] == "finite":
-        return f"peak {levels['peak_dbfs']:.3f} dBFS ／ RMS {levels['rms_dbfs']:.3f} dBFS"
-    return _state(levels["state"])
+        return f"ピーク / RMS　{levels['peak_dbfs']:.3f} / {levels['rms_dbfs']:.3f} dBFS"
+    return state_text(levels["state"])
 
 
 def _message(item):
@@ -115,35 +93,37 @@ def _message(item):
 def _recording_quality(report):
     doc = report["document"]
     lines = [
-        f"録音信号　{doc['captured_samples']} 標本",
-        f"録音入力　{_level(doc['levels']['input'])}",
-        f"計画出力　{_level(doc['levels']['output'])}",
+        f"録音の長さ　{doc['captured_samples']:,} 標本",
+        f"録音信号　{_level(doc['levels']['input'])}",
+        f"出力予定の信号　{_level(doc['levels']['output'])}",
     ]
     if doc.get("repetitions", 1) > 1:
         lines.insert(
             0, "録音の長さ、入力レベル、クリップ候補は、平均する前の全録音を調べた値です。"
         )
     if report["offset_samples"] is not None:
-        lines.append(f"全長IRのラグ0　配列添字 {report['offset_samples']}（0始まり）")
+        lines.append(f"インパルス応答の0秒の位置　先頭から {report['offset_samples']:,} 標本後")
     quality = doc.get("quality_diagnostics")
     if quality:
         clip = quality["clipping"]
         if clip["state"] == "available":
             text = f"クリップ候補　{clip['count']} 標本"
             if clip["count"]:
-                text += f"（最初の添字 {clip['first_index']}、最長連続 {clip['longest_run']} 標本）"
+                text += f"（先頭から {clip['first_index']:,} 標本後に初めて検出、最長で {clip['longest_run']:,} 標本連続）"
             lines.append(text)
         else:
             lines.append("クリップ候補　評価できません")
-        for key, name in (("pre", "先頭の無音区間"), ("tail", "末尾の無音区間")):
+        for key, name in (("pre", "録音の最初の0.5秒"), ("tail", "録音の最後の0.5秒")):
             win = quality["windows"][key]
             if win["state"] == "available":
                 lines.append(
-                    f"{name} [{win['start_sample']}, {win['stop_sample']}) 標本　"
+                    f"{name}（{win['start_sample'] + 1:,} ～ {win['stop_sample']:,} 標本目）　"
                     + _level(win["levels"])
                 )
             else:
-                lines.append(f"{name}　評価できません　" + ", ".join(win["reasons"]))
+                lines.append(
+                    f"{name}　評価できません　" + "　".join(map(diagnostic_text, win["reasons"]))
+                )
     else:
         lines.append("品質診断　記録なし")
     return lines
@@ -153,20 +133,22 @@ def _delay_details(doc):
     selected = doc.get("calibration_selection")
     delay = doc.get("delay_analysis")
     selection_text = "未選択" if "calibration_selection" in doc else "記録なし"
-    lines = ["I/O遅延参照　" + (selected["record_id"] if selected else selection_text)]
+    lines = [
+        "参照した校正・代表候補の記録ID　" + (selected["record_id"] if selected else selection_text)
+    ]
     if delay:
         estimate = delay["estimate"]
         if estimate:
             lines.append(
-                "指定範囲の主ピーク　" + _delay(estimate["lag_samples"], estimate["delay_s"])
+                "主ピークの時刻（補正前）　" + _delay(estimate["lag_samples"], estimate["delay_s"])
             )
             lines.append(
-                "主ピーク探索範囲　"
+                "主ピークを探した範囲　"
                 f"{estimate['search_start_lag_samples']} ～ {estimate['search_stop_lag_samples']} 標本"
             )
         reference = delay["reference"]
         lines.append(
-            "I/O遅延参照値　"
+            "校正で測ったI/O遅延　"
             + _delay(
                 delay.get("reference_delay_samples", reference["median_samples"]),
                 delay.get("reference_delay_s", reference["delay_s"]),
@@ -176,53 +158,57 @@ def _delay_details(doc):
             a = delay["assessment"]
             lines.append(
                 f"代表候補　{len(a['representative_trial_ids'])} / "
-                f"{len(reference['included_trial_ids'])} 有効試行（全体は{_state(reference['status'])}）"
+                f"{len(reference['included_trial_ids'])} 回の有効な測定（全体は{state_text(reference['status'])}）"
             )
         if delay["status"] == "applied":
             lines.append(
-                "総主ピーク − I/O参照（暫定）　"
+                "主ピークの時刻からI/O遅延を引いた値（暫定）　"
                 + _delay(delay["residual_delay_samples"], delay["residual_delay_s"])
             )
-            lines.append("この差には音響伝搬とアンプ・スピーカー・マイク等の遅延が含まれます。")
+            lines.append(
+                "この差には、音が空気中を伝わる時間や、アンプ・スピーカー・マイクなどの遅れも含まれます。"
+            )
         else:
-            lines.append("I/O遅延補正を適用できません")
+            lines.append("I/O遅延を補正できませんでした。")
         if delay["compatibility"]:
             comp = delay["compatibility"]
-            lines.extend(comp["reasons"] + comp["notices"])
+            lines.extend(map(diagnostic_text, comp["reasons"] + comp["notices"]))
     return lines
 
 
 def _calibration_details(doc):
     lines = [
-        f"取得を試みた回数　{doc['attempted_trials']} / {doc['planned_trials']}",
-        f"継続確認用ブロックID　{doc['block_id']}",
+        f"校正を試みた回数　{doc['attempted_trials']} 回（予定 {doc['planned_trials']} 回）",
+        f"測定ブロックのID　{doc['block_id']}",
     ]
     calibration = doc["calibration"]
+    diagnostics = []
     if doc["calibration_verified"]:
+        diagnostics.extend(calibration["reasons"] + calibration["notices"])
         lines.extend(
             [
-                f"全体の判定　{_state(calibration['status'])}",
-                "全有効試行の中央値　"
+                f"全体の判定　{state_text(calibration['status'])}",
+                "有効な測定の中央値　"
                 + _delay(calibration["median_samples"], calibration["delay_s"]),
-                f"全有効試行の範囲　{calibration['range_samples']} 標本"
+                f"有効な測定の最大値と最小値の差　{calibration['range_samples']} 標本"
                 if calibration["range_samples"] is not None
-                else "全有効試行の範囲　未確定",
-                f"校正record ID　{doc['calibration_record_id']}",
-                *calibration["reasons"],
-                *calibration["notices"],
+                else "有効な測定の最大値と最小値の差　未確定",
+                f"校正の記録ID　{doc['calibration_record_id']}",
             ]
         )
     bounded = doc.get("bounded")
     if doc["calibration_verified"] and bounded and bounded["assessment"]:
         assessment = bounded["assessment"]
-        lines.append(f"上限付き判定　{_state(assessment['status'])}")
+        lines.append(f"校正の追加測定に関する判定　{state_text(assessment['status'])}")
         if assessment["representative_samples"] is not None:
             lines.append(
                 f"代表候補 {len(assessment['representative_trial_ids'])} / {doc['attempted_trials']} 回　"
                 + _delay(assessment["representative_samples"], assessment["representative_delay_s"])
             )
-            lines.append(f"代表候補record ID　{bounded['assessment_record_id']}")
-        lines.extend(assessment["reasons"] + assessment["notices"])
+            lines.append(f"代表候補の記録ID　{bounded['assessment_record_id']}")
+        diagnostics.extend(assessment["reasons"] + assessment["notices"])
+    # 代表候補の判定にも校正時の注意が含まれるため、同じ説明は1度だけ示す。
+    lines.extend(map(diagnostic_text, dict.fromkeys(diagnostics)))
     return lines
 
 
@@ -234,8 +220,8 @@ def _trial_details(doc):
         raw = attempt["raw_bundle"]
         lag = attempt["lag_samples"]
         lines.append(
-            f"{attempt['trial_id']}　{_state(attempt['acquisition_status'])}　"
-            + (f"{lag:.6f} 標本" if lag is not None else "遅延未確定")
+            f"{attempt['trial_id']}　{state_text(attempt['acquisition_status'])}　"
+            + (f"{lag:.6f} 標本" if lag is not None else "遅延を求められませんでした")
             + (f"　録音信号 {raw['path']}" if raw else "　録音信号の保存なし")
         )
         if attempt["failure"]:
@@ -374,7 +360,7 @@ class _QuantityTabs(QTabBar):
     def __init__(self):
         super().__init__()
         self.setObjectName("quantityTabs")
-        self.setAccessibleName("表示する測定量")
+        self.setAccessibleName("表示する信号や応答")
         self.setDrawBase(False)
         self.setExpanding(True)
         self.setUsesScrollButtons(True)
@@ -382,7 +368,6 @@ class _QuantityTabs(QTabBar):
         for key in ("raw", "ir", "magnitude", "phase"):
             i = self.addTab(_PLOTS[key][0])
             self.setTabData(i, key)
-        attach_help(self, "plot")
 
     def findData(self, kind):
         return next(
@@ -416,13 +401,13 @@ class ResultsPage(QWidget):
         self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.plot_choice = _QuantityTabs()
         self.calibration_button = QPushButton("この校正を測定画面で確認")
-        attach_help(self.calibration_button, "p21")
+        attach_help(self.calibration_button, "review-calibration")
         self.calibration_button.clicked.connect(
             lambda: self.calibration_requested.emit(self._report)
         )
         self.phase = PhaseControl()
         self.phase.toggle.toggled.connect(lambda: self._draw(keep=True))
-        self.graph = PlotArea("選択した測定量のグラフ", "plot")
+        self.graph = PlotArea("選択した信号や応答のグラフ", "plot")
         self.figure = self.graph.figure
         self.zoom = self.graph.zoom
         self.gate = GatePanel(self.zoom)
@@ -457,13 +442,15 @@ class ResultsPage(QWidget):
         )
         self.table_source.setMinimumContentsLength(9)
         self.table_source.setAccessibleName("数値表に表示する測定")
-        attach_help(self.table_source, "compare")
+        attach_help(self.table_source, "table-source")
+        attach_help(self.table, "numeric-table")
         self.table_source.currentIndexChanged.connect(self._choose_table_source)
         self.details = QTextEdit()
         self.details.setReadOnly(True)
         self.details.setAcceptRichText(False)
         self.details.document().setDocumentMargin(12)
         self.details.setAccessibleName("取得・品質・保存の詳細")
+        attach_help(self.details, "result-details")
         panel = QFrame()
         panel.setObjectName("resultPanel")
         self.tabs = ResultViews(panel)
@@ -556,7 +543,9 @@ class ResultsPage(QWidget):
         self.clear()
         self.summary.show()
         short = _short_path(self.summary, path)
-        self.summary.setText(f"読込検査に失敗しました　{short}\n{message.replace(path, short)}")
+        self.summary.setText(
+            f"保存データを確認できませんでした。　{short}\n{message.replace(path, short)}"
+        )
         _set_path_hint(self.summary, f"{path}\n{message}")
 
     def _update_conditions(self):
@@ -649,11 +638,13 @@ class ResultsPage(QWidget):
         if loopback:
             calibration = doc["calibration"]
             state = "全試行の判定 " + (
-                _state(calibration["status"]) if doc["calibration_verified"] else "校正正本なし"
+                state_text(calibration["status"])
+                if doc["calibration_verified"]
+                else "校正結果の保存なし"
             )
         else:
             quality = doc.get("quality_diagnostics")
-            state = f"録音 {_state(doc['acquisition_status'])}　"
+            state = f"録音の状態　{state_text(doc['acquisition_status'])}　"
             if quality and quality["clipping"]["state"] == "available":
                 state += f"クリップ候補 {quality['clipping']['count']} 標本"
             else:
@@ -665,20 +656,20 @@ class ResultsPage(QWidget):
         # 励振元bundleの通知は、この取得の直前に読み込んだ時点のもの。
         # 取得済みセッションの読戻しで後から発生した通知とは出所を区別する。
         warnings.extend(
-            "今回読み込んだ保存励振　" + _message(w) for w in report.get("source_warnings", [])
+            "今回読み込んだ測定信号　" + _message(w) for w in report.get("source_warnings", [])
         )
         reasons = [_message(reason) for reason in doc["reasons"]]
         if doc.get("failure"):
             reasons.append(doc["failure"]["message"])
-        state += "　結果正本 " + ("検査済み" if doc["result_bundle"] else "未保存")
+        state += "　PyRIRの結果データ " + ("検査済み" if doc["result_bundle"] else "未保存")
         if warnings:
             state += f"　通知 {len(warnings)} 件（詳細）"
         if doc["bundle_warnings"]:
-            state += f"　交換用ファイルの通知 {len(doc['bundle_warnings'])} 件"
+            state += f"　保存ファイルの通知 {len(doc['bundle_warnings'])} 件"
         if not doc["settings"]["wav"]:
-            state += "　WAV 出力OFF"
+            state += "　WAVの保存はオフ"
         elif loopback:
-            state += "　WAV 出力設定ON"
+            state += "　WAVの保存はオン"
         if doc.get("raw_bundle") and not doc["result_bundle"]:
             state += "　録音信号は検査済み"
         if report["kind"] == "measure":
@@ -687,30 +678,31 @@ class ResultsPage(QWidget):
         repetitions = doc.get("repetitions", 1)
         if repetitions > 1:
             state += f"　{repetitions}回平均" if "ir" in self._plots else f"　計画 {repetitions}回"
-        operation = _OPERATIONS[report["kind"]]
+        operation = OPERATION_LABELS[report["kind"]]
         name = Path(report["path"]).name
         index = next(i for i, r in self._selected if r is report)
         badge = series_style(index)[0] + "　" if len(self._selected) > 1 else ""
         # 通常の閲覧時は画面上部の2行を省き、状態や保存名は詳細の中で読めるようにする。
-        overview = [f"{badge}{operation}　{_state(doc['status'])}　{name}", state]
+        overview = [f"{badge}{operation}　{state_text(doc['status'])}　{name}", state]
         self._show_details(report, overview, reasons + warnings)
         spectrum = self.gate.spectrum(report)
         if spectrum is not None and "fft_length" in spectrum:
             lines = []
-            method = "全長・矩形"
+            method = "全長IRのFFT（矩形窓）"
             if "_crop" in spectrum:
                 start, stop = spectrum["_crop"]
                 alpha = spectrum["_taper_alpha"]
-                method = "切り出し"
-                lines.append(f"未補正のラグ　{start} 標本以上 {stop} 標本未満")
+                method = "切り出し後のFFT"
+                lines.append(f"切り出した範囲（I/O遅延を含む）　{start} 標本以上 {stop} 標本未満")
                 lines.append(f"対称Tukey窓　α = {alpha:.9g}" if alpha else "矩形窓")
             lines.append(
-                f"{method}のFFT　{spectrum['fft_length']} 点、格子間隔 {spectrum['spacing_hz']:.9g} Hz"
+                f"{method}　{spectrum['fft_length']} 点、周波数の刻み {spectrum['spacing_hz']:.9g} Hz"
             )
             lines.append(
-                "位相表示の暫定参照値　" + self.phase.reference
+                "位相の補正に使えるI/O遅延（暫定）　" + self.phase.reference
                 if "phase_corrected" in spectrum["plots"]
-                else "位相は未補正のみ。 " + (spectrum.get("phase_issue") or self.phase.reason)
+                else "未補正の位相だけを表示します。"
+                + (spectrum.get("phase_issue") or self.phase.reason)
             )
             _append_section(self.details, "周波数応答の計算", lines)
         elif spectrum is None and "ir" in report["plots"]:
@@ -743,13 +735,17 @@ class ResultsPage(QWidget):
             f"サンプルレート　{config['sample_rate_hz']:g} Hz",
             f"対数サインスイープ　{config['start_frequency_hz']:g} ～ {config['stop_frequency_hz']:g} Hz",
             f"再生前の無音 {config['pre_silence_s']:g} 秒 ／ スイープ {config['sweep_duration_s']:g} 秒 ／ 再生後の録音 {config['post_silence_s']:g} 秒",
-            f"ホストAPI番号 {route['host_api']} ／ 入力デバイス {route['input_device']} ch {route['input_channel']} ／ 出力デバイス {route['output_device']} ch {route['output_channel']}",
+            f"接続方式のID {route['host_api']} ／ 入力 ID {route['input_device']} ch {route['input_channel']} ／ 出力 ID {route['output_device']} ch {route['output_channel']}",
         ]
         if report["kind"] == "measure":
             acquisition.insert(1, f"本測定のスイープ回数　{doc.get('repetitions', 1)}回")
         _append_section(self.details, "測定条件", acquisition)
-        setup = [f"{key}　{value}" for key, value in (doc["setup"] or {}).items() if value]
-        _append_section(self.details, "機器と接続の記録", setup)
+        setup = [
+            f"{SETUP_LABELS.get(key, key)}　{value}"
+            for key, value in (doc["setup"] or {}).items()
+            if value
+        ]
+        _append_section(self.details, "機器の設定と配線の記録", setup)
         self.details.moveCursor(QTextCursor.MoveOperation.Start)
 
     def _set_child_tabs(self, kind):
@@ -923,24 +919,24 @@ class ResultsPage(QWidget):
             prefix = "A　切り出しあり・なし　"
         note = (
             prefix
-            + f"表示点 {sum(len(s['x']) for s in counts):,} ／ 全 {sum(s['count'] for s in counts):,} 点。"
+            + f"全 {sum(s['count'] for s in counts):,} 点のうち {sum(len(s['x']) for s in counts):,} 点を表示。"
         )
         if kind in _SPECTRA:
             if self.gate.pending:
                 note = "FFTを計算中…　" + note
             elif not self.comparing:
                 note += " 切り出し後のFFT。" if self.gate.active else " 全長IRのFFT。"
-            note += " 評価帯域のみ。"
+            note += " 平坦帯域のみ表示。"
             if kind == "magnitude":
                 if self.zoom.held_scale:
                     note = "縦軸を維持しています。「ズームをリセット」で全体を表示。　" + note
                 note += " 表示下限 −120 dB re 1。"
             elif kind == "phase_corrected":
-                note += " 音の伝わる時間は残します。"
+                note += " 音が伝わる時間は残ります。"
             else:
                 note += " I/O遅延を含みます。"
         else:
-            note += " 点が多い範囲は極値などを表示します。"
+            note += " 点が多い範囲では、区間ごとの最大値や最小値を表示します。"
         if kind == "ir":
             note += " I/O遅延を含む元の波形です。"
         elif kind == "raw" and any(
@@ -994,7 +990,7 @@ class ResultsPage(QWidget):
         _set_path_hint(self.comparison_note, note)
         if len(note) > 140:
             note = f"{len(skipped)}件を表示から除外しました。" if skipped else ""
-            note += "表示できない測定量があります。各測定の詳細を確認してください。"
+            note += "一部のグラフを表示できません。「取得・品質・保存の詳細」を確認してください。"
         self.comparison_note.setText(note)
         self.comparison_note.setVisible(bool(warnings))
         if kind in _PHASES and (self._plotted or (labels and self.gate.pending)):

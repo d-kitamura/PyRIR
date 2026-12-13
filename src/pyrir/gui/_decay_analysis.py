@@ -26,7 +26,9 @@ def analyze_report(report: dict) -> ReverberationResult:
         or source is None
         or samples is None
     ):
-        raise ValueError("有効な録音と検査済みのインパルス応答がある本測定を選んでください。")
+        raise ValueError(
+            "残響時間を調べるには、録音が有効で、インパルス応答が検査済みの本測定を選んでください。"
+        )
 
     estimate = (doc.get("delay_analysis") or {}).get("estimate") or {}
     result = analyze_reverberation(
@@ -41,13 +43,19 @@ def analyze_report(report: dict) -> ReverberationResult:
     clipping = quality.get("clipping", {})
     notes = []
     if clipping.get("state") != "available":
-        notes.append("録音のクリップ候補を確認できません。")
+        notes.append("録音の音量が上限に達したかどうかを確認できません。")
     elif clipping["count"]:
-        notes.append(f"録音にクリップ候補が{clipping['count']:,}標本あります。")
+        notes.append(
+            f"録音にクリップ候補が{clipping['count']:,}標本あります。音割れの可能性があります。"
+        )
     if (quality.get("tail") or {}).get("elevated"):
-        notes.append("録音末尾の音が大きくなっています。物音や響きの残りを確認してください。")
+        notes.append(
+            "録音の最後に大きな音があります。物音が入ったか、響きが残った可能性があります。"
+        )
     if doc.get("delay_analysis") and not estimate:
-        notes.append("主ピークの遅延が確定せず、探索範囲の最大値を目印にしました。")
+        notes.append(
+            "主ピークの時刻を決められず、探した範囲で最も振幅の大きい位置を目印にしました。"
+        )
     return replace(result, warnings=(*notes, *result.warnings))
 
 

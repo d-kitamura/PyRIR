@@ -23,7 +23,7 @@ from pyrir.monitor import monitor_levels
 def _prepare_excitation(payload, sample_rate, acquisition):
     config = MeasurementConfig(**payload["measurement"])
     if config.sample_rate_hz != sample_rate:
-        raise ValueError("励振と入出力のサンプルレートを一致させてください。")
+        raise ValueError("測定信号と入出力のサンプルレートをそろえてください。")
     source = payload.get("excitation_source")
     if source is None:
         return generated_excitation(
@@ -38,7 +38,9 @@ def _prepare_excitation(payload, sample_rate, acquisition):
         or provenance["source_bundle_id"] != source["bundle_id"]
         or hashlib.sha256(excitation.samples).hexdigest() != source["sample_sha256"]
     ):
-        raise ValueError("保存励振の識別子または測定条件が変わりました。励振を選び直してください。")
+        raise ValueError(
+            "保存済みの測定信号や測定条件が変わりました。「詳細設定」で信号を選び直してください。"
+        )
     return excitation, provenance, warnings
 
 
@@ -56,7 +58,7 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
         source, provenance, warnings = saved_excitation(payload["bundle"], payload["record_id"])
         levels = signal_levels(source.samples)
         if levels["state"] not in {"zero", "finite"} or levels["peak_fs"] > 1:
-            raise ValueError("保存励振の実標本が再生できる範囲（±1 FS）を外れています。")
+            raise ValueError("保存済みの測定信号に、再生できる範囲（±1 FS）を超えた値があります。")
         return {
             "bundle": payload["bundle"],
             "record_id": payload["record_id"],

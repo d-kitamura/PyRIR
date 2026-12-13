@@ -1,5 +1,6 @@
 """Windows/Linuxの製品と同じQt部品で、日本語ヘルプの参照先と復帰を確認する。"""
 
+import re
 import sys
 
 import matplotlib.font_manager as fm
@@ -24,9 +25,10 @@ from pyrir.gui.guide import GuideDialog, guide_topics, open_guide, search_topics
 def test_installed_topic_anchors_match_guide():
     topics = guide_topics()
     assert {f"p{i:02d}" for i in range(1, 62)} <= topics.keys()
-    assert topics["p37"] is topics["p38"]
-    assert topics["p37"].numbers == "P37 / P38"
-    assert not topics["plot"].numbers
+    assert topics["p37"] is not topics["p38"]
+    assert topics["p37"].number == "P37"
+    assert topics["p38"].number == "P38"
+    assert not topics["plot"].number
     assert "小さすぎる場合" in topics["p07"].markdown
     assert "大きすぎる場合" in topics["p07"].markdown
     assert "float32" in topics["bit-depth"].markdown
@@ -34,7 +36,11 @@ def test_installed_topic_anchors_match_guide():
     assert topics["p07"].markdown != topics["p08"].markdown
     assert "<a name=" not in topics["p07"].markdown
     assert "このオプション選択はI/O遅延の事前測定が必要です" in topics["p33"].markdown
+    assert len({topic.title for topic in topics.values()}) == len(topics)
     for topic in topics.values():
+        assert search_topics(topic.title, topics)[0] is topic
+        for key in re.findall(r"\]\(#([^)]*)\)", topic.markdown):
+            assert key in topics, (topic.key, key)
         assert topic.title and len(topic.summary) >= 2
         assert all(key in topics for key in topic.related)
         assert all("**" not in line and "`" not in line for line in topic.summary)
@@ -50,15 +56,22 @@ def test_installed_topic_anchors_match_guide():
         ("希望レイテンシ（high / low / 秒）", "p44"),
         ("スイープ開始（Hz）", "p02"),
         ("測定信号の選び方", "p48"),
-        ("入力ゲインのメモ（任意）", "p49"),
+        ("入力ゲインのメモ（任意）", "input-gain"),
         ("レベル確認", "level-check"),
-        ("レベルモニター", "monitor"),
+        ("レベルモニター", "p56"),
+        ("機器と経路の記録", "p49"),
+        ("ドライバ版", "driver-version"),
+        ("機器の接続・起動識別子", "p50"),
+        ("電気ループバックによる事前測定", "loopback"),
+        ("WASAPI 排他", "wasapi-mode"),
+        ("出力チャンネル", "output-channel"),
+        ("出力ゲインのメモ（任意）", "output-gain"),
         ("無音で開始", "monitor"),
         ("測定信号を反復（音が出ます）", "monitor-repeat"),
-        ("モニター停止", "stop"),
+        ("モニター停止", "monitor-stop"),
         ("I/O遅延を除いて表示", "p22"),
         ("位相補正", "p22"),
-        ("位相応答", "p22"),
+        ("位相応答", "phase"),
         ("最大ピーク", "p56"),
         ("未取得", "p56"),
         ("音が出ない", "monitor-repeat"),
@@ -111,10 +124,10 @@ def test_installed_topic_anchors_match_guide():
         ("交点後の成分が回帰下端のエネルギーに占める割合の試算", "p61"),
         ("補正せずに末尾まで積分したときの時間の差", "p61"),
         ("雑音を減らす", "p57"),
-        ("開始点を確認", "p61"),
-        ("残響時間の回帰", "p61"),
-        ("測定・帯域ごとの残響時間と判定", "p61"),
-        ("残響解析の開始位置と時間波形", "p61"),
+        ("開始点を確認", "decay-start"),
+        ("残響時間の回帰", "decay-interval"),
+        ("測定・帯域ごとの残響時間と判定", "decay-table"),
+        ("残響解析の開始位置と時間波形", "decay-start"),
         ("マイク", "p13"),
         ("クリップ", "level-check"),
         ("音量", "p05"),
@@ -128,33 +141,33 @@ def test_installed_topic_anchors_match_guide():
         ("比較", "compare"),
         ("チェックが消えた", "compare"),
         ("比較に戻る", "compare"),
-        ("数値表に表示する測定", "compare"),
+        ("数値表に表示する測定", "table-source"),
         ("条件を比較", "compare-conditions"),
-        ("違い・不明のみ", "compare-conditions"),
-        ("録音信号", "plot"),
-        ("インパルス応答", "plot"),
-        ("時間波形", "plot"),
+        ("違い・不明のみ", "compare-filter"),
+        ("録音信号", "recording"),
+        ("インパルス応答", "impulse"),
+        ("時間波形", "waveform"),
         ("スペクトログラム", "p58"),
-        ("FFT長", "p58"),
-        ("シフト長", "p58"),
-        ("窓関数", "p58"),
-        ("周波数軸", "p58"),
-        ("カラー上限", "p58"),
-        ("色の上限", "p58"),
-        ("カラー下限", "p58"),
+        ("FFT長", "spec-fft"),
+        ("シフト長", "spec-shift"),
+        ("窓関数", "spec-window"),
+        ("周波数軸", "spec-axis"),
+        ("カラー上限", "color-ceiling"),
+        ("色の上限", "color-ceiling"),
+        ("カラー下限", "color-floor"),
         ("カラーバー", "p58"),
         ("dB re 1", "p58"),
         ("振幅 [dB re 1]", "p58"),
         ("dB rel", "p58"),
-        ("色の下限", "p58"),
+        ("色の下限", "color-floor"),
         ("周波数グラフの表示下限", "p28"),
-        ("対数", "p58"),
-        ("線形", "p58"),
-        ("直流成分", "p58"),
-        ("矩形窓", "p58"),
-        ("ハン窓", "p58"),
-        ("ハミング窓", "p58"),
-        ("ブラックマン窓", "p58"),
+        ("対数", "spec-axis"),
+        ("線形", "spec-axis"),
+        ("直流成分", "spec-axis"),
+        ("矩形窓", "spec-window"),
+        ("ハン窓", "spec-window"),
+        ("ハミング窓", "spec-window"),
+        ("ブラックマン窓", "spec-window"),
         ("周波数解析のFFT長", "p26"),
         ("STFT", "p58"),
         ("色の意味", "p58"),
@@ -163,19 +176,19 @@ def test_installed_topic_anchors_match_guide():
         ("高調波ひずみ", "p59"),
         ("高調波歪み", "p59"),
         ("切り出し範囲", "p59"),
-        ("切り出さない場合と比較", "p59"),
+        ("切り出さない場合と比較", "gate-compare"),
         ("切り出しあり", "p59"),
         ("切り出しなし", "p59"),
-        ("範囲を拡大", "p59"),
-        ("調整する測定", "p59"),
-        ("切り出しの開始時刻（秒）", "p59"),
-        ("切り出しの終了時刻（秒）", "p59"),
-        ("自動に戻す", "p59"),
+        ("範囲を拡大", "gate-zoom"),
+        ("調整する測定", "gate-target"),
+        ("切り出しの開始時刻（秒）", "gate-start"),
+        ("切り出しの終了時刻（秒）", "gate-stop"),
+        ("自動に戻す", "gate-reset"),
         ("振幅応答", "spectrum"),
         ("振幅応答の周波数軸", "p60"),
         ("位相応答の周波数軸", "p60"),
         ("横軸 線形", "p60"),
-        ("ズームをリセット", "plot"),
+        ("ズームをリセット", "zoom-reset"),
         ("ホイール", "plot"),
         ("左ドラッグ", "plot"),
         ("平行移動", "plot"),
@@ -197,7 +210,7 @@ def test_number_search_ignores_cross_references():
     for number in range(1, 62):
         assert search_topics(f"P{number}", topics) == [topics[f"p{number:02d}"]]
     assert search_topics(" Ｐ０７ ", topics) == [topics["p07"]]
-    assert search_topics("P 38", topics) == [topics["p37"]]
+    assert search_topics("P 38", topics) == [topics["p38"]]
     assert search_topics("P99", topics) == []
 
 
@@ -237,9 +250,10 @@ def test_result_help_covers_history_automatic_spectrum_and_zoom():
     assert "ホイール" in plot and "横方向" in plot
     assert "Ctrl" in plot and "同じ倍率" in plot and "ズームをリセット" in plot
     assert "左ボタン" in plot and "ドラッグ" in plot
-    assert "時間波形" in plot and "スペクトログラム" in plot
-    assert "タブの下に「基本波応答を切り出してFFT」" in plot
-    assert "取得・品質・保存の詳細" in plot and "クリップ候補" in plot
+    assert "時間波形" in plot and "基本波応答を切り出してFFT" in plot
+    assert "スペクトログラム" in "".join(topics["recording"].summary)
+    assert "クリップ候補" in "".join(topics["result-details"].summary)
+    assert "result-details" in topics["numeric-table"].related
 
 
 def test_fundamental_fft_help_explains_default_range_editing_and_time_reference(qapp):
@@ -273,7 +287,7 @@ def test_fundamental_fft_help_explains_default_range_editing_and_time_reference(
         window.close()
 
 
-def test_gate_controls_link_to_the_same_gui_help(qapp):
+def test_gate_controls_link_to_individual_gui_help(qapp):
     from pyrir.gui.results import ResultsPage
 
     page = ResultsPage()
@@ -283,17 +297,19 @@ def test_gate_controls_link_to_the_same_gui_help(qapp):
         assert not panel.toggle.isChecked()
         assert panel.toggle.text() == topic.title
         assert not panel.compare.isChecked() and panel.compare.isHidden()
-        for field in (
-            panel.toggle,
-            panel.compare,
-            panel.target,
-            panel.start,
-            panel.stop,
-            panel.reset,
-            panel.enlarge,
+        for field, key in (
+            (panel.toggle, "p59"),
+            (panel.compare, "gate-compare"),
+            (panel.target, "gate-target"),
+            (panel.start, "gate-start"),
+            (panel.stop, "gate-stop"),
+            (panel.reset, "gate-reset"),
+            (panel.enlarge, "gate-zoom"),
         ):
-            assert help_topic(field) == "p59"
-            assert topic.summary[0] in field.accessibleDescription()
+            assert help_topic(field) == key
+            assert guide_topics()[key].summary[0] in field.accessibleDescription()
+            if key != "p59":
+                assert key in topic.related
         for label in (
             panel.compare.text(),
             panel.reset.text(),
@@ -302,7 +318,10 @@ def test_gate_controls_link_to_the_same_gui_help(qapp):
         ):
             assert label and label in topic.markdown
         for field in (panel.start, panel.stop):
-            assert search_topics(field.accessibleName(), guide_topics())[0] is topic
+            assert (
+                search_topics(field.accessibleName(), guide_topics())[0]
+                is guide_topics()[help_topic(field)]
+            )
     finally:
         page.deleteLater()
         qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
@@ -460,7 +479,7 @@ def test_noise_checkbox_f1_and_question_mark_open_same_help(qapp):
         assert check.hasFocus() and help_topic(check) == "decay-noise"
         topic = guide_topics()["decay-noise"]
         assert topic.title == check.text() and topic.summary[0] in window.field_tip.text()
-        assert help_topic(view.interval) == "p61"
+        assert help_topic(view.interval) == "decay-interval"
         QTest.keyClick(check, Qt.Key.Key_F1)
         qapp.processEvents()
         dialog = window.findChild(GuideDialog)
@@ -556,10 +575,10 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
         topic = guide_topics()["p58"]
         details = topic.markdown
         ceiling = view.color_ceiling
-        assert ceiling.accessibleName() == "カラー上限" and help_topic(ceiling) == "p58"
+        assert ceiling.accessibleName() == "カラー上限" and help_topic(ceiling) == "color-ceiling"
         assert ceiling.text() == "0" and "上限が0 dB" in details
         floor = view.color_floor
-        assert floor.accessibleName() == "カラー下限" and help_topic(floor) == "p58"
+        assert floor.accessibleName() == "カラー下限" and help_topic(floor) == "color-floor"
         assert floor.text() == "-120" and "−120 dB" in details
         # 符号を省略した入力も、説明したとおりに負のdB値になる。
         for text, expected in (("65", "-65"), ("-65", "-65"), ("65.5", "-65.5"), ("0", "-65.5")):
@@ -572,9 +591,15 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
             assert ceiling.text() == expected
         fields = {box.accessibleName(): box for box in controls.findChildren(QComboBox)}
         assert set(fields) == {"FFT長", "シフト長", "窓関数", "周波数軸"}
-        for field in fields.values():
-            assert help_topic(field) == "p58"
-            assert topic.summary[0] in field.toolTip()
+        for title, key in (
+            ("FFT長", "spec-fft"),
+            ("シフト長", "spec-shift"),
+            ("窓関数", "spec-window"),
+            ("周波数軸", "spec-axis"),
+        ):
+            field = fields[title]
+            assert help_topic(field) == key and key in topic.related
+            assert guide_topics()[key].summary[0] in field.toolTip()
         assert "fs / 10" in details and "差が同じときは小さい方" in details
         assert "下限は32標本" in details and "上限は262,144点" in details
         assert "窓の長さは選んだFFT長" in details and "fs / N" in details
@@ -699,7 +724,8 @@ def test_topic_search_and_keyboard_return_to_editor(qapp):
         assert "後無音" in dialog.topics_list.currentItem().text()
         dialog.search.setText("p38")
         assert dialog.topics_list.count() == 1
-        assert "P37 / P38" in dialog.body.toPlainText()
+        assert "設定ガイド P38" in dialog.body.toPlainText()
+        assert "設定ガイド P37" not in dialog.body.toPlainText()
         dialog.search.setText("存在しない設定名")
         assert dialog.topics_list.count() == 0
         assert "該当する項目がありません" in dialog.body.toPlainText()

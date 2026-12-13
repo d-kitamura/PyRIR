@@ -121,6 +121,8 @@ def test_explicit_selection_and_separate_check_requests(page, inventory):
     assert page.input.device.currentIndex() == page.output.device.currentIndex() == -1
     _choose(page.input.device, 2)
     _choose(page.output.device, 3)
+    assert page.input.device.currentText() == f"ID 2　{inventory.devices[2].name}"
+    assert page.output.device.currentText() == f"ID 3　{inventory.devices[3].name}"
     with pytest.raises(ValueError, match="チャンネル"):
         page.request_settings()
     assert page.input.device.findData(3) == page.output.device.findData(2) == -1
@@ -167,15 +169,17 @@ def test_refresh_reconnect_and_reported_values(page, inventory):
     selection = audio.AudioSelection(**page.request_settings()["selection"])
     report = audio.check_audio_configuration(inventory, selection, probe_duplex=True)
     page.set_check_result(report.to_dict())
-    assert "全二重の開閉：成功" in page.check_status.text()
-    assert "API報告の入力レイテンシ：20 ms" in page.check_status.text()
+    assert "入出力の同時接続：成功" in page.check_status.text()
+    assert "ドライバの報告値（実測値ではありません）" in page.check_status.text()
+    assert "入力レイテンシ：20 ms" in page.check_status.text()
+    assert "同時に接続できました" in page.test_summary
     changes = []
     page.changed.connect(lambda: changes.append("changed"))
     new_time = replace(inventory, collected_at="2026-01-01T00:00:00Z")
     page.set_inventory(new_time)
     assert changes == []
     assert page.request_settings()["inventory"]["collected_at"] == new_time.collected_at
-    assert "全二重の開閉：成功" in page.check_status.text()
+    assert "入出力の同時接続：成功" in page.check_status.text()
     page.set_busy(True)
     assert not page.refresh.isEnabled() and not page.reset_button.isEnabled()
     page.set_busy(False)
@@ -194,7 +198,8 @@ def test_format_check_survives_confirmation_and_mode_change_resets_it(page, inve
     report = audio.check_audio_configuration(inventory, selection)
     page.set_check_result(report.to_dict())
     before = page.check_status.text()
-    assert "入力形式：成功" in before and "出力形式：成功" in before and "開閉：未実施" in before
+    assert "入力の設定：成功" in before and "出力の設定：成功" in before
+    assert "入出力の同時接続：未実施" in before and "同時接続は未確認" in page.test_summary
     page.clock_confirmed.click()
     assert page.probe.isEnabled() and page.check_status.text() == before
     _choose(page.mode, "exclusive")
@@ -243,7 +248,7 @@ def test_asio_must_use_one_device_entry_even_when_names_match(page, inventory):
         and not page.probe.isEnabled()
     )
     assert "同じデバイス項目" in page.check_status.text()
-    with pytest.raises(audio.AudioConfigurationError, match="same device entry"):
+    with pytest.raises(audio.AudioConfigurationError, match="ASIO.*同じデバイス項目"):
         page.request_settings()
     _choose(page.output.device, 0)
     assert not page.clock_confirmed.isChecked()
@@ -334,16 +339,29 @@ def test_invalid_settings_and_individual_driver_error(page, inventory, backend):
         page.request_settings()
     page.rate.setText("48000")
     page.input.stream_channels.setValue(1)
-    with pytest.raises(audio.AudioConfigurationError, match="stream channels"):
+    with pytest.raises(audio.AudioConfigurationError, match="入力チャンネル数.*2以上"):
         page.request_settings()
     page.input.stream_channels.setValue(0)
+    _choose(page.output.channel, 2)
+    page.output.stream_channels.setValue(1)
+    with pytest.raises(audio.AudioConfigurationError, match="出力チャンネル数.*2以上"):
+        page.request_settings()
+    page.output.stream_channels.setValue(0)
+    page.blocksize.setText("a")
+    with pytest.raises(ValueError, match="要求ブロック長.*整数"):
+        page.request_settings()
+    page.blocksize.setText("0")
+    page.latency.setCurrentText("a")
+    with pytest.raises(ValueError, match="希望レイテンシ.*秒数"):
+        page.request_settings()
+    page.latency.setCurrentText("high")
     backend.input_failure = True
     selection = audio.AudioSelection(**page.request_settings()["selection"])
     result = audio.check_audio_configuration(inventory, selection, probe_duplex=True)
     page.set_check_result(result.to_dict())
-    assert "入力形式：失敗" in page.check_status.text()
+    assert "入力の設定：失敗" in page.check_status.text()
     assert "unsupported input sample rate" in page.check_status.text()
-    assert "未実施" in page.check_status.text()
+    assert "入出力の同時接続：未実施" in page.check_status.text()
     page.check_failed("ドライバの初期化エラー")
     assert "ドライバの初期化エラー" in page.check_status.text()
-    assert "出力形式：成功" not in page.check_status.text()
+    assert "出力の設定：成功" not in page.check_status.text()

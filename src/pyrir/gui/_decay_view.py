@@ -51,15 +51,15 @@ class DecayView(PlotArea):
         self.controls.setContentsMargins(0, 5, 0, 0)
         self.controls.setSpacing(12)
         self._pairs = []
-        self.band = self._field("帯域")
+        self.band = self._field("帯域", "decay-band")
         for hz in DEFAULT_BANDS:
             self.band.addItem(band_name(hz), hz)
         self.band.setCurrentIndex(self.band.findData(1000))
-        self.interval = self._field("回帰")
+        self.interval = self._field("回帰", "decay-interval")
         for width in WIDTHS_DB:
             self.interval.addItem(f"T{width}" if width != 60 else "T60（参考）", width)
         self.interval.setCurrentIndex(1)
-        self.source = self._field("測定")
+        self.source = self._field("測定", "decay-source")
         self.diagnostics = QCheckBox("雑音を確認")
         attach_help(self.diagnostics, "decay-noise")
         self.extra = QWidget()
@@ -71,7 +71,7 @@ class DecayView(PlotArea):
         self.controls.addStretch()
         self.inspect = QPushButton("開始点を確認")
         self.inspect.setObjectName("resetZoom")
-        attach_help(self.inspect, "p61")
+        attach_help(self.inspect, "decay-start")
         self.inspect.clicked.connect(self._inspect)
         self.tools.insertWidget(1, self.inspect)
         self.table = self._create_table()
@@ -83,7 +83,7 @@ class DecayView(PlotArea):
         self.source.currentIndexChanged.connect(self._change_source)
         self.diagnostics.toggled.connect(self._change_band)
 
-    def _field(self, title):
+    def _field(self, title, topic):
         pair = QBoxLayout(QBoxLayout.Direction.LeftToRight)
         pair.setSpacing(4)
         label = QLabel(title)
@@ -91,7 +91,7 @@ class DecayView(PlotArea):
         box.setSizeAdjustPolicy(QComboBox.SizeAdjustPolicy.AdjustToContents)
         label.setBuddy(box)
         box.setAccessibleName(f"残響時間の{title}")
-        attach_help(box, "p61")
+        attach_help(box, topic)
         pair.addWidget(label)
         pair.addWidget(box)
         self.controls.addLayout(pair)
@@ -101,7 +101,7 @@ class DecayView(PlotArea):
     def _create_table(self):
         table = QTableWidget(0, 6)
         table.setAccessibleName("測定・帯域ごとの残響時間と判定")
-        attach_help(table, "p61")
+        attach_help(table, "decay-table")
         table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
         table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
         table.setHorizontalHeaderLabels(
@@ -299,7 +299,9 @@ class DecayView(PlotArea):
             with QSignalBlocker(self.table):
                 self.table.setCurrentCell(row, self.interval.currentIndex() + 2)
         entry = entries[index]
-        self.source.setToolTip(Path(entry.report["path"]).name)
+        self.source.setToolTip(
+            f"{Path(entry.report['path']).name}\n{self.source.accessibleDescription()}"
+        )
         self.inspect.setEnabled(entry.result is not None)
         diagnostics = self.diagnostics.isChecked()
         series = [
@@ -345,13 +347,12 @@ class DecayView(PlotArea):
                         )
                     if diagnostic.point_indices:
                         summary.append(f"強い点 {len(diagnostic.point_indices)}か所")
-                    summary.append("詳細は「開始点を確認」へ。")
+                    summary.append("「開始点を確認」で理由を読めます。")
                     more.append("　".join(summary))
                 elif estimate and estimate.intersection_s is not None:
-                    source = (
-                        "薄緑の帯で雑音を推定" if estimate.window else "短区間の平均パワーで推定"
-                    )
-                    text = f"雑音との交点　{estimate.intersection_s:.3f} 秒　{source}"
+                    text = f"雑音との交点　{estimate.intersection_s:.3f} 秒（響きと雑音が同じ強さになる目安）"
+                    if estimate.window:
+                        text += "　薄緑の帯で雑音を推定しました。"
                     # 交点が求まっても、選択した深さまで確かめられるとは限らない。
                     if fit.time_s is None:
                         more.append(f"T{fit.width_db}　—　{fit.reason}")
@@ -360,27 +361,27 @@ class DecayView(PlotArea):
             elif fit.time_s is not None:
                 text = (
                     f"T{fit.width_db}　{fit.time_s:.3f} 秒　"
-                    f"回帰 −5 ～ −{5 + fit.width_db} dB　R² {fit.r_squared:.4f}"
+                    f"回帰 −5 ～ −{5 + fit.width_db} dB　直線への近さ R² {fit.r_squared:.4f}"
                 )
             else:
                 text = f"T{fit.width_db}　—　{fit.reason}"
                 if fit.post_energy_pct is not None:
                     # 本計算は回帰下端まで届いた。追加試算での不成立と区別する。
                     more.append(
-                        f"−{5 + fit.width_db} dBには達しています。試算の結果は「開始点を確認」へ。"
+                        f"−{5 + fit.width_db} dBには達しています。「開始点を確認」で試算の結果を読めます。"
                     )
                 elif band.curve.corrected and band.curve.levels_db.size:
                     more.append(
-                        f"T{fit.width_db}には、オレンジの破線（−{5 + fit.width_db} dB）"
-                        "までの減衰が必要です。"
+                        f"オレンジの破線（−{5 + fit.width_db} dB）は、"
+                        f"T{fit.width_db}を求めるために必要な下がり幅の目安です。"
                     )
                 elif estimate and estimate.diagnostic and estimate.diagnostic.retry_detail:
                     more.append(
-                        "未補正の曲線です。「雑音を確認」で通常と低域の再推定の結果を見比べられます。"
+                        "雑音を含む未補正の曲線です。「雑音を確認」で通常の方法と低域の再推定を比べられます。"
                     )
                 elif estimate and estimate.levels_db.size:
                     more.append(
-                        "未補正の曲線です。「雑音を確認」で区間ごとの音の強さを表示します。"
+                        "雑音を含む未補正の曲線です。「雑音を確認」で区間ごとの音の強さを表示します。"
                     )
             notes = cautions(result, band, fit)
             if notes and fit.time_s is not None:

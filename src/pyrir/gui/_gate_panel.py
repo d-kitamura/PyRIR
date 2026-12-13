@@ -108,16 +108,13 @@ class GatePanel(QWidget):
         layout.addWidget(self.fields)
         layout.addWidget(self.note)
         layout.addWidget(self.warning)
-        for control in (
-            self.toggle,
-            self.target,
-            self.start,
-            self.stop,
-            self.reset,
-            self.enlarge,
-            self.compare,
-        ):
-            attach_help(control, "p59")
+        attach_help(self.toggle, "p59")
+        attach_help(self.target, "gate-target")
+        attach_help(self.start, "gate-start")
+        attach_help(self.stop, "gate-stop")
+        attach_help(self.reset, "gate-reset")
+        attach_help(self.enlarge, "gate-zoom")
+        attach_help(self.compare, "gate-compare")
 
         self.toggle.toggled.connect(self._toggle)
         self.target.currentIndexChanged.connect(self._choose_target)
@@ -203,7 +200,9 @@ class GatePanel(QWidget):
         can_compare = first is not None and "magnitude" in first["plots"]
         self.compare.setEnabled(can_compare or self.compare.isChecked())
         self.compare.setToolTip(
-            self.compare.accessibleDescription() if can_compare else "Aの全長の振幅応答が必要です。"
+            self.compare.accessibleDescription()
+            if can_compare
+            else "Aの振幅応答を表示できません。インパルス応答のある測定を最初に選んでください。"
         )
         self._fit_choices()
         self._describe()
@@ -225,14 +224,14 @@ class GatePanel(QWidget):
         if self.active:
             if gate is not None and self._editing:
                 how = "自動" if gate.limits == gate.suggested else "手動"
-                notes.append(f"{how}　左右の縦線をドラッグして範囲を調整できます。")
+                notes.append(f"切り出し範囲（{how}）　左右の線をドラッグして調整できます。")
             for letter, report in self._reports.items():
                 item = self.analysis.entries.get(id(report))
                 issue = (item.error or item.warning) if item else self.analysis.failures[id(report)]
                 if issue and (not self._editing or item is gate or not item or item.error):
                     warnings.append((letter + "　" if len(self._reports) > 1 else "") + issue)
             if self._editing and self.pending:
-                notes.append("FFTを計算中…")
+                notes.append("振幅と位相を計算しています…")
         self.note.setText("　".join(notes))
         self.note.setVisible(bool(notes))
         message = invalid or "　".join(warnings[:2])
@@ -254,7 +253,9 @@ class GatePanel(QWidget):
             self.target_chosen.emit(str(report["path"]))
 
     def _select(self):
-        self.target.setToolTip("調整する測定　" + self.target.currentText())
+        self.target.setToolTip(
+            f"調整する測定　{self.target.currentText()}\n{self.target.accessibleDescription()}"
+        )
         gate = self.current
         if self.active and gate:
             self._display_times(*(n / gate.rate for n in gate.limits))
@@ -311,8 +312,9 @@ class GatePanel(QWidget):
             self._display_times(*(n / gate.rate for n in gate.limits))
             first, last = gate.bounds
             self._describe(
-                f"{_seconds(first / gate.rate, gate.rate)} ～ {_seconds(last / gate.rate, gate.rate)} 秒の中で、"
-                "開始から終了まで2標本以上を選んでください。直前の値に戻しました。"
+                f"開始と終了は {_seconds(first / gate.rate, gate.rate)} ～ "
+                f"{_seconds(last / gate.rate, gate.rate)} 秒の範囲で指定してください。"
+                "終了は開始より2標本以上後にします。入力を直前の値に戻しました。"
             )
             return
         self.analysis.change(gate, (start, stop))

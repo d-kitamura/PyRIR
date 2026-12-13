@@ -32,7 +32,7 @@ def _unavailable_reason(document: dict) -> str:
         return "この測定では校正を選んでいません。"
     if not document.get("delay_analysis"):
         return "校正は選択されましたが、補正結果が保存されていません。"
-    return "補正が成立しませんでした。「取得・品質・保存の詳細」を確認してください。"
+    return "I/O遅延を補正できませんでした。「取得・品質・保存の詳細」を確認してください。"
 
 
 class PhaseControl(QWidget):
