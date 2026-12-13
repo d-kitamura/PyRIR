@@ -340,7 +340,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 実施した確認と未実施
 
-- [D086の確認記録](history/2026-12-14.md#gui-help)。Linuxで全体テスト2,767件成功、Windows固有1件は対象外。追加の案内を含むwheelでヘルプ・画面操作182件が成功。3画面の「?」63個の重複、ASIOの自動入力・変更・解除、WASAPIの案内と配線図の表示を確認した。実機での接続・校正は未実施。
+- [D086の確認記録](history/2026-12-14.md#gui-help)。実装`99d6bbc`のwheelでLinuxの全体テスト2,768件成功、Windows固有1件は対象外。[GitHub Actions](https://github.com/d-kitamura/PyRIR/actions/runs/49176533802)もWindows・Linuxの両方で成功。3画面の「?」63個の重複、ASIOの自動入力・変更・解除、WASAPIの案内と配線図の表示を確認した。実機での接続・校正は未実施。
 
 - **交点後の響きと低域の境界（D085）**　[生活音や遅い反射の模擬試験](research/p7-4-home-checks.md)、[低域の境界](research/p7-4-low-boundary.md)、[励振から逆処理まで](research/p7-4-home-sweep.md)を確認した。低域の低下幅不足162件で32件の交点を確定。通過音が重なる単発の250 Hz・T30で最大約49%のずれが残る。実室での誤差は不明。[再現手順と限界](research/p7-4-post-sensitivity.md)
 - **積分の終端と低域の再推定（D084）**　[58条件5,800例](research/p7-4-tail-checks.md)で新規に算出した1,027個の無雑音基準との差は最大2.78%。新規保留はT60の15個。実測IRの精度検証は別に残る。[履歴](history/2026-12-13.md#p74-tail)
