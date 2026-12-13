@@ -26,11 +26,11 @@ P2.4では採用済みSciPy 1.17.0の公開API説明S11/S12を確認し、窓・
 | R03 | A. Novak, P. Lotton & L. Simon (2015), *Synchronized Swept-Sine: Theory, Application, and Implementation*, JAES 63(10), 786–798. [DOI](https://doi.org/10.17743/jaes.2015.0071) | 通常の ESS と SSS の相違、位相条件、高調波分離 | ユーザー提供のHAL著者稿で§1–8、付録A.1/A.2の説明・式を確認。[詳細](research/p1-1-novak-notes.md)。出版社確定版とは区別 |
 | R04 | G.-B. Stan, J.-J. Embrechts & D. Archambeau (2002), *Comparison of Different Impulse Response Measurement Techniques*, JAES 50(4), 249–262. [ORBi](https://orbi.uliege.be/handle/2268/34825) | ESS・MLS 等の選択、測定条件による誤差 | P1、著者稿 pp.1–19 本文、指定図表を確認。条件付き比較として扱う |
 | R05 | D. D. Rife & J. Vanderkooy (1989), *Transfer-Function Measurement with Maximum-Length Sequences*, JAES 37(6), 419–444. [AES](https://aes2.org/) | MLS の周期、線形性、非線形歪み、ESS との比較 | 他方式拡張、候補・本文未確認 |
-| R06 | ISO 18233:2006, *Acoustics — Application of new measurement methods in building and room acoustics*. [ISO](https://www.iso.org/) | 室内測定法の条件、妥当性、測定手順 | P1/P6、版・本文未確認 |
-| R07 | ISO 3382-1:2009, *Acoustics — Measurement of room acoustic parameters — Part 1: Performance spaces*. [ISO](https://www.iso.org/) | 音響指標の測定条件、後の残響・室内指標への拡張 | 拡張段階、版・本文未確認 |
-| R08 | ISO 3382-2:2008, *Acoustics — Measurement of room acoustic parameters — Part 2: Reverberation time in ordinary rooms*. [ISO](https://www.iso.org/) | 一般室の残響測定。IR 測定の成功だけで指標を保証しないための条件整理 | 拡張段階、版・本文未確認 |
-| R09 | M. R. Schroeder (1965), *New Method of Measuring Reverberation Time*, JASA 37, 409–412 | エネルギー減衰曲線・残響解析の基礎 | 残響解析拡張、候補・本文未確認 |
-| R10 | A. Lundeby, T. E. Vigran, H. Bietz & M. Vorländer (1995), *Uncertainties of Measurements in Room Acoustics*, Acustica 81, 344–355 | 背景雑音、積分打切り、残響解析の不確かさ | P6/残響拡張、候補・本文未確認 |
+| R06 | ISO 18233:2006, *Acoustics — Application of new measurement methods in building and room acoustics*. [ISO](https://www.iso.org/standard/40408.html) | 室内測定法の条件、妥当性、測定手順 | P7.4、Relatonの書誌・要旨を確認。規格本文・現行性未確認 |
+| R07 | ISO 3382-1:2009, *Acoustics — Measurement of room acoustic parameters — Part 1: Performance spaces*. [ISO](https://www.iso.org/standard/40979.html) | 音響指標の測定条件、後の残響・室内指標への拡張 | P7.4、Relatonの書誌・要旨を確認。規格本文・現行性未確認 |
+| R08 | ISO 3382-2:2008, *Acoustics — Measurement of room acoustic parameters — Part 2: Reverberation time in ordinary rooms*. [ISO](https://www.iso.org/standard/36201.html) | 一般室の残響測定。IR 測定の成功だけで指標を保証しないための条件整理 | P7.4、Relatonの書誌・要旨、Cor 1:2009の書誌を確認。規格本文・現行性未確認 |
+| R09 | M. R. Schroeder (1965), *New Method of Measuring Reverberation Time*, JASA 37, 409–412 | エネルギー減衰曲線・残響解析の基礎 | P7.4、複数の文献表で書誌照合。等価性を独立導出。原著本文未確認 |
+| R10 | A. Lundeby, T. E. Vigran, H. Bietz & M. Vorländer (1995), *Uncertainties of Measurements in Room Acoustics*, Acustica 81, 344–355 | 背景雑音、積分打切り、残響解析の不確かさ | P7.4、書誌と公開手法で交点推定を間接確認。原著本文未確認 |
 | R11 | J. S. Bendat & A. G. Piersol, *Random Data: Analysis and Measurement Procedures*, 4th ed. | 伝達関数、スペクトル推定、平均化、統計的誤差 | P1/P6、版・該当章未確認 |
 | R12 | A. V. Oppenheim & R. W. Schafer, *Discrete-Time Signal Processing*, 3rd ed. | 畳み込み、DFT、窓、離散化、数値実装の規約 | P1/P2、版・該当章未確認 |
 
@@ -45,7 +45,7 @@ D011 の確定に伴い、個別デバイス間のクロック補償の文献探
 | --- | --- | --- | --- |
 | R13 | MathWorks: [Impulse Response Measurer 公開ヘルプ](https://www.mathworks.com/help/audio/ref/impulseresponsemeasurer-app.html)、[Measure and Manage Impulse Responses](https://www.mathworks.com/help/audio/ug/impulse-response-measurer-walkthrough.html) | 公開機能・設定項目とESSの既定設定例の比較。内部実装は参照しない | P1.3でR2026b表示の公式本文と例示画像を確認。確認節・ハッシュは[比較記録のMW-A/B](research/p1-3-matlab-reference.md)。アプリの実行試験は未実施 |
 | R14 | [Room EQ Wizard](https://www.roomeqwizard.com/) の公開ヘルプ | レベル、タイミング参照、測定手順等の実践的な注意点 | 未取得・調査候補 |
-| R15 | [pyfar](https://github.com/pyfar/pyfar)、[pyrato](https://github.com/pyfar/pyrato) | 科学音響 Python の用語・資料・独立比較候補 | pyrato README の案内とインストール節、pyfar の [平均の定義](research/p7-3-sweep-averaging.md)を確認。両ライブラリの算法・妥当性の検証は未実施 |
+| R15 | [pyfar](https://github.com/pyfar/pyfar)、[pyrato](https://github.com/pyfar/pyrato) | 科学音響 Python の用語・資料・独立比較候補 | pyrato README の案内とインストール節、pyfar の [平均の定義](research/p7-3-sweep-averaging.md)を確認。P7.4で[pyrato 1.1.0の教材と実装の一部](research/p7-4-rt-sources.md#methods)も照合。数値比較は未実施 |
 | R16 | [Novak: Synchronized Swept-Sine 著者解説](https://ant-novak.com/pages/sss/) | SSS の高調波位相同期、HHFR とモデル核の区別 | 指定節の説明・数式を確認。R03 の原論文とは別資料。掲載コードの移植・実行は未実施 |
 | R17 | 金田豊（2016）、[インパルス応答計測の基礎](https://www.kanedayyy.jp/asp/ASP/IRseminor2016.pdf)、日本音響学会第150回技術講習会 | ユーザー紹介の日本語資料。LTI、DFT、Log-SS、誤差・実務条件 | 取得済み・指定範囲を確認。[読書記録](research/p1-1-kaneda-notes.md)にスライド番号と適用条件を記載。全付録・全式の検証ではない |
 | R18 | MathWorks: [sweeptone 公開ヘルプ](https://www.mathworks.com/help/audio/ref/sweeptone.html) | 公開APIの時間・周波数・レベル設定と版による相違を比較 | P1.3でR2026bのDescription、既定例、引数、Version Historyを確認。[比較記録のMW-C](research/p1-3-matlab-reference.md)。GUIの数値既定値とは区別 |
@@ -104,7 +104,7 @@ P0 / P1.1 開始時は通信先が制限され、Farina PDF、Novak 著者サイ
 
 以前はHALの `hal-02504321` と出版社の公開先が403を返し、R03の本文照合を残していた。今回、ユーザー提供の著者稿で用語・位相条件・逆処理の前提を確認し、この残件を解消した。
 添付ファイルを使った確認であり、HAL／出版社への接続復旧は主張しない。環境設定の変更・Publishは行っていない。
-R05・規格等の後続資料も未読のまま明記し、数値実装・実機精度・規格準拠の確認とは区別する。
+P1時点で未読のR05・規格等はその状態を明記し、数値実装・実機精度・規格準拠の確認とは区別する。
 
 P1.3では2026-11-10 UTCにR13の公式ヘルプと手順解説、R18/R19の公式APIヘルプをHTTP 200で取得した。P0時点のR13接続拒否は過去の経緯として残し、現在の確認状態は上記のとおり更新した。取得版・確認節・画像との照合・未確認値は[比較記録](research/p1-3-matlab-reference.md)に残す。原HTML・画像はリポジトリへ転載せず、環境設定の変更・Publishも行っていない。
 
@@ -115,6 +115,17 @@ P1.4ではR17の直結・開始ずれ・クロストーク、S07の相関符号�
 ## P7.3の反復スイープと同期加算平均（2026-12-12）
 
 [反復で何を平均するか](research/p7-3-sweep-averaging.md)に、R17の同期加算と連続取得、R02のスイープ測定の限界、R13とR19の公開設定を既存の読書記録から整理した。今回の再取得ではこれらの原資料への接続が拒否された。R15の[線形平均と振幅平均の違い](https://github.com/pyfar/pyfar/blob/2c1bbd6ef368f15c67c8c51cfa3a45eca365ef2f/pyfar/dsp/dsp.py#L2485-L2504)は新たに公開説明を取得して確認した。固定された逆フィルタと平均の順序、雑音低減の条件、時間ずれの影響は独立に導出した。MATLABアプリ内部で平均する段階は未確認。
+
+## P7.4の残響時間（2026-12-13）
+
+[文献ごとの確認箇所・相違と制約](research/p7-4-rt-sources.md)／[独立導出、誤差の比較、設計案](research/p7-4-reverberation.md)。R06～R10・R15に加え、以下の資料、著者公開の学術資料、複数の解析ソフトを調査した。
+
+| ID | 資料 | 論点 | 確認状態 |
+| --- | --- | --- | --- |
+| R20 | W. T. Chu (1978), *Comparison of reverberation measurements using Schroeder's impulse method and decay-curve averaging method*, JASA 63, 1444–1450 | 平均雑音パワーの減算 | R15の説明経由。原著本文未確認 |
+| R21 | M. Guski & M. Vorländer (2014), [Comparison of Noise Compensation Methods for Room Acoustic Impulse Response Evaluations](https://doi.org/10/f5vxx2) | 交点、雑音の減算と末尾補完の併用 | R15の書誌と手法の説明。原著の比較結果は未確認 |
+| R22 | C. C. J. M. Hak ほか (2012), [Measuring Room Impulse Responses: Impact of the Decay Range on Derived Room Acoustic Parameters](https://doi.org/10.3813/aaa.918574) | 減衰幅と指標の偏り | phonometryの文献表。原著本文未確認 |
+| R23 | [IEC 61260-1:2014](https://webstore.iec.ch/publication/5063) | オクターブ帯域フィルタの仕様 | Relatonの書誌・要旨。規格本文・クラス適合は未確認 |
 
 ## 今後の読書記録テンプレート
 
