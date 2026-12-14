@@ -14,11 +14,17 @@ QLabel[attention="true"] { color: #883b07; }
 QLabel#pageTitle { font-size: 21pt; font-weight: 700; }
 QLabel[muted="true"] { color: #465e70; }
 QLabel#statusMessage { background: #e1f3fc; border-left: 3px solid #08648f; padding: 6px 9px; }
-QLabel#monitorState, QLabel#phaseState, QLabel#calibrationState {
-    background: #08648f; color: #ffffff; font-weight: 700; border-radius: 5px; padding: 4px 9px;
+/* 状態の見出しにだけ左罫線を引き、背景を塗る操作ボタンと区別する。 */
+QLabel#stateCaption {
+    background: transparent; border: none; border-left: 3px solid #708c9e;
+    padding-left: 3px; color: #465e70;
 }
-QLabel#calibrationState[attention="true"] { background: #99390d; color: #ffffff; }
-/* 校正中は設定欄の操作を止める。進行表示は無効色にせず読みやすさを保つ。 */
+QLabel#monitorState, QLabel#phaseState, QLabel#calibrationState, QLabel#delayVerdict {
+    background: transparent; border: none; padding-right: 6px;
+    color: #075c83; font-weight: 700;
+}
+QLabel#calibrationState[attention="true"] { color: #883b07; }
+/* I/O遅延測定中は設定欄の操作を止める。進行表示は無効色にせず読みやすさを保つ。 */
 QLabel#calibrationMessage { color: #172f43; }
 
 /* パネルの四隅は直角のまま、見出しと背景の明暗で区切る。 */

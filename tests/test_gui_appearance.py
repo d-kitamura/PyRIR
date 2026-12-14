@@ -4,6 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
 from PySide6.QtWidgets import (
     QCheckBox,
+    QGroupBox,
     QLabel,
     QPushButton,
     QStyle,
@@ -237,3 +238,71 @@ def test_measurement_details_expand_before_destination_and_keep_edits(qapp, wind
     toggle.click()
     assert page.sweep["fade_in_s"].text() == "0.02" and not page.wav.isChecked()
     assert not window.runner.requests
+
+
+def test_delay_steps_show_diagram_and_preserve_optional_notes(qapp, window):
+    window.navigation.button(1).click()
+    page = window.measurement
+    page.tabs.setCurrentIndex(1)
+    qapp.processEvents()
+    tab = page.tabs.currentWidget().widget()
+    steps = tab.findChildren(QGroupBox)
+    assert [box.title() for box in steps] == [
+        "１　ループバック接続と保存先設定",
+        "２　機器の設定の記録",
+        "３　I/O遅延測定の実施",
+        "４　I/O遅延測定の結果とRIR測定への反映",
+    ]
+    diagram = page.loopback_diagram
+    assert diagram.isVisible() and diagram.renderer().isValid()
+    assert steps[0].isAncestorOf(diagram)
+    assert (
+        diagram.mapTo(tab, diagram.rect().bottomLeft()).y()
+        < page.calibration_parent.mapTo(tab, page.calibration_parent.rect().topLeft()).y()
+    )
+    assert page.calibration_parent.accessibleName() == "I/O遅延測定の保存先"
+    assert page.calibration_name.accessibleName() == "セッション名"
+    assert page.ref_bundle.accessibleName() == "I/O遅延測定結果のフォルダ"
+    toggle = page.record_toggle
+    assert toggle.isVisible() and "任意" in toggle.text() and not toggle.isChecked()
+    assert not any(field.isVisible() for field in page.setup_fields.values())
+    toggle.click()
+    assert all(field.isVisible() for field in page.setup_fields.values())
+    page.setup_fields["dsp"].setText("EQオフ")
+    toggle.click()
+    assert not page.setup_fields["dsp"].isVisible()
+    assert page.setup_fields["dsp"].text() == "EQオフ"
+    for kind in (QLabel, QCheckBox, QPushButton):
+        assert all("校正" not in widget.text() for widget in tab.findChildren(kind))
+    assert not window.runner.requests
+
+
+def test_delay_verdict_and_spread_appear_beside_separate_labels(qapp, window):
+    window.navigation.button(1).click()
+    page = window.measurement
+    page.tabs.setCurrentIndex(1)
+    tab = page.tabs.currentWidget().widget()
+    page.set_calibration(
+        {
+            "calibration": {"status": "stable_provisional", "range_samples": 5.78675e-06},
+            "calibration_bundle_path": "cal/result",
+            "calibration_record_id": "r_000001",
+            "block_id": "b1",
+        }
+    )
+    qapp.processEvents()
+    status, spread = page.calibration_status, page.calibration_spread
+    assert status.text() == "安定" and spread.text() == "5.78675e-06 サンプル"
+    assert (
+        status.mapTo(tab, status.rect().bottomLeft()).y()
+        < spread.mapTo(tab, spread.rect().topLeft()).y()
+    )
+    last = tab.findChildren(QGroupBox)[3]
+    labels = {label.text(): label for label in last.findChildren(QLabel)}
+    for key, field in (("I/O遅延測定の結果", status), ("遅延の最大値と最小値の差", spread)):
+        title = labels[key]
+        assert (
+            title.mapTo(tab, title.rect().topRight()).x()
+            < field.mapTo(tab, field.rect().topLeft()).x()
+        )
+    assert "RIRの測定前にループバック接続をマイクとスピーカーの接続に戻して下さい。" in labels

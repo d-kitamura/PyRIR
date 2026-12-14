@@ -1,9 +1,9 @@
-"""検査済みの位相を切り替える。測定時の校正の選択と、閲覧中の表示状態を分ける。"""
+"""検査済みの位相を切り替える。測定時に選んだI/O遅延測定の結果と、閲覧中の表示状態を分ける。"""
 
 from PySide6.QtCore import QSignalBlocker, Qt
 from PySide6.QtWidgets import QCheckBox, QHBoxLayout, QLabel, QVBoxLayout, QWidget
 
-from .common import attach_help, help_button
+from .common import add_state_label, attach_help, help_button
 
 
 def phase_reference(document: dict) -> str:
@@ -21,7 +21,7 @@ def phase_reference(document: dict) -> str:
     elif reference["status"] == "insufficient_count":
         text += f"（有効 {count} 回、回数不足）"
     if delay["compatibility"]["path_difference"]:
-        text += "　校正時と経路が異なります"
+        text += "　I/O遅延測定時と経路の記録が異なります"
     return text
 
 
@@ -29,9 +29,9 @@ def _unavailable_reason(document: dict) -> str:
     if "calibration_selection" not in document:
         return "この結果にはI/O遅延の記録がありません。"
     if not document["calibration_selection"]:
-        return "この測定では校正を選んでいません。"
+        return "このRIR測定ではI/O遅延測定の結果を選んでいません。"
     if not document.get("delay_analysis"):
-        return "校正は選択されましたが、補正結果が保存されていません。"
+        return "I/O遅延測定の結果を選びましたが、補正結果は保存されていません。"
     return "I/O遅延を補正できませんでした。「取得・品質・保存の詳細」を確認してください。"
 
 
@@ -42,8 +42,6 @@ class PhaseControl(QWidget):
         super().__init__()
         self.toggle = QCheckBox("I/O遅延を除いて表示")
         attach_help(self.toggle, "p22")
-        self.state = QLabel()
-        self.state.setObjectName("phaseState")
         self.note = QLabel()
         self.note.setTextFormat(Qt.TextFormat.PlainText)
         self.note.setWordWrap(True)
@@ -51,7 +49,7 @@ class PhaseControl(QWidget):
         row.addWidget(self.toggle)
         row.addWidget(help_button(self.toggle, "p22"))
         row.addSpacing(4)
-        row.addWidget(self.state)
+        self.state = add_state_label(row, "phaseState")
         row.addStretch()
         layout = QVBoxLayout(self)
         layout.setSpacing(3)

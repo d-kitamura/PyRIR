@@ -17,7 +17,7 @@ from PySide6.QtWidgets import (
 )
 
 from ._phase import phase_reference
-from ._result_messages import OPERATION_LABELS, SETUP_LABELS, state_text
+from ._result_messages import OPERATION_LABELS, SETUP_LABELS, setup_text, state_text
 from .common import attach_help, help_button
 from .history import series_style
 
@@ -52,9 +52,9 @@ def _delay(doc: dict) -> str | _Missing:
     if "calibration_selection" not in doc:
         return _Missing()
     if not doc["calibration_selection"]:
-        return "校正未選択"
+        return "I/O遅延測定の結果は未選択"
     if not doc.get("delay_analysis"):
-        return _Missing("校正を選択（結果の記録なし）")
+        return _Missing("I/O遅延測定の結果を選択（補正の記録なし）")
     reference = phase_reference(doc)
     return f"暫定補正　{reference}" if reference else "補正できませんでした"
 
@@ -112,11 +112,11 @@ def _fields(report: dict) -> dict[str, str | _Missing]:
         fields["WASAPIのモード"] = {"exclusive": "排他", "shared": "共有"}[route["wasapi_mode"]]
     if selected := doc.get("calibration_selection"):
         # 記録IDは別の保存先で重複し得るので、参照元のIDと対にする。
-        fields["校正の参照元"] = f"{selected['source_bundle_id']} ／ {selected['record_id']}"
+        fields["I/O遅延測定の参照元"] = f"{selected['source_bundle_id']} ／ {selected['record_id']}"
     setup = doc["setup"] or {}
     for key, label in SETUP_LABELS.items():
-        if setup.get(key):
-            fields[label] = setup[key]
+        if value := setup.get(key):
+            fields[label] = _Missing(value) if value == "未記録" else setup_text(key, value)
     return fields
 
 

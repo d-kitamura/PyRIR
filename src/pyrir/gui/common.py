@@ -171,6 +171,20 @@ def brand_widget() -> QWidget:
     return widget
 
 
+def add_state_label(
+    row: QHBoxLayout, name: str, alignment: Qt.AlignmentFlag = Qt.AlignmentFlag.AlignVCenter
+) -> QLabel:
+    """状態を示す見出しと値を並べる。OSの高コントラスト設定でも見出しが残る。"""
+    caption = QLabel("状態")
+    caption.setObjectName("stateCaption")
+    value = QLabel()
+    value.setObjectName(name)
+    value.setTextFormat(Qt.TextFormat.PlainText)
+    row.addWidget(caption, 0, alignment)
+    row.addWidget(value, 0, alignment)
+    return value
+
+
 # 測定データによって子タブの並びが変わるため、位置に依存せず画面の名前で引く。
 _TAB_TOPICS = {
     "測定条件": "conditions",

@@ -31,6 +31,9 @@ from PySide6.QtWidgets import (
 
 from ._guide_topics import Topic, guide_topics, search_topics
 
+LOOPBACK_DIAGRAM = Path(__file__).parent / "assets" / "loopback.svg"
+LOOPBACK_ALT = "同じ機器のLINE OUT 1からLINE IN 1へケーブルを1本つなぐ例"
+
 
 class GuideDialog(QDialog):
     """元の操作画面を開いたまま検索・参照できる。Escapeで測定条件へ戻る。"""
@@ -146,14 +149,10 @@ class GuideDialog(QDialog):
 
     def _insert_loopback_diagram(self) -> None:
         # 見出しと最初の説明の直後。本文の幅に合わせて縮め、ケーブルの両端を見せる。
-        path = Path(__file__).parent / "assets" / "loopback.svg"
         image = QTextImageFormat()
-        image.setName(QUrl.fromLocalFile(str(path)).toString())
+        image.setName(QUrl.fromLocalFile(str(LOOPBACK_DIAGRAM)).toString())
         image.setMaximumWidth(QTextLength(QTextLength.Type.PercentageLength, 100))
-        image.setProperty(
-            QTextFormat.Property.ImageAltText,
-            "同じ機器のLINE OUT 1からLINE IN 1へケーブルを1本つなぐ例",
-        )
+        image.setProperty(QTextFormat.Property.ImageAltText, LOOPBACK_ALT)
         cursor = QTextCursor(self.body.document())
         cursor.movePosition(QTextCursor.MoveOperation.NextBlock, n=2)
         cursor.insertImage(image)

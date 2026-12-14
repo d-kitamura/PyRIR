@@ -35,11 +35,11 @@ def failure_hint(kind: str, message: str) -> str:
         return "ファイルへのアクセスが拒否されました。保存先の権限を確認してください。"
     if message.startswith("FileExistsError:") and kind in ("measure", "level_check", "calibrate"):
         if kind == "calibrate":
-            return "同名の保存先があります。手順1の「校正のセッション名」を変更してください。"
+            return "同名の保存先があります。手順1の「セッション名」を変更してください。"
         return "同名の保存先があります。「測定」で新しいセッション名を指定してください。"
     if message.startswith("FileNotFoundError: 保存先の親フォルダ"):
         if kind == "calibrate":
-            return "手順1の「校正の保存先（親フォルダ）」に、既存のフォルダを選んでください。"
+            return "手順1の「I/O遅延測定の保存先」に、既存のフォルダを選んでください。"
         return "保存先が見つかりません。「測定」で親フォルダを選び直してください。"
     # 画面の入力検査やワーカーで既に日本語の案内を用意している場合は優先する。
     # 例外名・長いパス・ドライバの出力は選択してコピーできる詳細欄に残す。
@@ -47,6 +47,12 @@ def failure_hint(kind: str, message: str) -> str:
         message.partition("\n")[0].removeprefix("ValueError: ").removeprefix("AudioBackendError: ")
     )
     if kind == "measure":
+        if "calibration acquisition configuration mismatch" in message:
+            if "connection_id" in message:
+                return (
+                    "I/O遅延を測ったときと接続が異なります。今の接続でI/O遅延を測り直してください。"
+                )
+            return "I/O遅延測定時と設定が異なります。接続と機器の設定を確認してください。"
         if "max_callback_records" in message or "manifest" in message and "budget" in message:
             return (
                 "録音中の診断記録が上限を超えます。スイープ回数を減らすか、1回を短くしてください。"

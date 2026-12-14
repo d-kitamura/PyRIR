@@ -1,9 +1,9 @@
-"""録音の時間配分と、スイープの周波数範囲に対する平坦帯域の位置を表示する。"""
+"""全スイープの録音時間を図で、平坦帯域を数値で表示する。"""
 
 import math
 
 from PySide6.QtCore import QRect, QSize, Qt
-from PySide6.QtGui import QBrush, QPainter, QPaintEvent, QResizeEvent
+from PySide6.QtGui import QBrush, QPainter, QPaintEvent
 from PySide6.QtWidgets import QLabel, QSizePolicy, QVBoxLayout, QWidget
 
 from pyrir.config import MeasurementConfig
@@ -14,46 +14,6 @@ def _duration(seconds: float) -> str:
     if 0 < seconds < 0.001:
         return f"{seconds * 1000:g} ms"
     return f"{seconds:g} 秒"
-
-
-def _log_span(low_hz: float, high_hz: float) -> float:
-    """周波数比の自然対数。近い値でも両端の対数を直接引かずに幅を求める。"""
-    difference = (high_hz - low_hz) / low_hz
-    if math.isfinite(difference):
-        return math.log1p(difference)
-    # 個々の周波数が有限でも、比がfloatの上限を超えることがある。
-    return math.log(high_hz) - math.log(low_hz)
-
-
-class _SpanBar(QWidget):
-    """全幅を1として対象区間を塗る。ラベルは狭い区間にも重ならないよう棒の外に置く。"""
-
-    def __init__(self, parent: QWidget) -> None:
-        super().__init__(parent)
-        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        self._span: tuple[float, float] | None = None
-
-    def sizeHint(self) -> QSize:
-        return QSize(120, max(10, self.fontMetrics().height()))
-
-    def set_span(self, span: tuple[float, float] | None) -> None:
-        self._span = span
-        self.setVisible(span is not None)
-        self.update()
-
-    def paintEvent(self, event: QPaintEvent) -> None:
-        if self._span is None:
-            return
-        # 色や細い区間の幅だけで判断せずに済むよう、外側は斜線で区別し、
-        # 1画素未満の区間でも説明文には実際の値を残す。
-        left, right = (round(edge * self.width()) for edge in self._span)
-        color = self.palette().highlight().color()
-        with QPainter(self) as painter:
-            painter.fillRect(self.rect(), self.palette().base())
-            painter.fillRect(self.rect(), QBrush(color, Qt.BrushStyle.BDiagPattern))
-            painter.fillRect(left, 0, right - left, self.height(), color)
-            painter.setPen(color)
-            painter.drawRect(self.rect().adjusted(0, 0, -1, -1))
 
 
 class _RecordingTimeline(QWidget):
@@ -184,63 +144,27 @@ class MeasurementOverview(QWidget):
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
-        self.setAccessibleName("録音時間と周波数の内訳")
-        self._bands: tuple[str, ...] = ()
+        self.setAccessibleName("録音時間と平坦帯域")
         layout = QVBoxLayout(self)
         layout.setContentsMargins(0, 0, 0, 0)
         layout.setSpacing(6)
         self.time_bar = _RecordingTimeline(self)
         self.band_label = QLabel()
-        self.band_bar = _SpanBar(self)
         self.band_label.setWordWrap(True)
         self.band_label.setTextFormat(Qt.TextFormat.PlainText)
         layout.addWidget(self.time_bar)
         layout.addWidget(self.band_label)
-        layout.addWidget(self.band_bar)
-        self.band_bar.setToolTip(
-            "棒全体がスイープの周波数範囲です。塗りつぶしは平坦帯域で、"
-            "斜線の範囲では端に向かって解析の重みが小さくなります。"
-        )
         self.set_config(None)
 
-    def resizeEvent(self, event: QResizeEvent) -> None:
-        super().resizeEvent(event)
-        if event.oldSize().width() != event.size().width():
-            self._fit_captions()
-
-    def _fit_captions(self) -> None:
-        # 狭い画面では項目名と数値の間を避けて、項目単位で折り返す。
-        # 入れ子になったフォームでは折り返し後の高さが確保されない場合がある。
-        label = self.band_label
-        caption = "　".join(self._bands)
-        if label.fontMetrics().horizontalAdvance(caption) > self.width():
-            caption = "\n".join(self._bands)
-        label.setText(caption)
-        label.setMinimumHeight(0)
-        label.setMinimumHeight(max(0, label.heightForWidth(self.width())))
-        label.setVisible(bool(self._bands))
-
     def set_config(self, config: MeasurementConfig | None, repetitions: int | None = 1) -> None:
-        """入力中・保存信号の確認前は古い設定の図を消す。"""
+        """入力中・保存信号の確認前は古い設定の表示を消す。"""
         self.time_bar.set_config(config, repetitions)
-        if config is None:
-            self._bands = ()
-            self.band_bar.set_span(None)
-            self._fit_captions()
-            self.setAccessibleDescription("")
-            return
-
-        # 同じ周波数比を同じ幅で描く。棒は帯域の境界を示し、応答の大きさを表さない。
-        start = config.start_frequency_hz
-        stop = config.stop_frequency_hz
-        low = config.passband_start_hz
-        high = config.passband_stop_hz
-        width = _log_span(start, stop)
-        self.band_bar.set_span((_log_span(start, low) / width, _log_span(start, high) / width))
-        first, last, lower, upper = (str(hz).removesuffix(".0") for hz in (start, stop, low, high))
-        self._bands = (f"スイープ（対数）{first}～{last} Hz", f"■ 平坦帯域 {lower}～{upper} Hz")
-        self._fit_captions()
-        self.setAccessibleDescription(
-            self.time_bar.accessibleDescription()
-            + "。".join(part.lstrip("■ ") for part in self._bands)
-        )
+        caption = ""
+        if config is not None:
+            # 近接する端点が同じ数値に丸まらないよう、末尾の .0 だけを省く。
+            low = str(config.passband_start_hz).removesuffix(".0")
+            high = str(config.passband_stop_hz).removesuffix(".0")
+            caption = f"平坦帯域 {low}～{high} Hz"
+        self.band_label.setText(caption)
+        self.band_label.setVisible(bool(caption))
+        self.setAccessibleDescription(self.time_bar.accessibleDescription() + caption)

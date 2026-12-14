@@ -135,7 +135,7 @@ def test_loopback_help_displays_local_diagram_and_steps_at_narrow_width(qapp, wi
     qapp.processEvents()
     body = dialog.body
     text = body.toPlainText()
-    for term in ("LINE OUT", "LINE IN", "ダイレクトモニター", "+48 V", "事前校正を開始"):
+    for term in ("LINE OUT", "LINE IN", "ダイレクトモニター", "+48 V", "I/O遅延測定を開始"):
         assert term in text
     # 代替文だけが描かれている場合、または配布用wheelに図がない場合も検出する。
     doc = body.document()

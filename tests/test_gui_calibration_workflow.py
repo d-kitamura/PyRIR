@@ -1,11 +1,11 @@
-"""校正タブで分かる準備、出力の段階と中断を、実機を鳴らさず確認する。"""
+"""準備からI/O遅延の測定・RIRへの適用までを、実機を鳴らさず確認する。"""
 
 import pytest
 
 from pyrir.gui.window import MainWindow
-from tests.test_gui_measurement import declare_setup
-from tests.test_gui_workflow import QueuedJob
+from tests.test_gui_workflow import QueuedJob, wait_for_display
 from tests.test_loopback import _install_capture
+from tests.test_measurement import _capture_delayed
 from tests.test_measurement import apparatus as apparatus
 
 
@@ -52,21 +52,16 @@ def test_calibration_reports_missing_steps_before_output(
     assert not feedback.visibleRegion().isEmpty()
     _connect(window, apparatus)
     page.calibrate.click()
-    assert "校正の保存先" in feedback.message.text()
+    assert "I/O遅延測定の保存先" in feedback.message.text()
     page.calibration_parent.setText(str(tmp_path))
     assert page.directory.text() == str(tmp_path)
     page.name.clear()
-    assert "校正のセッション名" in feedback.message.text()
+    assert "セッション名" in feedback.message.text()
     page.calibration_name.setText("loopback")
     assert page.name.text() == "loopback"
-    page.calibrate.click()
-    assert "ドライバ名" in feedback.message.text()
-    assert not job.requests
-
-    declare_setup(page)
     page.repetitions.setText("0")
     page.calibrate.click()
-    assert "校正の試行数" in feedback.message.text()
+    assert "I/O遅延測定の試行数" in feedback.message.text()
     assert not job.requests
     page.repetitions.setText("3")
     assert "3回" in feedback.message.text()
@@ -95,16 +90,17 @@ def test_calibration_reports_missing_steps_before_output(
     job.progress.emit({"phase": "acquire", "trial": 2, "planned_trials": 3})
     assert "停止中" in feedback.message.text() and job.control.cancel_requested
     job.succeeded.emit("calibrate", {"status": "cancelled", "path": payload["destination"]})
-    assert "中断" in feedback.message.text() and not page.ref_id.text()
+    assert "中断" in page.calibration_status.text() and not page.ref_id.text()
 
 
-def test_new_calibration_needs_no_previous_result(
-    calibration_window, apparatus, monkeypatch, tmp_path
+def test_blank_notes_allow_delay_measurement_then_explicit_rir_correction(
+    qapp, calibration_window, apparatus, monkeypatch, tmp_path
 ):
     window, job = calibration_window
     page = window.measurement
     _connect(window, apparatus)
-    declare_setup(page)
+    assert not page.record_toggle.isChecked()
+    assert all(not field.text() for field in page.setup_fields.values())
     page.directory.setText(str(tmp_path))
     page.name.setText("calibration")
     assert page.calibration_parent.text() == str(tmp_path)
@@ -113,10 +109,10 @@ def test_new_calibration_needs_no_previous_result(
     page.calibrate.click()
     job.failed.emit("calibrate", "FileExistsError: destination already exists")
     feedback = page.calibration_feedback
-    assert "失敗" in feedback.state.text() and "校正のセッション名" in feedback.message.text()
+    assert "失敗" in feedback.state.text() and "セッション名" in feedback.message.text()
     assert page.calibration_name.text() == page.name.text() != "calibration"
 
-    # 別タブの本測定の回数と無関係に、固有の試行数で校正して候補を記入する。
+    # RIRのスイープ回数が空欄でも、I/O遅延測定は固有の試行数で実施する。
     page.sweep_repetitions.clear()
     captures = _install_capture(monkeypatch)
     page.calibrate.click()
@@ -125,7 +121,41 @@ def test_new_calibration_needs_no_previous_result(
     assert page.ref_bundle.text() == report["calibration_bundle_path"]
     assert page.ref_id.text() == report["calibration_record_id"]
     assert not page.use_reference.isChecked()
-    assert "5回" in feedback.message.text()
+    assert "安定" not in feedback.message.text() and "サンプル" not in feedback.message.text()
     assert job.requests[-1][0] == "open"
+    saved = job.complete()
+    qapp.processEvents()
+    assert window.pages.currentWidget() is page and page.tabs.currentIndex() == 1
+    assert page.calibration_status.text() == "安定"
+    assert page.calibration_spread.text() == "0 サンプル"
+    for field in (page.calibration_status, page.calibration_spread):
+        assert not field.visibleRegion().isEmpty()
+    assert window.history.table.rowCount() == 1
+    setup = saved["document"]["setup"]
+    assert setup["connection_id"].startswith("未記録・自動識別 ")
+    assert all(not field.text() for field in page.setup_fields.values())
+
+    # 保存結果を自動で適用せず、同じ接続で明示的に選んだときだけRIRへ引き継ぐ。
+    acoustic = _capture_delayed(monkeypatch, 8)
+    page.use_reference.setChecked(True)
+    page.tabs.setCurrentIndex(0)
+    page.sweep_repetitions.setText("1")
+    page.measure.click()
+    assert job.requests[-1][1]["setup"] == setup
+    measured = job.complete()
+    assert measured["delay_analysis"]["status"] == "applied"
+    assert measured["calibration_selection"]["record_id"] == report["calibration_record_id"]
     job.complete()
-    assert window.pages.currentIndex() == 2
+    wait_for_display(window)
+    assert window.pages.currentIndex() == 2 and len(acoustic) == 1
+
+    # 選択が変わった後に同じ結果を読み直しても、古い自動IDを使い回さない。
+    window.navigation.button(1).click()
+    page.invalidate_connection()
+    page.review_calibration(report)
+    page.use_reference.setChecked(True)
+    page.tabs.setCurrentIndex(0)
+    page.measure.click()
+    with pytest.raises(ValueError, match="connection_id"):
+        job.complete()
+    assert len(acoustic) == 1

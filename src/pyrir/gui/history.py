@@ -64,8 +64,6 @@ def _describe(row: dict) -> tuple[str, str]:
     warnings = f"通知あり {row['warning_count']} 件" if row["warning_count"] else "通知なし"
     detail = f"{date}　{kind}　{status}\n{row['sample_rate_hz']:g} Hz　{ir}　{note}　{warnings}"
     tag = note or ("IR" if row["has_ir"] else kind)
-    if row["kind"] == "calibrate":
-        tag = "校正"
     if row["status"] != "completed":
         tag = status
     if row["warning_count"]:
@@ -355,7 +353,7 @@ class HistoryPanel(QWidget):
 
     def _click(self, row: int, column: int) -> None:
         entry = self._rows[row]
-        # 校正など波形のない行は、チェック欄に相当する部分も含めて詳細を開く。
+        # I/O遅延測定など波形のない行は、チェック欄に相当する部分も含めて詳細を開く。
         if not entry["issue"] and (column == 1 or not _comparable(entry)):
             if self._single and not _comparable(entry):
                 self.details_requested.emit()

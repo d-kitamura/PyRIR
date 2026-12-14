@@ -223,6 +223,9 @@ def test_calibration_incomplete_and_unreadable_indexes(panel):
         )
     )
     assert panel.checked_rows() == [recording]
+    entry = panel.table.item(0, 1)
+    assert entry.text().splitlines() == ["校正", "I/O遅延測定"]
+    assert "I/O遅延測定" in entry.toolTip()
     for index, status in enumerate(("完了", "中断", "完了の記録なし", "失敗", "読めない形式")):
         assert status in panel.table.item(index, 1).toolTip()
         checkable = panel.table.item(index, 0).flags() & Qt.ItemFlag.ItemIsUserCheckable

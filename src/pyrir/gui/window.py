@@ -47,7 +47,7 @@ _OPERATIONS = {
     "monitor": "レベルモニター",
     "level_check": "レベル確認（1回）",
     "measure": "音響測定",
-    "calibrate": "ループバック校正",
+    "calibrate": "I/O遅延測定",
 }
 # 通知は段階単位。取得後の保存を含む区間では進捗率や残り時間を推測しない。
 _PHASES = {
@@ -56,7 +56,7 @@ _PHASES = {
     "level_summary": "録音レベルを集計中",
     "quality_diagnostics": "録音の品質を確認中",
     "analyze": "インパルス応答を計算し、結果を保存中",
-    "save_delay_analysis": "校正時の設定を確認し、結果を保存中",
+    "save_delay_analysis": "I/O遅延測定時の設定を確認し、結果を保存中",
     "assess_initial": "最初の5回の結果を確認中",
     "save_initial": "初回の結果を保存中",
     "additional_trials": "追加の5回を準備中",
@@ -341,7 +341,7 @@ class MainWindow(QMainWindow):
             if kind == "calibrate":
                 self.measurement.calibration_feedback.blocked(hint)
                 self.measurement.reveal_calibration_feedback()
-                title = f"校正を開始できません。{hint}"
+                title = f"I/O遅延測定を開始できません。{hint}"
                 if hint == message:
                     self.activity.message(title)
                 else:
@@ -365,7 +365,7 @@ class MainWindow(QMainWindow):
 
     def _monitor(self, repeat: bool) -> None:
         def settings() -> dict:
-            # 無音の入力確認には、励振・校正・保存先の設定は要らない。
+            # 無音の入力確認には、励振・I/O遅延測定・保存先の設定は要らない。
             connection = self.connection.request_settings()
             if repeat:
                 rate = connection["selection"]["sample_rate_hz"]
@@ -390,7 +390,7 @@ class MainWindow(QMainWindow):
                 connection["acquisition"]["max_callback_records"] = min(30000, 6000 * count)
             reference = measurement["reference"]
             if reference and (statement := reference.pop("clock_evidence", None)):
-                # 校正時の申告文を画面で読み、今回の接続にも該当すると確認した場合。
+                # I/O遅延測定時の申告文を画面で読み、今回の接続にも該当すると確認した場合。
                 # ドライバ・機器・chなど実際の選択値は引き続き現在の接続から渡す。
                 connection["selection"]["clock_evidence"] = statement
             return {**connection, **measurement}
@@ -492,6 +492,7 @@ class MainWindow(QMainWindow):
         if kind == "monitor":
             self.measurement.monitor.begin(payload["repeat"])
         elif kind == "calibrate":
+            self.measurement.clear_calibration()
             self._calibration_progress("準備中　保存先と測定信号を確認しています。")
             self.measurement.reveal_calibration_feedback()
         else:
@@ -512,7 +513,7 @@ class MainWindow(QMainWindow):
 
     def _calibration_progress(self, stage: str):
         self.measurement.calibration_feedback.progress(stage)
-        self.activity.message(f"事前校正　{stage}")
+        self.activity.message(f"I/O遅延測定　{stage}")
 
     def _progress(self, event: dict) -> None:
         if self._stopping or self._active is None:
@@ -621,13 +622,14 @@ class MainWindow(QMainWindow):
 
     def _capture_finished(self, kind: str, report: dict) -> None:
         if kind == "calibrate":
-            self.measurement.set_calibration(report)
+            self.measurement.review_calibration(report)
         else:
             self.measurement.set_level(report)
-        # 校正の不成立・録再の中断・WAVのみ失敗も、保存されたセッションへ進める。
+        # I/O遅延測定の不成立・録再の中断・WAVのみ失敗も、保存されたセッションへ進める。
         if any("audio catalog changed" in reason for reason in report.get("reasons", [])):
             self.connection.inventory_failed("録音・再生時にデバイス一覧が変わりました。")
-        if kind != "level_check":
+        # I/O遅延測定は手順4でそのままRIR測定への反映を選べるようにする。
+        if kind == "measure":
             self._navigate(2)
         self._source_warnings = report.get("source_warnings", [])
         self._start("open", {"path": report["path"]})

@@ -3,7 +3,7 @@
 from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit
 
-from .common import attach_help
+from .common import add_state_label, attach_help
 
 
 def _line(text: str = "") -> QLabel:
@@ -19,13 +19,11 @@ class CalibrationFeedback(QFrame):
 
     def __init__(self):
         super().__init__()
-        self.state = QLabel()
-        self.state.setObjectName("calibrationState")
         self.message = _line()
         self.message.setObjectName("calibrationMessage")
         row = QHBoxLayout(self)
         row.setContentsMargins(0, 2, 0, 2)
-        row.addWidget(self.state, 0, Qt.AlignmentFlag.AlignVCenter)
+        self.state = add_state_label(row, "calibrationState")
         row.addWidget(self.message, 1)
 
     def _display(self, state: str, message: str, *, warning: bool = False):
@@ -40,20 +38,17 @@ class CalibrationFeedback(QFrame):
         if issue:
             self._display("未開始", issue)
         else:
-            self._display("開始前", instructions)
+            self._display("待機中", instructions)
 
     def blocked(self, reason: str):
         # 入力の検査で止まった時だけ、信号を出していないと言い切れる。
         self._display("開始できません", f"信号は出ていません。{reason}", warning=True)
 
     def progress(self, message: str):
-        self._display("校正中", message)
+        self._display("測定中", message)
 
     def failed(self, reason: str):
-        self._display("校正に失敗", reason, warning=True)
-
-    def show_result(self, summary: str):
-        self._display("前回の結果", summary)
+        self._display("測定に失敗", reason, warning=True)
 
 
 class PreparationPanel(QFrame):
@@ -118,9 +113,9 @@ class PreparationPanel(QFrame):
 
     def set_reference(self, selected: bool):
         self.reference.setText(
-            "本測定で校正を参照する（条件が合うか測定時に確認）"
+            "RIR測定でI/O遅延測定の結果を参照する（条件を照合）"
             if selected
-            else "本測定で校正を参照しない"
+            else "RIR測定でI/O遅延測定の結果を参照しない"
         )
 
     def clear_level(self):

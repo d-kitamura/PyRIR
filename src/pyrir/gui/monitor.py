@@ -14,7 +14,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from .common import attach_help, help_button
+from .common import add_state_label, attach_help, help_button
 
 # 目盛りの端で切るのは棒の長さだけ。低レベルの入力も無音と区別して数値を残す。
 _FLOOR_DBFS = -72
@@ -197,13 +197,11 @@ class MonitorPanel(QWidget):
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
         self._timer.timeout.connect(self._update_elapsed)
         self._steps: dict[str, int] = {}
-        self.state = QLabel()
-        self.state.setObjectName("monitorState")
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
         header = QHBoxLayout()
-        header.addWidget(self.state, 0, Qt.AlignmentFlag.AlignTop)
+        self.state = add_state_label(header, "monitorState", Qt.AlignmentFlag.AlignTop)
         header.addWidget(self.status, 1)
         layout.addLayout(header)
 

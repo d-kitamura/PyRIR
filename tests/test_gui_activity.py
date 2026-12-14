@@ -77,7 +77,9 @@ def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
     jobs = window.runner
     jobs.progress.emit({"phase": "acquire", "trial": 6, "planned_trials": 10})
     stage = bar.notice.text()
-    assert "校正" in stage and "6 / 10" in stage and "再生・録音" in stage and "%" not in stage
+    assert (
+        "I/O遅延測定" in stage and "6 / 10" in stage and "再生・録音" in stage and "%" not in stage
+    )
     assert messages[-1] == stage
     announcements = messages.copy()
     window.navigation.button(2).click()
@@ -169,6 +171,16 @@ def test_failed_check_report_is_distinct_from_successful_worker_exit(window):
             "measure",
             "MemoryError: acquisition requires an estimated 570000000 managed bytes",
             "メモリの上限",
+        ),
+        (
+            "measure",
+            "ValueError: calibration acquisition configuration mismatch: connection_id",
+            "I/O遅延を測り直して",
+        ),
+        (
+            "measure",
+            "ValueError: calibration acquisition configuration mismatch: driver",
+            "機器の設定を確認",
         ),
         ("open", "StorageResourceError: exceeds memory budget", "メモリ"),
         ("measure", "帯域を確認してください。" + "入力値" * 40, "帯域を確認"),

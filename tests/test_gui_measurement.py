@@ -94,7 +94,7 @@ def test_invalid_measurement_count_clears_plan_and_only_blocks_measurement(page,
     assert "スイープ回数" in page.preparation.issue.text()
     assert page.preparation.sweep_plan.isHidden() and not page.preparation.sweep_plan.text()
     assert "20 秒" not in page.duration.text()
-    assert page.overview.time_bar.isHidden() and not page.overview.band_bar.isHidden()
+    assert page.overview.time_bar.isHidden() and not page.overview.band_label.isHidden()
     with pytest.raises(ValueError, match="スイープ回数"):
         page.parameters("measure", 48000)
     assert "repetitions" not in page.parameters("level_check", 48000)
@@ -158,11 +158,11 @@ def test_checked_asio_display_name_is_an_editable_suggestion(page, inventory):
     page.set_connection_check(report)
     driver = page.setup_fields["driver"]
     assert not driver.isReadOnly() and driver.text() == "Synthetic ASIO"
-    assert "ASIOの表示名" in page.setup_hint.text()
     assert page.parameters("measure", 48_000)["setup"] == {"driver": "Synthetic ASIO"}
-    # PortAudioの版やブロック長から、未確認の設定を推測して通してはいけない。
-    with pytest.raises(ValueError, match="ドライバのバージョン"):
-        page.parameters("calibrate", 48_000)
+    # 空欄のまま測定できるが、PortAudioの版やブロック長から値は推測しない。
+    setup = page.parameters("calibrate", 48_000)["setup"]
+    assert setup["driver"] == driver.text()
+    assert setup["driver_version"] == setup["driver_buffer"] == "未記録"
     page.invalidate_connection()
     assert not driver.text()
     page.set_connection_check(report)
@@ -182,18 +182,42 @@ def test_manual_driver_survives_rechecks_and_invalidation(page, inventory):
     assert driver.text() == "実際のドライバ名"
 
 
-def test_wasapi_mode_is_only_a_hint_and_device_name_is_not_a_driver(page, inventory):
+def test_wasapi_device_name_is_not_a_driver(page, inventory):
     report = check_audio_configuration(inventory, _wasapi()).to_dict()
     page.set_connection_check(report)
-    assert "排他" in page.setup_hint.text()
     assert all(not field.text() for field in page.setup_fields.values())
-    with pytest.raises(ValueError, match="ドライバ名"):
-        page.parameters("calibrate", 48_000)
+    assert page.parameters("calibrate", 48_000)["setup"]["driver"] == "未記録"
+
+
+def test_partial_setup_keeps_notes_and_limits_automatic_id_to_current_connection(page):
+    page.setup_fields["driver_buffer"].setText("256サンプル")
+    page.setup_fields["input_gain"].setText("9時")
+    page.setup_fields["dsp"].setText("  ")
+    setup = page.parameters("calibrate", 48000)["setup"]
+    assert setup["driver_buffer"] == "256サンプル" and setup["input_gain"] == "9時"
+    assert (
+        setup["driver"]
+        == setup["driver_version"]
+        == setup["dsp"]
+        == setup["input_mode"]
+        == "未記録"
+    )
+    assert "output_gain" not in setup
+    assert setup["connection_id"].startswith("未記録・自動識別 ")
+    assert not page.setup_fields["connection_id"].text()
+    assert page.parameters("calibrate", 48000)["setup"] == setup
+    for kind in ("level_check", "measure"):
+        assert page.parameters(kind, 48000)["setup"] == {
+            "driver_buffer": "256サンプル",
+            "input_gain": "9時",
+        }
+    page.invalidate_connection()
+    assert page.parameters("calibrate", 48000)["setup"]["connection_id"] != setup["connection_id"]
+    page.setup_fields["connection_id"].setText("特別教室-1")
+    assert page.parameters("calibrate", 48000)["setup"]["connection_id"] == "特別教室-1"
 
 
 def test_bounded_default_and_optional_gain(page):
-    with pytest.raises(ValueError, match="ドライバ名"):
-        page.parameters("calibrate", 48000)
     declare_setup(page)
     page.repetitions.setText("3")
     first = page.parameters("calibrate", 48000)
@@ -238,16 +262,15 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
     assert page.parameters("measure", 48000)["reference"] is None
     assert page.ref_id.text() == (eligible or "")
     verdict = {
-        "stable_provisional": "安定（暫定）",
+        "stable_provisional": "安定",
         "insufficient_count": "回数不足",
         "unstable": "不安定",
     }[status]
-    assert (
-        verdict in page.calibration_status.text() and status not in page.calibration_status.text()
-    )
+    assert page.calibration_status.text() == verdict
+    assert page.calibration_spread.text() == "1.01 サンプル"
     assert "参照しない" in page.reference_state.text()
     if candidate:
-        assert "9/10" in page.calibration_status.text() and "1.01" in page.calibration_status.text()
+        assert "9/10" in page.calibration_note.text()
     if eligible:
         declare_setup(page)
         page.use_reference.setChecked(True)
@@ -265,6 +288,10 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
         assert not page.wav_mode.model().item(2).isEnabled()
         page.invalidate_connection()
         assert not page.use_reference.isChecked() and not page.block.text()
+        assert (
+            "1.01" not in page.calibration_spread.text()
+            and "9/10" not in page.calibration_note.text()
+        )
         assert "参照しない" in page.reference_state.text()
         assert page.parameters("measure", 48000)["reference"] is None
 
@@ -428,7 +455,7 @@ def test_preparation_tracks_edits_without_reserving_destination_or_leaving_old_v
     assert not page.overview.time_bar.isHidden()
     assert "再生後の録音 3 秒" in page.overview.accessibleDescription()
     page.use_reference.setChecked(True)
-    assert "校正結果のフォルダ" in page.preparation.issue.text()
+    assert "I/O遅延測定結果のフォルダ" in page.preparation.issue.text()
     page.use_reference.setChecked(False)
     assert page.preparation.issue.isHidden()
     page.name.setText("../new")

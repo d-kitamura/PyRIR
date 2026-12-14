@@ -16,7 +16,7 @@ _MAX_ROWS_BYTES = 2 * 2**20
 
 def history_entry(path, document: dict) -> dict:
     """索引と読込済みの結果に共通の欄。実行状態・通知数は保存当時の記録を使う。"""
-    # 校正は測定のsession_idに相当する識別子をblock_idとして保持している。
+    # I/O遅延測定はRIR測定のsession_idに相当する識別子をblock_idとして保持している。
     calibration = "block_id" in document
     return {
         "path": str(path),

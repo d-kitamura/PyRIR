@@ -118,6 +118,28 @@ def test_missing_record_and_zero_are_not_treated_as_the_same_level(
     assert rows["I/O遅延（保存時）"] == rows["クリップ候補"]
 
 
+def test_optional_setup_preserves_distinct_automatic_connection_ids(
+    panel, tmp_path, apparatus, monkeypatch
+):
+    _install_capture(monkeypatch)
+    a = read_result(_run(tmp_path / "A", apparatus).path)
+    b = read_result(_run(tmp_path / "B", apparatus).path)
+    for report, suffix in ((a, "a"), (b, "b")):
+        report["document"]["setup"] = {
+            "connection_id": "未記録・自動識別 " + suffix * 32,
+            "driver_version": "未記録",
+        }
+    panel.show_pair(a, b)
+    panel.filter.click()
+    rows = _visible(panel)
+    assert rows["今回の接続名"] == (
+        "測定時の接続のみ（自動識別） " + "a" * 32,
+        "測定時の接続のみ（自動識別） " + "b" * 32,
+        "異なる",
+    )
+    assert rows["ドライバのバージョン"] == ("未記録", "未記録", "不明")
+
+
 def test_saved_delay_keeps_path_notice_and_distinguishes_level_check(
     panel, tmp_path, apparatus, monkeypatch, saved_calibration
 ):
@@ -134,9 +156,10 @@ def test_saved_delay_keeps_path_notice_and_distinguishes_level_check(
     rows = _visible(panel)
     assert rows["種類"] == ("音響測定", "レベル確認", "異なる")
     assert rows["全長IR"] == ("保存済み", "保存なし", "異なる")
+    assert "I/O遅延測定の参照元" in rows
     reference = measured.delay_analysis["reference"]["delay_s"] * 1000
     assert rows["I/O遅延（保存時）"] == (
-        f"暫定補正　{reference:.6f} ms　校正時と経路が異なります",
+        f"暫定補正　{reference:.6f} ms　I/O遅延測定時と経路の記録が異なります",
         "対象外",
         "異なる",
     )

@@ -1,4 +1,4 @@
-"""読込検査済みの測定・校正を表示する。図と数値表は同じ表示点を使う。"""
+"""読込検査済みの音響測定・I/O遅延測定を表示する。図と数値表は同じ表示点を使う。"""
 
 from html import escape
 from pathlib import Path
@@ -34,7 +34,13 @@ from ._gate_panel import GatePanel
 from ._phase import PhaseControl, phase_reference
 from ._plot_area import PlotArea
 from ._response_plot import plot_gate_comparison, set_response_axes
-from ._result_messages import OPERATION_LABELS, SETUP_LABELS, diagnostic_text, state_text
+from ._result_messages import (
+    OPERATION_LABELS,
+    SETUP_LABELS,
+    diagnostic_text,
+    setup_text,
+    state_text,
+)
 from ._result_views import ResultViews
 from ._spectrogram import SpectrogramView
 from ._zoom import plot_values
@@ -54,22 +60,22 @@ _NUMERIC_ALIGNMENT = Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter
 
 
 def _correction_state(doc):
-    """校正を選んだだけでは、保存結果に補正が適用されたとは限らない。"""
+    """I/O遅延測定の結果の選択と、実際に補正が適用されたかどうかを区別する。"""
     if doc.get("delay_analysis"):
         if doc["delay_analysis"]["status"] == "applied":
             return "主ピークの時刻からI/O遅延を差し引きました（暫定）"
-        return "校正を選びましたが、I/O遅延を補正できませんでした。"
+        return "I/O遅延測定の結果を選びましたが、I/O遅延を補正できませんでした。"
     if doc.get("calibration_selection"):
-        return "校正を選びましたが、補正結果の記録がありません。"
+        return "I/O遅延測定の結果を選びましたが、補正結果の記録がありません。"
     if "calibration_selection" not in doc:
         return "I/O遅延の補正記録なし"
-    return "I/O遅延の補正なし（校正未選択）"
+    return "I/O遅延の補正なし（I/O遅延測定の結果は未選択）"
 
 
 def _delay(samples, seconds):
     if samples is None or seconds is None:
         return "未確定"
-    return f"{samples:.6f} 標本 ／ {seconds * 1000:.6f} ms"
+    return f"{samples:.6f} サンプル ／ {seconds * 1000:.6f} ms"
 
 
 def _level(levels):
@@ -134,7 +140,8 @@ def _delay_details(doc):
     delay = doc.get("delay_analysis")
     selection_text = "未選択" if "calibration_selection" in doc else "記録なし"
     lines = [
-        "参照した校正・代表候補の記録ID　" + (selected["record_id"] if selected else selection_text)
+        "参照したI/O遅延測定・代表候補の記録ID　"
+        + (selected["record_id"] if selected else selection_text)
     ]
     if delay:
         estimate = delay["estimate"]
@@ -144,11 +151,11 @@ def _delay_details(doc):
             )
             lines.append(
                 "主ピークを探した範囲　"
-                f"{estimate['search_start_lag_samples']} ～ {estimate['search_stop_lag_samples']} 標本"
+                f"{estimate['search_start_lag_samples']} ～ {estimate['search_stop_lag_samples']} サンプル"
             )
         reference = delay["reference"]
         lines.append(
-            "校正で測ったI/O遅延　"
+            "測定したI/O遅延　"
             + _delay(
                 delay.get("reference_delay_samples", reference["median_samples"]),
                 delay.get("reference_delay_s", reference["delay_s"]),
@@ -178,7 +185,7 @@ def _delay_details(doc):
 
 def _calibration_details(doc):
     lines = [
-        f"校正を試みた回数　{doc['attempted_trials']} 回（予定 {doc['planned_trials']} 回）",
+        f"I/O遅延測定を試みた回数　{doc['attempted_trials']} 回（予定 {doc['planned_trials']} 回）",
         f"測定ブロックのID　{doc['block_id']}",
     ]
     calibration = doc["calibration"]
@@ -188,18 +195,18 @@ def _calibration_details(doc):
         lines.extend(
             [
                 f"全体の判定　{state_text(calibration['status'])}",
-                "有効な測定の中央値　"
+                "I/O遅延の中央値（有効な測定のみ）　"
                 + _delay(calibration["median_samples"], calibration["delay_s"]),
-                f"有効な測定の最大値と最小値の差　{calibration['range_samples']} 標本"
+                f"遅延の最大値と最小値の差　{calibration['range_samples']} サンプル"
                 if calibration["range_samples"] is not None
-                else "有効な測定の最大値と最小値の差　未確定",
-                f"校正の記録ID　{doc['calibration_record_id']}",
+                else "遅延の最大値と最小値の差　未確定",
+                f"I/O遅延測定の記録ID　{doc['calibration_record_id']}",
             ]
         )
     bounded = doc.get("bounded")
     if doc["calibration_verified"] and bounded and bounded["assessment"]:
         assessment = bounded["assessment"]
-        lines.append(f"校正の追加測定に関する判定　{state_text(assessment['status'])}")
+        lines.append(f"追加測定と代表候補の判定　{state_text(assessment['status'])}")
         if assessment["representative_samples"] is not None:
             lines.append(
                 f"代表候補 {len(assessment['representative_trial_ids'])} / {doc['attempted_trials']} 回　"
@@ -207,7 +214,7 @@ def _calibration_details(doc):
             )
             lines.append(f"代表候補の記録ID　{bounded['assessment_record_id']}")
         diagnostics.extend(assessment["reasons"] + assessment["notices"])
-    # 代表候補の判定にも校正時の注意が含まれるため、同じ説明は1度だけ示す。
+    # 代表候補の判定にもI/O遅延測定時の注意が含まれるため、同じ説明は1度だけ示す。
     lines.extend(map(diagnostic_text, dict.fromkeys(diagnostics)))
     return lines
 
@@ -215,13 +222,13 @@ def _calibration_details(doc):
 def _trial_details(doc):
     lines = []
     if doc["calibration_verified"]:
-        lines.append(f"校正の保存先　{doc['result_bundle']['path']}")
+        lines.append(f"I/O遅延測定の保存先　{doc['result_bundle']['path']}")
     for attempt in doc["attempts"]:
         raw = attempt["raw_bundle"]
         lag = attempt["lag_samples"]
         lines.append(
             f"{attempt['trial_id']}　{state_text(attempt['acquisition_status'])}　"
-            + (f"{lag:.6f} 標本" if lag is not None else "遅延を求められませんでした")
+            + (f"{lag:.6f} サンプル" if lag is not None else "遅延を求められませんでした")
             + (f"　録音信号 {raw['path']}" if raw else "　録音信号の保存なし")
         )
         if attempt["failure"]:
@@ -400,7 +407,7 @@ class ResultsPage(QWidget):
         self.summary.setWordWrap(True)
         self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.plot_choice = _QuantityTabs()
-        self.calibration_button = QPushButton("この校正を測定画面で確認")
+        self.calibration_button = QPushButton("このI/O遅延測定の結果を測定画面で確認")
         attach_help(self.calibration_button, "review-calibration")
         self.calibration_button.clicked.connect(
             lambda: self.calibration_requested.emit(self._report)
@@ -640,7 +647,7 @@ class ResultsPage(QWidget):
             state = "全試行の判定 " + (
                 state_text(calibration["status"])
                 if doc["calibration_verified"]
-                else "校正結果の保存なし"
+                else "I/O遅延測定結果の保存なし"
             )
         else:
             quality = doc.get("quality_diagnostics")
@@ -722,7 +729,7 @@ class ResultsPage(QWidget):
         _append_section(self.details, "注意点", notices)
         folder = f"セッションフォルダ　{report['path']}"
         if report["kind"] == "calibrate":
-            _append_section(self.details, "校正の判定", _calibration_details(doc))
+            _append_section(self.details, "I/O遅延測定の結果", _calibration_details(doc))
             _append_section(self.details, "各試行と保存ファイル", [folder, *_trial_details(doc)])
         else:
             _append_section(self.details, "録音品質", _recording_quality(report))
@@ -741,7 +748,7 @@ class ResultsPage(QWidget):
             acquisition.insert(1, f"スイープ回数　{doc.get('repetitions', 1)}回")
         _append_section(self.details, "測定条件", acquisition)
         setup = [
-            f"{SETUP_LABELS.get(key, key)}　{value}"
+            f"{SETUP_LABELS.get(key, key)}　{setup_text(key, value)}"
             for key, value in (doc["setup"] or {}).items()
             if value
         ]

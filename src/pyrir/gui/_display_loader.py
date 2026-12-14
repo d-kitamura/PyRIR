@@ -82,7 +82,7 @@ class DisplayLoader(QObject):
         self._advance()
 
     def seed(self, report):
-        """校正など波形のない結果は、直前に検査した内容だけで詳細を表示できる。"""
+        """I/O遅延測定など波形のない結果は、直前に検査した内容だけで詳細を表示できる。"""
         from .history_data import history_entry
 
         key = self._key(history_entry(report["path"], report["document"]))

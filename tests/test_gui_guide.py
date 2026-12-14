@@ -39,6 +39,7 @@ def test_installed_topic_anchors_match_guide():
         # 管理番号はアンカーと旧番号からの検索にだけ使い、詳しい説明にも表示しない。
         text = "\n".join((topic.title, topic.heading, *topic.summary, topic.markdown))
         assert not re.search(r"P[0-9]", text), topic.key
+        assert "校正" not in text, topic.key
         for key in re.findall(r"\]\(#([^)]*)\)", topic.markdown):
             assert key in topics, (topic.key, key)
         assert topic.title and len(topic.summary) >= 2
@@ -63,7 +64,20 @@ def test_installed_topic_anchors_match_guide():
         ("ドライバ版", "driver-version"),
         ("機器の接続・起動識別子", "p50"),
         ("電気ループバックによる事前測定", "loopback"),
-        ("校正の保存先（親フォルダ）を選択", "calibration-parent"),
+        ("ループバック接続と保存先設定", "loopback"),
+        ("I/O遅延測定の保存先を選択", "calibration-parent"),
+        ("セッション名", "calibration-name"),
+        ("機器の設定の記録", "p49"),
+        ("記録欄を表示（任意）", "p49"),
+        ("I/O遅延測定の実施", "calibrate"),
+        ("I/O遅延測定を開始（測定信号を出力）", "calibrate"),
+        ("I/O遅延測定の結果とRIR測定への反映", "p21"),
+        ("遅延の最大値と最小値の差", "p17"),
+        ("同じ接続のまま、この結果をRIR測定に使う", "p21"),
+        ("接続とクロックを確認し、この結果をRIR測定に使う", "p21"),
+        ("I/O遅延測定結果のフォルダを選択", "calibration-folder"),
+        ("測定結果のID", "calibration-id"),
+        ("測定ブロックID", "p53"),
         ("測定に使う信号", "excitation-method"),
         ("詳細設定を表示", "advanced"),
         ("I/O遅延の測定", "delay"),
@@ -246,7 +260,14 @@ def test_help_distinguishes_measurement_level_check_and_calibration():
     assert "10秒間" in brief("level-check") and "合計50秒" in brief("measure")
     assert "1回10秒" in brief("p17") and "合計50秒" in brief("p17")
     assert "10回なら100秒" in brief("p55")
-    assert "校正の保存先" in brief("delay") and "6項目" in brief("delay")
+    assert "平坦帯域" in brief("conditions") and "p10" in topics["conditions"].related
+    assert "I/O遅延測定の保存先" in brief("delay") and "すべて任意" in brief("delay")
+    assert "記録欄を表示" in brief("p49") and "空欄" in brief("p49")
+    assert "接続ごとに識別子" in brief("p50")
+    assert "Python API・CLI" in topics["p49"].markdown
+    assert "遅延の最大値と最小値の差" in brief("calibrate")
+    assert "0.1サンプル" in topics["p17"].markdown
+    assert "暫定" in topics["p17"].markdown
     assert "機器に送った信号" in brief("calibrate")
     assert "保存先の親フォルダ" in brief("calibration-parent")
     assert "新規セッション名" in brief("calibration-name")
@@ -677,7 +698,7 @@ def test_phase_help_distinguishes_calibration_from_display(qapp):
         assert topics["p22"].title in dialog.body.toPlainText()
         dialog.body.anchorClicked.emit(QUrl("#p22"))
         short = dialog.body.toPlainText()
-        assert "未補正" in short and "グラフと数値表" in short and "校正" in short
+        assert "未補正" in short and "グラフと数値表" in short and "I/O遅延の補正" in short
         assert "I/O遅延を除いて表示" in short and "exp(" not in short
         dialog.details.click()
         details = dialog.body.toPlainText()
@@ -829,4 +850,4 @@ def test_composite_editor_and_disabled_choice_have_context(qapp):
     spin.setDisabled(True)
     button = help_button(spin, "p17")
     assert button.isEnabled()
-    assert "ループバック" in button.accessibleName()
+    assert "I/O遅延測定の試行数" in button.accessibleName()

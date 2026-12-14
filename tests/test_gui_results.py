@@ -138,11 +138,15 @@ def test_detail_headings_keep_saved_diagnostics_as_plain_text(
     report = read_result(run.path)
     message = '<img src="file:///missing.png"> & <a href="link">通知</a>'
     report["source_warnings"] = [{"code": "test", "message": message}]
-    report["document"]["setup"] = {"driver": "<b>音声機器</b>"}
+    report["document"]["setup"] = {
+        "driver": "<b>音声機器</b>",
+        "connection_id": "未記録・自動識別 " + "a" * 32,
+    }
     page.show_result(report)
     assert page.details.isReadOnly()
     text = page.details.toPlainText()
     assert message in text and "ドライバ名　<b>音声機器</b>" in text
+    assert "今回の接続名　測定時の接続のみ（自動識別） " + "a" * 32 in text
     assert "出力予定の信号" in text and "ピーク / RMS" in text and "計画出力" not in text
     assert all(file["path"] in text for file in report["files"])
     assert "録音信号　" in text and "再生後の録音" in text
@@ -207,7 +211,7 @@ def test_compare_different_lengths_without_alignment_or_rescaling(
     a, b = read_result(first.path), read_result(second.path)
     before = {item: item.read_bytes() for item in tmp_path.rglob("*") if item.is_file()}
     page.show_result(a)
-    assert "校正未選択" in page.details.toPlainText()
+    assert "I/O遅延測定の結果は未選択" in page.details.toPlainText()
     page.show_results([(0, a), (1, b)], b)
     labels = ["A　測定1", "B　測定2"]
     assert [page.table_source.itemText(i) for i in range(2)] == labels
@@ -360,15 +364,18 @@ def test_correction_status_distinguishes_selection_and_application(
     assert "I/O遅延を含む元の波形" in page.plot_note.text()
     page.show_result(read_display(applied.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
-    assert "校正時と経路が異なります" in page.phase.note.text()
-    assert "校正時と信号の通り道が異なる" in page.details.toPlainText()
+    assert "I/O遅延測定時と経路の記録が異なります" in page.phase.note.text()
+    assert "I/O遅延測定時と経路の記録が異なる" in page.details.toPlainText()
     page.phase.toggle.click()
     assert "暫定補正" in page.phase.state.text()
-    assert "校正時と経路が異なります" in page.phase.note.text()
+    assert "I/O遅延測定時と経路の記録が異なります" in page.phase.note.text()
     _install_capture(monkeypatch, lambda r: replace(r, reported_input_latency_s=0.03))
     failed = _run(tmp_path / "failed", apparatus, **options)
     page.show_result(read_result(failed.path))
-    assert "校正を選びましたが、I/O遅延を補正できませんでした。" in page.details.toPlainText()
+    assert (
+        "I/O遅延測定の結果を選びましたが、I/O遅延を補正できませんでした。"
+        in page.details.toPlainText()
+    )
     page.show_result(read_display(failed.path))
     page.plot_choice.setCurrentIndex(page.plot_choice.findData("phase"))
     assert not page.phase.toggle.isEnabled()
@@ -440,7 +447,20 @@ def test_old_measurement_without_quality_and_correction_fields(
     assert entry["kind"] == "level_check" and entry["has_raw"]
     page.show_result(read_result(run.path))
     assert "品質診断の記録なし" in page.details.toPlainText()
-    assert "参照した校正・代表候補の記録ID　記録なし" in page.details.toPlainText()
+    assert "参照したI/O遅延測定・代表候補の記録ID　記録なし" in page.details.toPlainText()
+
+
+def test_stable_io_delay_still_reports_provisional_correction(
+    page, tmp_path, loopback_apparatus, monkeypatch
+):
+    test_loopback._install_capture(monkeypatch)
+    run = test_loopback._run(tmp_path / "stable", loopback_apparatus, bounded=True, wav=False)
+    opened = read_result(run.path)
+    page.show_result(opened)
+    details = page.details.toPlainText()
+    assert opened["document"]["calibration"]["status"] == "stable_provisional"
+    assert "全試行の判定 安定" in details and "安定（暫定）" not in details
+    assert "補正値は暫定です" in details
 
 
 def test_calibration_requires_explicit_action_and_keeps_all_attempts(
@@ -455,14 +475,17 @@ def test_calibration_requires_explicit_action_and_keeps_all_attempts(
     assert selected == []
     assert "全試行の判定 不安定" in page.details.toPlainText()
     details = page.details.toPlainText()
-    assert "校正の判定" in details and "各試行と保存ファイル" in details
-    assert f"校正の保存先　{opened['document']['result_bundle']['path']}" in details
+    assert "I/O遅延測定の結果" in details and "各試行と保存ファイル" in details
+    assert f"I/O遅延測定の保存先　{opened['document']['result_bundle']['path']}" in details
+    assert "校正" not in details
+    assert "遅延の最大値と最小値の差" in details and "サンプル" in details
     assert "代表候補 8 / 10" in details
-    assert details.count("測定前の校正だけを使うので") == 1
+    assert details.count("RIR測定前に測ったI/O遅延だけを使うため") == 1
     assert "provisional_pre_only" not in details and "代表候補の記録ID" in details
     for trial in run.attempts:
         assert trial.trial_id in details
     assert not page.calibration_button.isHidden()
+    assert page.calibration_button.text() == "このI/O遅延測定の結果を測定画面で確認"
     page.set_busy(True)
     page.calibration_button.click()
     assert not selected
@@ -487,6 +510,6 @@ def test_loopback_checkpoint_survives_final_bundle_write_failure(
     monkeypatch.setattr(calibration_module, "save_bundle", fail_final)
     run = test_loopback._run(tmp_path / "unfinished-calibration", loopback_apparatus, wav=False)
     page.show_result(read_result(run.path))
-    assert "校正結果の保存なし" in page.details.toPlainText()
+    assert "I/O遅延測定結果の保存なし" in page.details.toPlainText()
     assert "録音信号 trial-005" in page.details.toPlainText()
     assert page.calibration_button.isHidden()

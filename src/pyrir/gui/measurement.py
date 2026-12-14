@@ -1,4 +1,4 @@
-"""励振、保存先と任意の事前校正を選ぶ。音声機器と数値配列はワーカーが扱う。"""
+"""励振、保存先と任意のI/O遅延測定を選ぶ。音声機器と数値配列はワーカーが扱う。"""
 
 from __future__ import annotations
 
@@ -10,7 +10,8 @@ from decimal import Decimal, InvalidOperation
 from pathlib import Path
 from uuid import uuid4
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtSvgWidgets import QSvgWidget
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -35,9 +36,10 @@ from pyrir.config import (
     MeasurementConfig,
     _parse_sweep_repetitions,
 )
-from pyrir.gui._result_messages import SETUP_LABELS, state_text
+from pyrir.gui._result_messages import AUTO_CONNECTION_PREFIX, SETUP_LABELS, state_text
 from pyrir.gui.common import attach_help, help_button
 from pyrir.gui.forms import add_field
+from pyrir.gui.guide import LOOPBACK_ALT, LOOPBACK_DIAGRAM
 from pyrir.gui.monitor import MonitorPanel
 from pyrir.gui.overview import MeasurementOverview
 from pyrir.gui.preparation import CalibrationFeedback, PreparationPanel
@@ -56,7 +58,7 @@ _SWEEP = (
     ("passband_start_hz", "平坦帯域の下端（Hz）", "p10"),
     ("passband_stop_hz", "平坦帯域の上端（Hz）", "p11"),
 )
-# 薄い文字の記入例は申告として保存しない。先頭6項目だけが校正・参照時に必要。
+# 薄い文字の記入例は申告として保存しない。どの欄も空欄で測定できる。
 _SETUP = (
     ("driver", "driver-name", "Yamaha Steinberg USB Driver"),
     ("driver_version", "driver-version", "2.1.6（ドライバの設定画面で確認）"),
@@ -67,7 +69,7 @@ _SETUP = (
     ("input_gain", "input-gain", "入力1のつまみは10時"),
     ("output_gain", "output-gain", "アンプの音量は−20 dB"),
 )
-_DRIVER_HINT = "ASIOでは「接続テスト」に成功すると、ドライバ名が自動で入ります。"
+_USE_REFERENCE = "同じ接続のまま、この結果をRIR測定に使う"
 
 
 # 画面で新しく作る測定の初期値。CLI、API、保存済みの測定信号の設定は変えない。
@@ -190,6 +192,7 @@ class MeasurementPage(QWidget):
         self._reviewed: dict | None = None
         self._generated_fields: dict[str, str] | None = None
         self._capture_requested = False
+        self._connection_id = AUTO_CONNECTION_PREFIX + uuid4().hex
         self.sweep: dict[str, QLineEdit] = {}
         self.setup_fields: dict[str, QLineEdit] = {}
 
@@ -303,7 +306,7 @@ class MeasurementPage(QWidget):
         notes.addRow(
             _text(
                 "このメモは「レベル確認」で保存します。"
-                "本測定では、I/O遅延の校正を参照しないときに保存します。"
+                "RIR測定では、I/O遅延測定の結果を使わないときに保存します。"
             )
         )
         self.source_mode.currentIndexChanged.connect(self._update_source)
@@ -311,96 +314,79 @@ class MeasurementPage(QWidget):
         self.source_id.textChanged.connect(self._update_source)
 
     def _build_calibration_start(self, calibration):
-        first = _form("1　ケーブルをつなぎ、保存先を選ぶ", calibration)
+        first = _form("１　ループバック接続と保存先設定", calibration)
         first.addRow(
             _help_note(
                 "スピーカーを消音し、出力音量と入力ゲインを下げます。ダイレクトモニターとファンタム電源（+48 V）を切ります。\n"
-                "同じ機器の LINE OUT と LINE IN をつなぎます。右の「？」で接続図を確認できます。\n"
+                "同じ機器の LINE OUT と LINE IN をケーブルでつなぎます。\n"
                 "「接続」で、ケーブルをつないだ入出力のチャンネルを選びます。",
                 "loopback",
             )
         )
-        first.addRow(
-            _text(
-                "録音を保存する親フォルダを選びます。新しいフォルダはPyRIRが作ります。"
-                "「測定条件」と同じ保存先を使い、どちらの画面でも変更できます。"
-            )
-        )
-        self.calibration_parent = _folder(
-            first, "校正の保存先（親フォルダ）", "calibration-parent", self
-        )
+        self.loopback_diagram = QSvgWidget(str(LOOPBACK_DIAGRAM))
+        self.loopback_diagram.setAccessibleName(LOOPBACK_ALT)
+        self.loopback_diagram.renderer().setAspectRatioMode(Qt.AspectRatioMode.KeepAspectRatio)
+        # 横幅が狭い画面でも左右の端子とケーブルを一緒に表示する。
+        self.loopback_diagram.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
+        self.loopback_diagram.setFixedHeight(172)
+        first.addRow(self.loopback_diagram)
+        self.calibration_parent = _folder(first, "I/O遅延測定の保存先", "calibration-parent", self)
         self.calibration_name = QLineEdit()
-        add_field(first, "校正のセッション名", self.calibration_name, "calibration-name")
+        add_field(first, "セッション名", self.calibration_name, "calibration-name")
         _share_text(self.directory, self.calibration_parent)
         _share_text(self.name, self.calibration_name)
 
     def _build_setup(self, calibration):
-        setup = _form("2　機器の設定と配線を記録する", calibration)
-        setup.addRow(
-            _help_note(
-                "ドライバ名から「今回の接続名」までの6項目を記入してください。ゲインのメモは任意です。\n"
-                "薄い文字は記入例です。ここに書いても機器の設定は変わりません。",
-                "p49",
-            )
-        )
+        setup = _form("２　機器の設定の記録", calibration)
+        self.record_toggle = QCheckBox("記録欄を表示（任意）")
+        attach_help(self.record_toggle, "p49")
+        row = QHBoxLayout()
+        row.addWidget(self.record_toggle)
+        row.addStretch()
+        row.addWidget(help_button(self.record_toggle, "p49"))
+        setup.addRow(row)
         self._auto_driver: str | None = None
-        self.setup_hint = _text(_DRIVER_HINT)
-        setup.addRow(self.setup_hint)
         for key, topic, example in _SETUP:
-            title = SETUP_LABELS[key] + ("（任意）" if key in ("input_gain", "output_gain") else "")
             editor = QLineEdit()
             editor.setPlaceholderText(f"例　{example}")
-            add_field(setup, title, editor, topic)
+            add_field(setup, SETUP_LABELS[key], editor, topic)
             self.setup_fields[key] = editor
         self.setup_fields["driver"].textChanged.connect(self._keep_driver_edit)
 
+        def show_fields(visible):
+            # 表示のみ切り替える。入力したメモは閉じても保存・照合の対象。
+            for index in range(1, setup.rowCount()):
+                setup.setRowVisible(index, visible)
+
+        self.record_toggle.toggled.connect(show_fields)
+        show_fields(False)
+
     def _keep_driver_edit(self, text: str) -> None:
-        # 書き換えた値があるときは、次の接続テストでもそのまま残す。
-        if self._auto_driver is not None and self._auto_driver != text:
+        if self._auto_driver != text:
             self._auto_driver = None
-            self.setup_hint.setText(
-                "手入力したドライバ名は接続先を替えても残ります。機器を替えたら見直してください。"
-            )
 
     def set_connection_check(self, report: dict | None) -> None:
-        """接続テストで確認できた表示名だけを、編集できる記録として補う。"""
+        """手入力を優先し、接続テストで確認できたASIOの表示名だけを自動入力する。"""
         driver = self.setup_fields["driver"]
         if driver.text().strip() and self._auto_driver is None:
-            self.setup_hint.setText(
-                "入力したドライバ名が、今の接続先と合っているか確認してください。"
-            )
             return
-        if not report or report.get("status") != "passed":
-            if self._auto_driver is not None:
-                driver.clear()
-            self.setup_hint.setText(_DRIVER_HINT)
-            return
-
-        # ASIOでは入出力に同じドライバの項目を選ぶ。ほかの方式の表示名は
-        # マイクやスピーカーの名前にもなるため、ドライバ名には転記しない。
-        selection = report["selection"]
-        source = report["inventory"]["devices"][selection["input_device"]]
-        if "asio" in source["host_api_name"].casefold():
-            self._auto_driver = source["name"]
-            driver.setText(self._auto_driver)
-            message = "接続テストで選んだASIOの表示名をドライバ名に入れました。書き換えられます。"
-        else:
-            if self._auto_driver is not None:
-                driver.clear()
-            mode = {"shared": "共有", "exclusive": "排他"}.get(selection["wasapi_mode"])
-            message = "接続テストではドライバ名が分からないため、機器の設定画面で確認してください。"
-            if mode:
-                message += f" 今回選んだWASAPIのモードは「{mode}」です。"
-        self.setup_hint.setText(message)
+        if report and report.get("status") == "passed":
+            source = report["inventory"]["devices"][report["selection"]["input_device"]]
+            if "asio" in source["host_api_name"].casefold():
+                self._auto_driver = source["name"]
+                driver.setText(self._auto_driver)
+                return
+        if self._auto_driver is not None:
+            driver.clear()
 
     def _build_reference(self, calibration):
-        run = _form("3　遅れを測る（事前校正）", calibration)
+        run = _form("３　I/O遅延測定の実施", calibration)
         self.calibration_signal = _text("")
         run.addRow(self.calibration_signal)
         self.repetitions = QLineEdit(str(CalibrationConfig().repetitions))
-        add_field(run, "校正の試行数", self.repetitions, "p17")
+        add_field(run, "I/O遅延測定の試行数", self.repetitions, "p17")
         self.bounded = QCheckBox("遅れがばらついたら5回追加（最大10回）")
-        add_field(run, "校正の追加測定", self.bounded, "p55")
+        add_field(run, "I/O遅延の追加測定", self.bounded, "p55")
         self._regular_repetitions = self.repetitions.text()
         self.bounded.toggled.connect(self._set_bounded)
         delay = DelayConfig()
@@ -408,7 +394,7 @@ class MeasurementPage(QWidget):
         self.search_stop = QLineEdit(str(delay.search_stop_s))
         add_field(run, "主ピーク探索の下限（秒）", self.search_start, "p19")
         add_field(run, "主ピーク探索の上限（秒）", self.search_stop, "p20")
-        self.calibrate = QPushButton("事前校正を開始（測定信号を出力）")
+        self.calibrate = QPushButton("I/O遅延測定を開始（測定信号を出力）")
         self.calibrate.setProperty("primary", True)
         attach_help(self.calibrate, "calibrate")
         self.calibrate.clicked.connect(lambda: self.start_requested.emit("calibrate"))
@@ -416,45 +402,46 @@ class MeasurementPage(QWidget):
         run.addRow(self.calibration_feedback)
         run.addRow(self.calibrate)
 
-        reference = _form("4　本測定で校正を使う（任意）", calibration)
-        self.calibration_status = _text("校正結果はまだ読み込んでいません。")
-        reference.addRow(self.calibration_status)
-        reference.addRow(
-            _text(
-                "事前校正を始めるときは、以下は空欄で構いません。使える校正結果があれば、自動で入ります。\n"
-                "以前の校正を呼び出すには「結果」で開き、「この校正を測定画面で確認」を押します。"
-            )
+        reference = _form("４　I/O遅延測定の結果とRIR測定への反映", calibration)
+        self.calibration_status = _text("—")
+        self.calibration_status.setObjectName("delayVerdict")
+        self.calibration_spread = _text("—")
+        reference.addRow("I/O遅延測定の結果", self.calibration_status)
+        reference.addRow("遅延の最大値と最小値の差", self.calibration_spread)
+        self.calibration_note = _text("")
+        reference.addRow(self.calibration_note)
+        self.calibration_note.hide()
+        self.ref_bundle = _folder(
+            reference, "I/O遅延測定結果のフォルダ", "calibration-folder", self
         )
-        self.ref_bundle = _folder(reference, "校正結果のフォルダ", "calibration-folder", self)
+        self.ref_bundle.setPlaceholderText("測定が終わると自動で入ります")
         self.ref_id = QLineEdit()
-        self.ref_id.setPlaceholderText("校正を終えるか、保存した校正を呼び出すと入ります")
-        add_field(reference, "使う校正結果のID", self.ref_id, "calibration-id")
+        self.ref_id.setPlaceholderText("測定結果から自動で入ります")
+        add_field(reference, "測定結果のID", self.ref_id, "calibration-id")
         self.block = QLineEdit()
-        self.block.setPlaceholderText("校正時にPyRIRが付けたIDが入ります")
-        add_field(reference, "校正時の測定ブロックID", self.block, "p53")
+        self.block.setPlaceholderText("測定結果から自動で入ります")
+        add_field(reference, "測定ブロックID", self.block, "p53")
         self.reference_clock = QLineEdit()
         # 旧版とCLIでは空白も含めて記録文をそのまま照合する。長い保存文を
         # QLineEditの既定（32,767文字）で切り詰めて別の条件にしない。
         self.reference_clock.setMaxLength(2**31 - 1)
         self.reference_clock.setPlaceholderText(
-            "以前の校正を手動で指定するときは、保存した文をそのまま入力"
+            "以前の結果を手動で指定するときは、保存した文をそのまま入力"
         )
         clock_row = reference.rowCount()
         add_field(
-            reference, "校正時のクロックの記録（任意）", self.reference_clock, "calibration-clock"
+            reference, "測定時のクロックの記録（任意）", self.reference_clock, "calibration-clock"
         )
         reference.setRowVisible(clock_row, False)
-        self.use_reference = QCheckBox("接続が続いていることを確認し、この校正を使う")
-        add_field(reference, "測定時の参照", self.use_reference, "p21")
+        self.use_reference = QCheckBox(_USE_REFERENCE)
+        add_field(reference, "RIR測定への反映", self.use_reference, "p21")
         reference.addRow(
-            _text(
-                "本測定の前に音量を下げて配線をマイクとスピーカーに戻し、入力端子の種類を見直してください。"
-                "機器をパソコンにつなぎ直したとき、機器の再起動やドライバの設定変更をしたときは、改めて校正します。"
-            )
+            _text("RIRの測定前にループバック接続をマイクとスピーカーの接続に戻して下さい。")
         )
 
         def reference_changed():
             self._clear_reference_clock()
+            self._show_verdict("未確認" if self.ref_bundle.text().strip() else "—")
             reference.setRowVisible(
                 clock_row, bool(self.ref_bundle.text().strip() and self.ref_id.text().strip())
             )
@@ -570,7 +557,7 @@ class MeasurementPage(QWidget):
                 repetitions=_number(self.repetitions, integer=True)
             ).repetitions
         except ValueError as error:
-            raise ValueError("校正の試行数は1以上の整数にしてください。") from error
+            raise ValueError("I/O遅延測定の試行数は1以上の整数にしてください。") from error
 
     def set_connection_status(self, problem: str, test: str):
         self.preparation.set_connection(problem, test)
@@ -578,7 +565,7 @@ class MeasurementPage(QWidget):
         self._update_calibration_plan()
 
     def _update_calibration_plan(self):
-        # 本測定の反復数や参照用IDは校正の入力ではない。ファイルの存在や機器は開始後に調べる。
+        # 本測定の反復数や参照用IDはI/O遅延測定の入力に含めない。ファイルの存在や機器は開始後に調べる。
         signal = self._signal
         if signal is None:
             self.calibration_signal.setText(
@@ -611,7 +598,7 @@ class MeasurementPage(QWidget):
 
     def _update_wav(self):
         self.wav_mode.setEnabled(self.wav.isChecked())
-        reason = "②は校正済みでも現在は選べません。"
+        reason = "②はI/O遅延を測定済みでも現在は選べません。"
         if not self.use_reference.isChecked():
             reason += " このオプション選択はI/O遅延の事前測定が必要です。"
         self.wav_description.setText(
@@ -626,9 +613,9 @@ class MeasurementPage(QWidget):
     def _clear_selection(self):
         self.use_reference.setChecked(False)
         self.use_reference.setText(
-            "接続と上記のクロックを確認し、この校正を使う"
+            "接続とクロックを確認し、この結果をRIR測定に使う"
             if self.reference_clock.text().strip()
-            else "接続が続いていることを確認し、この校正を使う"
+            else _USE_REFERENCE
         )
 
     def _clear_reference_clock(self):
@@ -828,28 +815,42 @@ class MeasurementPage(QWidget):
             f"　録音の状態　{status}"
         )
 
-    def set_calibration(self, report: dict):
+    def _show_verdict(self, verdict: str, spread: float | None = None, note: str = ""):
+        self.calibration_status.setText(verdict)
+        self.calibration_spread.setText("—" if spread is None else f"{spread:.6g} サンプル")
+        self.calibration_note.setText(note)
+        self.calibration_note.setVisible(bool(note))
+
+    def clear_calibration(self):
         self._clear_reference_clock()
         self.ref_bundle.clear()
         self.ref_id.clear()
         self.block.clear()
+        self._show_verdict("—")
+
+    def set_calibration(self, report: dict):
+        self.clear_calibration()
+        self._update_calibration_plan()
+        if report.get("status") in ("cancelled", "failed"):
+            self._show_verdict(
+                state_text(report["status"]), note="詳しくは「結果」を確認してください。"
+            )
+            return
+
         calibration = report.get("calibration") or {}
         bounded = report.get("bounded") or {}
         assessment = bounded.get("assessment") or {}
         status = calibration.get("status", "未算出")
-        attempts = report.get("attempted_trials", 0)
-        info = f"校正を{attempts}回実施　全体の判定　{state_text(status)}"
-        spread = calibration.get("range_samples")
-        if spread is not None:
-            info += f"　遅れの最大値と最小値の差　{spread:.6g} 標本"
+        note = ""
         identifier = None
         if status in ("stable_provisional", "insufficient_count"):
             identifier = report.get("calibration_record_id")
             if status == "insufficient_count":
-                info += "（回数が少ないため参考値です）"
+                note = "有効な測定が5回未満のため、遅延は参考値です。"
         elif assessment.get("status") == "representative_candidate":
             identifier = bounded.get("assessment_record_id")
-            info += f"　代表候補 {len(assessment['representative_trial_ids'])}/{attempts}回"
+            count = len(assessment["representative_trial_ids"])
+            note = f"代表候補（{count}/{report['attempted_trials']}回）を選べます。"
         if identifier and report.get("calibration_bundle_path"):
             self.ref_bundle.setText(str(report["calibration_bundle_path"]))
             self.ref_id.setText(identifier)
@@ -858,33 +859,31 @@ class MeasurementPage(QWidget):
             if isinstance(statement, str) and statement.strip():
                 self.reference_clock.setText(statement)
                 self.reference_clock.setReadOnly(True)
-            info += "　参照できる校正候補があります。"
-        if report.get("status") in ("cancelled", "failed"):
-            info = (
-                f"校正の状態　{state_text(report['status'])}　詳しくは「結果」を確認してください。"
-            )
-        self.calibration_status.setText(info)
-        self.calibration_feedback.show_result(info)
+        else:
+            note = "この結果はRIR測定に使えません。詳しくは「結果」を確認してください。"
+        self._show_verdict(state_text(status), calibration.get("range_samples"), note)
 
     def reveal_calibration_feedback(self):
         # スクロールで開始ボタンだけが見えていた場合も、直上の案内を表示する。
         self._calibration_tab.ensureWidgetVisible(self.calibration_feedback, 0, 55)
 
     def review_calibration(self, report: dict) -> None:
-        """過去の結果を選んだときは、新規校正の入力欄を通らず参照欄を開く。"""
+        """新しい結果と、一覧で明示的に選んだ結果を同じ場所に表示する。"""
         self.set_calibration(report)
         self.tabs.setCurrentWidget(self._calibration_tab)
-        self._calibration_tab.ensureWidgetVisible(self.use_reference)
+        # 結果とクロック欄の表示でレイアウトが変わった後に手順4の先頭を見せる。
+        QTimer.singleShot(0, self, self._reveal_verdict)
+
+    def _reveal_verdict(self):
+        bar = self._calibration_tab.verticalScrollBar()
+        panel = self.calibration_status.parentWidget()
+        bar.setValue(panel.y())
 
     def invalidate_connection(self):
+        self._connection_id = AUTO_CONNECTION_PREFIX + uuid4().hex
         self.set_connection_check(None)
         self.monitor.reset()
-        if self.ref_bundle.text() or self.ref_id.text() or self.block.text():
-            self.calibration_status.setText("接続条件が変わったため、以前の校正候補を外しました。")
-        self._clear_reference_clock()
-        self.ref_bundle.clear()
-        self.ref_id.clear()
-        self.block.clear()
+        self.clear_calibration()
         self.setup_fields["connection_id"].clear()
         self.clear_level()
 
@@ -906,11 +905,11 @@ class MeasurementPage(QWidget):
             setup["placement"] = self.placement.text()
         delay = inverse = None
         if kind == "calibrate" or reference is not None:
-            for key, _, _ in _SETUP[:6]:
-                if key not in setup:
-                    raise ValueError(
-                        f"「I/O遅延の測定」の「{SETUP_LABELS[key]}」を記入してください。"
-                    )
+            # 保存形式と実際の機器・設定の照合を保つ。未入力は推測せず、
+            # 名前のない接続はアプリの再起動や接続条件の変更をまたいで参照しない。
+            setup.setdefault("connection_id", self._connection_id)
+            for key in ("driver", "driver_version", "driver_buffer", "input_mode", "dsp"):
+                setup.setdefault(key, "未記録")
             setup = LoopbackSetup.from_dict(setup).to_dict()
             start = _number(self.search_start)
             stop = _number(self.search_stop)
@@ -949,7 +948,7 @@ class MeasurementPage(QWidget):
         excitation = self.excitation_parameters(sample_rate_hz)
         settings = self._analysis_settings(kind)
         bounded = kind == "calibrate" and self.bounded.isChecked()
-        # 本測定は同じ録音内の反復、校正は独立した試行。レベル確認は常に単発。
+        # 本測定は同じ録音内の反復、I/O遅延測定は独立した試行。レベル確認は常に単発。
         if kind == "measure":
             settings["repetitions"] = _parse_sweep_repetitions(self.sweep_repetitions.text())
         elif kind == "calibrate":

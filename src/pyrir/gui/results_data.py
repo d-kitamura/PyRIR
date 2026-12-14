@@ -188,7 +188,7 @@ def _read_result(path, *, display: bool):
         document = load_loopback_session(path)
         return {"kind": "calibrate", "path": str(path), "document": document, "plots": {}}
     if kind != FORMAT:
-        raise StorageError("PyRIRの音響測定・レベル確認・校正セッションを選択してください")
+        raise StorageError("PyRIRの音響測定・レベル確認・I/O遅延測定のセッションを選択してください")
 
     inspected = _inspect_measurement_session(path)
     document = inspected.document
@@ -210,7 +210,7 @@ def _read_result(path, *, display: bool):
         "files": _file_rows(inspected.manifests, document),
     }
     if display and plots:
-        # 解析オブジェクトごと残すと、逆フィルタや校正の親配列まで保持してしまう。
+        # 解析オブジェクトごと残すと、逆フィルタやI/O遅延測定の親配列まで保持してしまう。
         detail = report["_zoom"] = {}
         if "raw" in plots:
             detail["raw"] = raw.samples
