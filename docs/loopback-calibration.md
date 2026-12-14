@@ -5,6 +5,8 @@
 設計判断は[D037](decisions.md)、数値指標は[遅延仕様](latency-spec.md)と[推定API](delay-estimation.md)、取得契約は[取得ガイド](acquisition.md)、各設定の目安は[パラメータガイド](parameter-guide.md)を参照する。
 P4.3の個別取得・解析とは別に、Windows 11＋URX44V／ASIO／48 kHz／driver v2.1.11・Standard・512標本で、P4.4の取得→IR解析→校正→保存→読込みを確認した。[実機結果](research/p4-4-school-calibration-02.md)と[現在地](status.md)に確認範囲を記録する。絶対精度や校正の再利用条件全体を保証するものではない。
 
+**GUIから測る場合**　[画面でのI/O遅延測定の手順](gui-quickstart.md#loopback)を参照。[D088](decisions.md#d088)で、GUIでは機器設定の記入をすべて任意とした。接続名を省略すると現在の接続にのみ有効な識別子を付ける。以下はPython APIとCLIで直接指定するときの手順で、必要な項目は従来どおり。
+
 ## 1. 実行前の準備
 
 最新版を新しいフォルダへ展開した場合は、そのフォルダで仮想環境の作成・依存導入・editable導入も行う。ソースの取得だけではPython環境の準備は完了しない。[学校PCの準備手順](urx44v-first-run.md)の§3を参照する。既存フォルダと`.venv`を引き継ぐ更新とは区別し、別フォルダの`.venv`をそのままコピーしない。準備後は`audio calibrate --help`で新しいコマンドの表示を確認する。
