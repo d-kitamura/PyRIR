@@ -113,9 +113,9 @@ class PreparationPanel(QFrame):
 
     def set_reference(self, selected: bool):
         self.reference.setText(
-            "RIR測定でI/O遅延測定の結果を参照する（条件を照合）"
+            "次のRIR測定でI/O遅延を参照する（条件を照合）"
             if selected
-            else "RIR測定でI/O遅延測定の結果を参照しない"
+            else "次のRIR測定でI/O遅延を参照しない"
         )
 
     def clear_level(self):

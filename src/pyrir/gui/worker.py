@@ -223,7 +223,11 @@ def run_job(kind: str, payload: dict, control: AcquisitionControl, progress) -> 
             **common,
         )
     # APIの運用終了と取得／解析の成否は別。中断・部分保存も元のstatusで返す。
-    return {**result.to_dict(), "source_warnings": warnings}
+    report = {**result.to_dict(), "source_warnings": warnings}
+    if kind == "calibrate":
+        # 測定直後にも、保存結果を開いたときと同じクロックの記録を手順4に渡す。
+        report["settings"] = {"selection": selection.to_dict()}
+    return report
 
 
 def _watch_cancel(commands, control: AcquisitionControl) -> None:

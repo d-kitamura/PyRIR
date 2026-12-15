@@ -73,8 +73,8 @@ def test_installed_topic_anchors_match_guide():
         ("I/O遅延測定を開始（測定信号を出力）", "calibrate"),
         ("I/O遅延測定の結果とRIR測定への反映", "p21"),
         ("遅延の最大値と最小値の差", "p17"),
-        ("同じ接続のまま、この結果をRIR測定に使う", "p21"),
-        ("接続とクロックを確認し、この結果をRIR測定に使う", "p21"),
+        ("同じ接続のまま、この結果を次のRIR測定に使う", "p21"),
+        ("接続とクロックを確認し、この結果を次のRIR測定に使う", "p21"),
         ("I/O遅延測定結果のフォルダを選択", "calibration-folder"),
         ("測定結果のID", "calibration-id"),
         ("測定ブロックID", "p53"),
@@ -282,6 +282,7 @@ def test_delay_help_distinguishes_fresh_results_from_saved_references():
         assert "「安定」" in summary and "自動でチェックが入ります" in summary
     assert "自動でチェックは入りません" in "".join(topics["review-calibration"].summary)
     assert "チェックを外します" in "".join(topics["p21"].summary)
+    assert "保存済みのRIRには反映されません" in "".join(topics["p21"].summary)
     assert "回数不足" in topics["p21"].markdown and "代表候補" in topics["p21"].markdown
     assert "p21" in topics["p22"].related
     assert "未選択" in "".join(topics["p22"].summary)

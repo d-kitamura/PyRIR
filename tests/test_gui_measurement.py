@@ -353,6 +353,21 @@ def test_fresh_result_is_selected_after_clock_and_cleared_on_edit_or_failed_retr
     }
     page.set_calibration(report, just_measured=True)
     assert page.use_reference.isChecked() and page.reference_clock.isReadOnly()
+    page.set_calibration(report)
+    assert page.use_reference.isChecked()
+    page.use_reference.click()
+    page.set_calibration(report)
+    assert not page.use_reference.isChecked()
+    for changes in (
+        {"block_id": "block02"},
+        {"calibration_record_id": "r_000002"},
+        {"calibration_bundle_path": "other/result"},
+        {"settings": {"selection": {"clock_evidence": "別の記録"}}},
+    ):
+        page.set_calibration(report, just_measured=True)
+        page.set_calibration({**report, **changes})
+        assert not page.use_reference.isChecked()
+    page.set_calibration(report, just_measured=True)
     page.ref_id.setText("r_000002")
     assert not page.use_reference.isChecked()
     for changes in (

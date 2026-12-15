@@ -166,7 +166,7 @@ def test_never_mix_corrected_and_uncorrected_phases(page, applied, plain, plain_
     page.phase.toggle.click()
     page.show_result(plain)
     assert not page.phase.toggle.isEnabled() and not page.phase.toggle.isChecked()
-    assert "I/O遅延測定の結果を選んでいません" in page.phase.note.text()
+    assert "I/O遅延が「未選択」" in page.phase.note.text()
     _check_series(page, {"A": plain["plots"]["phase"]})
 
 

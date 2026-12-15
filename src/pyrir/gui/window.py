@@ -398,8 +398,7 @@ class MainWindow(QMainWindow):
         self._request(kind, settings)
 
     def _review_calibration(self, report: dict) -> None:
-        # 結果を見ただけでは次の測定条件を変えない。ここでは候補を示すだけで、
-        # 適用には測定画面で同じ接続の継続を明示する必要がある。
+        # 選択中の結果を再確認した場合だけ選択を保つ。別の結果は候補として示す。
         doc = report["document"]
         bundle = doc.get("result_bundle")
         self._navigate(1)

@@ -69,7 +69,7 @@ _SETUP = (
     ("input_gain", "input-gain", "入力1のつまみは10時"),
     ("output_gain", "output-gain", "アンプの音量は−20 dB"),
 )
-_USE_REFERENCE = "同じ接続のまま、この結果をRIR測定に使う"
+_USE_REFERENCE = "同じ接続のまま、この結果を次のRIR測定に使う"
 
 
 # 画面で新しく作る測定の初期値。CLI、API、保存済みの測定信号の設定は変えない。
@@ -612,7 +612,7 @@ class MeasurementPage(QWidget):
     def _clear_selection(self):
         self.use_reference.setChecked(False)
         self.use_reference.setText(
-            "接続とクロックを確認し、この結果をRIR測定に使う"
+            "接続とクロックを確認し、この結果を次のRIR測定に使う"
             if self.reference_clock.text().strip()
             else _USE_REFERENCE
         )
@@ -827,7 +827,16 @@ class MeasurementPage(QWidget):
         self.block.clear()
         self._show_verdict("—")
 
+    def _reference_key(self) -> tuple[str, str, str, str]:
+        return (
+            self.ref_bundle.text(),
+            self.ref_id.text(),
+            self.block.text(),
+            self.reference_clock.text(),
+        )
+
     def set_calibration(self, report: dict, *, just_measured: bool = False):
+        previous = self._reference_key() if self.use_reference.isChecked() else None
         self.clear_calibration()
         self._update_calibration_plan()
         if report.get("status") in ("cancelled", "failed"):
@@ -859,13 +868,14 @@ class MeasurementPage(QWidget):
                 self.reference_clock.setText(statement)
                 self.reference_clock.setReadOnly(True)
             # 参照欄の変更は選択を解除するので、全項目を入れた後に切り替える。
-            # 履歴からの再利用、回数不足、全体が不安定な代表候補は手動で選ぶ。
-            if (
-                just_measured
-                and report.get("status") == "completed"
-                and status == "stable_provisional"
-            ):
-                self.use_reference.setChecked(True)
+            # 「測定画面で確認」で同じ結果を見直しても、利用者の選択は変えない。
+            # 記録IDは別のフォルダでも同じ値になるので、参照先とクロックも照合する。
+            if report.get("status") == "completed":
+                self.use_reference.setChecked(
+                    status == "stable_provisional"
+                    if just_measured
+                    else previous == self._reference_key()
+                )
         else:
             note = "この結果はRIR測定に使えません。詳しくは「結果」を確認してください。"
         self._show_verdict(state_text(status), calibration.get("range_samples"), note)

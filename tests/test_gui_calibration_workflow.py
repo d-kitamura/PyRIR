@@ -183,3 +183,62 @@ def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
     with pytest.raises(ValueError, match="connection_id"):
         job.complete()
     assert len(acoustic) == 2
+
+
+def test_selecting_delay_after_recording_only_affects_new_rirs(
+    calibration_window, apparatus, monkeypatch, tmp_path
+):
+    window, job = calibration_window
+    page, results = window.measurement, window.results
+    _connect(window, apparatus)
+    page.directory.setText(str(tmp_path))
+    page.sweep_repetitions.setText("1")
+    _install_capture(monkeypatch)
+    page.calibrate.click()
+    delay = job.complete()
+    job.complete()
+    assert page.use_reference.isChecked() and "次のRIR測定" in page.use_reference.text()
+
+    # 選択中の結果を確認するだけでは、自動で入ったチェックは外れない。
+    window.navigation.button(2).click()
+    window.results.calibration_button.click()
+    assert page.use_reference.isChecked()
+
+    # 先に参照を外して録音し、あとで履歴のI/O遅延を選び直す。
+    page.use_reference.click()
+    page.tabs.setCurrentIndex(0)
+    _capture_delayed(monkeypatch, 8)
+    page.measure.click()
+    previous = job.complete()
+    job.complete()
+    wait_for_display(window)
+    window.open_session(delay["path"])
+    job.complete()
+    results.calibration_button.click()
+    assert not page.use_reference.isChecked()
+    assert page.reference_clock.text() and "次のRIR測定" in page.use_reference.text()
+    page.use_reference.click()
+    assert "次のRIR測定" in page.reference_state.text()
+
+    # 手順4はオンのままでも、録音済みのRIRに別の測定の値を後付けしない。
+    window.navigation.button(2).click()
+    window.open_session(previous["path"])
+    assert job.complete()["document"]["calibration_selection"] is None
+    wait_for_display(window)
+    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    assert page.use_reference.isChecked() and not results.phase.toggle.isEnabled()
+    assert "保存済みのRIR" in results.phase.note.text()
+    assert "測り直して" in results.phase.note.text()
+
+    window.navigation.button(1).click()
+    page.tabs.setCurrentIndex(0)
+    page.measure.click()
+    new = job.complete()
+    assert new["calibration_selection"]["record_id"] == delay["calibration_record_id"]
+    assert new["delay_analysis"]["status"] == "applied"
+    job.complete()
+    wait_for_display(window)
+    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    assert results.phase.toggle.isEnabled() and not results.phase.toggle.isChecked()
+    results.phase.toggle.click()
+    assert results.phase.state.text() == "暫定補正"
