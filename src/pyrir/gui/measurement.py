@@ -404,7 +404,6 @@ class MeasurementPage(QWidget):
 
         reference = _form("４　I/O遅延測定の結果とRIR測定への反映", calibration)
         self.calibration_status = _text("—")
-        self.calibration_status.setObjectName("delayVerdict")
         self.calibration_spread = _text("—")
         reference.addRow("I/O遅延測定の結果", self.calibration_status)
         reference.addRow("遅延の最大値と最小値の差", self.calibration_spread)
@@ -828,7 +827,7 @@ class MeasurementPage(QWidget):
         self.block.clear()
         self._show_verdict("—")
 
-    def set_calibration(self, report: dict):
+    def set_calibration(self, report: dict, *, just_measured: bool = False):
         self.clear_calibration()
         self._update_calibration_plan()
         if report.get("status") in ("cancelled", "failed"):
@@ -851,7 +850,7 @@ class MeasurementPage(QWidget):
             identifier = bounded.get("assessment_record_id")
             count = len(assessment["representative_trial_ids"])
             note = f"代表候補（{count}/{report['attempted_trials']}回）を選べます。"
-        if identifier and report.get("calibration_bundle_path"):
+        if identifier and report.get("calibration_bundle_path") and report.get("block_id"):
             self.ref_bundle.setText(str(report["calibration_bundle_path"]))
             self.ref_id.setText(identifier)
             self.block.setText(report["block_id"])
@@ -859,6 +858,14 @@ class MeasurementPage(QWidget):
             if isinstance(statement, str) and statement.strip():
                 self.reference_clock.setText(statement)
                 self.reference_clock.setReadOnly(True)
+            # 参照欄の変更は選択を解除するので、全項目を入れた後に切り替える。
+            # 履歴からの再利用、回数不足、全体が不安定な代表候補は手動で選ぶ。
+            if (
+                just_measured
+                and report.get("status") == "completed"
+                and status == "stable_provisional"
+            ):
+                self.use_reference.setChecked(True)
         else:
             note = "この結果はRIR測定に使えません。詳しくは「結果」を確認してください。"
         self._show_verdict(state_text(status), calibration.get("range_samples"), note)
@@ -867,9 +874,9 @@ class MeasurementPage(QWidget):
         # スクロールで開始ボタンだけが見えていた場合も、直上の案内を表示する。
         self._calibration_tab.ensureWidgetVisible(self.calibration_feedback, 0, 55)
 
-    def review_calibration(self, report: dict) -> None:
+    def review_calibration(self, report: dict, *, just_measured: bool = False) -> None:
         """新しい結果と、一覧で明示的に選んだ結果を同じ場所に表示する。"""
-        self.set_calibration(report)
+        self.set_calibration(report, just_measured=just_measured)
         self.tabs.setCurrentWidget(self._calibration_tab)
         # 結果とクロック欄の表示でレイアウトが変わった後に手順4の先頭を見せる。
         QTimer.singleShot(0, self, self._reveal_verdict)

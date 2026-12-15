@@ -19,7 +19,7 @@ QLabel#stateCaption {
     background: transparent; border: none; border-left: 3px solid #708c9e;
     padding-left: 3px; color: #465e70;
 }
-QLabel#monitorState, QLabel#phaseState, QLabel#calibrationState, QLabel#delayVerdict {
+QLabel#monitorState, QLabel#phaseState, QLabel#calibrationState {
     background: transparent; border: none; padding-right: 6px;
     color: #075c83; font-weight: 700;
 }

@@ -282,6 +282,16 @@ def test_delay_verdict_and_spread_appear_beside_separate_labels(qapp, window):
     page = window.measurement
     page.tabs.setCurrentIndex(1)
     tab = page.tabs.currentWidget().widget()
+    qapp.processEvents()
+    status, spread = page.calibration_status, page.calibration_spread
+    assert status.text() == spread.text() == "—"
+    assert status.font() == spread.font()
+    assert status.foregroundRole() == spread.foregroundRole()
+    assert status.palette().color(status.foregroundRole()) == spread.palette().color(
+        spread.foregroundRole()
+    )
+    assert status.contentsRect().left() == spread.contentsRect().left()
+    assert status.x() == spread.x()
     page.set_calibration(
         {
             "calibration": {"status": "stable_provisional", "range_samples": 5.78675e-06},
@@ -291,7 +301,7 @@ def test_delay_verdict_and_spread_appear_beside_separate_labels(qapp, window):
         }
     )
     qapp.processEvents()
-    status, spread = page.calibration_status, page.calibration_spread
+    assert status.x() == spread.x()
     assert status.text() == "安定" and spread.text() == "5.78675e-06 サンプル"
     assert (
         status.mapTo(tab, status.rect().bottomLeft()).y()

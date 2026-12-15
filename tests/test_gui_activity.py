@@ -182,6 +182,12 @@ def test_failed_check_report_is_distinct_from_successful_worker_exit(window):
             "ValueError: calibration acquisition configuration mismatch: driver",
             "機器の設定を確認",
         ),
+        (
+            "measure",
+            "ValueError: actual excitation or measurement configuration differs from calibration",
+            "測定信号が異なります",
+        ),
+        ("measure", "ValueError: inverse regularization differs from calibration", "正則化係数"),
         ("open", "StorageResourceError: exceeds memory budget", "メモリ"),
         ("measure", "帯域を確認してください。" + "入力値" * 40, "帯域を確認"),
     ],

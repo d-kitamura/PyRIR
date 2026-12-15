@@ -622,7 +622,7 @@ class MainWindow(QMainWindow):
 
     def _capture_finished(self, kind: str, report: dict) -> None:
         if kind == "calibrate":
-            self.measurement.review_calibration(report)
+            self.measurement.review_calibration(report, just_measured=True)
         else:
             self.measurement.set_level(report)
         # I/O遅延測定の不成立・録再の中断・WAVのみ失敗も、保存されたセッションへ進める。

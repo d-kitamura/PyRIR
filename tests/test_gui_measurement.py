@@ -242,24 +242,29 @@ def test_bounded_default_and_optional_gain(page):
         ("unstable", False, None),
     ],
 )
-def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
+def test_only_stable_new_loopback_is_selected_and_reconnection_clears_selection(
     page, status, candidate, eligible
 ):
+    spread = 1.01 if status == "unstable" else 0.01
     assessment = {
         "status": "representative_candidate" if candidate else "rejected",
         "representative_trial_ids": list(range(9)) if candidate else [],
     }
     page.set_calibration(
         {
-            "calibration": {"status": status, "range_samples": 1.01},
+            "status": "completed",
+            "calibration": {"status": status, "range_samples": spread},
             "calibration_bundle_path": "cal/result",
             "attempted_trials": 10,
             "calibration_record_id": "r_000001",
             "block_id": "block01",
             "bounded": {"assessment": assessment, "assessment_record_id": "r_000002"},
-        }
+        },
+        just_measured=True,
     )
-    assert page.parameters("measure", 48000)["reference"] is None
+    auto = status == "stable_provisional"
+    assert page.use_reference.isChecked() is auto
+    assert (page.parameters("measure", 48000)["reference"] is not None) is auto
     assert page.ref_id.text() == (eligible or "")
     verdict = {
         "stable_provisional": "安定",
@@ -267,8 +272,8 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
         "unstable": "不安定",
     }[status]
     assert page.calibration_status.text() == verdict
-    assert page.calibration_spread.text() == "1.01 サンプル"
-    assert "参照しない" in page.reference_state.text()
+    assert page.calibration_spread.text() == f"{spread} サンプル"
+    assert ("参照する" if auto else "参照しない") in page.reference_state.text()
     if candidate:
         assert "9/10" in page.calibration_note.text()
     if eligible:
@@ -288,10 +293,7 @@ def test_new_loopback_stays_unselected_and_reconnection_clears_selection(
         assert not page.wav_mode.model().item(2).isEnabled()
         page.invalidate_connection()
         assert not page.use_reference.isChecked() and not page.block.text()
-        assert (
-            "1.01" not in page.calibration_spread.text()
-            and "9/10" not in page.calibration_note.text()
-        )
+        assert page.calibration_spread.text() == "—" and "9/10" not in page.calibration_note.text()
         assert "参照しない" in page.reference_state.text()
         assert page.parameters("measure", 48000)["reference"] is None
 
@@ -338,6 +340,32 @@ def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
     page.source_mode.setCurrentIndex(0)
     assert page.sweep["output_level_dbfs"].text() == "-24"
     assert page.overview.time_bar.total_seconds == 30
+
+
+def test_fresh_result_is_selected_after_clock_and_cleared_on_edit_or_failed_retry(page):
+    report = {
+        "status": "completed",
+        "calibration": {"status": "stable_provisional", "range_samples": 0.000006},
+        "calibration_bundle_path": "cal/result",
+        "calibration_record_id": "r_000001",
+        "block_id": "block01",
+        "settings": {"selection": {"clock_evidence": "同じ機器の入出力"}},
+    }
+    page.set_calibration(report, just_measured=True)
+    assert page.use_reference.isChecked() and page.reference_clock.isReadOnly()
+    page.ref_id.setText("r_000002")
+    assert not page.use_reference.isChecked()
+    for changes in (
+        {"status": "failed"},
+        {"status": "cancelled"},
+        {"block_id": None},
+        {"calibration_record_id": None},
+        {"calibration_bundle_path": None},
+    ):
+        page.set_calibration(report, just_measured=True)
+        assert page.use_reference.isChecked()
+        page.set_calibration({**report, **changes}, just_measured=True)
+        assert not page.use_reference.isChecked() and not page.ref_id.text()
 
 
 def test_manual_clock_statement_is_bound_to_an_explicit_reference(page):

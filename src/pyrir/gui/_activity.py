@@ -47,6 +47,10 @@ def failure_hint(kind: str, message: str) -> str:
         message.partition("\n")[0].removeprefix("ValueError: ").removeprefix("AudioBackendError: ")
     )
     if kind == "measure":
+        if "actual excitation or measurement configuration differs from calibration" in message:
+            return "I/O遅延測定時と測定信号が異なります。遅延を測り直すか、手順4の「RIR測定への反映」を外してください。"
+        if "inverse regularization differs from calibration" in message:
+            return "I/O遅延測定時と正則化係数が異なります。遅延を測り直すか、手順4の「RIR測定への反映」を外してください。"
         if "calibration acquisition configuration mismatch" in message:
             if "connection_id" in message:
                 return (

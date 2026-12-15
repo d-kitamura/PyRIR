@@ -93,7 +93,7 @@ def test_calibration_reports_missing_steps_before_output(
     assert "中断" in page.calibration_status.text() and not page.ref_id.text()
 
 
-def test_blank_notes_allow_delay_measurement_then_explicit_rir_correction(
+def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
     qapp, calibration_window, apparatus, monkeypatch, tmp_path
 ):
     window, job = calibration_window
@@ -120,7 +120,7 @@ def test_blank_notes_allow_delay_measurement_then_explicit_rir_correction(
     assert report["status"] == "completed" and len(captures) == 5
     assert page.ref_bundle.text() == report["calibration_bundle_path"]
     assert page.ref_id.text() == report["calibration_record_id"]
-    assert not page.use_reference.isChecked()
+    assert page.use_reference.isChecked()
     assert "安定" not in feedback.message.text() and "サンプル" not in feedback.message.text()
     assert job.requests[-1][0] == "open"
     saved = job.complete()
@@ -135,9 +135,9 @@ def test_blank_notes_allow_delay_measurement_then_explicit_rir_correction(
     assert setup["connection_id"].startswith("未記録・自動識別 ")
     assert all(not field.text() for field in page.setup_fields.values())
 
-    # 保存結果を自動で適用せず、同じ接続で明示的に選んだときだけRIRへ引き継ぐ。
+    # 結果の自動読込後も、手順4に触れずにRIRへ引き継げる。
+    assert page.use_reference.isChecked() and "参照する" in page.reference_state.text()
     acoustic = _capture_delayed(monkeypatch, 8)
-    page.use_reference.setChecked(True)
     page.tabs.setCurrentIndex(0)
     page.sweep_repetitions.setText("1")
     page.measure.click()
@@ -149,13 +149,37 @@ def test_blank_notes_allow_delay_measurement_then_explicit_rir_correction(
     wait_for_display(window)
     assert window.pages.currentIndex() == 2 and len(acoustic) == 1
 
+    results = window.results
+    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    assert results.phase.toggle.isEnabled() and not results.phase.toggle.isChecked()
+    results.phase.toggle.click()
+    assert results.phase.state.text() == "暫定補正"
+
+    # 同じ記録でも、反映を外したRIRは未選択として保存し、位相の補正を提供しない。
+    window.navigation.button(1).click()
+    page.tabs.setCurrentIndex(1)
+    page.use_reference.click()
+    page.tabs.setCurrentIndex(0)
+    assert not page.use_reference.isChecked() and "参照しない" in page.reference_state.text()
+    page.measure.click()
+    assert job.requests[-1][1]["reference"] is None
+    job.complete()
+    unselected = job.complete()["document"]
+    assert unselected["calibration_selection"] is None and not unselected["delay_analysis"]
+    wait_for_display(window)
+    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    assert not results.phase.toggle.isEnabled()
+    assert "手順4の「RIR測定への反映」" in results.phase.note.text()
+    assert len(acoustic) == 2
+
     # 選択が変わった後に同じ結果を読み直しても、古い自動IDを使い回さない。
     window.navigation.button(1).click()
     page.invalidate_connection()
     page.review_calibration(report)
+    assert not page.use_reference.isChecked()
     page.use_reference.setChecked(True)
     page.tabs.setCurrentIndex(0)
     page.measure.click()
     with pytest.raises(ValueError, match="connection_id"):
         job.complete()
-    assert len(acoustic) == 1
+    assert len(acoustic) == 2

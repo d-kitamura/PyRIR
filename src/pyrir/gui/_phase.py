@@ -29,7 +29,10 @@ def _unavailable_reason(document: dict) -> str:
     if "calibration_selection" not in document:
         return "この結果にはI/O遅延の記録がありません。"
     if not document["calibration_selection"]:
-        return "このRIR測定ではI/O遅延測定の結果を選んでいません。"
+        return (
+            "このRIR測定ではI/O遅延測定の結果を選んでいません。"
+            "次回は測定前に手順4の「RIR測定への反映」をオンにしてください。"
+        )
     if not document.get("delay_analysis"):
         return "I/O遅延測定の結果を選びましたが、補正結果は保存されていません。"
     return "I/O遅延を補正できませんでした。「取得・品質・保存の詳細」を確認してください。"

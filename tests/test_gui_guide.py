@@ -275,6 +275,19 @@ def test_help_distinguishes_measurement_level_check_and_calibration():
         assert "空欄で構いません" in brief(key) or "入力する必要はありません" in brief(key)
 
 
+def test_delay_help_distinguishes_fresh_results_from_saved_references():
+    topics = guide_topics()
+    for key in ("delay", "calibrate", "p21"):
+        summary = "".join(topics[key].summary)
+        assert "「安定」" in summary and "自動でチェックが入ります" in summary
+    assert "自動でチェックは入りません" in "".join(topics["review-calibration"].summary)
+    assert "チェックを外します" in "".join(topics["p21"].summary)
+    assert "回数不足" in topics["p21"].markdown and "代表候補" in topics["p21"].markdown
+    assert "p21" in topics["p22"].related
+    assert "未選択" in "".join(topics["p22"].summary)
+    assert "空欄でも" in topics["p22"].markdown
+
+
 def test_result_help_covers_history_automatic_spectrum_and_zoom():
     topics = guide_topics()
     assert topics["history"].title == "測定データ一覧"
