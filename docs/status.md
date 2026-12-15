@@ -348,6 +348,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 実施した確認と未実施
 
+- [D090の確認記録](history/2026-12-15.md#phase-delay)。実装 `405d45c` の導入済みwheelでLinuxの2,829件が成功し、Windows固有の1件は対象外。表示倍率150%の関連334件と[UbuntuとWindowsのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49451697067)も成功。模擬入力で録音順が異なる2通り、異なるレートでの位相、全長・基本波の切り出し、比較、参照解除、保存ファイルが変わらないことを確認した。Windows 11実機と学校の保存データでは未確認。
 - [D089の確認記録](history/2026-12-15.md#io-auto)。実装`6fbdd6a`の導入済みwheelでLinuxの2,809件が成功し、Windows専用の1件が対象外。表示倍率150%で関連する288件が成功。[UbuntuとWindowsのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49448965102)も成功。模擬ASIOで未選択のまま保存したRIRと、新たに参照を選んで測定したRIRの位相表示を比較した。改訂後のWindows 11実機での録再は未検証。
 - [D088の確認記録](history/2026-12-15.md#io-optional)。実装`f58957f`の導入済みwheelでLinuxの2,804件が成功し、Windows専用の1件が対象外。[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49421507071)が成功。機器の記入を省いたI/O遅延測定からRIRへの明示適用までを模擬入力で確認。接続変更後に同じ結果を選び直すと音を出す前に拒否した。学校での測定は画像のみで、原波形の検査は行っていない。変更後の実機接続と録再は未確認。
 
