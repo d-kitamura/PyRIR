@@ -12,8 +12,13 @@ import numpy as np
 from pyrir._measurement_session import _INDEX_LIMIT, FORMAT, _inspect_measurement_session
 from pyrir._storage_io import _open_member
 from pyrir.analysis import _frequency_response_arrays, frequency_response
-from pyrir.config import MeasurementConfig, SpectrumConfig, _integer
-from pyrir.correction import CorrectionError, _correct_frequency_arrays, correct_frequency_response
+from pyrir.config import MeasurementConfig, SpectrumConfig, _finite_real, _integer
+from pyrir.correction import (
+    CorrectionError,
+    _correct_frequency_arrays,
+    _phase_rotation,
+    correct_frequency_response,
+)
 from pyrir.fundamental import taper_alpha
 from pyrir.loopback import load_loopback_session
 from pyrir.storage import StorageError
@@ -339,6 +344,53 @@ def cropped_spectrum(
     return cropped
 
 
+def with_phase_delay(report: dict, delay_s: float) -> dict:
+    """表示中のFFT格子で未補正位相に +2πfτ を一度だけ加えた表示用コピーを返す。
+
+    τ は秒。保存時に参照した遅延や切り出し条件は書き換えない。表示点を
+    間引く前の全帯域で求めるので、拡大しても各点の周波数で補正される。
+    """
+    delay = _finite_real("delay_s", delay_s)
+    source = report.get("_fft_source")
+    detail = report.get("_zoom", {})
+    frequency, phase = detail.get("frequency"), detail.get("phase")
+    if source is None or frequency is None or phase is None or phase.shape != frequency.shape:
+        raise ValueError("位相の補正には、未補正の周波数応答が必要です。")
+    if not np.isfinite(phase).any():
+        raise ValueError("平坦帯域に位相を表示できる点がありません。")
+
+    # _spectrum_plots の平坦帯域は連続したFFT格子。DCからの番号を復元し、
+    # 別の測定で得た遅延も、表示対象のサンプリング周波数で標本数に換算する。
+    first = round(float(frequency[0]) / report["spacing_hz"])
+    rotation, _ = _phase_rotation(
+        report["fft_length"],
+        delay * source.measurement.sample_rate_hz,
+        source.budget,
+        phase.size,
+        first=first,
+    )
+    # 未定義点はNaNのまま。補正済みの系列があっても常に未補正位相から作る。
+    corrected = np.angle(np.exp(1j * phase) * rotation)
+    corrected.setflags(write=False)
+    return {
+        **report,
+        "_zoom": {**detail, "phase_corrected": corrected},
+        "plots": {**report["plots"], **_phase_plots(frequency, phase, corrected)},
+        "_linear_plots": {},
+        "phase_issue": None,
+    }
+
+
+def _phase_plots(frequency, phase, corrected):
+    """補正前後のどちらの極値も残す共通の表示点を選ぶ。"""
+    idx = _frequency_indices(frequency, phase, corrected)
+    count = int(frequency.size)
+    plots = {"phase": _series(frequency[idx], np.rad2deg(phase[idx]), count)}
+    if corrected is not None:
+        plots["phase_corrected"] = _series(frequency[idx], np.rad2deg(corrected[idx]), count)
+    return plots
+
+
 def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
     """全長でも切り出しでも、同じ評価帯域と位相の定義で表示点を選ぶ。"""
     band = spectrum.passband_mask
@@ -365,10 +417,7 @@ def _spectrum_plots(spectrum, sample_rate_hz, detail, corrected_phase):
                 issue = "位相の補正に必要なメモリが足りません。未補正の位相を表示します。"
             except CorrectionError as error:
                 issue = f"位相を補正できませんでした。未補正の位相を表示します。\n{error}"
-    idx = _frequency_indices(frequency, phase, corrected)
-    plots["phase"] = _series(frequency[idx], np.rad2deg(phase[idx]), count)
-    if corrected is not None:
-        plots["phase_corrected"] = _series(frequency[idx], np.rad2deg(corrected[idx]), count)
+    plots.update(_phase_plots(frequency, phase, corrected))
     if detail is not None:
         detail.update(
             frequency=_shared_grid(frequency, sample_rate_hz, spectrum.fft_length),

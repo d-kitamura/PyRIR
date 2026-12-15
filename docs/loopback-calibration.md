@@ -5,7 +5,9 @@
 設計判断は[D037](decisions.md)、数値指標は[遅延仕様](latency-spec.md)と[推定API](delay-estimation.md)、取得契約は[取得ガイド](acquisition.md)、各設定の目安は[パラメータガイド](parameter-guide.md)を参照する。
 P4.3の個別取得・解析とは別に、Windows 11＋URX44V／ASIO／48 kHz／driver v2.1.11・Standard・512標本で、P4.4の取得→IR解析→校正→保存→読込みを確認した。[実機結果](research/p4-4-school-calibration-02.md)と[現在地](status.md)に確認範囲を記録する。絶対精度や校正の再利用条件全体を保証するものではない。
 
-**GUIから測る場合**　[画面でのI/O遅延測定の手順](gui-quickstart.md#loopback)を参照。GUIでは[機器設定の記入はすべて任意](decisions.md#d088)。接続名を省略すると現在の接続にのみ有効な識別子を付ける。今測った結果が「安定」なら[手順4の「RIR測定への反映」に自動でチェックが入る](decisions.md#d089)。以下のPython APIとCLIでは、従来どおり機器設定と使用する結果を明示する。
+**GUIから測る場合**　[画面でのI/O遅延測定の手順](gui-quickstart.md#loopback)を参照。GUIでは[機器設定の記入はすべて任意](decisions.md#d088)。接続名を省略すると、次のRIR測定で照合するために現在の接続にのみ有効な識別子を付ける。今測った結果が「安定」なら[手順4の「RIR測定への反映」に自動でチェックが入る](decisions.md#d089)。以下のPython APIとCLIでは、従来どおり機器設定と使用する結果を明示する。
+
+**保存したRIRの位相だけを補正する場合**　[「結果」→「位相応答」でI/O遅延を選ぶ](gui-quickstart.md#phase-delay)。RIRの録音後に測った遅延も選べる。この表示では機器やサンプルレートなどを自動で照合しないため、測定条件を確認してから使う。保存済みの記録は変わらない。
 
 ## 1. 実行前の準備
 

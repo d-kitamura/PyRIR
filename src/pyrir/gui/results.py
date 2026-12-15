@@ -31,7 +31,7 @@ from PySide6.QtWidgets import (
 from ._comparison import ComparisonPanel
 from ._decay_view import DecayView
 from ._gate_panel import GatePanel
-from ._phase import PhaseControl, phase_reference
+from ._phase import PhaseControl
 from ._plot_area import PlotArea
 from ._response_plot import plot_gate_comparison, set_response_axes
 from ._result_messages import (
@@ -414,6 +414,7 @@ class ResultsPage(QWidget):
         )
         self.phase = PhaseControl()
         self.phase.toggle.toggled.connect(lambda: self._draw(keep=True))
+        self.phase.delays.changed.connect(self._delay_changed)
         self.graph = PlotArea("選択した信号や応答のグラフ", "plot")
         self.figure = self.graph.figure
         self.zoom = self.graph.zoom
@@ -585,6 +586,10 @@ class ResultsPage(QWidget):
         changed = self._report is not report
         self._report = report
         self._plots = report["plots"]
+        self.phase.select(
+            {series_style(i)[0]: r for i, r in selected if "ir" in r["plots"]},
+            report if changed else None,
+        )
         if not self._map_mode:
             self.gate.select(selected, report if changed else None)
         available = self._available_quantities()
@@ -613,31 +618,37 @@ class ResultsPage(QWidget):
         self.empty_space.hide()
         self._draw(keep=shared, follow_current=changed)
 
+    def _spectrum(self, report):
+        return self.phase.delays.spectrum(report, self.gate.spectrum(report))
+
     def _available_quantities(self):
         # 全長FFTがメモリ不足でも、短い区間なら表示できる場合がある。
         available = set().union(*(r["plots"] for _, r in self._selected))
-        if self.gate.active:
-            available.discard("phase_corrected")
-            for item in self.gate.analysis.entries.values():
-                if item.result is not None:
-                    available.update(item.result["plots"])
-                elif item.pending and "phase_corrected" in item.source["plots"]:
-                    # 計算中にチェックを失わない。表示できる点は計算後に再評価する。
+        available.discard("phase_corrected")
+        for _, report in self._selected:
+            spectrum = self._spectrum(report)
+            if spectrum is not None:
+                available.update(spectrum["plots"])
+            elif (item := self.gate.analysis.entries.get(id(report))) and item.pending:
+                # 計算中にチェックを失わない。表示できる点は計算後に再評価する。
+                if "phase_corrected" in report["plots"] or self.phase.delays.reference(report):
                     available.add("phase_corrected")
         return available
 
     def _configure_phase(self, available, keep_phase):
-        reference = self.gate.spectrum(self._report) or self._report
+        reference = self._spectrum(self._report) or self._report
         self.phase.configure(
-            self._report["document"],
-            available="phase_corrected" in available and "phase_corrected" in reference["plots"],
+            self._report,
+            available="phase_corrected" in available,
             issue=reference.get("phase_issue"),
+            checked=keep_phase,
         )
-        if "phase_corrected" in available:
-            self.phase.toggle.setEnabled(True)
-            if keep_phase:
-                with QSignalBlocker(self.phase.toggle):
-                    self.phase.toggle.setChecked(True)
+
+    def _delay_changed(self):
+        if self._selected:
+            self._configure_phase(self._available_quantities(), True)
+            self._show_overview(self._report)
+            self._draw(keep=True)
 
     def _show_overview(self, report):
         doc = report["document"]
@@ -680,7 +691,7 @@ class ResultsPage(QWidget):
         if doc.get("raw_bundle") and not doc["result_bundle"]:
             state += "　録音信号は検査済み"
         if report["kind"] == "measure":
-            state += "　" + _correction_state(doc)
+            state += "　測定時の記録　" + _correction_state(doc)
 
         repetitions = doc.get("repetitions", 1)
         if repetitions > 1:
@@ -692,7 +703,17 @@ class ResultsPage(QWidget):
         # 通常の閲覧時は画面上部の2行を省き、状態や保存名は詳細の中で読めるようにする。
         overview = [f"{badge}{operation}　{state_text(doc['status'])}　{name}", state]
         self._show_details(report, overview, reasons + warnings)
-        spectrum = self.gate.spectrum(report)
+        spectrum = self._spectrum(report)
+        if reference := self.phase.delays.reference(report):
+            _append_section(
+                self.details,
+                "位相表示で選んだI/O遅延（保存データは変更しません）",
+                [
+                    self.phase.value(report),
+                    f"参照先　{reference.path}",
+                    f"測定ブロックID　{reference.block_id}　記録ID　{reference.record_id}",
+                ],
+            )
         if spectrum is not None and "fft_length" in spectrum:
             lines = []
             method = "全長IRのFFT（矩形窓）"
@@ -873,6 +894,7 @@ class ResultsPage(QWidget):
         """単独表示の読込中や失敗時に、前の測定の図を残さず他のタブへ戻れるようにする。"""
         # 読込中にタブを切り替えても、直前のデータから図を作り直さない。
         self.waiting_for_single = True
+        self.phase.reset()
         self._selected = []
         self._table_target = None
         self._report = {}
@@ -980,7 +1002,12 @@ class ResultsPage(QWidget):
         self._plotted = {}
         skipped = []
         for key, original in labels.items():
-            series_report = self.gate.spectrum(original) if kind in _SPECTRA else original
+            if kind in _PHASES:
+                series_report = self._spectrum(original)
+            elif kind == "magnitude":
+                series_report = self.gate.spectrum(original)
+            else:
+                series_report = original
             if series_report is not None and kind in series_report["plots"]:
                 self._plotted[key] = series_report
             elif kind not in original["plots"] or series_report is not None:
@@ -1002,9 +1029,8 @@ class ResultsPage(QWidget):
         self.comparison_note.setVisible(bool(warnings))
         if kind in _PHASES and (self._plotted or (labels and self.gate.pending)):
             # 計算中も参照値は同じ。位相の操作欄を隠して図を上下させない。
-            references = self._plotted or labels
             self.phase.show_mode(
-                {key: phase_reference(r["document"]) for key, r in references.items()},
+                {key: self.phase.value(r) for key, r in labels.items()},
                 multiple=len(labels) > 1,
             )
         else:

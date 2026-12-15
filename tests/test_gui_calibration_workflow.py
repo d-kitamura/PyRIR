@@ -1,10 +1,15 @@
 """準備からI/O遅延の測定・RIRへの適用までを、実機を鳴らさず確認する。"""
 
+from time import monotonic, sleep
+
+import numpy as np
 import pytest
+from PySide6.QtWidgets import QApplication
 
 from pyrir.gui.window import MainWindow
 from tests.test_gui_workflow import QueuedJob, wait_for_display
 from tests.test_loopback import _install_capture
+from tests.test_loopback_bounded import _captures
 from tests.test_measurement import _capture_delayed
 from tests.test_measurement import apparatus as apparatus
 
@@ -36,6 +41,34 @@ def _connect(window, apparatus):
     con.rate.setText(str(config.sample_rate_hz))
     for name, field in window.measurement.sweep.items():
         field.setText(str(getattr(config, name)))
+
+
+def _assert_unselected(phase):
+    assert not phase.toggle.isEnabled() and not phase.toggle.isChecked()
+    assert "I/O遅延が「未選択」" in phase.note.text()
+    assert "補正に使うI/O遅延" in phase.note.text()
+    assert "測り直して" not in phase.note.text()
+
+
+def _wait_for_reference(phase, path):
+    deadline = monotonic() + 10
+    while phase.delays.pending is not None:
+        assert monotonic() < deadline, phase.feedback.text()
+        sleep(0.01)
+        QApplication.processEvents()
+    assert phase.toggle.isEnabled() and phase.source.currentData() == path, phase.feedback.text()
+
+
+def _select_reference(phase, path):
+    source = phase.source
+    assert source.isEnabled() and source.currentIndex() == 0
+    assert source.itemText(0) == "測定時の設定"
+    index = source.findData(path)
+    assert 0 < index < source.count() - 1
+    source.setCurrentIndex(index)
+    source.activated.emit(index)
+    _wait_for_reference(phase, path)
+    assert phase.toggle.isChecked()
 
 
 def test_calibration_reports_missing_steps_before_output(
@@ -155,7 +188,7 @@ def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
     results.phase.toggle.click()
     assert results.phase.state.text() == "暫定補正"
 
-    # 同じ記録でも、反映を外したRIRは未選択として保存し、位相の補正を提供しない。
+    # 反映を外したRIRは未選択として保存し、表示用の遅延も自動では選ばない。
     window.navigation.button(1).click()
     page.tabs.setCurrentIndex(1)
     page.use_reference.click()
@@ -168,8 +201,7 @@ def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
     assert unselected["calibration_selection"] is None and not unselected["delay_analysis"]
     wait_for_display(window)
     results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
-    assert not results.phase.toggle.isEnabled()
-    assert "手順4の「RIR測定への反映」" in results.phase.note.text()
+    _assert_unselected(results.phase)
     assert len(acoustic) == 2
 
     # 選択が変わった後に同じ結果を読み直しても、古い自動IDを使い回さない。
@@ -185,7 +217,7 @@ def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
     assert len(acoustic) == 2
 
 
-def test_selecting_delay_after_recording_only_affects_new_rirs(
+def test_phase_reference_for_saved_rir_is_independent_of_next_measurement(
     calibration_window, apparatus, monkeypatch, tmp_path
 ):
     window, job = calibration_window
@@ -220,15 +252,15 @@ def test_selecting_delay_after_recording_only_affects_new_rirs(
     page.use_reference.click()
     assert "次のRIR測定" in page.reference_state.text()
 
-    # 手順4はオンのままでも、録音済みのRIRに別の測定の値を後付けしない。
+    # 手順4をオンにしても保存済みRIRは未選択のまま。表示用に一覧から選ぶ。
     window.navigation.button(2).click()
     window.open_session(previous["path"])
     assert job.complete()["document"]["calibration_selection"] is None
     wait_for_display(window)
     results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
-    assert page.use_reference.isChecked() and not results.phase.toggle.isEnabled()
-    assert "保存済みのRIR" in results.phase.note.text()
-    assert "測り直して" in results.phase.note.text()
+    _assert_unselected(results.phase)
+    _select_reference(results.phase, delay["path"])
+    assert page.use_reference.isChecked()
 
     window.navigation.button(1).click()
     page.tabs.setCurrentIndex(0)
@@ -239,6 +271,72 @@ def test_selecting_delay_after_recording_only_affects_new_rirs(
     job.complete()
     wait_for_display(window)
     results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    assert results.phase.source.currentIndex() == 0
     assert results.phase.toggle.isEnabled() and not results.phase.toggle.isChecked()
     results.phase.toggle.click()
     assert results.phase.state.text() == "暫定補正"
+
+    # 同じアプリで先のRIRに戻ると、表示用の選択はそのRIRに限って復元される。
+    window.open_session(previous["path"])
+    assert job.complete()["document"]["calibration_selection"] is None
+    wait_for_display(window)
+    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    _wait_for_reference(results.phase, delay["path"])
+    source = results.phase.source
+    source.setCurrentIndex(0)
+    source.activated.emit(0)
+    _assert_unselected(results.phase)
+    assert page.use_reference.isChecked()
+
+
+def test_later_delay_corrects_earlier_rir_without_writing_either_session(
+    calibration_window, apparatus, monkeypatch, tmp_path
+):
+    window, job = calibration_window
+    page, results = window.measurement, window.results
+    _connect(window, apparatus)
+    page.directory.setText(str(tmp_path))
+    page.sweep_repetitions.setText("1")
+    page.tabs.setCurrentIndex(0)
+    acoustic = _capture_delayed(monkeypatch, 8)
+    page.measure.click()
+    rir = job.complete()
+    job.complete()
+    wait_for_display(window)
+    assert rir["calibration_selection"] is None
+
+    # RIRの保存後に別のスイープ時間でI/O遅延を測り、次のRIRには反映しない設定にする。
+    window.navigation.button(1).click()
+    page.tabs.setCurrentIndex(1)
+    page.sweep["sweep_duration_s"].setText("0.5")
+    _captures(monkeypatch, (2,) * 5)
+    page.calibrate.click()
+    delay = job.complete()
+    assert delay["status"] == "completed", delay["reasons"]
+    loopback = job.complete()["document"]
+    assert loopback["settings"]["measurement"]["sweep_duration_s"] == 0.5
+    assert page.use_reference.isChecked()
+    assert delay["calibration"]["delay_s"] == pytest.approx(2 / 1024)
+    page.use_reference.click()
+
+    def snapshot():
+        return {file: file.read_bytes() for file in tmp_path.rglob("*") if file.is_file()}
+
+    saved = snapshot()
+    window.navigation.button(2).click()
+    window.history.refresh_button.click()
+    entries = job.complete()["entries"]
+    row = next(i for i, entry in enumerate(entries) if entry["path"] == rir["path"])
+    window.history.table.cellClicked.emit(row, 1)
+    wait_for_display(window)
+    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    _assert_unselected(results.phase)
+    _select_reference(results.phase, delay["path"])
+    series = results._plotted["A"]["_zoom"]
+    expected = series["phase"] + 2 * np.pi * series["frequency"] * delay["calibration"]["delay_s"]
+    np.testing.assert_allclose(
+        np.exp(1j * series["phase_corrected"]), np.exp(1j * expected), rtol=0, atol=1e-12
+    )
+    assert len(acoustic) == 1 and not page.use_reference.isChecked()
+    assert window.display.current["document"]["calibration_selection"] is None
+    assert snapshot() == saved

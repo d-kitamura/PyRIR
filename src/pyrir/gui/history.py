@@ -93,6 +93,7 @@ class HistoryPanel(QWidget):
     scan_requested = Signal(str)
     details_requested = Signal()
     selection_changed = Signal(list, object)
+    delays_changed = Signal(list)
 
     def __init__(self, parent: QWidget | None = None) -> None:
         super().__init__(parent)
@@ -262,6 +263,13 @@ class HistoryPanel(QWidget):
         self._directory = report["path"]
         self._notice = report.get("notice", "")
         self._rows = report["entries"]
+        self.delays_changed.emit(
+            [
+                row
+                for row in self._rows
+                if row["kind"] == "calibrate" and row["status"] == "completed" and not row["issue"]
+            ]
+        )
         self._selected, self._current = [], None
         self._populate()
         self.set_busy(False)

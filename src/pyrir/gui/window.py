@@ -161,6 +161,8 @@ class MainWindow(QMainWindow):
         )
         self.history.scan_requested.connect(self._scan_history)
         self.history.selection_changed.connect(self.display.select)
+        self.history.delays_changed.connect(self.results.phase.set_sources)
+        self.results.phase.target_chosen.connect(self.history.focus_checked)
         self.results.gate.target_chosen.connect(self.history.focus_checked)
         self.history.details_requested.connect(self.results.leave_single)
         self.results.single_mode_changed.connect(self._single_mode_changed)

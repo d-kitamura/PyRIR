@@ -307,11 +307,12 @@ _ACTIONS = (
     Topic(
         "このI/O遅延測定の結果を測定画面で確認",
         (
-            "開いた結果を「測定」→「I/O遅延の測定」の手順4に表示します。",
+            "開いた結果を「測定」→「I/O遅延の測定」の手順4に表示します。次のRIR測定に使う設定です。",
+            "保存済みのRIRの位相を補正する場合は、「結果」→「位相応答」で「補正に使うI/O遅延」を選びます。",
             "選択中の結果をもう一度確認しても、チェックの状態は変わりません。別の結果を呼び出したときは、自動でチェックは入りません。機器の接続と設定が変わっていないことを確認してから「RIR測定への反映」にチェックを入れます。",
         ),
         "review-calibration",
-        related=("p21", "calibration-id", "p50", "p22"),
+        related=("p21", "calibration-id", "p50", "phase-delay", "p22"),
     ),
     Topic(
         "条件を比較",
@@ -428,20 +429,22 @@ _ACTIONS = (
         (
             "録音が有効か、音が大きすぎた可能性（クリップ候補）があるか、何を保存できたかを確認します。",
             "複数の測定を選んでいるときは、一覧でチェック済みの名前を押すと、その測定の詳細に切り替わります。",
+            "「I/O遅延と補正」には録音時の記録が残ります。「未選択」でも、「位相応答」で補正に使うI/O遅延を後から選べます。",
             "条件を並べて確認するには「条件を比較」を開きます。",
         ),
         "result-details",
-        related=("p51", "history", "compare-conditions"),
+        related=("p51", "history", "compare-conditions", "phase-delay"),
     ),
     Topic(
         "位相応答",
         (
             "周波数ごとに、測定音と録音から求めた波のずれを角度で示します。",
             "位相は1回転ごとに折り返すので、180°付近から−180°付近に点が飛ぶことがあります。",
-            "最初は機器の遅れも含みます。RIR測定時にI/O遅延を補正できた場合は「I/O遅延を除いて表示」で切り替えられます。",
+            "最初は機器の遅れも含みます。「I/O遅延を除いて表示」で補正前後を比べられます。",
+            "「補正に使うI/O遅延」では、RIRの録音後に測った遅延も選べます。測定時の記録は変わりません。",
         ),
         "phase",
-        related=("p22", "p60", "spectrum", "p59"),
+        related=("phase-delay", "p22", "phase-target", "p60", "spectrum", "p59"),
     ),
     Topic(
         "振幅応答",
@@ -456,7 +459,7 @@ _ACTIONS = (
             "「振幅応答」→「グラフ」で「切り出さない場合と比較」にもチェックを入れると、"
             "同じ測定の切り出しあり・なしを重ねて見られます。",
             "グラフは測定に使った評価帯域を表示します。最初に表示する位相には機器の遅れも含まれます。"
-            "I/O遅延を補正できた測定では「I/O遅延を除いて表示」を選べます。",
+            "「位相応答」で「補正に使うI/O遅延」を選ぶと、「I/O遅延を除いて表示」がオンになります。",
         ),
         "spectrum",
         related=("p59", "p60", "plot", "phase", "p22", "compare", "p10", "p26", "p27"),
@@ -477,10 +480,20 @@ _ACTIONS = (
             "数値表の同じ行でも時刻や周波数が異なることがあります。",
             "「残響時間」では、測定ごとに響きの始まりを0秒、0 dBにそろえて曲線を重ねます。",
             "「I/O遅延を除いて表示」を選ぶと、補正できる測定だけを表示します。"
-            "補正値はそれぞれの測定で保存した値です。",
+            "「対象のRIR」でA、Bなどを選ぶと、測定ごとに「補正に使うI/O遅延」を指定できます。",
         ),
         "compare",
-        related=("history", "compare-conditions", "plot", "p58", "p61", "p59", "spectrum", "p22"),
+        related=(
+            "history",
+            "compare-conditions",
+            "plot",
+            "p58",
+            "p61",
+            "p59",
+            "spectrum",
+            "p22",
+            "phase-target",
+        ),
     ),
     Topic(
         "モニター停止",
@@ -544,6 +557,8 @@ _ALIASES = {
     "calibration-clock": "測定時のクロック申告",
     "calibrate": "I/O遅延測定の実施",
     "p22": "位相補正 補正前 補正後 未補正 時間軸の補正 機器の遅れ",
+    "phase-delay": "測定時の設定 別のフォルダを選択… 別のフォルダを選択 後から補正 事後補正 未選択",
+    "phase-target": "位相補正の対象",
     "p29": "保存先の親フォルダを選択",
     "p30": "WAVの保存 他のソフトで使うWAVファイル",
     "p40": "共通クロック：同じ機器とドライバを使い、入出力のクロックも共通です",
@@ -615,6 +630,7 @@ _RELATED = {
     "signal-folder": ("signal-id", "p48", "inspect-excitation"),
     "signal-id": ("signal-folder", "p48", "inspect-excitation"),
     "p21": (
+        "phase-delay",
         "calibration-folder",
         "calibration-id",
         "p53",
@@ -623,7 +639,9 @@ _RELATED = {
         "loopback",
         "p22",
     ),
-    "p22": ("p21", "p17", "p49"),
+    "p22": ("phase-delay", "phase-target", "p21", "p17", "p49"),
+    "phase-delay": ("phase-target", "p22", "p21", "p17", "history"),
+    "phase-target": ("phase-delay", "p22", "compare"),
     "calibration-parent": ("calibration-name", "calibrate", "p29"),
     "calibration-name": ("calibration-parent", "calibrate", "session-name"),
     "calibration-folder": ("calibration-id", "p21", "calibration-parent"),

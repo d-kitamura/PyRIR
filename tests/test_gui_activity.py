@@ -175,12 +175,12 @@ def test_failed_check_report_is_distinct_from_successful_worker_exit(window):
         (
             "measure",
             "ValueError: calibration acquisition configuration mismatch: connection_id",
-            "I/O遅延を測り直して",
+            "「位相応答」でI/O遅延を選べます",
         ),
         (
             "measure",
             "ValueError: calibration acquisition configuration mismatch: driver",
-            "機器の設定を確認",
+            "機器の設定が異なります",
         ),
         (
             "measure",

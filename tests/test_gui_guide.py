@@ -90,6 +90,10 @@ def test_installed_topic_anchors_match_guide():
         ("モニター停止", "monitor-stop"),
         ("I/O遅延を除いて表示", "p22"),
         ("位相補正", "p22"),
+        ("補正に使うI/O遅延", "phase-delay"),
+        ("別のフォルダを選択…", "phase-delay"),
+        ("測定時の設定", "phase-delay"),
+        ("対象のRIR", "phase-target"),
         ("位相応答", "phase"),
         ("最大ピーク", "p56"),
         ("未取得", "p56"),
@@ -725,6 +729,22 @@ def test_phase_help_distinguishes_calibration_from_display(qapp):
     finally:
         dialog.close()
         window.close()
+
+
+def test_phase_reference_help_covers_existing_recordings_and_per_rir_selection():
+    topics = guide_topics()
+    assert "#phase-delay" in topics["p22"].markdown
+    assert "未選択" in "".join(topics["p22"].summary)
+    delay = topics["phase-delay"]
+    short = "".join(delay.summary)
+    assert "録音前" in short and "録音後" in short
+    assert "別のフォルダを選択…" in short and "測定時の設定" in short
+    assert "session.json" in delay.markdown and "result" in delay.markdown
+    assert "サンプルレート" in delay.markdown and "遅延の秒数" in delay.markdown
+    assert "回数不足" in delay.markdown and "代表候補" in delay.markdown
+    assert "アプリを終了するまで" in delay.markdown
+    assert "phase-target" in delay.related
+    assert "ほかのRIRの補正値は変わりません" in "".join(topics["phase-target"].summary)
 
 
 def test_screen_and_plot_fonts_render_japanese_and_digits(qapp):

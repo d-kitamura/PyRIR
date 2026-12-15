@@ -47,16 +47,15 @@ def failure_hint(kind: str, message: str) -> str:
         message.partition("\n")[0].removeprefix("ValueError: ").removeprefix("AudioBackendError: ")
     )
     if kind == "measure":
+        later = "手順4の「RIR測定への反映」を外して録音し、「位相応答」でI/O遅延を選べます。"
         if "actual excitation or measurement configuration differs from calibration" in message:
-            return "I/O遅延測定時と測定信号が異なります。遅延を測り直すか、手順4の「RIR測定への反映」を外してください。"
+            return "I/O遅延測定時と測定信号が異なります。" + later
         if "inverse regularization differs from calibration" in message:
-            return "I/O遅延測定時と正則化係数が異なります。遅延を測り直すか、手順4の「RIR測定への反映」を外してください。"
+            return "I/O遅延測定時と正則化係数が異なります。" + later
         if "calibration acquisition configuration mismatch" in message:
             if "connection_id" in message:
-                return (
-                    "I/O遅延を測ったときと接続が異なります。今の接続でI/O遅延を測り直してください。"
-                )
-            return "I/O遅延測定時と設定が異なります。接続と機器の設定を確認してください。"
+                return "I/O遅延測定時と接続の記録が異なります。" + later
+            return "I/O遅延測定時と機器の設定が異なります。" + later
         if "max_callback_records" in message or "manifest" in message and "budget" in message:
             return (
                 "録音中の診断記録が上限を超えます。スイープ回数を減らすか、1回を短くしてください。"

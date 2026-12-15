@@ -435,6 +435,9 @@ class MeasurementPage(QWidget):
         self.use_reference = QCheckBox(_USE_REFERENCE)
         add_field(reference, "RIR測定への反映", self.use_reference, "p21")
         reference.addRow(
+            _text("保存済みのRIRには「結果」→「位相応答」→「補正に使うI/O遅延」で適用できます。")
+        )
+        reference.addRow(
             _text("RIRの測定前にループバック接続をマイクとスピーカーの接続に戻して下さい。")
         )
 

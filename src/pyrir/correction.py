@@ -227,21 +227,12 @@ def _correct_frequency_arrays(
     response: FrequencyResponse | _SpectrumArrays, correction_samples: float, budget: int
 ) -> tuple[NDArray[np.complex128], Float64Array, int]:
     """同一測定で照合済みの参照値を、その表示に使うFFT格子で適用する。"""
-    delay_samples = _finite_real("correction_samples", correction_samples)
-    integer = math.floor(delay_samples)
-    fraction = delay_samples - integer
-    length = response.fft_length
-    remainder = integer % length
-    if (length // 2) * remainder > np.iinfo(np.int64).max:
-        raise CorrectionError("phase index product exceeds exact int64 arithmetic")
-    workspace = 128 * response.values.size
-    _check_budget(budget, workspace)
-    indices = np.arange(response.values.size, dtype=np.int64)
-    cycles = ((indices * remainder) % length).astype(np.float64) / length
-    cycles += (indices / length) * fraction
+    rotation, workspace = _phase_rotation(
+        response.fft_length, correction_samples, budget, response.values.size
+    )
     try:
         with np.errstate(over="raise", invalid="raise", under="ignore"):
-            values = response.values * np.exp(2j * np.pi * cycles)
+            values = response.values * rotation
             if not np.all(np.isfinite(values)):
                 raise CorrectionError("corrected complex response must be finite")
             phase = np.full(response.values.shape, np.nan, dtype=np.float64)
@@ -251,3 +242,21 @@ def _correct_frequency_arrays(
     values.setflags(write=False)
     phase.setflags(write=False)
     return values, phase, workspace
+
+
+def _phase_rotation(
+    length: int, correction_samples: float, budget: int, count: int, *, first: int = 0
+) -> tuple[NDArray[np.complex128], int]:
+    """連続したDFT格子点 k = first, …, first + count − 1 の位相因子と作業量。"""
+    delay_samples = _finite_real("correction_samples", correction_samples)
+    integer = math.floor(delay_samples)
+    fraction = delay_samples - integer
+    remainder = integer % length
+    if (length // 2) * remainder > np.iinfo(np.int64).max:
+        raise CorrectionError("phase index product exceeds exact int64 arithmetic")
+    workspace = 128 * count
+    _check_budget(budget, workspace)
+    indices = np.arange(first, first + count, dtype=np.int64)
+    cycles = ((indices * remainder) % length).astype(np.float64) / length
+    cycles += (indices / length) * fraction
+    return np.exp(2j * np.pi * cycles), workspace
