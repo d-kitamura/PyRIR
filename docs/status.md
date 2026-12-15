@@ -1,8 +1,10 @@
 # 現在地
 
-更新: 2026-12-15（Asia/Tokyo）。計画版 0.58。
+更新: 2026-12-15（Asia/Tokyo）。計画版 0.59。
 
 ## 今回の到達点
+
+**今測ったI/O遅延が「安定」なら、「RIR測定への反映」が自動でオンになる。** [D089](decisions.md#d089)／[操作順と検証](history/2026-12-15.md#io-auto)。[手順4](gui-quickstart.md#rir-delay)で同じ結果を見直しても選択を保ち、判定とばらつきの横棒をそろえた。チェックは次のRIR測定に使う。録音時に「未選択」だったRIRでは、[位相応答](gui-quickstart.md#phase)に補正できない理由と測り直しの案内を表示する。
 
 **機器の設定を記入せずにI/O遅延を測定し、手順4でRIR測定への反映を選べる。** [D088](decisions.md#d088)／[要求と実施記録](history/2026-12-15.md#io-optional)。[測定手順](gui-quickstart.md#loopback)に配線図を追加。判定と遅延の差を2行に分け、測定中の表示、モニターや位相の状態をボタンと区別した。手順2はすべて任意。接続名を省くと、現在の接続に限って結果を参照できる。測定条件は平坦帯域の数値と録音全体の時間軸を表示する。
 
@@ -344,6 +346,7 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 実施した確認と未実施
 
+- [D089の確認記録](history/2026-12-15.md#io-auto)。実装`6fbdd6a`の導入済みwheelでLinuxの2,809件が成功し、Windows専用の1件が対象外。表示倍率150%で関連する288件が成功。[UbuntuとWindowsのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49448965102)も成功。模擬ASIOで未選択のまま保存したRIRと、新たに参照を選んで測定したRIRの位相表示を比較した。改訂後のWindows 11実機での録再は未検証。
 - [D088の確認記録](history/2026-12-15.md#io-optional)。実装`f58957f`の導入済みwheelでLinuxの2,804件が成功し、Windows専用の1件が対象外。[UbuntuとWindows ServerのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49421507071)が成功。機器の記入を省いたI/O遅延測定からRIRへの明示適用までを模擬入力で確認。接続変更後に同じ結果を選び直すと音を出す前に拒否した。学校での測定は画像のみで、原波形の検査は行っていない。変更後の実機接続と録再は未確認。
 
 - [D087の確認記録](history/2026-12-14.md#measurement-ui)。実装`ef9db14`のwheelでLinuxの全体テスト2,783件成功、Windows固有の1件は対象外。[Windows・LinuxのCI](https://github.com/d-kitamura/PyRIR/actions/runs/49180340905)も成功。48 kHzの模擬機器で初期設定の本測定を保存し、5回分の平均とIRを再確認した。遅れを243標本とした校正の5試行は中央値243.0標本、範囲0標本。実機での信号と表示の対応は未確認。
