@@ -34,7 +34,16 @@ def _select_phase(page):
     assert tabs.currentData() == "ir"
     assert page.phase.isHidden() and not page.phase.toggle.isChecked()
     # 補正の有無は同じ親タブ内で切り替える。
-    assert [tabs.tabData(i) for i in range(tabs.count())] == ["raw", "ir", "magnitude", "phase"]
+    assert [tabs.tabData(i) for i in range(tabs.count())] == [
+        "decay",
+        "ir",
+        "magnitude",
+        "phase",
+        "spectrogram",
+        "raw",
+        "details",
+        "conditions",
+    ]
     assert tabs.isTabEnabled(3)
     tabs.setCurrentIndex(3)
     assert not page.phase.isHidden() and page.phase.state.text() == "未補正"

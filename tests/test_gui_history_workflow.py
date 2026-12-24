@@ -99,11 +99,14 @@ def test_three_checked_measurements_share_computed_graphs_and_tables(window, ses
     assert len(history.checked_rows()) == 1
     assert page.tabs.indexOf(page.conditions) < 0
     assert page.plot_choice.currentData() == "ir"
-    assert [page.plot_choice.tabText(i) for i in range(4)] == [
-        "録音信号",
+    assert [page.plot_choice.tabText(i) for i in range(7)] == [
+        "残響時間",
         "インパルス応答",
         "振幅応答",
         "位相応答",
+        "スペクトログラム",
+        "録音信号",
+        "測定の詳細",
     ]
     _click(history, "測定03")
     _click(history, "測定02")
@@ -281,7 +284,7 @@ def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
     assert window.history.table.rowCount() == 1
     assert "7回平均" in window.results.details.toPlainText()
     assert "平均する前の全録音" in window.results.details.toPlainText()
-    window.results.plot_choice.setCurrentIndex(0)
+    window.results.plot_choice.setCurrentIndex(window.results.plot_choice.findData("raw"))
     np.testing.assert_array_equal(
         window.results.points.series["y"], periods.mean(axis=0, dtype=np.float64)
     )
@@ -305,7 +308,7 @@ def test_spectrogram_shows_only_a_and_restores_comparison_order(window, sessions
     for name in ("測定03", "測定02"):
         _click(history, name)
     wait_for_display(window)
-    page.plot_choice.setCurrentIndex(0)
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     view = page.spectrogram
     previous = history.checked_rows()
     current = history.current_entry()
@@ -325,11 +328,11 @@ def test_spectrogram_shows_only_a_and_restores_comparison_order(window, sessions
         _click(history, "測定02", 1)
         assert _checked_names(history) == ["測定02"]
         _click(history, "測定03")
-        page.plot_choice.setCurrentIndex(1)
+        page.map_source.setCurrentIndex(page.map_source.findData("ir"))
         _wait(view)
         assert _checked_names(history) == ["測定03"]
         assert view._samples is reports[1]["_zoom"]["ir"]
-        page.plot_choice.setCurrentIndex(0)
+        page.map_source.setCurrentIndex(page.map_source.findData("raw"))
         page.tabs.setCurrentWidget(destination)
         assert page.tabs.currentWidget() is destination
         assert history.checked_rows() == previous and history.current_entry() == current
@@ -345,7 +348,7 @@ def test_spectrogram_shows_only_a_and_restores_comparison_order(window, sessions
         assert page.tabs.currentWidget() is page.graph
         assert history.checked_rows() == previous and history.current_entry() == current
         assert len(page.figure.axes[0].lines) == 3
-        page.plot_choice.setCurrentIndex(0)
+        page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     page.tabs.setCurrentWidget(view)
     window.navigation.button(1).click()
     assert history.checked_rows() == previous and history.current_entry() == current

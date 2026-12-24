@@ -31,7 +31,8 @@ def test_states_have_a_heading_and_dark_text_on_the_panel(qapp):
             for label in (caption, panel.state):
                 assert label.isVisible() and label.focusPolicy() == Qt.FocusPolicy.NoFocus
                 # 透過したラベルを親の背景ごと描画し、濃い塗りのボタンと区別できること。
-                assert _assert_readable(panel, label.geometry()) > 0.6
+                rect = label.rect().translated(label.mapTo(panel, label.rect().topLeft()))
+                assert _assert_readable(panel, rect) > 0.6
 
         # 入力欄を無効にしている間も、進行状況の文字は読める濃さを保つ。
         feedback.setEnabled(False)

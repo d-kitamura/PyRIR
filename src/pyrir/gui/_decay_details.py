@@ -4,12 +4,27 @@ import math
 from pathlib import Path
 
 from PySide6.QtCore import Qt
-from PySide6.QtGui import QKeySequence, QShortcut
-from PySide6.QtWidgets import QApplication, QDialog, QDialogButtonBox, QTextEdit, QVBoxLayout
+from PySide6.QtGui import (
+    QFont,
+    QKeySequence,
+    QShortcut,
+    QTextBlockFormat,
+    QTextCharFormat,
+    QTextCursor,
+)
+from PySide6.QtWidgets import (
+    QApplication,
+    QDialog,
+    QDialogButtonBox,
+    QLabel,
+    QSplitter,
+    QTextEdit,
+    QVBoxLayout,
+)
 
 from pyrir._decay_models import BandDecay, DecayFit, NoiseEstimate, NoiseWindow, ReverberationResult
 
-from ._decay_plot import in_observation
+from ._decay_plot import in_observation, style_decay_axes
 from ._plot_area import PlotArea
 from .common import attach_help, help_topic, show_help
 from .history import series_style
@@ -24,6 +39,12 @@ def band_name(hz: int) -> str:
 def cautions(result: ReverberationResult, band: BandDecay, fit: DecayFit) -> tuple[str, ...]:
     notes = band.estimate.warnings if band.estimate else ()
     return (*result.warnings, *notes, *fit.warnings)
+
+
+def fit_summary(fit: DecayFit, notes: tuple[str, ...]) -> tuple[str, str]:
+    if fit.time_s is None:
+        return "—", "算出不可"
+    return f"{fit.time_s:.3f} 秒", "※ 要確認" if notes else "算出済み"
 
 
 def _percent(pct: float, limit: int | None = None) -> str:
@@ -129,6 +150,30 @@ def fit_description(result: ReverberationResult, band: BandDecay, fit: DecayFit)
     return text
 
 
+def _highlight_sections(info: QTextEdit) -> None:
+    """コピーする数値と改行を保ち、各指標の見出しと注意を読み分けやすくする。"""
+    paragraphs = QTextBlockFormat()
+    paragraphs.setLineHeight(140, QTextBlockFormat.LineHeightTypes.ProportionalHeight.value)
+    cursor = QTextCursor(info.document())
+    cursor.select(QTextCursor.SelectionType.Document)
+    cursor.mergeBlockFormat(paragraphs)
+    # 色は閲覧中にOSの高コントラスト設定が切り替わっても追随させる。
+    heading = QTextCharFormat()
+    heading.setFontWeight(QFont.Weight.Bold)
+    warning = QTextCharFormat()
+    warning.setFontWeight(QFont.Weight.DemiBold)
+    block = info.document().begin()
+    while block.isValid():
+        line = block.text()
+        if line.startswith(
+            ("選択中　", "T20　", "T30　", "T60（参考）", "T20・T30・T60", "低域の再推定　", "※ ")
+        ):
+            cursor = QTextCursor(block)
+            cursor.select(QTextCursor.SelectionType.BlockUnderCursor)
+            cursor.mergeCharFormat(warning if line.startswith("※ ") else heading)
+        block = block.next()
+
+
 class DecayDetails(QDialog):
     """計算を行った時点の開始候補を示す。表示用のFFT窓は参照しない。"""
 
@@ -145,15 +190,29 @@ class DecayDetails(QDialog):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         letter, color = series_style(index)
         self.setWindowTitle(f"開始点と残響時間の詳細　{letter}　{Path(report['path']).name}")
-        self.resize(830, 680)
+        self.resize(880, 680)
         # 詳細は別ウィンドウなので、メイン画面のF1は届かない。
         shortcut = QShortcut(QKeySequence("F1"), self)
         shortcut.activated.connect(
             lambda: show_help(self, help_topic(QApplication.focusWidget()) or "decay-start")
         )
         layout = QVBoxLayout(self)
+        chosen = next(fit for fit in band.curve.fits if fit.width_db == width_db)
+        value, verdict = fit_summary(chosen, cautions(result, band, chosen))
+        metric = f"T{width_db}" + ("（参考）" if width_db == 60 else "")
+        heading = QLabel(
+            f"{letter}　{band_name(band.band_hz)}　／　{metric}　　{value}　　{verdict}"
+        )
+        heading.setProperty("section", True)
+        heading.setWordWrap(True)
+        layout.addWidget(heading)
+        panes = QSplitter(Qt.Orientation.Vertical)
+        panes.setChildrenCollapsible(False)
+        layout.addWidget(panes, 1)
         graph = self.graph = PlotArea("残響解析の開始位置と時間波形", "decay-start")
-        layout.addWidget(graph, 3)
+        graph.gesture.single_line(True)
+        graph.note.setObjectName("decayNote")
+        panes.addWidget(graph)
         axes = graph.figure.subplots()
         start = result.start_lag_samples / result.rate_hz
         # 最初は到来の近傍。ドラッグ・縮小すると前後の元の標本も確認できる。
@@ -166,7 +225,7 @@ class DecayDetails(QDialog):
         axes.set_xlim(extent)
         axes.set_xlabel("時間（I/O遅延を含む） [s]")
         axes.set_ylabel("振幅（相対値）")
-        axes.grid(True, alpha=0.6, color="#c5d7e3")
+        style_decay_axes(axes)
         axes.legend(prop=graph.plot_font(), loc="upper right").set_in_layout(False)
         graph.style_axes(axes)
 
@@ -199,7 +258,6 @@ class DecayDetails(QDialog):
             lines.append(crossing_failure(result, band.estimate))
         else:
             # T60を開いたときも、他の2つの説明をスクロールせずに理由を読めるようにする。
-            chosen = next(fit for fit in band.curve.fits if fit.width_db == width_db)
             lines.append("選択中　" + fit_description(result, band, chosen))
             if any(fit.post_energy_pct is not None for fit in band.curve.fits):
                 lines.append(
@@ -216,7 +274,10 @@ class DecayDetails(QDialog):
                 fit_description(result, band, fit) for fit in band.curve.fits if fit is not chosen
             )
         info.setPlainText("\n\n".join(lines))
-        layout.addWidget(info, 2)
+        _highlight_sections(info)
+        info.setObjectName("decayReasons")
+        panes.addWidget(info)
+        panes.setSizes([310, 280])
         buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
         buttons.button(QDialogButtonBox.StandardButton.Close).setText("閉じる")
         buttons.rejected.connect(self.reject)

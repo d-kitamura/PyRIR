@@ -5,19 +5,19 @@ from __future__ import annotations
 import math
 import os
 import sys
+from typing import Literal
 
-from PySide6.QtCore import QSignalBlocker, Qt, Signal
+from PySide6.QtCore import QSignalBlocker, Qt, QTimer, Signal
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
-    QGroupBox,
+    QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
-    QSizePolicy,
     QSpinBox,
-    QVBoxLayout,
     QWidget,
 )
 
@@ -25,8 +25,10 @@ from pyrir.acquisition import AcquisitionConfig
 from pyrir.audio_devices import AudioConfigurationError, AudioInventory, AudioSelection, _transport
 from pyrir.config import MeasurementConfig
 
-from .common import attach_help
-from .forms import add_field
+from ._layout import ColumnPage, QuantityEdit, card
+from ._signal_flow import SignalFlow
+from .common import attach_help, help_button
+from .forms import FieldBox, add_field
 
 _CLOCK_DECLARATION = "同一のオーディオインターフェースとドライバで、入力と出力が共通クロックを使用することを利用者が確認"
 _SAME_ENTRY_DECLARATION = (
@@ -55,7 +57,8 @@ class _Endpoint:
 
     def __init__(self, name: str) -> None:
         self.device = _choices(f"{name}デバイスを選択")
-        self.channel = _choices("チャンネルを選択")
+        self.channel = _choices("選択")
+        self.channel.setMinimumContentsLength(4)
         self.stream_channels = QSpinBox()
         # QSpinBoxではテーマの左右余白が内部の編集欄に反映されないため、
         # 数値欄と同じく左端に枠1＋余白10論理ピクセルを確保する。
@@ -77,7 +80,8 @@ class _Endpoint:
         self.stream_channels.setEnabled(maximum > 0)
 
 
-class ConnectionPage(QWidget):
+class ConnectionPage(ColumnPage):
+    measurement_requested = Signal()
     refresh_requested = Signal()
     check_requested = Signal(bool)
     changed = Signal()
@@ -87,8 +91,9 @@ class ConnectionPage(QWidget):
         self._inventory: AudioInventory | None = None
         # DLLはGUIの起動時に決め、列挙・接続テスト・録再を同じ条件で実行する。
         self.enable_asio = sys.platform == "win32" and os.getenv("PYRIR_GUI_DISABLE_ASIO") != "1"
-        self.refresh = QPushButton("デバイス情報を更新")
-        self.refresh.setProperty("primary", True)
+        # メイン画面がページ切り替え時も残るタイトル行に配置する。
+        self.refresh = QPushButton("デバイス情報を更新", self)
+        self.refresh.hide()
         self.reset_button = QPushButton("設定をリセット")
         self.inventory_status = _text("「デバイス情報を更新」を押して、使える機器を調べます。")
         self.host = _choices("接続方式を選択")
@@ -97,13 +102,14 @@ class ConnectionPage(QWidget):
         self.mode.addItem("WASAPI 排他", "exclusive")
         self.input = _Endpoint("入力")
         self.output = _Endpoint("出力")
-        self.rate = QLineEdit()
+        self.rate = QuantityEdit("", "Hz")
         self.clock_confirmed = QCheckBox("同じ機器とドライバを使い、入出力のクロックも共通です")
         self.blocksize = QLineEdit()
         self.latency = QComboBox()
         self.latency.setEditable(True)
         self._restore_stream_defaults()
         self.check = QPushButton("接続テスト")
+        self.go_measure = QPushButton("測定へ進む")
         self.probe = QPushButton("入力と出力を同時に使えるか確認（無音）")
         self.test_summary = "未実施"
         self.check_status = _text("")
@@ -116,6 +122,7 @@ class ConnectionPage(QWidget):
         # 配線についての申告を変えても、機器へ照会した形式の結果は引き続き有効。
         self.clock_confirmed.toggled.connect(self._notify_changed)
         self.check.clicked.connect(lambda: self.check_requested.emit(False))
+        self.go_measure.clicked.connect(lambda: self.measurement_requested.emit())
         self.probe.clicked.connect(lambda: self.check_requested.emit(True))
         for route in (self.input, self.output):
             route.device.currentIndexChanged.connect(
@@ -129,40 +136,92 @@ class ConnectionPage(QWidget):
         self._reset_hosts()
 
     def _build_layout(self) -> None:
-        page = QVBoxLayout(self)
-        routes = QGroupBox("入出力の組み合わせ")
-        form = QFormLayout(routes)
-        form.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
+        settings, right = self.column(), self.column()
+        frame, panel, heading = card("オーディオ設定")
+        panel.setContentsMargins(22, 20, 22, 20)
+        panel.setSpacing(16)
+        settings.addWidget(frame)
         attach_help(self.refresh, "refresh")
         attach_help(self.reset_button, "reset")
-        for button in (self.refresh, self.reset_button, self.check, self.probe):
-            button.setSizePolicy(QSizePolicy.Policy.Maximum, QSizePolicy.Policy.Fixed)
-        form.addRow(self.refresh, self.reset_button)
-        form.addRow(self.inventory_status)
-        add_field(form, "オーディオ接続方式（ホストAPI）", self.host, "p12")
-        add_field(form, "WASAPIのモード", self.mode, "wasapi-mode")
-        form.addRow(
-            _text(
-                "同じ機器の中から、マイクをつないだ入力とスピーカーにつながる出力を選びます。"
-                "録音と再生には共通のクロックが必要です。"
-            )
-        )
-        add_field(form, "入力デバイス", self.input.device, "p13")
-        add_field(form, "入力チャンネル", self.input.channel, "p14")
-        add_field(form, "出力デバイス", self.output.device, "output-device")
-        add_field(form, "出力チャンネル", self.output.channel, "output-channel")
-        add_field(form, "サンプルレート（Hz）", self.rate, "p01")
-        self._routes_form = form
-        self._clock_row = form.rowCount()
-        add_field(form, "共通クロック", self.clock_confirmed, "p40")
-        self.clock_confirmed.setAccessibleName("共通クロック：" + self.clock_confirmed.text())
-        page.addWidget(routes)
+        self.reset_button.setIcon(QIcon("pyrir:reset.svg"))
+        self.reset_button.setProperty("link", True)
+        heading.addStretch()
+        heading.addWidget(self.reset_button)
+        self.inventory_status.setProperty("muted", True)
+        panel.addWidget(self.inventory_status)
 
-        details_toggle = QCheckBox("ストリーム設定とデータ形式を表示")
-        attach_help(details_toggle, "stream-settings")
-        page.addWidget(details_toggle)
-        details = QWidget()
-        options = QFormLayout(details)
+        for field in (
+            self.host,
+            self.rate,
+            self.mode,
+            self.input.device,
+            self.input.channel,
+            self.input.stream_channels,
+            self.output.device,
+            self.output.channel,
+            self.output.stream_channels,
+            self.blocksize,
+            self.latency,
+        ):
+            field.setMinimumHeight(41)
+        first = QHBoxLayout()
+        first.setSpacing(16)
+        first.addWidget(
+            FieldBox(
+                "接続方式", self.host, "p12", accessible_name="オーディオ接続方式（ホストAPI）"
+            ),
+            1,
+        )
+        first.addWidget(
+            FieldBox("サンプルレート", self.rate, "p01", accessible_name="サンプルレート（Hz）"), 1
+        )
+        panel.addLayout(first)
+        self.mode_field = FieldBox("WASAPIのモード", self.mode, "wasapi-mode")
+        panel.addWidget(self.mode_field)
+        for name, route, device_key, channel_key in (
+            ("入力", self.input, "p13", "p14"),
+            ("出力", self.output, "output-device", "output-channel"),
+        ):
+            row = QHBoxLayout()
+            row.setSpacing(16)
+            row.addWidget(FieldBox(name + "デバイス", route.device, device_key), 4)
+            row.addWidget(
+                FieldBox(
+                    name + " ch", route.channel, channel_key, accessible_name=name + "チャンネル"
+                ),
+                1,
+            )
+            panel.addLayout(row)
+
+        self.route_note = QLabel(
+            '<p style="line-height:145%">マイクとスピーカーは同じ機器につなぎます。<br>'
+            "ケーブルをつないだ端子の番号を選んでください。</p>"
+        )
+        self.route_note.setTextFormat(Qt.TextFormat.RichText)
+        self.route_note.setWordWrap(True)
+        self.route_note.setProperty("note", True)
+        panel.addWidget(self.route_note)
+        self.clock_confirmed.setAccessibleName("共通クロック：" + self.clock_confirmed.text())
+        attach_help(self.clock_confirmed, "p40")
+        self.clock_help = help_button(self.clock_confirmed, "p40")
+        clock = QHBoxLayout()
+        clock.addWidget(self.clock_confirmed)
+        clock.addWidget(self.clock_help)
+        clock.addStretch()
+        panel.addLayout(clock)
+        self.details_toggle = QCheckBox("ストリーム設定とデータ形式を表示")
+        attach_help(self.details_toggle, "stream-settings")
+        panel.addWidget(self.details_toggle)
+        settings.addWidget(self._stream_options())
+        settings.addStretch()
+        right.addWidget(self._route_card())
+        right.addWidget(self._check_card())
+        right.addStretch()
+
+    def _stream_options(self) -> QWidget:
+        details, panel, _ = card("ストリーム設定とデータ形式")
+        options = QFormLayout()
+        panel.addLayout(options)
         options.setRowWrapPolicy(QFormLayout.RowWrapPolicy.WrapLongRows)
         add_field(options, "ドライバで開く入力チャンネル数", self.input.stream_channels, "p37")
         add_field(options, "ドライバで開く出力チャンネル数", self.output.stream_channels, "p38")
@@ -175,33 +234,93 @@ class ConnectionPage(QWidget):
         add_field(options, "要求ブロック長（フレーム、0で自動）", self.blocksize, "p43")
         add_field(options, "希望レイテンシ（high / low / 秒）", self.latency, "p44")
         options.addRow(
-            _text("音が途切れるときは、ブロック長を0（自動）、希望レイテンシをhighにします。")
+            _text(
+                "音が途切れるときは、ブロック長を0（自動）、希望レイテンシをhighにします。"
+                "無音の同時接続テストでは、ここでの設定にかかわらず0とhighを使います。"
+            )
         )
         add_field(
             options, "機器のビット深度", _text("機器の設定画面で確認してください。"), "bit-depth"
         )
         options.addRow("PyRIRの入出力形式", QLabel("float32（32ビット浮動小数点）"))
-        page.addWidget(details)
         details.hide()
-        details_toggle.toggled.connect(details.setVisible)
-        verify = QGroupBox("接続確認")
-        checks = QVBoxLayout(verify)
+        self.details_toggle.toggled.connect(lambda shown: self._show_section(details, shown))
+        return details
+
+    def _route_card(self) -> QWidget:
+        frame, panel, heading = card("信号の流れ")
+        panel.setContentsMargins(22, 20, 22, 20)
+        panel.setSpacing(16)
+        self.format_label = _text("")
+        self.format_label.setProperty("muted", True)
+        heading.addStretch()
+        heading.addWidget(self.format_label)
+        self.flow = SignalFlow()
+        panel.addWidget(self.flow)
+        self.route_hint = _text("")
+        self.route_hint.setProperty("muted", True)
+        panel.addWidget(self.route_hint)
+        return frame
+
+    def _check_card(self) -> QWidget:
+        frame, panel, heading = card("接続テスト")
+        panel.setContentsMargins(22, 20, 22, 20)
+        panel.setSpacing(14)
         attach_help(self.check, "check")
         attach_help(self.probe, "p41")
-        checks.addWidget(self.check)
-        checks.addWidget(
-            _text("選んだ設定が使えるか、入力と出力を別々に確認します。音は出ません。")
+        attach_help(self.go_measure, "measurement-page")
+        heading.addWidget(help_button(self.check, "check"))
+        heading.addStretch()
+        self.check_hint = _text("")
+        panel.addWidget(self.check_hint)
+        self.check.setMinimumHeight(44)
+        self.go_measure.setMinimumHeight(44)
+        self.go_measure.setProperty("primary", True)
+        self.go_measure.setIcon(QIcon("pyrir:arrow.svg"))
+        actions = QHBoxLayout()
+        actions.addWidget(self.check, 1)
+        actions.addWidget(self.go_measure, 1)
+        panel.addLayout(actions)
+        probe = QHBoxLayout()
+        probe.addWidget(self.probe, 1)
+        probe.addWidget(help_button(self.probe, "p41"))
+        panel.addLayout(probe)
+        self.test_details = QCheckBox("テスト結果の詳細を表示")
+        attach_help(self.test_details, "check")
+        self.test_details.toggled.connect(
+            lambda shown: self._show_section(self.check_status, shown)
         )
-        checks.addWidget(self.probe)
-        checks.addWidget(
-            _text(
-                "入力と出力に同時に接続し、すぐに切断します。録音や再生は始まりません。"
-                "この確認ではブロック長を0（自動）、希望レイテンシをhighに固定します。"
-            )
-        )
-        checks.addWidget(self.check_status)
-        page.addWidget(verify)
-        page.addStretch()
+        panel.addWidget(self.test_details)
+        panel.addWidget(self.check_status)
+        return frame
+
+    def _update_diagram(self, pair: str) -> None:
+        rate = self.sample_rate()
+        parts = [self.mode.currentText() or self.host.currentText()]
+        if rate is not None:
+            parts.append(f"{rate / 1000:g} kHz")
+        self.format_label.setText("　".join(filter(None, parts)))
+        src = self.input.channel.currentData()
+        dst = self.output.channel.currentData()
+        name = "機器を選択"
+        if pair == "same_entry":
+            name = self._inventory.devices[self.input.device.currentData()].name
+        elif pair == "invalid_asio_pair":
+            name = "機器が異なります"
+        elif pair == "separate_entries":
+            name = f"入力 ID {self.input.device.currentData()}　出力 ID {self.output.device.currentData()}"
+        self.flow.set_route(name, src, dst, mismatch=pair == "invalid_asio_pair")
+        if pair == "invalid_asio_pair":
+            hint = _ASIO_PAIR_HINT
+        elif self.mode.isEnabledTo(self) and self.mode.currentData() is None:
+            hint = "WASAPIのモードを「共有」または「排他」から選んでください。"
+        elif not src or not dst:
+            hint = "入力と出力を選ぶと、ここに端子の番号が表示されます。"
+        elif pair == "separate_entries" and not self.clock_confirmed.isChecked():
+            hint = "同じ機器の端子であることを確かめて、共通クロックにチェックを入れます。"
+        else:
+            hint = f"入力 ch {src} で録音し、出力 ch {dst} からスイープ音を流します。"
+        self.route_hint.setText(hint)
 
     def sample_rate(self) -> float | None:
         try:
@@ -258,6 +377,7 @@ class ConnectionPage(QWidget):
         with QSignalBlocker(self.mode):
             self.mode.setCurrentIndex(-1)
             self.mode.setEnabled(wasapi)
+            self.mode_field.setVisible(wasapi)
         for direction, route in (("input", self.input), ("output", self.output)):
             with QSignalBlocker(route.device):
                 route.device.clear()
@@ -271,7 +391,6 @@ class ConnectionPage(QWidget):
                 route.device.setEnabled(bool(route.device.count()))
             route.set_limits(0, asio=False)
         self._reset_confirmation()
-        self._update_buttons()
 
     def _reset_confirmation(self) -> None:
         with QSignalBlocker(self.clock_confirmed):
@@ -281,14 +400,44 @@ class ConnectionPage(QWidget):
     def _forget_test(self) -> None:
         self.test_summary = "未実施"
         self.check_status.setText("入力と出力は未確認です。")
+        self._show_test("untested")
+
+    def _show_section(self, section: QWidget, visible: bool) -> None:
+        section.setVisible(visible)
+        if visible and self.isVisible():
+            # 展開後のレイアウトが確定してから、画面下に隠れた設定や結果まで移動する。
+            def reveal():
+                if section.isVisible():
+                    self.ensureWidgetVisible(section, 0, 20)
+
+            QTimer.singleShot(0, self, reveal)
+
+    def _show_test(self, state: Literal["untested", "passed", "failed"]) -> None:
+        self._test_passed = state == "passed"
+        self.test_details.setChecked(False)
+        self.test_details.setVisible(self._test_passed)
+        self._show_section(self.check_status, state == "failed")
+        if bool(self.check_hint.property("attention")) != (state == "failed"):
+            self.check_hint.setProperty("attention", state == "failed")
+            self.check_hint.style().unpolish(self.check_hint)
+            self.check_hint.style().polish(self.check_hint)
+        if state == "failed":
+            self.check_hint.setText("入力・出力の選択とサンプルレートを確認してください。")
+        elif self._test_passed:
+            self.check_hint.setText(self.test_summary)
+        else:
+            self.check_hint.setText(
+                "入力と出力の設定を別々に確認します。録音や再生は始まりません。"
+            )
+        self._update_buttons()
 
     def _route_changed(self) -> None:
         self._reset_confirmation()
-        self._notify_changed()
+        self.changed.emit()
 
     def _edited(self) -> None:
         self._forget_test()
-        self._notify_changed()
+        self.changed.emit()
 
     def _notify_changed(self) -> None:
         self._update_buttons()
@@ -296,7 +445,7 @@ class ConnectionPage(QWidget):
 
     def _host_changed(self) -> None:
         self._populate_devices()
-        self._edited()
+        self.changed.emit()
 
     def _device_changed(self, route: _Endpoint) -> None:
         index = route.device.currentData()
@@ -334,7 +483,10 @@ class ConnectionPage(QWidget):
 
     def _update_buttons(self) -> None:
         pair = self._device_pair()
-        self._routes_form.setRowVisible(self._clock_row, pair == "separate_entries")
+        self.clock_confirmed.setVisible(pair == "separate_entries")
+        self.clock_help.setVisible(pair == "separate_entries")
+        self.route_note.setVisible(pair != "separate_entries")
+        self._update_diagram(pair)
         routes_selected = all(
             route.channel.currentData() is not None for route in (self.input, self.output)
         )
@@ -342,7 +494,17 @@ class ConnectionPage(QWidget):
         complete = routes_selected and has_mode and pair != "invalid_asio_pair"
         self.check.setEnabled(complete)
         self.clock_confirmed.setEnabled(complete and pair == "separate_entries")
-        self.probe.setEnabled(complete and self._clock_evidence(pair) is not None)
+        can_probe = complete and self._clock_evidence(pair) is not None
+        self.probe.setEnabled(can_probe)
+        # テストは任意。確認済みの設定を変えたら前回の成功を示す案内も消す。
+        ready = can_probe and self._test_passed
+        self.go_measure.setVisible(ready)
+        self.go_measure.setEnabled(ready)
+        if self.check.property("primary") != (not ready):
+            self.check.setProperty("primary", not ready)
+            self.check.setIcon(QIcon("pyrir:reset.svg" if ready else "pyrir:play.svg"))
+            self.check.style().unpolish(self.check)
+            self.check.style().polish(self.check)
         if pair == "invalid_asio_pair":
             self.check_status.setText(_ASIO_PAIR_HINT)
 
@@ -479,6 +641,7 @@ class ConnectionPage(QWidget):
     def check_failed(self, message: str) -> None:
         self.test_summary = "失敗（接続画面を確認）"
         self.check_status.setText(f"接続確認に失敗しました。\n{message}")
+        self._show_test("failed")
 
     def set_check_result(self, report: dict) -> None:
         translated = {
@@ -499,9 +662,10 @@ class ConnectionPage(QWidget):
                 if error and error.get("message"):
                     lines.append(str(error["message"]))
         probe = report["duplex_probe"]
-        if any(
-            report[key]["status"] != "passed" for key in ("individual_input", "individual_output")
-        ):
+        individual_ok = all(
+            report[key]["status"] == "passed" for key in ("individual_input", "individual_output")
+        )
+        if not individual_ok:
             self.test_summary = "入力または出力の確認に失敗しました。詳細は「接続」に表示します。"
         elif probe["status"] == "not_requested":
             self.test_summary = "入力と出力を個別に確認済み。同時接続は未確認です。"
@@ -520,6 +684,10 @@ class ConnectionPage(QWidget):
                 if value is not None:
                     lines.append(f"{label}：{value * scale:g} {unit}")
         self.check_status.setText("\n".join(lines))
+        passed = individual_ok and probe["status"] in ("passed", "not_requested")
+        self._show_test("passed" if passed else "failed")
 
     def set_busy(self, busy: bool) -> None:
         self.setEnabled(not busy)
+        # 一覧の更新はメイン画面のタイトル行に置く。
+        self.refresh.setEnabled(not busy)

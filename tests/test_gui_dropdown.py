@@ -132,14 +132,16 @@ def test_result_tabs_and_table_selector_survive_switch_to_system_contrast(
     hints = qapp.styleHints().accessibility()
     try:
         hints.contrastPreferenceChanged.emit(Qt.ContrastPreference.HighContrast)
-        QTest.keyClick(parent, Qt.Key.Key_Left)
+        for _ in range(4):
+            QTest.keyClick(parent, Qt.Key.Key_Right)
         assert parent.currentData() == "raw"
         assert page.points.series == first["plots"]["raw"]
-        child = page.tabs.tabBar()
-        child.setFocus()
-        QTest.keyClick(child, Qt.Key.Key_Right)
+        QTest.keyClick(parent, Qt.Key.Key_Left)
         assert page.tabs.currentWidget() is page.spectrogram
         assert not page.table_source.isVisible()
+        QTest.keyClick(parent, Qt.Key.Key_Right)
+        child = page.tabs.tabBar()
+        child.setFocus()
         QTest.keyClick(child, Qt.Key.Key_Right)
         assert page.tabs.currentWidget() is page.table
         assert page.table_source.isVisible()
@@ -154,7 +156,10 @@ def test_result_tabs_and_table_selector_survive_switch_to_system_contrast(
     assert page.points.series == first["plots"]["raw"]
     parent.setFocus()
     for kind in ("ir", "magnitude", "phase"):
-        QTest.keyClick(parent, Qt.Key.Key_Right)
+        if kind == "ir":
+            parent.setCurrentIndex(parent.findData(kind))
+        else:
+            QTest.keyClick(parent, Qt.Key.Key_Right)
         assert parent.currentData() == kind
         assert page.tabs.currentWidget() is page.table
         assert page.points.series == first["plots"][kind]
@@ -168,7 +173,11 @@ def test_keyboard_keeps_level_check_on_recording_tab(window, apparatus, tmp_path
     page.show_result(read_display(session.path))
     parent = page.plot_choice
     parent.setFocus()
-    assert [parent.isTabEnabled(i) for i in range(parent.count())] == [True, False, False, False]
+    assert [
+        parent.tabData(i)
+        for i in range(parent.count())
+        if parent.isTabEnabled(i) and parent.isTabVisible(i)
+    ] == ["spectrogram", "raw", "details"]
     for key in (Qt.Key.Key_Right, Qt.Key.Key_Left):
         QTest.keyClick(parent, key)
         assert parent.currentData() == "raw"

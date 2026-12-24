@@ -15,12 +15,21 @@ from PySide6.QtGui import (
     QPixmap,
     QPolygonF,
 )
-from PySide6.QtWidgets import QApplication, QHBoxLayout, QLabel, QPushButton, QTabBar, QWidget
+from PySide6.QtWidgets import (
+    QApplication,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QSizePolicy,
+    QTabBar,
+    QWidget,
+)
 
 from ._guide_topics import guide_topics
 from .guide import open_guide
 
 _ASSETS = Path(__file__).parent / "assets"
+QDir.setSearchPaths("pyrir", [str(_ASSETS)])
 _BUNDLED_FONT = _ASSETS / "BIZUDPGothic-Regular.ttf"
 _MEIRYO_NAMES = ("Meiryo", "メイリオ")
 
@@ -55,7 +64,6 @@ def install_theme(app: QApplication) -> None:
     if app.property("pyrirThemeInstalled"):
         return
     # スタイルシート中のSVGは、起動時の作業フォルダに依存せず同梱先から読む。
-    QDir.setSearchPaths("pyrir", [str(_ASSETS)])
     style_sheet = (_ASSETS / "theme.qss").read_text(encoding="utf-8")
     family = None
     if sys.platform == "win32":
@@ -158,16 +166,16 @@ def brand_widget() -> QWidget:
     layout = QHBoxLayout(widget)
     layout.setContentsMargins(4, 4, 4, 4)
     logo = QLabel()
-    logo.setPixmap(brand_icon().pixmap(QSize(36, 36), widget.devicePixelRatioF()))
+    logo.setPixmap(brand_icon().pixmap(QSize(32, 32), widget.devicePixelRatioF()))
     layout.addWidget(logo)
     wordmark = QLabel("PyRIR")
     wordmark.setObjectName("wordmark")
-    font = QFontDatabase.systemFont(QFontDatabase.SystemFont.FixedFont)
-    font.setPointSizeF(18)
+    font = widget.font()
+    font.setPointSizeF(16)
     font.setBold(True)
     wordmark.setFont(font)
     layout.addWidget(wordmark)
-    layout.addStretch()
+    widget.setSizePolicy(QSizePolicy.Policy.Fixed, QSizePolicy.Policy.Preferred)
     return widget
 
 
@@ -199,6 +207,7 @@ _TAB_TOPICS = {
     "スペクトログラム": "p58",
     "残響時間": "p61",
     "数値表": "numeric-table",
+    "測定の詳細": "result-details",
     "取得・品質・保存の詳細": "result-details",
     "条件を比較": "compare-conditions",
 }

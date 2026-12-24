@@ -11,10 +11,12 @@ from PySide6.QtCore import QEvent, QPoint, QPointF, Qt
 from PySide6.QtGui import QMouseEvent, QWheelEvent
 
 from pyrir.gui import results_data
+from pyrir.gui._plot_area import PlotArea
 from pyrir.gui._zoom import PlotZoom
 from pyrir.gui.results_data import read_display, read_result, read_spectrum, visible_series
 from pyrir.storage import StorageError
 from tests.test_acquisition import setup as setup
+from tests.test_gui_results import page as page
 from tests.test_measurement import _capture_delayed, _run
 from tests.test_measurement import apparatus as apparatus
 from tests.test_measurement import saved_calibration as saved_calibration
@@ -385,6 +387,10 @@ def test_click_wrong_button_interruption_and_outside_release_do_not_latch_drag(q
     end = axes.transAxes.transform((0.7, 0.5))
     _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
     _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, start)
+    # 高DPIの再描画で、同じ位置の軸座標がわずかに変わってもクリックのまま。
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start)
+    _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, start + [1e-10, -1e-10])
+    assert not zoom.active
     _mouse(qapp, canvas, QEvent.Type.MouseButtonPress, start, Qt.MouseButton.RightButton)
     _mouse(qapp, canvas, QEvent.Type.MouseMove, end, Qt.MouseButton.RightButton)
     _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, end, Qt.MouseButton.RightButton)
@@ -427,3 +433,89 @@ def test_drag_tracks_resized_axes_and_rejects_unrepresentable_log_scale(qapp, ca
     end = axes.transAxes.transform((0.55, 0.3))
     _mouse(qapp, canvas, QEvent.Type.MouseButtonRelease, end)
     np.testing.assert_allclose(axes.transData.transform(anchor), end, atol=1e-5, rtol=0)
+
+
+@pytest.fixture
+def area(qapp):
+    view = PlotArea("グラフ", "plot")
+    view.resize(900, 480)
+    view.show()
+    qapp.processEvents()
+    yield view
+    view.close()
+    view.deleteLater()
+    qapp.sendPostedEvents(None, QEvent.Type.DeferredDelete)
+
+
+@pytest.mark.parametrize("kind", ["ir", "magnitude", "spectrogram", "decay"])
+def test_toolbar_zoom_tracks_wheel_and_preserves_the_visible_centre(qapp, area, kind):
+    assert not area.zoom_in.isEnabled() and not area.zoom_out.isEnabled()
+    axes = area.figure.subplots()
+    if kind == "magnitude":
+        axes.set_xscale("log")
+    if kind == "spectrogram":
+        axes.set_yscale("log")
+    axes.set_xlim(1, 10000)
+    axes.set_ylim(20, 20000)
+    area.zoom.bind(axes, kind, [])
+    area.canvas.draw()
+    assert area.zoom_in.isEnabled() and not area.zoom_out.isEnabled()
+    assert area.zoom_scale.text() == "×1"
+    home = axes.get_xlim(), axes.get_ylim()
+    area.zoom_in.click()
+    assert area.zoom_scale.text() == "×2"
+    expected = (10, 1000) if kind == "magnitude" else (2500.75, 7500.25)
+    np.testing.assert_allclose(axes.get_xlim(), expected)
+    assert axes.get_ylim() == home[1]
+    area.zoom_out.click()
+    assert not area.zoom.active and (axes.get_xlim(), axes.get_ylim()) == home
+    # ホイールの操作点が中央からずれていても、次のボタン操作では現在の中央を保つ。
+    _wheel(qapp, area.canvas, axes.transAxes.transform((0.24, 0.65)), ctrl=True)
+    assert area.zoom_scale.text() == "×1.25"
+    centre = axes.transData.inverted().transform(axes.transAxes.transform((0.5, 0.5)))
+    vertical = axes.get_ylim()
+    area.zoom_in.click()
+    assert area.zoom_scale.text() == "×2.5" and axes.get_ylim() == vertical
+    np.testing.assert_allclose(
+        axes.transData.transform(centre), axes.transAxes.transform((0.5, 0.5))
+    )
+    area.zoom_out.click()
+    area.zoom_out.click()
+    assert area.zoom_scale.text() == "×1" and not area.zoom_out.isEnabled()
+    assert axes.get_ylim() == vertical and area.reset_zoom.isEnabled()
+    area.reset_zoom.click()
+    assert (axes.get_xlim(), axes.get_ylim()) == home
+    area.zoom.clear()
+    assert not area.zoom_in.isEnabled() and area.zoom_scale.text() == "—"
+
+
+def test_toolbar_zoom_respects_waveform_pan_and_gate_drag(qapp, area):
+    axes = area.figure.subplots()
+    area.zoom.bind(axes, "ir", [])
+    area.zoom.set_gate(0.2, 0.6, bounds=(0, 1), step=0.01)
+    area.canvas.draw()
+    for x in (0.4, 0.6):
+        point = axes.transData.transform((x, 0.5))
+        _mouse(qapp, area.canvas, QEvent.Type.MouseButtonPress, point)
+        area.zoom_in.click()
+        assert not area.zoom.active
+        _mouse(qapp, area.canvas, QEvent.Type.MouseButtonRelease, point)
+    area.zoom_in.click()
+    assert area.zoom.active and area.zoom_scale.text() == "×2"
+
+
+def test_toolbar_zoom_redraws_spectrum_and_table_from_the_same_points(
+    page, measurement, monkeypatch
+):
+    monkeypatch.setattr(results_data, "_DISPLAY_BINS", 8)
+    report = read_display(measurement.path)
+    page.show_result(report)
+    assert page.open_view("magnitude")
+    page.graph.zoom_in.click()
+    axes = page.figure.axes[0]
+    expected = visible_series(report, "magnitude", axes.get_xlim())
+    assert expected["x"] != report["plots"]["magnitude"]["x"]
+    assert page.points.series == expected
+    np.testing.assert_array_equal(axes.lines[0].get_xdata(), expected["x"])
+    page.graph.zoom_out.click()
+    assert page.points.series == report["plots"]["magnitude"]

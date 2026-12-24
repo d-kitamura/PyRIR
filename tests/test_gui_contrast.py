@@ -58,17 +58,15 @@ def test_spectrum_tabs_and_table_selector_are_readable_with_dark_system(
 
 
 def _assert_tab_contrast(page):
-    # 選択中の測定量だけが濃色。子タブは選択中も白地に濃い文字で、階層を区別できる。
+    # 解析項目は下線で選択を示し、グラフ・数値表の切替は反転させる。
     parent = page.plot_choice
     for i in range(parent.count()):
         background = _assert_readable(parent, parent.tabRect(i).adjusted(5, 4, -6, -4))
-        if i == parent.currentIndex():
-            assert background < 0.3
-        else:
-            assert background > 0.6
+        assert background > 0.6
     child = page.tabs.tabBar()
     for i in range(child.count()):
-        assert _assert_readable(child, child.tabRect(i).adjusted(4, 3, -4, -4)) > 0.6
+        background = _assert_readable(child, child.tabRect(i).adjusted(4, 3, -4, -3))
+        assert background < 0.3 if i == child.currentIndex() else background > 0.6
 
 
 def _render_result(*sessions):
@@ -88,7 +86,7 @@ def _render_result(*sessions):
     qapp.setPalette(dark)
     install_theme(qapp)
     page = ResultsPage()
-    page.resize(850, 580)
+    page.resize(1120, 580)
     try:
         page.show()
         reports = [read_display(path) for path in sessions]

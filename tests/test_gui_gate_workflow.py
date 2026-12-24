@@ -95,7 +95,7 @@ def test_range_edit_applies_to_both_spectra_and_table_and_preserves_full_ir(
     assert gate.limits == gate.suggested and not panel.warning.isVisible()
     panel.toggle.click()
     assert page.zoom._gate is None and not panel.fields.isVisible()
-    page.plot_choice.setCurrentIndex(0)
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     assert not panel.isVisible()
     np.testing.assert_array_equal(source["_zoom"]["ir"], original)
 

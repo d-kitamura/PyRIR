@@ -83,11 +83,14 @@ def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
     json.dumps(spectrum, allow_nan=False)
     loaded = read_display(run.path)
     page.show_result(loaded)
-    assert [page.plot_choice.tabText(i) for i in range(4)] == [
-        "録音信号",
+    assert [page.plot_choice.tabText(i) for i in range(7)] == [
+        "残響時間",
         "インパルス応答",
         "振幅応答",
         "位相応答",
+        "スペクトログラム",
+        "録音信号",
+        "測定の詳細",
     ]
     assert page.plot_choice.currentData() == "ir"
     # 履歴選択時に計算済み。両タブへ何度移っても、計算・読込みを繰り返さない。
@@ -95,7 +98,7 @@ def test_open_tests_numeric_master_without_spectrum_or_reanalysis(
     monkeypatch.setattr(
         results_data, "_inspect_measurement_session", lambda *_: pytest.fail("read on tab")
     )
-    for index in (2, 3, 0, 1, 3, 2):
+    for index in (2, 3, page.plot_choice.findData("raw"), 1, 3, 2):
         page.plot_choice.setCurrentIndex(index)
         kind = page.plot_choice.currentData()
         assert page.points.series == loaded["plots"][kind]
@@ -346,7 +349,7 @@ def test_spectrum_failure_keeps_time_domain_tabs(page, tmp_path, apparatus, monk
     assert page.plot_choice.findData("magnitude") < 0
     assert page.plot_choice.findData("phase") < 0
     assert "メモリ" in page.comparison_note.text()
-    page.plot_choice.setCurrentIndex(0)
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     assert page.points.rowCount() > 0
 
 

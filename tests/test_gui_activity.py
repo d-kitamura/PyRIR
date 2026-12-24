@@ -97,6 +97,20 @@ def test_elapsed_survives_navigation_and_stop_but_does_not_repeat_announcements(
     assert bar.details_button.isVisible() and not window.stop.isVisible()
 
 
+def test_history_does_not_reserve_space_for_hidden_measurement_controls(window, qapp):
+    # フォントによって測定ボタン列が長くても、一覧と並べるのは結果画面だけ。
+    window.measurement.setMinimumWidth(720)
+    qapp.processEvents()
+    size = window.size()
+    window.navigation.button(2).click()
+    qapp.processEvents()
+    qapp.processEvents()
+    assert window.history.isVisible() and window.size() == size
+    window.navigation.button(1).click()
+    qapp.processEvents()
+    assert window.measurement.isVisible() and window.measurement.width() >= 720
+
+
 def test_failed_load_keeps_full_plain_text_in_copyable_details(window, qapp, monkeypatch):
     bar = window.activity
     window.navigation.button(2).click()

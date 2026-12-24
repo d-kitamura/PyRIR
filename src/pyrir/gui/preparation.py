@@ -1,7 +1,8 @@
 """測定前に確認できる事実を、録再後にしか分からない結果と分けて表示する。"""
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit
+from PySide6.QtGui import QPainter
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton
 
 from .common import add_state_label, attach_help
 
@@ -12,6 +13,24 @@ def _line(text: str = "") -> QLabel:
     label.setWordWrap(True)
     label.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
     return label
+
+
+class _DestinationPreview(QLineEdit):
+    """親フォルダと新規名の両方を表示。フォーカス時は全文を選択・コピーできる。"""
+
+    def paintEvent(self, event):
+        if self.hasFocus():
+            super().paintEvent(event)
+            return
+        bounds = self.contentsRect().adjusted(4, 0, -4, 0)
+        text = self.fontMetrics().elidedText(
+            self.text(), Qt.TextElideMode.ElideMiddle, bounds.width()
+        )
+        with QPainter(self) as painter:
+            painter.setPen(self.palette().placeholderText().color())
+            painter.drawText(
+                bounds, Qt.AlignmentFlag.AlignVCenter | Qt.AlignmentFlag.AlignLeft, text
+            )
 
 
 class CalibrationFeedback(QFrame):
@@ -62,15 +81,17 @@ class PreparationPanel(QFrame):
         # 下の操作ボタンと左右を揃えるため、外周の余白は固定領域側でまとめて取る。
         grid.setContentsMargins(0, 0, 0, 0)
         grid.setVerticalSpacing(5)
-        title = _line("測定の準備")
-        title.setObjectName("preparationTitle")
-        grid.addWidget(title, 0, 0)
         self.connection = _line()
         self.test = _line()
         self.level = _line()
-        self.reference = _line()
+        self.reference = QPushButton()
+        self.reference.setProperty("link", True)
+        self.reference.setAccessibleName("I/O遅延の測定")
+        self.reference.setToolTip("「I/O遅延の測定」で、次のRIR測定に使う結果を確認・変更します。")
+        attach_help(self.reference, "delay")
         # 長い保存先で設定欄が押し出されないよう、1行で横に移動・コピーできるようにする。
-        self.path = QLineEdit()
+        self.path = _DestinationPreview()
+        self.path.setObjectName("destinationPreview")
         self.path.setReadOnly(True)
         self.path.setFrame(False)
         self.path.setMaxLength(2**31 - 1)
@@ -79,19 +100,19 @@ class PreparationPanel(QFrame):
         self.path.textChanged.connect(self.path.setToolTip)
         self.sweep_plan = _line()
         self.sweep_plan.hide()
+        self.safety = _line("測定音が出ます。先に音量を下げてください。")
+        self.safety.setProperty("muted", True)
         self.issue = _line()
         self.issue.setProperty("attention", True)
-        grid.addWidget(self.connection, 0, 1)
-        grid.addWidget(self.test, 0, 2)
-        grid.addWidget(_line("任意の操作"), 1, 0)
-        grid.addWidget(self.level, 1, 1)
-        grid.addWidget(self.reference, 1, 2)
-        grid.addWidget(_line("保存先"), 2, 0)
-        grid.addWidget(self.path, 2, 1, 1, 2)
-        grid.addWidget(self.sweep_plan, 3, 0, 1, 3)
-        grid.addWidget(self.issue, 4, 0, 1, 3)
-        grid.setColumnStretch(1, 2)
-        grid.setColumnStretch(2, 3)
+        grid.addWidget(self.test, 0, 0)
+        grid.addWidget(self.reference, 0, 1, Qt.AlignmentFlag.AlignLeft)
+        grid.addWidget(self.level, 1, 0)
+        grid.addWidget(self.connection, 1, 1)
+        grid.addWidget(self.safety, 2, 0)
+        grid.addWidget(self.sweep_plan, 2, 1)
+        grid.addWidget(self.issue, 3, 0, 1, 2)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
         self.set_connection("「接続」で入力と出力を選んでください。", "未実施")
         self.clear_level()
 
@@ -100,9 +121,7 @@ class PreparationPanel(QFrame):
         text = ""
         if count is not None and count > 1 and cycle_seconds is not None:
             text = (
-                f"本測定では音を{count}回鳴らし、合計 {count * cycle_seconds:g} 秒録音します。"
-                f"{count}回分の録音を平均して解析します。"
-                "レベル確認は1回です。"
+                f"レベル確認は1回、測定は{count}回平均（合計 {count * cycle_seconds:g} 秒）です。"
             )
         self.sweep_plan.setText(text)
         self.sweep_plan.setVisible(bool(text))
@@ -112,11 +131,9 @@ class PreparationPanel(QFrame):
         self.test.setText(f"接続テスト（任意）　{test}")
 
     def set_reference(self, selected: bool):
-        self.reference.setText(
-            "次のRIR測定でI/O遅延を参照する（条件を照合）"
-            if selected
-            else "次のRIR測定でI/O遅延を参照しない"
-        )
+        text = "次のRIR測定でI/O遅延を参照する" if selected else "次のRIR測定でI/O遅延を参照しない"
+        self.reference.setText(text + "　›")
+        self.reference.setAccessibleDescription(text + "。" + self.reference.toolTip())
 
     def clear_level(self):
         self.level.setText("録音レベル未確認")

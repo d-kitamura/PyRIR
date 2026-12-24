@@ -48,6 +48,98 @@ def test_default_measurement_without_reference_or_level_check(page):
     assert "事前測定が必要" in page.wav_description.text()
 
 
+def test_reset_restores_only_sweep_and_count_without_output(page, tmp_path):
+    kinds = []
+    page.start_requested.connect(kinds.append)
+    page.name.setText("教室A")
+    page.sweep["sweep_duration_s"].setText("12.5")
+    page.sweep["output_level_dbfs"].setText("-30")
+    page.sweep_repetitions.setText("1")
+    page.sweep["fade_in_s"].setText("0.15")
+    page.placement.setText("マイク中央")
+    page.wav.setChecked(False)
+    page.memory.setText("2")
+    page.repetitions.setText("3")
+    assert not page.preparation.safety.isHidden() and "音が出ます" in page.preparation.safety.text()
+    page.reset_sweep.click()
+    assert page.sweep["output_level_dbfs"].unit.text() == "dBFS"
+    assert page.sweep["output_level_dbfs"].text() == "-20"
+    assert page.sweep_repetitions.text() == "5" and page.total.text() == "50 秒"
+    assert page.parameters("measure", 48000)["measurement"] == asdict(
+        MeasurementConfig(sweep_duration_s=5)
+    )
+    assert page.directory.text() == str(tmp_path) and page.calibration_name.text() == "教室A"
+    assert page.placement.text() == "マイク中央" and not page.wav.isChecked()
+    assert page.memory.text() == "2" and page.repetitions.text() == "3"
+    assert not kinds and not list(tmp_path.iterdir())
+
+
+def test_delay_shortcuts_and_disclosures_do_not_start_a_recording(page, qapp):
+    kinds = []
+    page.start_requested.connect(kinds.append)
+    page.phase_requested.connect(lambda: kinds.append("phase"))
+    page.resize(1050, 645)
+    page.show()
+    assert [page.tabs.tabText(i) for i in range(3)] == [
+        "測定条件",
+        "レベルモニター",
+        "I/O遅延の測定",
+    ]
+    page.reference_state.click()
+    qapp.processEvents()
+    assert page.tabs.currentIndex() == 2 and page.actions.isHidden()
+    page.set_channels(2, 3)
+    assert page.loopback_diagram.renderer().isValid()
+    assert "LINE OUT 3からLINE IN 2" in page.loopback_diagram.accessibleName()
+    page.set_channels(None, None)
+    assert "LINE OUTからLINE IN" in page.loopback_diagram.accessibleName()
+    assert not page.search_start.isVisible() and not page.block.isVisible()
+    page.search_toggle.click()
+    page.reference_toggle.click()
+    assert page.search_start.isVisible() and page.block.isVisible()
+    page.block.setText("保存済みのID")
+    page.reference_toggle.click()
+    assert not page.block.isVisible() and page.block.text() == "保存済みのID"
+    page.saved_phase.click()
+    page.back_to_setup.click()
+    assert page.tabs.currentIndex() == 0 and page.actions.isVisible()
+    assert kinds == ["phase"]
+
+
+def test_delay_history_keeps_current_values_until_the_new_result_is_checked(page, tmp_path):
+    opened = []
+    page.review_requested.connect(opened.append)
+    paths = [str(tmp_path / name) for name in ("午後", "午前")]
+    rows = [{"path": path, "session_id": f"block{i}"} for i, path in enumerate(paths)]
+    result = {
+        "status": "completed",
+        "calibration": {"status": "stable_provisional", "range_samples": 0, "delay_s": 0.03},
+        "calibration_record_id": "r_000001",
+        "calibration_bundle_path": str(tmp_path / "午後" / "result"),
+        "block_id": "block0",
+    }
+    page.set_calibration(result, just_measured=True)
+    page.set_delay_history(rows)
+    history = page.delay_history
+    assert not opened and history.currentData() == paths[0]
+    history.setCurrentIndex(1)
+    history.activated.emit(1)
+    assert opened == paths[1:]
+    assert history.currentData() == paths[0] and page.use_reference.isChecked()
+    page.set_calibration(
+        {
+            **result,
+            "block_id": "block1",
+            "calibration_bundle_path": str(tmp_path / "午前" / "result"),
+        }
+    )
+    assert history.currentData() == paths[1] and not page.use_reference.isChecked()
+    page.ref_id.setText("r_000002")
+    assert history.currentIndex() == -1 and page.calibration_median.text() == "—"
+    page.set_delay_history([])
+    assert history.isHidden() and opened == paths[1:]
+
+
 @pytest.mark.parametrize("count, seconds", [(2, 20), (3, 30), (5, 50), (7, 70), (12, 120)])
 def test_repetition_plan_is_independent_of_calibration_and_one_shot_checks(page, count, seconds):
     declare_setup(page)
@@ -323,6 +415,8 @@ def test_reviewed_excitation_uses_stored_settings_only(page, tmp_path):
         "output_peak_dbfs": -37.25,
     }
     page.set_excitation(report)
+    assert not page.reset_sweep.isEnabled()
+    page.reset_sweep.click()
     assert "−37.25" in page.source_summary.text().replace("-", "−")
     assert float(page.sweep["output_level_dbfs"].text()) == -36
     result = page.parameters("measure", 48000)

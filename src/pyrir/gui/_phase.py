@@ -43,7 +43,7 @@ def _unavailable_reason(document: dict) -> str:
         return "このRIRの測定時はI/O遅延が「未選択」でした。"
     if not document.get("delay_analysis"):
         return "I/O遅延測定の結果を選びましたが、補正結果は保存されていません。"
-    return "I/O遅延を補正できませんでした。「取得・品質・保存の詳細」を確認してください。"
+    return "I/O遅延を補正できませんでした。「測定の詳細」を確認してください。"
 
 
 class PhaseControl(QWidget):

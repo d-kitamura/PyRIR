@@ -4,6 +4,7 @@ from matplotlib.backends.backend_qtagg import FigureCanvasQTAgg
 from matplotlib.figure import Figure
 from matplotlib.font_manager import FontProperties
 from PySide6.QtCore import QSize, Qt
+from PySide6.QtGui import QIcon
 from PySide6.QtWidgets import (
     QFrame,
     QHBoxLayout,
@@ -51,7 +52,9 @@ class _PlotNote(QLabel):
             self.setAccessibleDescription(text)
             metrics = self.fontMetrics()
             if self.compact and metrics.horizontalAdvance(text) > self.width():
-                text = self.compact
+                text = (
+                    self.compact if metrics.horizontalAdvance(self.compact) <= self.width() else "ⓘ"
+                )
             text = metrics.elidedText(text, Qt.TextElideMode.ElideRight, self.width())
         super().setText(text)
 
@@ -78,11 +81,19 @@ class PlotArea(QScrollArea):
         self.canvas.setMinimumHeight(220)
         self.canvas.setAccessibleName(name)
         self.zoom = PlotZoom(self.canvas)
-        self.reset_zoom = QPushButton("ズームをリセット")
+        self.zoom_out = self._step_button(False)
+        self.zoom_scale = QLabel("—")
+        self.zoom_scale.setMinimumWidth(self.fontMetrics().horizontalAdvance("×1.25"))
+        self.zoom_scale.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.zoom_scale.setToolTip("グラフを開いたときの横軸を基準にした表示倍率です。")
+        self.zoom_in = self._step_button(True)
+        self.reset_zoom = QPushButton(QIcon("pyrir:reset.svg"), "リセット")
+        self.reset_zoom.setAccessibleName("ズームをリセット")
         self.reset_zoom.setObjectName("resetZoom")
         self.reset_zoom.setEnabled(False)
         self.reset_zoom.clicked.connect(self.zoom.reset)
         self.zoom.changed.connect(self.update_reset)
+        self.zoom.axes_changed.connect(self.update_reset)
         attach_help(self, topic)
         attach_help(self.reset_zoom, "zoom-reset")
         self.tools = QHBoxLayout()
@@ -92,6 +103,9 @@ class PlotArea(QScrollArea):
         self.gesture.setWordWrap(True)
         self.gesture.setText("ホイールで横軸を拡大・縮小　Ctrlで縦横同時　ドラッグで移動")
         self.tools.addWidget(self.gesture, 1)
+        self.tools.addWidget(self.zoom_out)
+        self.tools.addWidget(self.zoom_scale)
+        self.tools.addWidget(self.zoom_in)
         self.tools.addWidget(self.reset_zoom)
         layout.addLayout(self.tools)
         layout.addWidget(self.canvas, 1)
@@ -102,8 +116,25 @@ class PlotArea(QScrollArea):
         self.footer.addWidget(self.note, 1)
         layout.addLayout(self.footer)
 
+    def _step_button(self, inward: bool) -> QPushButton:
+        button = QPushButton()
+        button.setProperty("compact", True)
+        button.setIcon(QIcon("pyrir:zoomin.svg" if inward else "pyrir:zoomout.svg"))
+        action = "拡大" if inward else "縮小"
+        button.setAccessibleName("横軸を" + action)
+        button.setToolTip(f"グラフの中央を基準に、横軸を{action}します。")
+        attach_help(button, "plot")
+        button.setEnabled(False)
+        button.clicked.connect(lambda: self.zoom.step(inward))
+        return button
+
     def update_reset(self):
         self.reset_zoom.setEnabled(self.zoom.active)
+        self.zoom_in.setEnabled(self.zoom.can_step(True))
+        self.zoom_out.setEnabled(self.zoom.can_step(False))
+        scale = self.zoom.horizontal_scale
+        self.zoom_scale.setText("—" if scale is None else f"×{scale:.3g}")
+        self.zoom_scale.setAccessibleName("横軸の表示倍率 " + self.zoom_scale.text())
 
     def plot_font(self):
         return FontProperties(

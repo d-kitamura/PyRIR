@@ -37,6 +37,90 @@ def _wasapi(page, inventory):
     _choose(page.mode, "shared")
 
 
+def test_route_diagram_tracks_live_settings_and_reflows(qapp, page, inventory):
+    assert page.mode_field.isHidden()
+    _wasapi(page, inventory)
+    page.clock_confirmed.click()
+    page.rate.setText("44100")
+    assert not page.mode_field.isHidden()
+    assert "WASAPI 共有" in page.format_label.text() and "44.1 kHz" in page.format_label.text()
+    assert page.flow._drawing.isValid()
+    assert (
+        "IN 2" in page.flow.accessibleDescription() and "OUT 1" in page.flow.accessibleDescription()
+    )
+    before = page.request_settings()
+    em = page.fontMetrics().horizontalAdvance("測")
+    page.resize(96 * em, 720)
+    page.show()
+    qapp.processEvents()
+    assert page.flow.mapTo(page, page.flow.rect().topLeft()).x() > page.width() // 2
+    # 説明が折り返される幅で詳細を展開しても、上の入力欄を途中で切らない。
+    page.resize(70 * em, 610)
+    page.details_toggle.click()
+    qapp.processEvents()
+    assert page.mode_field.rect().contains(page.mode.geometry())
+    assert page.input.stream_channels.isVisible()
+    page.resize(50 * em, 610)
+    qapp.processEvents()
+    assert (
+        page.flow.mapTo(page, page.flow.rect().topLeft()).y()
+        > page.host.mapTo(page, page.host.rect().bottomLeft()).y()
+    )
+    assert page.horizontalScrollBar().maximum() == 0
+    assert page.request_settings() == before
+    _choose(page.host, 0)
+    assert page.mode_field.isHidden() and "WASAPI" not in page.format_label.text()
+    for route in (page.input, page.output):
+        _choose(route.device, 0)
+        _choose(route.channel, 3)
+    assert inventory.devices[0].name in page.flow.accessibleDescription()
+    assert (
+        "IN 3" in page.flow.accessibleDescription() and "OUT 3" in page.flow.accessibleDescription()
+    )
+    page.reset_button.click()
+    assert (
+        "IN —" in page.flow.accessibleDescription() and "OUT —" in page.flow.accessibleDescription()
+    )
+
+
+def test_connection_result_and_next_step_follow_settings_and_clock(qapp, inventory):
+    window = MainWindow()
+    page = window.connection
+    try:
+        _wasapi(page, inventory)
+        window.resize(1280, 610)
+        window.show()
+        qapp.processEvents()
+        assert page.go_measure.isHidden() and page.test_details.isHidden()
+        selection = audio.AudioSelection(**page.request_settings(require_clock=False)["selection"])
+        report = audio.check_audio_configuration(inventory, selection)
+        page.set_check_result(report.to_dict())
+        assert page.go_measure.isHidden() and page.check_status.isHidden()
+        page.test_details.click()
+        qapp.processEvents()
+        assert not page.check_status.isHidden() and "同時接続：未実施" in page.check_status.text()
+        last_line = page.check_status.mapTo(page.viewport(), page.check_status.rect().bottomLeft())
+        assert page.viewport().rect().contains(last_line)
+        page.clock_confirmed.click()
+        assert not page.go_measure.isHidden()
+        assert window.pages.currentWidget() is page
+        page.go_measure.click()
+        assert window.pages.currentWidget() is window.measurement
+        assert window._active is None
+        window.navigation.button(0).click()
+        page.check_failed("応答なし")
+        assert page.go_measure.isHidden() and page.test_details.isHidden()
+        assert not page.check_status.isHidden() and "応答なし" in page.check_status.text()
+        page.set_check_result(report.to_dict())
+        assert not page.go_measure.isHidden()
+        _choose(page.input.channel, 1)
+        assert page.go_measure.isHidden() and page.test_details.isHidden()
+        assert page.check_status.isHidden() and page.test_summary == "未実施"
+    finally:
+        window.close()
+        window.deleteLater()
+
+
 def test_reset_restores_connection_defaults_and_preserves_host_inventory(page, inventory):
     assert page.reset_button.text() == "設定をリセット" and page.check.text() == "接続テスト"
     # 一覧を取得する前に編集したレートもリセットできる。

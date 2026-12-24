@@ -14,8 +14,10 @@ def test_measurement_actions_and_list_share_the_intermediate_background(qapp, wi
     # 画面の倍率に依存せず、実行ボタンより下の余白と「測定の準備」の背景を照合する。
     actions = page.actions
     image = actions.grab().toImage()
-    color = image.pixelColor(image.width() // 2, image.height() - 2)
-    assert color == QColor("#d4e6f2")
+    color = image.pixelColor(
+        image.width() // 2, image.height() - round(4 * image.devicePixelRatio())
+    )
+    assert color == QColor("#deedf6")
     level = page.preparation.level
     rect = level.geometry().translated(page.preparation.pos())
     assert _assert_readable(actions, rect) == _luminance(color.rgb())
@@ -32,11 +34,11 @@ def test_measurement_actions_and_list_share_the_intermediate_background(qapp, wi
 
     window.navigation.button(2).click()
     qapp.processEvents()
-    # 一覧の外周だけでなく、空の表にも同じ色を使う。本文と左端の色は変えない。
+    # 一覧の外周だけでなく、空の表にも同じ色を使う。本文と上端の色は変えない。
     history = window.history
     assert history.grab().toImage().pixelColor(2, 2) == color
     viewport = history.table.viewport().grab().toImage()
     assert viewport.pixelColor(viewport.rect().center()) == color
-    sidebar = window.findChild(QWidget, "sidebar").grab().toImage().pixel(2, 2)
+    sidebar = window.findChild(QWidget, "navigationBar").grab().toImage().pixel(2, 2)
     body = window.results.palette().window().color().rgb()
     assert _luminance(sidebar) < _luminance(color.rgb()) < _luminance(body)

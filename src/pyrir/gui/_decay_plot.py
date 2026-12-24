@@ -240,10 +240,21 @@ def _noise(
     return _Trace(line, estimate.levels_db - reference, result.rate_hz, times=estimate.times_s)
 
 
+def style_decay_axes(axes: Axes) -> None:
+    """開始点、減衰曲線、雑音の3つの図で目盛りと補助線をそろえる。"""
+    axes.grid(True, color="#dbe5ed", linewidth=0.8)
+    axes.set_axisbelow(True)
+    for spine in axes.spines.values():
+        spine.set_visible(False)
+    axes.tick_params(colors="#435b71", length=0, pad=5)
+    axes.xaxis.label.set_color("#435b71")
+    axes.yaxis.label.set_color("#435b71")
+
+
 def _format_graph(area: PlotArea, axes: Axes, diagnostics: bool) -> None:
     axes.set_xlabel("解析開始からの時間 [s]")
     axes.set_ylabel("区間パワー [dB]" if diagnostics else "残響エネルギー [dB]")
-    axes.grid(True, alpha=0.6, color="#c5d7e3")
+    style_decay_axes(axes)
     axes.margins(x=0.025, y=0.08)
     axes.relim()
     axes.autoscale_view()
@@ -259,7 +270,7 @@ def _format_graph(area: PlotArea, axes: Axes, diagnostics: bool) -> None:
             prop=area.plot_font(),
             loc="lower center",
             bbox_to_anchor=(0.5, 1.01),
-            ncols=2,
+            ncols=3 if len(entries) == 3 else 2,
             frameon=False,
             borderpad=0,
             borderaxespad=0.2,

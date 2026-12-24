@@ -112,6 +112,25 @@ def test_error_and_settings_change(panel):
     assert panel.input.peak.text() == "未取得" and "未取得" in panel.input.clipping.text()
 
 
+def test_display_reset_cannot_erase_peaks_while_monitoring(panel):
+    starts = []
+    panel.start_requested.connect(starts.append)
+    panel.begin(False)
+    event = {"input": _levels(-10, -15, maximum=0, count=2), "output": _levels()}
+    panel.update_levels(event)
+    assert not panel.clear_display.isEnabled()
+    panel.clear_display.click()
+    assert panel.input.peak_bar.maximum_dbfs == 0
+    panel.stopping()
+    assert not panel.clear_display.isEnabled()
+    panel.finish(event)
+    assert "2 標本" in panel.input.clipping.text() and panel.clear_display.isEnabled()
+    panel.clear_display.click()
+    assert panel.input.peak_bar.maximum_dbfs is None
+    assert "未取得" in panel.input.clipping.text()
+    assert not panel.clear_display.isEnabled() and not starts
+
+
 def test_dbfs_bars_share_the_scale_without_limiting_the_numbers(panel, qapp):
     panel.begin(True)
     # -36 dBFSは棒の中央。範囲を超える値は棒だけが端で止まる。

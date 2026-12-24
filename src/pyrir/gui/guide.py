@@ -29,6 +29,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from ._guide_route import DESTINATIONS
 from ._guide_topics import Topic, guide_topics, search_topics
 
 LOOPBACK_DIAGRAM = Path(__file__).parent / "assets" / "loopback.svg"
@@ -98,6 +99,11 @@ class GuideDialog(QDialog):
         hint.setWordWrap(True)
         footer.addWidget(hint, 1)
         footer.addWidget(self.details)
+        self.jump = QPushButton()
+        self.jump.setAutoDefault(False)
+        self.jump.setProperty("primary", True)
+        self.jump.clicked.connect(self._jump)
+        footer.addWidget(self.jump)
         footer.addWidget(buttons)
         layout.addLayout(footer)
 
@@ -123,6 +129,7 @@ class GuideDialog(QDialog):
             self.topics_list.setCurrentRow(0)
         else:
             self.details.hide()
+            self.jump.hide()
             self.body.setPlainText(
                 "該当する項目がありません。「音量」「残響」など、短い言葉で試してください。"
             )
@@ -131,9 +138,21 @@ class GuideDialog(QDialog):
         if item is None:
             return
         entry = self.topics[item.data(Qt.ItemDataRole.UserRole)]
+        destination = DESTINATIONS.get(entry.key)
+        self.jump.setVisible(bool(destination and hasattr(self.parentWidget(), "open_topic")))
+        if destination:
+            self.jump.setText(f"「{destination}」を開く")
         self.details.setVisible(bool(entry.markdown and entry.summary))
         self.details.setChecked(False)
         self._render()
+
+    def _jump(self):
+        key = self.topics_list.currentItem().data(Qt.ItemDataRole.UserRole)
+        owner = self.parentWidget()
+        self.return_widget = None
+        self.accept()
+        owner.activateWindow()
+        owner.open_topic(key)
 
     def _summary_html(self, entry: Topic) -> str:
         # 原稿はプレーンテキストとして表示。式の不等号などをHTMLタグと解釈させない。

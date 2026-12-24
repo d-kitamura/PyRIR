@@ -1,4 +1,4 @@
-"""結果の左に常設する測定データ一覧。選んだ波形だけを別スレッドで読み込む。"""
+"""開閉できる測定データ一覧。選んだ波形だけを別スレッドで読み込む。"""
 
 from datetime import datetime
 from html import escape
@@ -105,6 +105,7 @@ class HistoryPanel(QWidget):
         self._rows: list[dict] = []
         self._selected: list[int] = []
         self._single = False
+        self._compare_names = False
         self._comparison: tuple[list[int], int | None] | None = None
         self._current: int | None = None
         self._busy = False
@@ -137,6 +138,13 @@ class HistoryPanel(QWidget):
         self.choose_button.setProperty("primary", True)
         attach_help(self.choose_button, "open-result")
         layout.addWidget(self.choose_button)
+        self.compare_hint = QLabel(
+            "名前を押して比較に追加します。チェックを外すと比較から外れます。"
+        )
+        self.compare_hint.setWordWrap(True)
+        self.compare_hint.setProperty("muted", True)
+        self.compare_hint.hide()
+        layout.addWidget(self.compare_hint)
         self.message = QLabel()
         self.message.setTextFormat(Qt.TextFormat.PlainText)
         self.message.setWordWrap(True)
@@ -258,6 +266,9 @@ class HistoryPanel(QWidget):
         self.set_single(False)
         same = self._directory and Path(self._directory) == Path(report["path"])
         focus = report.get("focus_path")
+        if not same or focus:
+            self._compare_names = False
+            self.compare_hint.hide()
         previous = self.checked_rows()
         current = self.current_entry()
         self._directory = report["path"]
@@ -336,6 +347,7 @@ class HistoryPanel(QWidget):
         if enabled == self._single:
             return
         self._single = enabled
+        self.compare_hint.setVisible(self._compare_names and not enabled)
         if enabled and len(self._selected) > 1:
             self._comparison = (self._selected.copy(), self._current)
             first = self._selected[0]
@@ -359,12 +371,31 @@ class HistoryPanel(QWidget):
         else:
             self._click(row, 1)
 
+    @property
+    def comparison_active(self) -> bool:
+        return self._compare_names or len(self._selected) > 1 or self._comparison is not None
+
+    def set_comparison(self, enabled: bool) -> None:
+        """比較ボタンで開いたときは、名前を押しても既存の系列を消さない。"""
+        self._compare_names = enabled
+        self.compare_hint.setVisible(enabled and not self._single)
+        if not enabled and self._current is not None and len(self._selected) > 1:
+            self._select([self._current], self._current)
+
     def _click(self, row: int, column: int) -> None:
         entry = self._rows[row]
         # I/O遅延測定など波形のない行は、チェック欄に相当する部分も含めて詳細を開く。
         if not entry["issue"] and (column == 1 or not _comparable(entry)):
             if self._single and not _comparable(entry):
                 self.details_requested.emit()
+            if (
+                self._compare_names
+                and not self._single
+                and _comparable(entry)
+                and row not in self._selected
+            ):
+                self.table.item(row, 0).setCheckState(_CHECKED)
+                return
             self._select(self._selected if row in self._selected else [row], row)
 
     def _toggle(self, item: QTableWidgetItem) -> None:

@@ -9,6 +9,7 @@ from PySide6.QtGui import (
     QFont,
     QFontDatabase,
     QFontMetricsF,
+    QIcon,
     QTextBlockFormat,
     QTextCharFormat,
     QTextCursor,
@@ -17,6 +18,7 @@ from PySide6.QtWidgets import (
     QApplication,
     QComboBox,
     QFrame,
+    QHBoxLayout,
     QHeaderView,
     QLabel,
     QPushButton,
@@ -44,7 +46,7 @@ from ._result_messages import (
 from ._result_views import ResultViews
 from ._spectrogram import SpectrogramView
 from ._zoom import plot_values
-from .common import attach_help
+from .common import attach_help, help_topic
 from .history import series_style
 
 _PLOTS = {
@@ -362,42 +364,68 @@ def _plot_series(axes, kind, series, index, multiple):
 
 
 class _QuantityTabs(QTabBar):
-    """4種類の配置は固定し、選択中の測定にない量も位置を変えずに無効にする。"""
+    """解析タブを1段に集約。測定の詳細やスペクトログラムでも信号の種類を覚えておく。"""
 
     def __init__(self):
         super().__init__()
         self.setObjectName("quantityTabs")
         self.setAccessibleName("表示する信号や応答")
         self.setDrawBase(False)
-        self.setExpanding(True)
+        self.setExpanding(False)
         self.setUsesScrollButtons(True)
         self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
-        for key in ("raw", "ir", "magnitude", "phase"):
-            i = self.addTab(_PLOTS[key][0])
-            self.setTabData(i, key)
+        self.kind = None
+        for key, title in (
+            ("decay", "残響時間"),
+            ("ir", "インパルス応答"),
+            ("magnitude", "振幅応答"),
+            ("phase", "位相応答"),
+            ("spectrogram", "スペクトログラム"),
+            ("raw", "録音信号"),
+            ("details", "測定の詳細"),
+            ("conditions", "条件を比較"),
+        ):
+            self.setTabData(self.addTab(title), key)
 
     def findData(self, kind):
         return next(
-            (i for i in range(self.count()) if self.tabData(i) == kind and self.isTabEnabled(i)), -1
+            (
+                i
+                for i in range(self.count())
+                if self.tabData(i) == kind and self.isTabEnabled(i) and self.isTabVisible(i)
+            ),
+            -1,
         )
 
     def currentData(self):
-        index = self.currentIndex()
-        return self.tabData(index) if index >= 0 and self.isTabEnabled(index) else None
+        return self.kind
 
     def select_available(self, available, preferred):
+        enabled = set(available)
+        if "ir" in available:
+            enabled.add("decay")
+        if enabled & {"ir", "raw"}:
+            enabled.add("spectrogram")
         with QSignalBlocker(self):
             for i in range(self.count()):
-                self.setTabEnabled(i, self.tabData(i) in available)
-            index = self.findData(preferred)
-            if index >= 0:
-                self.setCurrentIndex(index)
+                key = self.tabData(i)
+                self.setTabEnabled(i, key in enabled or key in ("details", "conditions"))
+            self.kind = preferred if preferred in available else None
+            if self.kind:
+                self.setCurrentIndex(self.findData(self.kind))
             self.setVisible(bool(available))
+
+    def sync(self, key, multiple):
+        with QSignalBlocker(self):
+            self.setTabVisible(self.count() - 1, multiple)
+            if (index := self.findData(key)) >= 0:
+                self.setCurrentIndex(index)
 
 
 class ResultsPage(QWidget):
     calibration_requested = Signal(dict)
     single_mode_changed = Signal(bool)
+    expand_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -405,6 +433,7 @@ class ResultsPage(QWidget):
         self.summary = QLabel()
         self.summary.setTextFormat(Qt.TextFormat.PlainText)
         self.summary.setWordWrap(True)
+        self.summary.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
         self.summary.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
         self.plot_choice = _QuantityTabs()
         self.calibration_button = QPushButton("このI/O遅延測定の結果を測定画面で確認")
@@ -457,7 +486,7 @@ class ResultsPage(QWidget):
         self.details.setReadOnly(True)
         self.details.setAcceptRichText(False)
         self.details.document().setDocumentMargin(12)
-        self.details.setAccessibleName("取得・品質・保存の詳細")
+        self.details.setAccessibleName("測定の詳細")
         attach_help(self.details, "result-details")
         panel = QFrame()
         panel.setObjectName("resultPanel")
@@ -470,7 +499,8 @@ class ResultsPage(QWidget):
         self.decay.setParent(self.tabs)
         self.decay.hide()
         self.tabs.addTab(self.table, "数値表")
-        self.tabs.addTab(self.details, "取得・品質・保存の詳細")
+        self.tabs.set_modes(self.graph, self.table)
+        self.tabs.addTab(self.details, "測定の詳細")
         self.conditions = ComparisonPanel(self.tabs)
         self.conditions.hide()
         self._map_mode = False
@@ -485,7 +515,27 @@ class ResultsPage(QWidget):
         views.setSpacing(4)
         views.setContentsMargins(8, 4, 8, 6)
         # 操作欄の行数が変わっても、親タブと子タブを押し下げない。
-        views.addWidget(self.tabs.tabBar())
+        tools = QHBoxLayout()
+        self.view_title = QLabel()
+        self.view_title.setProperty("section", True)
+        tools.addWidget(self.view_title)
+        tools.addSpacing(8)
+        tools.addWidget(self.tabs.tabBar())
+        self.map_source = QComboBox()
+        self.map_source.setAccessibleName("スペクトログラムの信号")
+        self.map_source.addItem("インパルス応答", "ir")
+        self.map_source.addItem("録音信号", "raw")
+        self.map_source.currentIndexChanged.connect(self._map_source_changed)
+        attach_help(self.map_source, "p58")
+        tools.addWidget(self.map_source)
+        tools.addStretch()
+        self.expand = QPushButton(QIcon("pyrir:expand.svg"), "大きく表示")
+        self.expand.setProperty("compact", True)
+        self.expand.clicked.connect(self.expand_requested)
+        self.decay.expand_requested.connect(self.expand_requested)
+        tools.addWidget(self.expand)
+        views.addLayout(tools)
+        self._expanded = False
         views.addWidget(self.calibration_button)
         self.options = QWidget()
         controls = QVBoxLayout(self.options)
@@ -499,13 +549,13 @@ class ResultsPage(QWidget):
         views.addWidget(self.tabs, 1)
         box = QVBoxLayout(self)
         box.setContentsMargins(0, 0, 0, 0)
-        box.setSpacing(0)
+        box.setSpacing(10)
         box.addWidget(self.plot_choice)
         box.addWidget(panel, 1)
         box.addWidget(self.summary)
         self.panel = panel
         self.empty_space = QLabel(
-            "左の「フォルダを開く」から、測定を保存した場所を選びます。\n\n"
+            "「測定データ一覧」を開き、「フォルダを開く」で測定を保存した場所を選びます。\n\n"
             "名前を押すと1件を表示します。\nチェックを付けた測定は、同じグラフに重ねて表示します。"
         )
         self.empty_space.setAlignment(Qt.AlignmentFlag.AlignCenter)
@@ -513,6 +563,7 @@ class ResultsPage(QWidget):
         self.empty_space.setProperty("muted", True)
         box.addWidget(self.empty_space, 1)
         self.plot_choice.currentChanged.connect(self._select_quantity)
+        self.empty_space.setObjectName("emptyResults")
         self.clear()
 
     def set_busy(self, busy: bool):
@@ -609,7 +660,7 @@ class ResultsPage(QWidget):
         )
         self._set_child_tabs(preferred if available else None)
         for view in (self.graph, self.table):
-            self.tabs.tabBar().setTabEnabled(self.tabs.indexOf(view), bool(available))
+            view.setEnabled(bool(available))
         if not available:
             self.tabs.setCurrentWidget(self.details)
         elif not keep_view:
@@ -780,7 +831,7 @@ class ResultsPage(QWidget):
         # 数値表や詳細はそのページを維持する。次の親にない子タブからは先頭の図へ戻る。
         waveform = kind in ("raw", "ir")
         with QSignalBlocker(self.tabs):
-            self.tabs.tabBar().setTabText(0, "時間波形" if waveform else "グラフ")
+            self.tabs.sync(waveform)
             index = self.tabs.indexOf(self.spectrogram)
             if waveform and index < 0:
                 self.tabs.insertTab(1, self.spectrogram, "スペクトログラム")
@@ -848,11 +899,94 @@ class ResultsPage(QWidget):
         if self.tabs.currentWidget() is self.details:
             self._show_overview(self._report)
 
-    def _select_quantity(self):
-        # 子タブを取り外す前に元の比較へ戻す。録音とIRの間は単独表示を保つ。
-        if self.comparing or self._display_kind() not in ("raw", "ir"):
+    def current_topic(self):
+        if not self._report:
+            return "results-page"
+        if self.tabs.currentWidget() is self.table:
+            return "numeric-table"
+        return help_topic(self.plot_choice) if self.plot_choice.currentData() else "result-details"
+
+    def set_expanded(self, expanded):
+        self._expanded = expanded
+        self.plot_choice.setVisible(not expanded and bool(self.plot_choice.currentData()))
+        self.decay.set_expanded(expanded)
+        self.expand.setText("元に戻す" if expanded else "大きく表示")
+        self.expand.setIcon(QIcon("pyrir:close.svg" if expanded else "pyrir:expand.svg"))
+
+    def _map_source_changed(self):
+        if self._map_mode:
+            self.plot_choice.kind = self.map_source.currentData()
+            self._draw()
+
+    def _select_quantity(self, index):
+        self.open_view(self.plot_choice.tabData(index))
+
+    def open_view(self, key):
+        """ヘルプから開くときも、表示できるタブだけに移る。"""
+        if self.waiting_for_single:
             self.leave_single()
+        if not self._selected or self.plot_choice.findData(key) < 0:
+            return False
+        if key in ("details", "conditions"):
+            self.tabs.setCurrentWidget(self.details if key == "details" else self.conditions)
+            return True
+
+        # スペクトログラムはAの単独表示。比較の復帰で利用可能な量が変わる。
+        if self.single_mode and not (key == "spectrogram" and self._map_mode):
+            self.leave_single()
+        if self.plot_choice.findData(key) < 0 or not self._selected:
+            return False
+        kind = key
+        if key == "decay":
+            kind = "ir"
+        elif key == "spectrogram":
+            kind = self.plot_choice.kind
+            if kind not in ("raw", "ir"):
+                kind = "ir" if self.plot_choice.findData("ir") >= 0 else "raw"
+        if self.tabs.currentWidget() not in (self.graph, self.table):
+            self.tabs.setCurrentWidget(self.graph)
+        self.plot_choice.kind = kind
         self._draw()
+        if key == "decay":
+            self.tabs.setCurrentWidget(self.decay)
+        if key == "spectrogram":
+            self.tabs.setCurrentWidget(self.spectrogram)
+        return True
+
+    def _sync_navigation(self):
+        view, bar = self.tabs.currentWidget(), self.plot_choice
+        key = {
+            self.decay: "decay",
+            self.spectrogram: "spectrogram",
+            self.details: "details",
+            self.conditions: "conditions",
+        }.get(view, bar.kind)
+        bar.sync(key, self.tabs.indexOf(self.conditions) >= 0)
+        self.tabs.sync(bar.kind in ("raw", "ir"))
+        if self._expanded:
+            bar.hide()
+        self.map_source.setVisible(view is self.spectrogram)
+        if view is self.spectrogram:
+            with QSignalBlocker(self.map_source):
+                for i in range(self.map_source.count()):
+                    self.map_source.model().item(i).setEnabled(
+                        bar.findData(self.map_source.itemData(i)) >= 0
+                    )
+                self.map_source.setCurrentIndex(self.map_source.findData(bar.kind))
+        self.view_title.setText(
+            _PLOTS[key][0] if key in _PLOTS else self.tabs.tabText(self.tabs.currentIndex())
+        )
+        is_decay = view is self.decay
+        self.view_title.setVisible(not is_decay)
+        self.expand.setVisible(not is_decay)
+        if self.panel.property("decay") != is_decay:
+            self.panel.setProperty("decay", is_decay)
+            self.panel.style().unpolish(self.panel)
+            self.panel.style().polish(self.panel)
+            margin = 0 if is_decay else 14
+            self.panel.layout().setContentsMargins(
+                margin, 0 if is_decay else 10, margin, 0 if is_decay else 10
+            )
 
     def _select_view(self):
         if self.tabs.currentWidget() is not self.graph:
@@ -870,6 +1004,7 @@ class ResultsPage(QWidget):
             self._show_overview(self._report)
 
     def _update_view_controls(self):
+        self._sync_navigation()
         view = self.tabs.currentWidget()
         self.gate.show_for(self._display_kind(), graph=view is self.graph)
         spectrum = self._display_kind() in _SPECTRA and view is self.graph
@@ -958,7 +1093,7 @@ class ResultsPage(QWidget):
             note += " 平坦帯域のみ表示。"
             if kind == "magnitude":
                 if self.zoom.held_scale:
-                    note = "縦軸を維持しています。「ズームをリセット」で全体を表示。　" + note
+                    note = "縦軸を維持しています。「リセット」で全体を表示。　" + note
                 note += " 表示下限 −120 dB re 1。"
             elif kind == "phase_corrected":
                 note += " 音が伝わる時間は残ります。"
@@ -1024,7 +1159,7 @@ class ResultsPage(QWidget):
         _set_path_hint(self.comparison_note, note)
         if len(note) > 140:
             note = f"{len(skipped)}件を表示から除外しました。" if skipped else ""
-            note += "一部のグラフを表示できません。「取得・品質・保存の詳細」を確認してください。"
+            note += "一部のグラフを表示できません。「測定の詳細」を確認してください。"
         self.comparison_note.setText(note)
         self.comparison_note.setVisible(bool(warnings))
         if kind in _PHASES and (self._plotted or (labels and self.gate.pending)):

@@ -4,8 +4,8 @@ from collections.abc import Callable
 from html import escape
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, Qt, QTimer
-from PySide6.QtGui import QCloseEvent, QKeySequence, QShortcut
+from PySide6.QtCore import QEvent, QSize, Qt, QTimer
+from PySide6.QtGui import QCloseEvent, QIcon, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -15,7 +15,6 @@ from PySide6.QtWidgets import (
     QMainWindow,
     QMessageBox,
     QPushButton,
-    QScrollArea,
     QSizePolicy,
     QSplitter,
     QStackedWidget,
@@ -27,8 +26,10 @@ from pyrir.audio_devices import AudioInventory
 
 from ._activity import Activity, failure_hint
 from ._display_loader import DisplayLoader
+from ._guide_route import navigate
 from ._guide_topics import guide_topics
 from ._result_messages import state_text
+from ._session_header import SessionHeader
 from .common import attach_help, brand_icon, brand_widget, help_topic, show_help
 from .connection import ConnectionPage
 from .history import HistoryPanel
@@ -118,10 +119,13 @@ class MainWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle("PyRIR")
         self.setWindowIcon(brand_icon())
-        self.resize(1080, 780)
+        self.resize(1280, 800)
         self.runner = runner if runner is not None else JobRunner(self)
         self._active: str | None = None
         self._open_path = ""
+        self._delay_ids: dict[str, str] = {}
+        self._review_id = None
+        self._awaiting_phase = False
         self.display = DisplayLoader(self)
         self._display_warnings = {}
         self._source_warnings: list = []
@@ -152,6 +156,9 @@ class MainWindow(QMainWindow):
         )
         self.connection.changed.connect(self._connection_changed)
         self.connection.check_requested.connect(self._check)
+        self.connection.measurement_requested.connect(lambda: self._navigate(1))
+        self.measurement.phase_requested.connect(self._saved_phase)
+        self.results.expand_requested.connect(self._toggle_expanded)
         self.measurement.start_requested.connect(self._capture)
         self.measurement.monitor.start_requested.connect(self._monitor)
         self.measurement.monitor.stop_requested.connect(self._cancel)
@@ -161,7 +168,8 @@ class MainWindow(QMainWindow):
         )
         self.history.scan_requested.connect(self._scan_history)
         self.history.selection_changed.connect(self.display.select)
-        self.history.delays_changed.connect(self.results.phase.set_sources)
+        self.history.delays_changed.connect(self._delay_sources)
+        self.measurement.review_requested.connect(self._request_review)
         self.results.phase.target_chosen.connect(self.history.focus_checked)
         self.results.gate.target_chosen.connect(self.history.focus_checked)
         self.history.details_requested.connect(self.results.leave_single)
@@ -173,7 +181,7 @@ class MainWindow(QMainWindow):
         self.runner.failed.connect(self._failed)
         for key, callback in (
             ("F1", self._help),
-            ("Escape", self._cancel),
+            ("Escape", self._escape),
             ("Ctrl+H", self._show_history),
         ):
             shortcut = QShortcut(QKeySequence(key), self)
@@ -192,44 +200,52 @@ class MainWindow(QMainWindow):
     def _build_layout(self) -> None:
         central = QWidget()
         self.setCentralWidget(central)
-        shell = QHBoxLayout(central)
+        shell = QVBoxLayout(central)
         shell.setContentsMargins(0, 0, 0, 0)
         shell.setSpacing(0)
-        sidebar = QFrame()
-        sidebar.setObjectName("sidebar")
-        side = QVBoxLayout(sidebar)
-        side.setContentsMargins(12, 20, 12, 16)
-        side.setSpacing(8)
-        side.addWidget(brand_widget())
-        side.addSpacing(14)
+        self.expanded = False
+        self.toolbar = QFrame()
+        self.toolbar.setObjectName("navigationBar")
+        self._nav_layout = nav = QHBoxLayout(self.toolbar)
+        nav.setContentsMargins(24, 0, 22, 0)
+        nav.setSpacing(0)
+        nav.addWidget(brand_widget())
+        nav.addSpacing(38)
         self.navigation = QButtonGroup(self)
-        for index, (topic, widget) in enumerate(
+        for index, (name, widget) in enumerate(
             (
-                ("connection-page", self.connection),
-                ("measurement-page", self.measurement),
-                ("results-page", self.results),
+                ("connection", self.connection),
+                ("measurement", self.measurement),
+                ("results", self.results),
             )
         ):
-            button = QPushButton(guide_topics()[topic].title)
+            topic = name + "-page"
+            icon = ("connect", "measure", "results")[index]
+            button = QPushButton(QIcon(f"pyrir:{icon}.svg"), guide_topics()[topic].title)
             attach_help(button, topic)
             button.setProperty("nav", True)
             button.setCheckable(True)
-            button.setMinimumWidth(92)
+            button.setIconSize(QSize(19, 19))
+            button.setMinimumWidth(120)
+            button.setMinimumHeight(58)
             self.navigation.addButton(button, index)
-            side.addWidget(button)
-            if widget is self.connection:
-                scroll = QScrollArea()
-                scroll.setFrameShape(QFrame.Shape.NoFrame)
-                scroll.setWidgetResizable(True)
-                scroll.setWidget(widget)
-                self.pages.addWidget(scroll)
-            else:
-                # 測定タブと結果の数値表・詳細はそれぞれ独自にスクロールする。
-                # 外側にも可変スクロールを置くと、長いパスの折返しと図の高さが
-                # 互いに再レイアウトを要求し、Qtのリサイズが終わらない場合がある。
-                self.pages.addWidget(widget)
+            nav.addWidget(button)
+            self.pages.addWidget(widget)
         self.navigation.idClicked.connect(self._navigate)
-        side.addSpacing(12)
+        nav.addStretch()
+        hints = QPushButton("ヒント")
+        hints.setCheckable(True)
+        hints.setProperty("nav", True)
+        hints.setToolTip("選択中の項目の説明を表示します")
+        nav.addWidget(hints)
+        self.help_button = QPushButton(QIcon("pyrir:help.svg"), "ヘルプ　F1")
+        self.help_button.setProperty("nav", True)
+        self.help_button.clicked.connect(self._help)
+        nav.addWidget(self.help_button)
+        shell.addWidget(self.toolbar)
+        self.hints = QFrame()
+        hint_row = QHBoxLayout(self.hints)
+        hint_row.setContentsMargins(24, 4, 24, 4)
         self.tip_title = QLabel()
         self.field_tip = QLabel()
         for label, name in ((self.tip_title, "tipTitle"), (self.field_tip, "fieldTip")):
@@ -237,25 +253,36 @@ class MainWindow(QMainWindow):
             label.setTextFormat(Qt.TextFormat.RichText)
             label.setWordWrap(True)
             label.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
-            side.addWidget(label)
-        sidebar.setMinimumWidth(self.fontMetrics().horizontalAdvance("あ" * 12) + 24)
-        side.addStretch()
-        help_button = QPushButton("設定ヘルプ")
-        help_button.clicked.connect(self._help)
-        side.addWidget(help_button)
-        shell.addWidget(sidebar)
-        content = QVBoxLayout()
-        content.setContentsMargins(16, 12, 16, 12)
-        header = QHBoxLayout()
+        hint_row.addWidget(self.tip_title, 1)
+        hint_row.addWidget(self.field_tip, 4)
+        self.hints.hide()
+        hints.toggled.connect(self.hints.setVisible)
+        shell.addWidget(self.hints)
+
+        self.header = QWidget()
+        self.header.setMinimumHeight(41)
+        header = QHBoxLayout(self.header)
+        header.setContentsMargins(0, 0, 0, 0)
+        header.setSpacing(14)
         header.addWidget(self.title)
+        self.caption = QLabel("マイクとスピーカーをつないだ機器を選びます。")
+        self.caption.setProperty("muted", True)
+        self.caption.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        header.addWidget(self.caption, 1)
         header.addWidget(self.route, 1)
-        content.addLayout(header)
+        self.connection.refresh.setIcon(QIcon("pyrir:sync.svg"))
+        header.addWidget(self.connection.refresh)
+        self.session_header = SessionHeader(self.history, self.results)
+        header.addWidget(self.session_header, 1)
+        self._content = content = QVBoxLayout()
+        content.setContentsMargins(20, 10, 20, 10)
+        content.setSpacing(8)
+        content.addWidget(self.header)
         content.addWidget(self.pages, 1)
         footer = QHBoxLayout()
         footer.addWidget(self.activity, 1)
         footer.addWidget(self.stop)
         content.addLayout(footer)
-        # 履歴は「結果」の間だけ、ページ選択のすぐ右に常設する。
         body = QWidget()
         body.setLayout(content)
         self.workspace = QSplitter(Qt.Orientation.Horizontal)
@@ -265,19 +292,72 @@ class MainWindow(QMainWindow):
         self.workspace.addWidget(body)
         self.workspace.setStretchFactor(0, 0)
         self.workspace.setStretchFactor(1, 1)
-        self.workspace.setSizes([222, 660])
+        self.workspace.setSizes([250, 960])
         shell.addWidget(self.workspace, 1)
 
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        # 広い画面で左右に余白を設け、幅が限られるときはグラフや入力欄を優先する。
+        margin = min(50, max(12, (self.width() - 1110) // 5))
+        self._nav_layout.setContentsMargins(margin - 4, 0, margin, 0)
+        self._content.setContentsMargins(margin, 12 if self.height() >= 750 else 8, margin, 10)
+
     def _navigate(self, index: int) -> None:
+        if self.expanded:
+            self._toggle_expanded()
         if index != 2:
             self.results.leave_single()
         button = self.navigation.button(index)
-        self.history.setVisible(index == 2)
+        # 一覧を併設する「結果」では、隠れた測定ボタン列の最小幅を加算しない。
+        # 右側の幅は結果の見出しとスクロール可能な表示領域に合わせる。
+        self.pages.setSizePolicy(
+            QSizePolicy.Policy.Ignored if index == 2 else QSizePolicy.Policy.Preferred,
+            QSizePolicy.Policy.Preferred,
+        )
         self.pages.setCurrentIndex(index)
+        if QApplication.focusWidget() in self.navigation.buttons():
+            button.setFocus()
         button.setChecked(True)
         self.title.setText(button.text())
+        self._awaiting_phase = False
+        self._show_route()
+        self.connection.refresh.setVisible(index == 0)
+        self.session_header.setVisible(index == 2)
+        self.history.setVisible(index == 2 and self.session_header.list_button.isChecked())
         self._update_footer()
         self._show_tip(help_topic(button))
+
+    def _toggle_expanded(self):
+        # 図を広げても処理中の停止ボタンとエラー表示は残す。
+        self.expanded = not self.expanded
+        self.toolbar.setVisible(not self.expanded)
+        self.header.setVisible(not self.expanded)
+        self.history.setVisible(not self.expanded and self.session_header.list_button.isChecked())
+        self.results.set_expanded(self.expanded)
+
+    def _escape(self):
+        if self._active in _STOPPABLE:
+            self._cancel()
+        elif self.expanded:
+            self._toggle_expanded()
+
+    def _show_route(self):
+        page = self.pages.currentIndex()
+        intro = page == 0 and self.connection.host.currentData() is None
+        self.caption.setVisible(intro)
+        self.route.setVisible(page != 2 and not intro)
+
+    def _saved_phase(self):
+        self._navigate(2)
+        if not self.results.open_view("phase"):
+            self.session_header.set_open(True)
+            self.history.focus_list()
+            self._awaiting_phase = True
+            self.activity.message(
+                "一覧から位相応答を確認したいRIRを選んでください。", important=True
+            )
+        else:
+            self.results.tabs.setCurrentWidget(self.results.graph)
 
     def _update_footer(self) -> None:
         # 閲覧時は下端まで結果に使う。別画面から移動しても、録再中は停止できる。
@@ -305,16 +385,31 @@ class MainWindow(QMainWindow):
         self.tip_title.setText(f'<p style="line-height:130%">{escape(title)}</p>')
         self.field_tip.setText(f'<p style="line-height:145%">{escape(body)}</p>')
 
+    def open_topic(self, key: str):
+        navigate(self, key)
+
     def _help(self) -> None:
         focus = QApplication.focusWidget()
-        show_help(focus or self, help_topic(focus))
+        topic = help_topic(focus)
+        if not topic:
+            topic = (
+                "connection-page",
+                help_topic(self.measurement.tabs.tabBar()),
+                self.results.current_topic(),
+            )[self.pages.currentIndex()]
+        show_help(focus or self, topic)
 
     def _connection_changed(self) -> None:
         self.measurement.invalidate_connection()
+        self.measurement.set_channels(
+            self.connection.input.channel.currentData(),
+            self.connection.output.channel.currentData(),
+        )
         self.measurement.set_sample_rate(self.connection.sample_rate())
         self.route.set_route(
             self.connection.route_summary(), self.connection.route_summary(compact=True)
         )
+        self._show_route()
         problem = self._update_preparation()
         if self._active is None and self.pages.currentIndex() == 0:
             self.activity.message(
@@ -399,6 +494,17 @@ class MainWindow(QMainWindow):
 
         self._request(kind, settings)
 
+    def _delay_sources(self, rows: list[dict]):
+        self._delay_ids = {row["path"]: row["session_id"] for row in rows}
+        self.results.phase.set_sources(rows)
+        self.measurement.set_delay_history(rows)
+
+    def _request_review(self, path: str):
+        if self._active or self._closing or path not in self._delay_ids:
+            return
+        self._review_id = self._delay_ids[path]
+        self._start("open", {"path": path})
+
     def _review_calibration(self, report: dict) -> None:
         # 選択中の結果を再確認した場合だけ選択を保つ。別の結果は候補として示す。
         doc = report["document"]
@@ -420,6 +526,7 @@ class MainWindow(QMainWindow):
     def _show_history(self) -> None:
         if not self._closing and not self._active:
             self._navigate(2)
+            self.session_header.set_open(True)
             self.history.focus_list()
 
     def _scan_history(self, path):
@@ -451,6 +558,9 @@ class MainWindow(QMainWindow):
                 )
             else:
                 self.results.show_results(chosen, current)
+                if self._awaiting_phase and self.results.open_view("phase"):
+                    self._awaiting_phase = False
+                    self.results.tabs.setCurrentWidget(self.results.graph)
         elif self.results.single_mode:
             self.results.show_single_message(
                 "測定を開けません。一覧で別の測定を選んでください。"
@@ -484,6 +594,8 @@ class MainWindow(QMainWindow):
             return
         if kind == "open":
             self._open_path = payload["path"]
+        if self.expanded:
+            self._toggle_expanded()
         self._active = kind
         self.activity.start()
         if kind in _CAPTURE:
@@ -509,6 +621,8 @@ class MainWindow(QMainWindow):
         self.measurement.set_busy(busy, monitoring=self._active == "monitor")
         self.results.set_busy(busy)
         self.history.set_busy(busy)
+        self.session_header.target.setEnabled(not busy)
+        self.session_header.compare.setEnabled(not busy)
         self.stop.setEnabled(busy and self._active in _STOPPABLE and not self._stopping)
         self._update_footer()
 
@@ -598,6 +712,22 @@ class MainWindow(QMainWindow):
                 + report["notice"]
             )
             self.history.show_history(report)
+        elif kind == "open" and self._review_id is not None:
+            # 測定画面での履歴確認。閲覧中のRIRと比較順は変更しない。
+            expected, self._review_id = self._review_id, None
+            doc = report["document"]
+            if (
+                report["kind"] == "calibrate"
+                and doc.get("calibration_verified")
+                and doc.get("block_id") == expected
+                and Path(report["path"]) == Path(self._open_path)
+            ):
+                self._review_calibration(report)
+                self.activity.message("I/O遅延測定の結果を読み込みました。")
+            else:
+                self.activity.problem(
+                    "I/O遅延測定の結果を確認できません。一覧を更新してください。", self._open_path
+                )
         elif kind == "open":
             self.results.leave_single()
             self.display.clear()
@@ -609,10 +739,10 @@ class MainWindow(QMainWindow):
             status = state_text(doc["status"])
             warnings = doc.get("warnings") or doc.get("bundle_warnings") or self._source_warnings
             attention = "　警告あり" if warnings else ""
-            # 長いパスは「取得・品質・保存の詳細」で全文を確認できる。
+            # 長いパスは「測定の詳細」で全文を確認できる。
             note = f"保存結果を開きました。実行状態　{status}{attention}"
             if warnings or doc["status"] != "completed":
-                note += "。「結果」の「取得・品質・保存の詳細」を確認してください。"
+                note += "。「結果」の「測定の詳細」を確認してください。"
             if not self.display.pending:
                 self.activity.message(note)
         elif kind == "monitor":
@@ -632,6 +762,7 @@ class MainWindow(QMainWindow):
         # I/O遅延測定は手順4でそのままRIR測定への反映を選べるようにする。
         if kind == "measure":
             self._navigate(2)
+            self.session_header.set_open(False)
         self._source_warnings = report.get("source_warnings", [])
         self._start("open", {"path": report["path"]})
 
@@ -650,10 +781,14 @@ class MainWindow(QMainWindow):
             self._update_preparation()
         if kind == "history":
             self.history.scan_failed(hint)
+        elif kind == "open" and self._review_id is not None:
+            self._review_id = None
+            message = f"{self._open_path}\n{message}"
         elif kind == "open":
             self.results.leave_single()
             self.display.clear()
             self.results.open_failed(self._open_path, hint)
+            self.session_header.set_open(True)
             message = f"{self._open_path}\n{message}"
         elif kind == "monitor":
             self.measurement.monitor.finish(error=hint)

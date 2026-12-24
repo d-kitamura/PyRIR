@@ -21,7 +21,7 @@ def calibration_window(qapp):
     window.resize(1080, 720)
     window.show()
     window.navigation.button(1).click()
-    window.measurement.tabs.setCurrentIndex(1)
+    window.measurement.tabs.setCurrentIndex(2)
     qapp.processEvents()
     yield window, job
     if window._active:
@@ -158,9 +158,17 @@ def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
     assert job.requests[-1][0] == "open"
     saved = job.complete()
     qapp.processEvents()
-    assert window.pages.currentWidget() is page and page.tabs.currentIndex() == 1
+    assert window.pages.currentWidget() is page and page.tabs.currentIndex() == 2
     assert page.calibration_status.text() == "安定"
+    assert page.calibration_median.text() == f"{report['calibration']['delay_s'] * 1000:.6f} ms"
     assert page.calibration_spread.text() == "0 サンプル"
+    assert page.trials_toggle.isVisible() and not page.trial_summary.isVisible()
+    page.trials_toggle.click()
+    assert page.trial_summary.isVisible()
+    assert len(page.trial_summary.text().splitlines()) == 5
+    assert page.trial_summary.text().count("中央値の対象") == 5
+    assert page.trial_summary.text().count(page.calibration_median.text()) == 5
+    page.trials_toggle.click()
     for field in (page.calibration_status, page.calibration_spread):
         assert not field.visibleRegion().isEmpty()
     assert window.history.table.rowCount() == 1
@@ -190,7 +198,7 @@ def test_blank_notes_allow_delay_measurement_then_automatic_rir_selection(
 
     # 反映を外したRIRは未選択として保存し、表示用の遅延も自動では選ばない。
     window.navigation.button(1).click()
-    page.tabs.setCurrentIndex(1)
+    page.tabs.setCurrentIndex(2)
     page.use_reference.click()
     page.tabs.setCurrentIndex(0)
     assert not page.use_reference.isChecked() and "参照しない" in page.reference_state.text()
@@ -235,6 +243,17 @@ def test_phase_reference_for_saved_rir_is_independent_of_next_measurement(
     window.navigation.button(2).click()
     window.results.calibration_button.click()
     assert page.use_reference.isChecked()
+
+    # 手順4の一覧では、読み込みに成功してから選択が切り替わる。
+    # 同じ結果の再確認は、次回のRIR測定用に選んだ設定を保つ。
+    index = page.delay_history.findData(delay["path"])
+    assert index >= 0 and page.delay_history.currentIndex() == index
+    page.delay_history.activated.emit(index)
+    assert job.requests[-1] == ("open", {"path": delay["path"]})
+    job.complete()
+    assert page.use_reference.isChecked() and page.delay_history.currentIndex() == index
+    assert page.ref_id.text() == delay["calibration_record_id"]
+    assert window.pages.currentWidget() is page and page.tabs.currentIndex() == 2
 
     # 先に参照を外して録音し、あとで履歴のI/O遅延を選び直す。
     page.use_reference.click()
@@ -307,7 +326,7 @@ def test_later_delay_corrects_earlier_rir_without_writing_either_session(
 
     # RIRの保存後に別のスイープ時間でI/O遅延を測り、次のRIRには反映しない設定にする。
     window.navigation.button(1).click()
-    page.tabs.setCurrentIndex(1)
+    page.tabs.setCurrentIndex(2)
     page.sweep["sweep_duration_s"].setText("0.5")
     _captures(monkeypatch, (2,) * 5)
     page.calibrate.click()
@@ -323,14 +342,24 @@ def test_later_delay_corrects_earlier_rir_without_writing_either_session(
         return {file: file.read_bytes() for file in tmp_path.rglob("*") if file.is_file()}
 
     saved = snapshot()
-    window.navigation.button(2).click()
+    page.saved_phase.click()
+    assert window.pages.currentWidget() is results and window.history.isVisible()
     window.history.refresh_button.click()
     entries = job.complete()["entries"]
     row = next(i for i, entry in enumerate(entries) if entry["path"] == rir["path"])
     window.history.table.cellClicked.emit(row, 1)
     wait_for_display(window)
-    results.plot_choice.setCurrentIndex(results.plot_choice.findData("phase"))
+    assert results.plot_choice.currentData() == "phase"
     _assert_unselected(results.phase)
+    # 履歴の読込失敗で閲覧中のRIRが消えたり、測定用の設定が変わったりしない。
+    current = window.display.current
+    window.navigation.button(1).click()
+    page.delay_history.activated.emit(page.delay_history.findData(delay["path"]))
+    job.failed.emit("open", "読み込み失敗")
+    assert not page.use_reference.isChecked()
+    assert window.display.current is current
+    page.saved_phase.click()
+    assert results.plot_choice.currentData() == "phase" and results.phase.isVisible()
     _select_reference(results.phase, delay["path"])
     series = results._plotted["A"]["_zoom"]
     expected = series["phase"] + 2 * np.pi * series["frequency"] * delay["calibration"]["delay_s"]

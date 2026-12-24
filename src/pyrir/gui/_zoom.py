@@ -56,6 +56,7 @@ class PlotZoom(QObject):
     """1つのキャンバスで軸を作り直しても、マウス操作の接続は一度だけ行う。"""
 
     changed = Signal()
+    axes_changed = Signal()
     gate_moved = Signal(float, float)
     gate_released = Signal(float, float)
 
@@ -90,6 +91,7 @@ class PlotZoom(QObject):
             self._limits = None
             self._magnitude_sources = frozenset()
             self.held_scale = False
+        self.axes_changed.emit()
 
     @property
     def active(self):
@@ -136,6 +138,7 @@ class PlotZoom(QObject):
                 axes.set_position(zoom_frame)
                 self._zoom_frame = zoom_frame
             self._apply(limits)
+        self.axes_changed.emit()
 
     def set_gate(
         self,
@@ -276,7 +279,8 @@ class PlotZoom(QObject):
         # グラフを右へ動かすには、横軸の表示区間を逆向き（左）へ移す。
         start, limits = self._drag
         dx, dy = start - self._relative_position(event)
-        if dx == 0 and dy == 0:
+        # 高DPIで描画枠を再計算すると、同じ画素でも軸内の比率に丸め誤差が出る。
+        if abs(dx) <= 1e-12 and abs(dy) <= 1e-12:
             self._update(limits)
             return
         axes = self._axes
@@ -319,6 +323,55 @@ class PlotZoom(QObject):
             )
         if xlim is not None and ylim is not None:
             self._update((xlim, ylim))
+
+    @property
+    def horizontal_scale(self) -> float | None:
+        """初期表示に対する倍率。対数軸でも画面上の距離の比で示す。"""
+        if self._axes is None:
+            return None
+        low, high = (self._limits or self._home)[0]
+        first, last = self._home[0]
+        if self._axes.get_xscale() == "log":
+            low, high, first, last = map(math.log, (low, high, first, last))
+        return (last - first) / (high - low)
+
+    def _step_limits(self, inward: bool):
+        scale = self.horizontal_scale
+        if scale is None or (not inward and scale <= 1 + 1e-12):
+            return None
+        xlim, ylim = self._limits or self._home
+        logarithmic = self._axes.get_xscale() == "log"
+        left, right = xlim
+        midpoint = math.sqrt(left) * math.sqrt(right) if logarithmic else (left + right) / 2
+        # ホイール倍率や縦軸の移動を保持する。縮小ボタンは初期幅までとする。
+        factor = 0.5 if inward else min(2.0, scale)
+        bounds = _view(xlim, self._home[0], logarithmic, centre=midpoint, factor=factor)
+        if bounds is None:
+            return None
+        return bounds, ylim
+
+    def can_step(self, inward: bool) -> bool:
+        return self._step_limits(inward) is not None
+
+    def step(self, inward: bool):
+        """拡大・縮小ボタンでは表示中の横軸の中央を固定する。"""
+        if self._drag is not None or (self._gate and self._gate.dragging):
+            return
+        limits = self._step_limits(inward)
+        if limits is None:
+            return
+        # 拡大してすぐ元の範囲へ戻った場合、変換の丸めだけで操作中の状態を残さない。
+        xlim, ylim = limits
+        first, last = self._home[0]
+        tolerance = (last - first) * 1e-12
+        if (
+            ylim == self._home[1]
+            and abs(xlim[0] - first) <= tolerance
+            and abs(xlim[1] - last) <= tolerance
+        ):
+            self._update(None)
+        else:
+            self._update(limits)
 
     def reset(self):
         if self._axes is None:

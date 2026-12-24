@@ -36,7 +36,10 @@ def test_numeric_field_keeps_its_text_in_place_on_focus(qapp, window):
     field = page.sweep["post_silence_s"]
     page.method.setFocus()
     qapp.processEvents()
-    _assert_similar_heights(page.method, field, page.level, page.measure, window.stop)
+    _assert_similar_heights(page.method, field, page.level, page.measure)
+    # 停止は下端に常駐し、隣の「エラーの詳細」と同じ寸法を使う。
+    assert window.stop.isVisible() and window.stop.height() >= 24
+    assert abs(window.stop.height() - window.activity.details_button.sizeHint().height()) <= 4
     assert not field.hasFocus()
     before = field.geometry(), field.cursorRect()
     field.setFocus()
@@ -132,9 +135,7 @@ def test_one_click_changes_quantity_without_switching_the_child_tab(
     assert help_topic(reset) == "zoom-reset"
     assert help_topic(parent) == "impulse" and help_topic(child) == "waveform"
     assert help_topic(page.graph) == "plot"
-    QTest.mouseClick(
-        child, Qt.MouseButton.LeftButton, pos=child.tabRect(page.tabs.indexOf(page.table)).center()
-    )
+    QTest.mouseClick(child, Qt.MouseButton.LeftButton, pos=child.tabRect(1).center())
     qapp.processEvents()
     assert page.tabs.currentWidget() is page.table
     for kind in ("magnitude", "phase", "raw", "ir"):
@@ -184,8 +185,8 @@ def test_measurement_tabs_stay_at_the_top_with_or_without_fixed_controls(qapp, w
     tabs = page.tabs
     assert [tabs.tabText(i) for i in range(tabs.count())] == [
         "測定条件",
-        "I/O遅延の測定",
         "レベルモニター",
+        "I/O遅延の測定",
     ]
     bar = tabs.tabBar()
     qapp.processEvents()
@@ -198,7 +199,7 @@ def test_measurement_tabs_stay_at_the_top_with_or_without_fixed_controls(qapp, w
             assert widget.isVisible() == (index == 0)
 
 
-def test_measurement_details_expand_before_destination_and_keep_edits(qapp, window):
+def test_measurement_details_expand_below_toggle_and_keep_edits(qapp, window):
     window.navigation.button(1).click()
     page = window.measurement
     main = page.tabs.currentWidget().widget()
@@ -226,9 +227,9 @@ def test_measurement_details_expand_before_destination_and_keep_edits(qapp, wind
     assert all(control.isVisible() for control in controls)
     # スクロール位置に左右されないよう、各欄の座標をページ内にそろえて比較する。
     top = toggle.mapTo(main, toggle.rect().bottomLeft()).y()
-    bottom = page.directory.mapTo(main, page.directory.rect().topLeft()).y()
+    assert page.directory.isVisible()
     for control in controls:
-        assert top < control.mapTo(main, control.rect().center()).y() < bottom
+        assert top < control.mapTo(main, control.rect().center()).y()
 
     page.sweep["fade_in_s"].setText("0.02")
     page.wav.setChecked(False)
@@ -243,7 +244,7 @@ def test_measurement_details_expand_before_destination_and_keep_edits(qapp, wind
 def test_delay_steps_show_diagram_and_preserve_optional_notes(qapp, window):
     window.navigation.button(1).click()
     page = window.measurement
-    page.tabs.setCurrentIndex(1)
+    page.tabs.setCurrentIndex(2)
     qapp.processEvents()
     tab = page.tabs.currentWidget().widget()
     steps = tab.findChildren(QGroupBox)
@@ -280,7 +281,7 @@ def test_delay_steps_show_diagram_and_preserve_optional_notes(qapp, window):
 def test_delay_verdict_and_spread_appear_beside_separate_labels(qapp, window):
     window.navigation.button(1).click()
     page = window.measurement
-    page.tabs.setCurrentIndex(1)
+    page.tabs.setCurrentIndex(2)
     tab = page.tabs.currentWidget().widget()
     qapp.processEvents()
     status, spread = page.calibration_status, page.calibration_spread

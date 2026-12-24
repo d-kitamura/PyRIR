@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="510" height="160" viewBox="0 0 510 160">
+  <title>RIR測定中の信号の流れ</title>
+  <desc>同じオーディオインターフェースにマイクとスピーカーをつなぐ例。機器名と入出力の番号は選択に合わせて表示します。</desc>
+  <defs>
+    <linearGradient id="face" x1="0" x2=".2" y1="0" y2="1">
+      <stop stop-color="#2e5270"/><stop offset="1" stop-color="#0c253c"/>
+    </linearGradient>
+    <linearGradient id="metal" x1=".1" x2=".8" y1="0" y2=".5">
+      <stop stop-color="#bcd7e6"/><stop offset=".44" stop-color="#5f819c"/>
+      <stop offset="1" stop-color="#0a273f"/>
+    </linearGradient>
+    <radialGradient id="cone">
+      <stop stop-color="#172c43"/><stop offset=".65" stop-color="#40617b"/>
+      <stop offset="1" stop-color="#0b253b"/>
+    </radialGradient>
+  </defs>
+  <g fill="#b2d4e8" opacity=".55">
+    <ellipse cx="55" cy="114" rx="39" ry="4"/>
+    <ellipse cx="255" cy="107" rx="90" ry="5"/>
+    <ellipse cx="454" cy="114" rx="40" ry="4"/>
+  </g>
+
+  <!-- マイク -->
+  <path d="M36 62v7a19 19 0 0 0 38 0v-7M55 89v21M37 112h36" stroke="#17364e"
+        stroke-linecap="round" stroke-width="4.5" fill="none"/>
+  <rect x="41" y="18" width="28" height="64" rx="14" fill="url(#face)"/>
+  <path d="M49 24h12M46 28h18M46 32h18M46 36h18M46 40h18M46 44h18M46 48h18M46 52h18M46 56h18"
+        stroke="#79aec7" stroke-width="1.4" stroke-dasharray="2 2"/>
+  <path d="M42 63H68" stroke="#82d7f7" stroke-width="2"/>
+  <circle cx="55" cy="71" r="2" fill="#82d7f7"/>
+
+  <!-- オーディオインターフェース -->
+  <g fill="#375a74">
+    <rect x="184" y="96" width="20" height="9" rx="3"/>
+    <rect x="306" y="96" width="20" height="9" rx="3"/>
+  </g>
+  <path d="M170 53l8-16q2-4 8-4h138q6 0 8 4l8 16" fill="#57788e"/>
+  <rect x="169" y="46" width="172" height="55" rx="7" fill="url(#face)"/>
+  <g stroke="#7091aa" fill="#0d2336" stroke-width="2">
+    <circle cx="193" cy="74" r="13"/>
+    <circle cx="226" cy="74" r="13"/>
+    <circle cx="310" cy="74" r="20"/>
+  </g>
+  <g stroke="#92aec2" stroke-width="3">
+    <circle cx="193" cy="74" r="6"/>
+    <circle cx="226" cy="74" r="6"/>
+  </g>
+  <circle cx="310" cy="74" r="16" fill="url(#metal)"/>
+  <path d="M299 65l5 4" stroke="#f4fcff" stroke-width="2"/>
+  <path d="M251 71v5M256 68v10M261 61v24M266 65v16M271 60v26M276 69v9M281 71v4"
+        stroke="#7cdeff" stroke-linecap="round" stroke-width="2.5"/>
+
+  <!-- スピーカー -->
+  <rect x="424" y="15" width="60" height="97" rx="7" fill="url(#face)"/>
+  <circle cx="454" cy="39" r="13" fill="#0b2034" stroke="#547590"/>
+  <circle cx="454" cy="39" r="6" fill="url(#metal)"/>
+  <circle cx="454" cy="79" r="24" fill="#102438" stroke="#53738a"/>
+  <circle cx="454" cy="79" r="20" fill="url(#cone)"/>
+  <circle cx="454" cy="79" r="9" fill="#0c263b"/>
+  <circle cx="476" cy="23" r="2" fill="#7ff5dc"/>
+
+</svg>

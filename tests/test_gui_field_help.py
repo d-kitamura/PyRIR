@@ -8,6 +8,7 @@ from PySide6.QtTest import QTest
 from PySide6.QtWidgets import QCheckBox, QFormLayout, QPushButton
 
 from pyrir.gui.common import help_topic
+from pyrir.gui.forms import FieldBox
 from pyrir.gui.guide import GuideDialog, guide_topics
 from pyrir.gui.window import MainWindow
 from tests.test_audio_devices import backend as backend
@@ -49,6 +50,14 @@ def test_each_question_mark_has_its_own_explanation(window):
 def test_form_fields_and_browse_actions_match_their_own_question_mark(window):
     role = QFormLayout.ItemRole
     by_field = {}
+    for field in window.findChildren(FieldBox):
+        assert field.label.buddy() is field.widget
+        assert field.help_button.property("helpButton") and field.help_button.isEnabled()
+        by_field[field.widget] = help_topic(field.help_button)
+        assert by_field[field.widget] == help_topic(field.widget)
+        if field.action:
+            assert by_field[field.widget] == help_topic(field.action)
+
     for form in window.findChildren(QFormLayout):
         for index in range(form.rowCount()):
             field = form.itemAt(index, role.FieldRole)
@@ -125,7 +134,7 @@ def test_loopback_help_displays_local_diagram_and_steps_at_narrow_width(qapp, wi
 
     window.show()
     window.navigation.button(1).click()
-    window.measurement.tabs.setCurrentIndex(1)
+    window.measurement.tabs.setCurrentIndex(2)
     qapp.processEvents()
     buttons = {help_topic(button): button for button in _help_buttons(window.measurement)}
     assert {"p49", "loopback"} <= buttons.keys()
@@ -158,7 +167,7 @@ def test_measurement_tab_hint_tracks_arrow_keys(qapp, window):
     bar = window.measurement.tabs.tabBar()
     bar.setFocus()
     qapp.processEvents()
-    for i, key in enumerate(("conditions", "delay", "p56")):
+    for i, key in enumerate(("conditions", "p56", "delay")):
         if i:
             QTest.keyClick(bar, Qt.Key.Key_Right)
             qapp.processEvents()

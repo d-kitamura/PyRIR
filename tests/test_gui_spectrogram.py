@@ -38,7 +38,7 @@ def test_child_tabs_and_axes_follow_the_selected_quantity(qapp, page, measuremen
     page.show()
     qapp.processEvents()
     view = page.spectrogram
-    detail = ["数値表", "取得・品質・保存の詳細"]
+    detail = ["数値表", "測定の詳細"]
     assert page.tabs.currentWidget() is page.graph
     assert not view.pending and view._overview is None and not view.controls.isVisible()
     for kind, origin, unit in (("ir", report["offset_samples"], "dB re 1"), ("raw", 0, "dBFS")):
@@ -62,7 +62,7 @@ def test_child_tabs_and_axes_follow_the_selected_quantity(qapp, page, measuremen
         assert _names(page.tabs) == ["グラフ", *detail]
         assert page.tabs.currentWidget() is page.graph and not view.controls.isVisible()
     page.tabs.setCurrentWidget(page.table)
-    for index in (0, 1, 2, 3, 0):
+    for index in (5, 1, 2, 3, 5):
         page.plot_choice.setCurrentIndex(index)
         assert page.tabs.currentWidget() is page.table
     assert not view.pending and view._overview is None
@@ -124,7 +124,7 @@ def test_source_and_controls_only_finish_the_latest_request(monkeypatch, page, m
     for report, rate in ((first, 48000), (second, 16000)):
         report["document"]["settings"]["measurement"]["sample_rate_hz"] = rate
     page.show_results([(0, first), (1, second)], second)
-    page.plot_choice.setCurrentIndex(0)
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     view = page.spectrogram
     controls = view.controls
     assert not jobs
@@ -157,7 +157,7 @@ def test_zoom_recovers_frames_and_frequency_bins_after_grouping(qapp, page, meas
     signal[len(signal) // 2] = 1
     report["_zoom"]["raw"] = signal
     page.show_result(report)
-    page.plot_choice.setCurrentIndex(0)
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     page.resize(820, 620)
     page.show()
     view = page.spectrogram
@@ -183,7 +183,7 @@ def test_switch_frequency_scale_keeps_time_and_reuses_transform(qapp, page, meas
     report = read_display(measurement.path)
     report["_zoom"]["raw"] = np.full(1024, 0.25)
     page.show_result(report)
-    page.plot_choice.setCurrentIndex(0)
+    page.plot_choice.setCurrentIndex(page.plot_choice.findData("raw"))
     page.resize(850, 620)
     page.show()
     view = page.spectrogram
@@ -217,7 +217,7 @@ def test_switch_frequency_scale_keeps_time_and_reuses_transform(qapp, page, meas
     assert not view.zoom.active and axes.get_ylim() == (low, high)
     scale.setCurrentText("線形")
     assert not view.zoom.active and axes.get_ylim() == (0, high)
-    page.plot_choice.setCurrentIndex(1)
+    page.map_source.setCurrentIndex(page.map_source.findData("ir"))
     _wait(view)
     assert view._axes.get_yscale() == "linear" and scale.currentText() == "線形"
 

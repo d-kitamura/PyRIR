@@ -1,19 +1,20 @@
 """取得側が集計した短い区間のレベルと、開始以降の最大値・クリップ候補を表示する。"""
 
 from PySide6.QtCore import QElapsedTimer, QSize, Qt, QTimer, Signal
-from PySide6.QtGui import QPainter, QPaintEvent
+from PySide6.QtGui import QIcon, QPainter, QPaintEvent
 from PySide6.QtWidgets import (
     QApplication,
+    QBoxLayout,
     QGridLayout,
     QGroupBox,
     QHBoxLayout,
     QLabel,
     QPushButton,
     QSizePolicy,
-    QVBoxLayout,
     QWidget,
 )
 
+from ._layout import card
 from .common import add_state_label, attach_help, help_button
 
 # 目盛りの端で切るのは棒の長さだけ。低レベルの入力も無音と区別して数値を残す。
@@ -189,9 +190,24 @@ class MonitorPanel(QWidget):
     def __init__(self, parent: QWidget | None = None):
         super().__init__(parent)
         self.setAccessibleName("レベルモニター")
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(12)
+        self.columns = QBoxLayout(QBoxLayout.Direction.LeftToRight, self)
+        self.columns.setContentsMargins(0, 0, 0, 0)
+        self.columns.setSpacing(16)
+        meters, readings, meter_title = card("入出力レベル")
+        self.clear_display = QPushButton(QIcon("pyrir:reset.svg"), "表示をリセット")
+        self.clear_display.setProperty("link", True)
+        self.clear_display.setToolTip("停止後の最大ピークとクリップ候補の表示を消します。")
+        attach_help(self.clear_display, "p56")
+        self.clear_display.clicked.connect(self.reset)
+        meter_title.addStretch()
+        meter_title.addWidget(self.clear_display)
+        controls_panel, layout, title = card("レベルモニター")
+        title.addStretch()
+        self.columns.addWidget(meters, 6, Qt.AlignmentFlag.AlignTop)
+        self.columns.addWidget(controls_panel, 5, Qt.AlignmentFlag.AlignTop)
+        self.signal_description = QLabel()
+        self.signal_description.setWordWrap(True)
+        self.signal_description.setProperty("muted", True)
         self._clock = QElapsedTimer()
         self._timer = QTimer(self)
         self._timer.setTimerType(Qt.TimerType.PreciseTimer)
@@ -200,33 +216,33 @@ class MonitorPanel(QWidget):
         self.status = QLabel()
         self.status.setTextFormat(Qt.TextFormat.PlainText)
         self.status.setWordWrap(True)
-        header = QHBoxLayout()
-        self.state = add_state_label(header, "monitorState", Qt.AlignmentFlag.AlignTop)
-        header.addWidget(self.status, 1)
-        layout.addLayout(header)
+        self.state = add_state_label(title, "monitorState")
+        layout.addWidget(self.status)
+        layout.addWidget(self.signal_description)
 
         self.silent = QPushButton("無音で開始")
         self.silent.setProperty("primary", True)
         self.repeat = QPushButton("測定信号を反復（音が出ます）")
         self.stop = QPushButton("モニター停止")
         self.stop.setProperty("danger", True)
+        for button in (self.silent, self.repeat, self.stop):
+            button.setMinimumHeight(41)
         self.silent.clicked.connect(lambda: self.start_requested.emit(False))
         self.repeat.clicked.connect(lambda: self.start_requested.emit(True))
         self.stop.clicked.connect(self.stop_requested)
-        controls = QHBoxLayout()
         for button, topic in ((self.silent, "monitor"), (self.repeat, "monitor-repeat")):
+            controls = QHBoxLayout()
             attach_help(button, topic)
             controls.addWidget(button, 1)
             controls.addWidget(help_button(button, topic))
-            controls.addSpacing(8)
+            layout.addLayout(controls)
         attach_help(self.stop, "monitor-stop")
-        controls.addWidget(self.stop)
-        layout.addLayout(controls)
+        layout.addWidget(self.stop)
 
         self.input = _Channel("入力　機器から受け取った信号")
         self.output = _Channel("出力　アプリが機器へ送る信号")
-        layout.addWidget(self.input)
-        layout.addWidget(self.output)
+        readings.addWidget(self.input)
+        readings.addWidget(self.output)
         self.warning = QLabel()
         self.warning.setWordWrap(True)
         self.warning.setProperty("attention", True)
@@ -240,7 +256,7 @@ class MonitorPanel(QWidget):
         note.setWordWrap(True)
         legend.addWidget(note, 1)
         legend.addWidget(help_button(self, "p56"))
-        layout.addLayout(legend)
+        readings.addLayout(legend)
         self.timing = QLabel()
         self.timing.setToolTip(
             "開始ボタンを押してから最初の値が届くまでの時間です。"
@@ -252,8 +268,16 @@ class MonitorPanel(QWidget):
         layout.addWidget(self.timing)
         self.reset()
 
+    def resizeEvent(self, event):
+        if self.width() < 64 * self.fontMetrics().horizontalAdvance("測"):
+            self.columns.setDirection(QBoxLayout.Direction.TopToBottom)
+        else:
+            self.columns.setDirection(QBoxLayout.Direction.LeftToRight)
+        super().resizeEvent(event)
+
     def reset(self) -> None:
         self._running = False
+        self.clear_display.setEnabled(False)
         self._timer.stop()
         self._steps.clear()
         self.timing.clear()
@@ -372,3 +396,5 @@ class MonitorPanel(QWidget):
             )
         self.silent.setEnabled(True)
         self.repeat.setEnabled(True)
+        # 動作中の最大ピークとクリップ回数は音声処理側の集計をそのまま残す。
+        self.clear_display.setEnabled(True)

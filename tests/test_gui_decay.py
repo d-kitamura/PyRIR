@@ -12,6 +12,7 @@ from pyrir._decay_models import DEFAULT_BANDS, NoiseDiagnostic
 from pyrir.config import MeasurementConfig
 from pyrir.gui import _decay_analysis, results_data
 from pyrir.gui._decay_details import DecayDetails
+from pyrir.gui._decay_view import DecayView
 from tests.test_acquisition import setup as setup
 from tests.test_gui_decay_plot import _example, _rejected
 from tests.test_gui_results import page as page
@@ -118,7 +119,8 @@ def test_details_zoom_and_reset_keep_the_actual_start_and_signal(page, report, q
     view = page.decay
     page.tabs.setCurrentWidget(view)
     _wait(view)
-    assert "クリップ候補が12標本" in view.note.text()
+    assert "クリップ候補が12標本" in view.explanation.text()
+    assert view.verdict.text() == "※ 要確認"
     view.inspect.click()
     dialog = view.findChild(DecayDetails)
     graph = dialog.graph
@@ -198,7 +200,7 @@ def test_diagnostics_retains_the_reason_for_each_selected_interval(page, report,
     assert "時間の差" in view.table.item(3, 2).toolTip()
     assert "T60　—" not in view.note.text()
     view.diagnostics.click()
-    assert "R²" in view.note.text() and "※" in view.note.text()
+    assert "R²" in view.note.text() and view.verdict.text() == "※ 要確認"
 
 
 def test_failed_crossing_explains_the_same_points_in_plot_and_details(page, report, monkeypatch):
@@ -340,3 +342,51 @@ def test_decay_details_f1_opens_help_for_focused_item(page, report, qapp):
         assert dialog.isVisible() and info.hasFocus()
     finally:
         dialog.close()
+
+
+def test_summary_cards_selection_and_zoom_survive_expansion_and_reflow(qapp, monkeypatch):
+    bands = tuple(_example(band_hz=hz).bands[0] for hz in DEFAULT_BANDS)
+    result = replace(_example(), bands=bands)
+    monkeypatch.setattr(_decay_analysis, "analyze_report", lambda _: result)
+    report = {"path": "A"}
+    view = DecayView()
+    view.expand_requested.connect(lambda: view.set_expanded(not view.band_card.isHidden()))
+    try:
+        view.resize(1268, 510)
+        view.show()
+        view.select([(0, report)], report, True)
+        _wait(view)
+        qapp.processEvents()
+        assert view.band_card.geometry().right() < view.graph_card.x()
+        assert view.table.isColumnHidden(5)
+        view.show_verdict.click()
+        assert not view.table.isColumnHidden(5)
+        view.table.setCurrentCell(2, 2)
+        assert view.value.text() == "1.000 秒" and view.verdict.text() == "算出済み"
+        assert view.band.currentData() == 500 and view.interval.currentData() == 20
+        view.diagnostics.click()
+        assert not view.curve.isChecked()
+        view.canvas.draw()
+        axes = view.figure.axes[0]
+        _wheel(qapp, view.canvas, axes.transData.transform((0.5, -20)))
+        assert view.zoom.active
+        limits = axes.get_xlim()
+        view.expand.click()
+        qapp.processEvents()
+        assert view.band_card.isHidden() and view.expand.text() == "元に戻す"
+        assert view.zoom.active and axes.get_xlim() == limits
+        view.expand.click()
+        view.resize(780, 540)
+        qapp.processEvents()
+        assert not view.band_card.isHidden()
+        assert view.graph_card.geometry().bottom() < view.band_card.y()
+        assert view.table.currentRow() == 2 and view.diagnostics.isChecked()
+        view.curve.click()
+        assert view.curve.isChecked() and not view.diagnostics.isChecked()
+        view.interval.setCurrentIndex(view.interval.findData(60))
+        assert view.value.text() == "—" and view.verdict.text() == "算出不可"
+        assert bands[2].curve.fits[2].reason in view.explanation.text()
+        assert view.table.currentColumn() == 4
+    finally:
+        view.close()
+        view.deleteLater()

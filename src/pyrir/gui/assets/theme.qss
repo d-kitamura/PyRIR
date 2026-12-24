@@ -1,19 +1,24 @@
-QFrame#sidebar, QWidget#sidebar { background: #142f47; }
+QFrame#navigationBar { background: #122e46; }
 QLabel#wordmark { color: white; }
-QLabel#fieldTip { color: #e1f3fc; border-top: 1px solid #54778f; padding-top: 9px; }
-QLabel#tipTitle { color: #91dafa; font-weight: bold; }
-/* 左のナビゲーションと本文の中間色を、測定データ一覧と測定前の固定操作欄に共用する。 */
-QWidget#measurementList, QWidget#measurementList QTableView, QWidget#measurementActions {
-    background: #d4e6f2;
+QLabel#fieldTip { color: #425e72; }
+QLabel#tipTitle { color: #075c83; font-weight: bold; }
+QLabel[section="true"] { font-size: 12.5pt; color: #173953; font-weight: 700; }
+QLabel#emptyResults, QFrame[card="true"], QFrame#resultPanel {
+    background: white; border: 1px solid #cbdce8; border-radius: 10px;
 }
-QWidget#measurementList QTableView { alternate-background-color: #e4f0f8; }
+QFrame#resultPanel[decay="true"] { background: transparent; border: none; }
+QWidget#measurementList, QWidget#measurementList QTableView, QWidget#measurementActions {
+    background: #deedf6;
+}
+QWidget#measurementList QTableView { alternate-background-color: #f4f9fc; }
 QWidget#measurementList QScrollBar::handle:!hover:!pressed { background: #57778d; }
-QWidget#measurementActions { border-left: 3px solid #08648f; }
+QWidget#measurementActions { border: 1px solid #c5dce9; border-radius: 9px; }
+QLabel[note="true"] { background: #eaf5fb; color: #25475f; padding: 9px; border-radius: 6px; }
 QLabel#preparationTitle { font-weight: bold; color: #075c83; }
 QLabel[attention="true"] { color: #883b07; }
-QLabel#pageTitle { font-size: 21pt; font-weight: 700; }
+QLabel#pageTitle { font-size: 19pt; font-weight: 700; }
 QLabel[muted="true"] { color: #465e70; }
-QLabel#statusMessage { background: #e1f3fc; border-left: 3px solid #08648f; padding: 6px 9px; }
+QLabel#statusMessage { color: #405a70; padding: 2px 4px; }
 /* 状態の見出しにだけ左罫線を引き、背景を塗る操作ボタンと区別する。 */
 QLabel#stateCaption {
     background: transparent; border: none; border-left: 3px solid #708c9e;
@@ -27,17 +32,17 @@ QLabel#calibrationState[attention="true"] { color: #883b07; }
 /* I/O遅延測定中は設定欄の操作を止める。進行表示は無効色にせず読みやすさを保つ。 */
 QLabel#calibrationMessage { color: #172f43; }
 
-/* パネルの四隅は直角のまま、見出しと背景の明暗で区切る。 */
+/* ページ背景と、関連する項目をまとめる白いパネル。 */
 QScrollArea, QStackedWidget, QTabWidget::pane { border: none; }
 QGroupBox {
-    background: #ffffff; border: none; color: #173953;
+    background: #ffffff; border: 1px solid #cbdce8; border-radius: 10px; color: #173953;
     margin-top: 1.6em; padding: 0.2em 0.55em; font-weight: 700;
 }
 QGroupBox::title { subcontrol-origin: margin; left: 0; padding: 0; }
 
 /* 入力中の枠を太くした分だけ余白を減らし、文字とカーソルの位置を保つ。 */
 QLineEdit, QComboBox, QSpinBox {
-    padding: 7px 10px; border: 1px solid #91a9ba; border-radius: 7px;
+    padding: 7px 10px; border: 1px solid #9bb6ca; border-radius: 7px;
     color: #172f43; background: #ffffff; placeholder-text-color: #536776;
 }
 QLineEdit:hover:enabled, QComboBox:hover:enabled, QSpinBox:hover:enabled {
@@ -53,10 +58,10 @@ QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled {
 QComboBox QLineEdit, QSpinBox QLineEdit {
     padding: 0; border: none; background: transparent;
 }
-QFrame#preparation QLineEdit {
+QLineEdit#destinationPreview {
     padding: 1px 3px; border: 2px solid transparent; border-radius: 4px; background: transparent;
 }
-QFrame#preparation QLineEdit:focus { border-color: #08648f; }
+QLineEdit#destinationPreview:focus { border-color: #08648f; }
 
 /* ドライバのチャンネル数は直接入力と上下の増減ボタンを併用する。 */
 QSpinBox { padding: 6px 32px 6px 10px; }
@@ -107,16 +112,22 @@ QPushButton[primary="true"]:pressed { background: #103653; }
 QPushButton[danger="true"]:enabled { color: #8b261e; border-color: #ae4f46; font-weight: 700; }
 QPushButton[danger="true"]:hover:enabled { background: #fff1ee; }
 QPushButton[danger="true"]:focus { border-color: #08648f; }
+QPushButton[link="true"] {
+    background: transparent; color: #006793; border: 1px solid transparent;
+    padding: 5px 6px; font-weight: 600;
+}
+QPushButton[link="true"]:hover { background: #e1f3fc; }
+QPushButton[link="true"]:focus { border-color: #08648f; }
 QPushButton[nav="true"] {
-    background: transparent; color: #e1f1fc; border: 0; border-radius: 0;
-    border-left: 3px solid transparent; text-align: left; padding: 8px 13px; font-weight: 600;
+    background: transparent; font-size: 11pt; color: #ddecf8; border: 0; border-radius: 0;
+    border-bottom: 3px solid transparent; padding: 12px 15px; font-weight: 700;
 }
 QPushButton[nav="true"]:hover { background: #204564; }
-QPushButton[nav="true"]:checked { background: #22516f; border-left-color: #91dafa; color: white; }
-QPushButton[nav="true"]:focus { border: 2px solid #91dafa; padding: 6px 11px 6px 14px; }
+QPushButton[nav="true"]:checked { background: #204361; border-bottom-color: #91dafa; color: white; }
+QPushButton[nav="true"]:focus { border: 2px solid #91dafa; padding: 10px 13px 11px; }
 QPushButton[helpButton="true"] {
-    min-width: 22px; min-height: 22px; padding: 0;
-    border: 2px solid transparent; border-radius: 13px;
+    min-width: 20px; min-height: 20px; padding: 0;
+    border: 2px solid transparent; border-radius: 12px;
     background: #e6f3fa; color: #075c83; font-weight: 700;
 }
 QPushButton[helpButton="true"]:hover { background: #c7e9fa; }
@@ -161,26 +172,61 @@ QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical { height: 0; border
 QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal { width: 0; border: none; }
 QScrollBar::add-page, QScrollBar::sub-page { background: transparent; }
 
-/* 上段で測定量を選ぶ。下段の表示方法と図を、同じ白い面に収める。 */
-QTabBar#quantityTabs::tab {
-    background: #dfeef6; color: #254c64; font-weight: 700;
-    border: 2px solid transparent; border-top-left-radius: 7px; border-top-right-radius: 7px;
-    padding: 8px 9px; margin-right: 2px;
-}
-QTabBar#quantityTabs::tab:!selected:hover { background: #cce8f6; }
-QTabBar#quantityTabs::tab:selected { background: #08648f; color: white; }
-QTabBar#quantityTabs::tab:focus { border-color: #142f47; }
-QTabBar#quantityTabs::tab:disabled { background: #e9eff3; color: #526674; }
+/* 表示する測定量と解析のタブを一列にまとめる。 */
+QTabBar#quantityTabs::tab { padding: 8px 12px; font-weight: 600; }
 QWidget#plotArea { background: white; }
-QFrame#resultPanel { background: white; border-top: 3px solid #08648f; }
 QTabBar#viewTabs::tab {
-    background: white; color: #465e70; padding: 5px 9px;
-    border: 2px solid transparent; border-bottom: 3px solid #d8e6ef;
+    background: #eef5fa; color: #365469; padding: 5px 10px;
+    border: 2px solid transparent; border-radius: 5px; margin-right: 2px;
 }
-QTabBar#viewTabs::tab:selected { color: #075c83; border-bottom-color: #08648f; font-weight: 700; }
-QTabBar#viewTabs::tab:focus { border-color: #08648f; }
+QTabBar#viewTabs::tab:selected { color: white; background: #08648f; font-weight: 700; }
+QTabBar#viewTabs::tab:focus { border-color: #142f47; }
 QTabBar#viewTabs::tab:!selected:hover { background: #e1f3fc; }
+QPushButton[compact="true"] { padding: 4px 8px; }
+QPushButton[compact="true"]:focus { padding: 3px 7px; }
+QPushButton#compareSessions:checked { background: #08648f; color: white; }
+QPushButton#compareSessions:focus:checked { border-color: #91dafa; }
 QPushButton#resetZoom { padding: 4px 9px; }
 QPushButton#resetZoom:focus { padding: 3px 8px; }
 QSplitter::handle { background: #d8e6ef; }
 QSplitter::handle:hover { background: #08648f; }
+
+/* DecayView */
+QTableWidget#decayTable::item {
+    border-bottom: 1px solid #deebf3; padding: 1px 2px;
+}
+QTableWidget#decayTable::item:hover { background: #e6f4fb; }
+QTableWidget#decayTable::item:selected {
+    color: white; background: #08648f; border-radius: 5px;
+}
+QTableWidget#decayTable QHeaderView::section {
+    background: #eff5f9; color: #354e65; padding: 8px 2px; font-weight: 700;
+}
+QComboBox[decayChoice="true"] {
+    border: 1px solid transparent; padding: 3px; color: #142f47;
+    font-size: 13pt; font-weight: 700;
+}
+QComboBox[decayChoice="true"]::drop-down { width: 21px; }
+QComboBox[decayChoice="true"]:hover, QComboBox[decayChoice="true"]:focus {
+    border-color: #08648f; background: #eef7fd;
+}
+QTextEdit#decayReasons { padding: 10px; border-radius: 6px; }
+QLabel#decayValue { font-weight: 700; font-size: 21pt; }
+QLabel#decayVerdict { font-weight: 700; color: #00654d; }
+QLabel#decayVerdict[attention="true"] { color: #974305; }
+QLabel#decayNote { background: #edf6fb; padding: 9px 12px; border-radius: 6px; }
+QPushButton#decayDetails {
+    color: #075c83; font-weight: 700; border: 1px solid transparent; padding: 5px;
+}
+QPushButton#decayDetails:disabled { color: #526674; }
+QPushButton#decayDetails:focus { border-color: #08648f; }
+QPushButton#decayExpand { padding: 4px 9px; }
+QPushButton#decayExpand:focus { padding: 3px 8px; }
+QPushButton[decayMode="true"] {
+    color: #254b64; background: #edf5fa; border: 2px solid transparent;
+    padding: 6px 9px; font-weight: 700;
+}
+QPushButton[decayMode="true"]:hover { background: #d3ebf8; }
+QPushButton[decayMode="true"]:focus { border-color: #08648f; }
+QPushButton[decayMode="true"]:checked { background: #08648f; color: white; }
+QPushButton[decayMode="true"]:checked:focus { border-color: #91dafa; }
