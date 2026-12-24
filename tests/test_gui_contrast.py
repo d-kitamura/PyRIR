@@ -7,7 +7,7 @@ from pathlib import Path
 
 from PySide6.QtCore import QEvent, QItemSelectionModel, QRect, Qt
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox, QToolButton
 
 from pyrir.gui.common import install_theme
 from pyrir.gui.results import ResultsPage
@@ -28,8 +28,10 @@ def _luminance(rgb):
 def _assert_readable(widget, rect, *, contrast=4.5, ink_pixels=8):
     # 枠線、フォーカスリング、隣のタブを除いた内側。実際の倍率で切り出し、
     # アンチエイリアスの縁まで完全に同色になることは求めない。
-    pixmap = widget.grab(rect.intersected(widget.rect()))
-    image = pixmap.toImage()
+    visible = rect.intersected(widget.rect())
+    assert not visible.isEmpty(), (widget, rect, widget.rect())
+    image = widget.grab(visible).toImage()
+    assert not image.isNull(), (widget, visible, widget.devicePixelRatioF())
     counts = Counter(image.pixel(x, y) for y in range(image.height()) for x in range(image.width()))
     background = _luminance(counts.most_common(1)[0][0])
     ink = 0
@@ -57,12 +59,32 @@ def test_spectrum_tabs_and_table_selector_are_readable_with_dark_system(
     assert result.returncode == 0, result.stderr.decode(errors="replace")
 
 
+def _reveal_tab(bar, index):
+    # Windowsの表示倍率や画面幅によっては、右端のタブがスクロールの外にある。
+    # 選択を変えず、矢印ボタンに隠れた部分も含めて文字を表示してから採色する。
+    buttons = {b.arrowType(): b for b in bar.findChildren(QToolButton) if b.isVisible()}
+    for _ in range(bar.count() + 1):
+        rect = bar.tabRect(index).adjusted(5, 4, -6, -4)
+        if bar.rect().contains(rect) and not any(
+            b.geometry().intersects(rect) for b in buttons.values()
+        ):
+            return rect
+        arrow = Qt.ArrowType.LeftArrow if rect.left() < 0 else Qt.ArrowType.RightArrow
+        button = buttons.get(arrow)
+        assert button and button.isEnabled(), (bar.tabText(index), rect, bar.rect(), arrow)
+        button.click()
+    raise AssertionError((bar.tabText(index), bar.tabRect(index), bar.rect()))
+
+
 def _assert_tab_contrast(page):
     # 解析項目は下線で選択を示し、グラフ・数値表の切替は反転させる。
     parent = page.plot_choice
+    current = parent.currentIndex()
     for i in range(parent.count()):
-        background = _assert_readable(parent, parent.tabRect(i).adjusted(5, 4, -6, -4))
+        background = _assert_readable(parent, _reveal_tab(parent, i))
         assert background > 0.6
+    _reveal_tab(parent, current)
+    assert parent.currentIndex() == current
     child = page.tabs.tabBar()
     for i in range(child.count()):
         background = _assert_readable(child, child.tabRect(i).adjusted(4, 3, -4, -3))
@@ -105,9 +127,15 @@ def _render_result(*sessions):
         page.tabs.setCurrentWidget(page.table)
         combo = page.table_source
         combo.setFocus()
+        # 幅の広い実行環境でも、全タブが同時には収まらない状態を通す。
+        original_width = parent.maximumWidth()
+        parent.setMaximumWidth(parent.sizeHint().width() * 3 // 4)
         qapp.processEvents()
         assert combo.isVisible() and combo.count() == len(reports)
+        assert not all(parent.rect().contains(parent.tabRect(i)) for i in range(parent.count()))
         _assert_tab_contrast(page)
+        parent.setMaximumWidth(original_width)
+        qapp.processEvents()
         option = QStyleOptionComboBox()
         combo.initStyleOption(option)
         style = combo.style()
