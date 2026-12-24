@@ -111,6 +111,8 @@ Windows GUIは[D062](decisions.md#d062)によりASIO対応版PortAudioを既定�
 
 ## 設定を理解して選べるヘルプ（D023）
 
+計画版0.61（[D091](decisions.md#d091)）では、[操作見本の確認](history/2026-12-24.md#redesign)を受け、既存の測定・解析機能を維持して[接続・測定・結果の画面を再設計](gui-design.md#redesign)した。上部の「ヒント」、項目別の「?」とF1、検索結果から対応する画面への移動を使える。
+
 計画版0.60（[D090](decisions.md#d090)）では、保存済みのRIRを開き、[位相の補正に使うI/O遅延](gui-quickstart.md#phase-delay)をRIRごとに選べる。録音の前後を問わず、条件の整合性は利用者が判断する。選択はアプリ終了まで有効で、測定時の記録を保持する。
 
 計画版0.59（[D089](decisions.md#d089)）では、新しく測ったI/O遅延が「安定」なら、[次のRIR測定に使う設定](gui-quickstart.md#rir-delay)を自動でオンにする。手順4で選択中の結果を確認しても設定を保つ。
