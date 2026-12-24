@@ -5,9 +5,9 @@ import sys
 from collections import Counter
 from pathlib import Path
 
-from PySide6.QtCore import QEvent, QItemSelectionModel, QRect, Qt
+from PySide6.QtCore import QEvent, QItemSelectionModel, QRect, QSignalBlocker, Qt
 from PySide6.QtGui import QColor, QPalette
-from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox, QToolButton
+from PySide6.QtWidgets import QApplication, QStyle, QStyleOptionComboBox
 
 from pyrir.gui.common import install_theme
 from pyrir.gui.results import ResultsPage
@@ -59,31 +59,24 @@ def test_spectrum_tabs_and_table_selector_are_readable_with_dark_system(
     assert result.returncode == 0, result.stderr.decode(errors="replace")
 
 
-def _reveal_tab(bar, index):
-    # Windowsの表示倍率や画面幅によっては、右端のタブがスクロールの外にある。
-    # 選択を変えず、矢印ボタンに隠れた部分も含めて文字を表示してから採色する。
-    buttons = {b.arrowType(): b for b in bar.findChildren(QToolButton) if b.isVisible()}
-    for _ in range(bar.count() + 1):
-        rect = bar.tabRect(index).adjusted(5, 4, -6, -4)
-        if bar.rect().contains(rect) and not any(
-            b.geometry().intersects(rect) for b in buttons.values()
-        ):
-            return rect
-        arrow = Qt.ArrowType.LeftArrow if rect.left() < 0 else Qt.ArrowType.RightArrow
-        button = buttons.get(arrow)
-        assert button and button.isEnabled(), (bar.tabText(index), rect, bar.rect(), arrow)
-        button.click()
-    raise AssertionError((bar.tabText(index), bar.tabRect(index), bar.rect()))
-
-
 def _assert_tab_contrast(page):
     # 解析項目は下線で選択を示し、グラフ・数値表の切替は反転させる。
     parent = page.plot_choice
     current = parent.currentIndex()
-    for i in range(parent.count()):
-        background = _assert_readable(parent, _reveal_tab(parent, i))
-        assert background > 0.6
-    _reveal_tab(parent, current)
+    # OS固有の矢印ボタンに依存せず、Qtのタブ選択で表示範囲を移す。
+    # 解析画面を切り替えないよう通知を止め、各項目の選択時と非選択時を検査する。
+    with QSignalBlocker(parent):
+        for i in range(parent.count()):
+            neighbor = i - 1 if i else 1
+            for selected in (i, neighbor):
+                parent.setCurrentIndex(selected)
+                assert parent.currentIndex() == selected
+                rect = parent.tabRect(i).adjusted(5, 4, -6, -4)
+                assert parent.rect().contains(rect), (parent.tabText(i), rect, parent.rect())
+                for edge in (rect.left(), rect.right()):
+                    assert parent.childAt(edge, rect.center().y()) is None, parent.tabText(i)
+                assert _assert_readable(parent, rect) > 0.6
+        parent.setCurrentIndex(current)
     assert parent.currentIndex() == current
     child = page.tabs.tabBar()
     for i in range(child.count()):
