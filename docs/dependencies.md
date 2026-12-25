@@ -1,6 +1,6 @@
 # Python環境・依存関係と更新方法
 
-2026-11-25 更新。数値コア・描画・音声・GUIのソース版を対象とする。
+2026-12-25 更新。数値コア・描画・音声・GUIのソース版と[Windowsテスト版](#windows-bundle)を対象とする。
 標準の`pyproject.toml`、venv、pipを使い、依存版・配布ファイルのハッシュを保存する。
 現時点の採用・比較理由はD013、実施した確認の結果は[現在地](status.md)を参照する。
 本プロジェクトをPyPIへ公開する設定や、公開配布用LICENSEの選定は行わない。
@@ -234,7 +234,17 @@ lockの版と`pyproject.toml`の直接依存、Windows専用markerが一致す�
 ライセンス表は各プロジェクト本体の宣言を示す。NumPy/SciPyの配布メタデータには、OpenBLAS（BSD-3-Clause）、LAPACK（BSD-3-Clause-Open-MPI）、GCC runtime（GPL-3.0-or-later WITH GCC-exception-3.1）、libquadmath（LGPL-2.1-or-later）等の別通知も含まれる。
 全ファイルを本体のBSDライセンス一種類だけで説明せず、実際に配布するOS別バイナリの通知を保持する。
 Matplotlibの通知には同梱フォント等の別ライセンスも含まれる。fonttoolsにも外部フォントの通知があるため、本体ライセンス欄だけを配布時の通知一覧に転用しない。
-exeへの同梱ファイル・通知・配布条件の確認はP8で行う。
+Windowsテスト版での同梱ファイルと通知は以下を参照。
 
 MatplotlibはP2.4で任意の描画依存に追加し、sounddevice/PortAudioはP4.1で音声バックエンドに選定した。GUIにはP7.2でPySide6を導入した。音声本体と同梱PortAudio/ASIO関連の通知は別に確認し、PythonパッケージのMIT宣言だけで配布バイナリ全体を説明しない。
 各導入工程で採用版・wheel・利用条件・Windowsでの動作を確認し、[パラメータガイド](parameter-guide.md)や対応表への影響も記録する。
+
+<a name="windows-bundle"></a>
+
+## Windows x64テスト版（P8.1）
+
+- [ビルド手順](windows-test.md#build)ではWindows版CPython 3.12 x64を使う。CIの版は3.12.10。配布先では同梱の実行環境を使う。新しい仮想環境へ[GUIの17パッケージ](../requirements-gui.lock)と[ビルド用依存](../tools/windows/requirements.lock)をwheel限定・ハッシュ必須で導入する。本体のインストール後に `pip check` で整合を確認する。
+- [PyInstaller 6.22.3の設定](../tools/windows/PyRIR.spec)でGUIと録再用の子プロセスを別の実行ファイルにし、DLLを共有する。測定用の機器ドライバーは同梱しない。Windows用PortAudioは標準版とASIO対応版の64ビットDLLを同梱し、別々の子プロセスで列挙を検査する。
+- [通知の収集](../tools/windows/notices.py)では、実際のインストール先からパッケージの版と通知を取得する。配布先では `licenses/THIRD-PARTY-NOTICES.txt` が一覧。CPython、NumPy・SciPyの同梱ライブラリ、Matplotlib、PyInstallerの起動部分の例外規定、Qt・PySide・Shiboken、PortAudio、BIZ UDPGothic等の通知を含む。Qtは動的に読み込み、LGPLの条件、ソースの参照先とライブラリ交換についても記載する。
+- PortAudioのDLLが報告する版はV19.7.0-develで、リビジョンと使用したASIO SDKの版は特定できていない。対象はD012の個人・研究室内の試用。配布範囲を広げる場合は、ASIO関連を含むバイナリの由来・条件や、対応するソースの提供方法を改めて確認する。
+- 更新時にはビルド用lockも確認し、[Windows上の展開試験](../.github/workflows/windows-test.yml)と[実機での確認](windows-test.md#checks)を行う。

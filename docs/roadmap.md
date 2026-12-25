@@ -1,6 +1,6 @@
 # 開発ロードマップ
 
-計画版 0.61。進捗更新 2026-12-24（Asia/Tokyo）。P7.2で「接続・測定・結果」のGUIを測定・保存APIに接続し、学校でのレビューを受けて接続画面を改訂した。さらに[設定ヘルプ、測定準備と校正の表示、2件の比較](decisions.md#d063)を改善した。P7.2aで[連続レベルモニター](decisions.md#d066)を実装した。P7.2bで[位相の補正表示](decisions.md#d069)を追加した。P7.3で[履歴と複数比較・ズーム](decisions.md#d071)、[本測定の反復と平均](decisions.md#d072)、[測定データ一覧とドラッグ移動](decisions.md#d073)、[スペクトログラム](decisions.md#d074)、[カラー下限と比較の復元](decisions.md#d075)、[基本波応答の切り出し](decisions.md#d076)、[カラー上限](decisions.md#d077)、[全長との重ね表示](decisions.md#d078)、[振幅・位相の横軸の切替](decisions.md#d079)を実装した。自宅での操作後に[結果のタブと操作欄の配置](decisions.md#d080)を改訂した。改訂後の回答を受け、P7.4で[残響時間の調査と設計](decisions.md#d081)を行った。続いて[帯域別の減衰曲線と残響時間の計算・比較](decisions.md#d082)を実装した。自宅での確認を受け、[暗騒音が変動する場合の判定と案内](decisions.md#d083)を改訂した。続いて[積分の終端、低域の再推定と保留理由の表示](decisions.md#d084)を改訂した。[交点後の影響を秒数で判定し、低域の境界を再検査する方法](decisions.md#d085)も追加した。[全画面のヘルプと事前校正の案内](decisions.md#d086)を改訂した。[測定条件の初期値と録音時間の表示](decisions.md#d087)、[I/O遅延測定の機器記録と状態の表示](decisions.md#d088)を改訂した。[I/O遅延測定の結果を次のRIR測定に自動選択する手順](decisions.md#d089)を追加した。[保存済みのRIRに測定前後のI/O遅延を適用する操作](decisions.md#d090)を追加した。[操作見本に沿って3画面を再設計](decisions.md#d091)した。[GUIの操作](gui-quickstart.md)／[D059](decisions.md#d059)／[D062](decisions.md#d062)
+計画版 0.62。進捗更新 2026-12-25（Asia/Tokyo）。P7.2で「接続・測定・結果」のGUIを測定・保存APIに接続し、学校でのレビューを受けて接続画面を改訂した。さらに[設定ヘルプ、測定準備と校正の表示、2件の比較](decisions.md#d063)を改善した。P7.2aで[連続レベルモニター](decisions.md#d066)を実装した。P7.2bで[位相の補正表示](decisions.md#d069)を追加した。P7.3で[履歴と複数比較・ズーム](decisions.md#d071)、[本測定の反復と平均](decisions.md#d072)、[測定データ一覧とドラッグ移動](decisions.md#d073)、[スペクトログラム](decisions.md#d074)、[カラー下限と比較の復元](decisions.md#d075)、[基本波応答の切り出し](decisions.md#d076)、[カラー上限](decisions.md#d077)、[全長との重ね表示](decisions.md#d078)、[振幅・位相の横軸の切替](decisions.md#d079)を実装した。自宅での操作後に[結果のタブと操作欄の配置](decisions.md#d080)を改訂した。改訂後の回答を受け、P7.4で[残響時間の調査と設計](decisions.md#d081)を行った。続いて[帯域別の減衰曲線と残響時間の計算・比較](decisions.md#d082)を実装した。自宅での確認を受け、[暗騒音が変動する場合の判定と案内](decisions.md#d083)を改訂した。続いて[積分の終端、低域の再推定と保留理由の表示](decisions.md#d084)を改訂した。[交点後の影響を秒数で判定し、低域の境界を再検査する方法](decisions.md#d085)も追加した。[全画面のヘルプと事前校正の案内](decisions.md#d086)を改訂した。[測定条件の初期値と録音時間の表示](decisions.md#d087)、[I/O遅延測定の機器記録と状態の表示](decisions.md#d088)を改訂した。[I/O遅延測定の結果を次のRIR測定に自動選択する手順](decisions.md#d089)を追加した。[保存済みのRIRに測定前後のI/O遅延を適用する操作](decisions.md#d090)を追加した。[操作見本に沿って3画面を再設計](decisions.md#d091)した。[GUIの操作](gui-quickstart.md)／[D059](decisions.md#d059)／[D062](decisions.md#d062)
 
 **P6.4で研究室内向けのソース版候補をまとめた。** 検証済みの実装をコミットで特定し、数値と実機の検証結果、各条件での制約、再現手順をそろえた。[検証報告](source-validation-report.md)／[Windows測定手順](source-measurement-guide.md)
 
@@ -155,7 +155,7 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 
 ## P8 — Windows exe と個人・研究室内利用
 
-- P8.1: GUI・native library・ASIO 等の依存とライセンスを確認し、Windows で配布物を作る。まず診断しやすいフォルダ形式を候補とする。
+- P8.1: [Windowsテスト版](windows-test.md)をフォルダ形式のZIPで作る。GUI、標準・ASIO対応のPortAudio、Python実行環境と各種通知を含める。[D018](decisions.md#d018)
   - [初学者向けの測定ガイド](handouts/PyRIR-Field-Guide-ja.pdf)を同梱し、配布先でPDFを開けることを確認する。[編集用の原稿](handouts/PyRIR-Field-Guide-ja.pptx)はリポジトリに置く。[D094](decisions.md#d094)
 - P8.2: Python 未導入の Windows 11 で起動、機器列挙、測定、停止、保存、再読込を確認する。
 - P8.3: 個人・研究室内の必要性に応じて単一 exe、インストーラ、更新・不具合報告手順を整える。公開配布・コード署名等は方針変更時に検討する。
@@ -178,7 +178,7 @@ MLSはP7.1で測定画面上の選択位置を確保した。系列長と周期�
 
 ## 次に着手する作業
 
-計画上、次の開発項目は[P8.1](#p8)。Pythonを導入していないWindows 11でも使えるよう、必要なライブラリとライセンスを確認し、研究室内向けの配布物を試作する。配布形式はD018で検討する。[P7.4の算出方法をいったん確定](decisions.md#d085)し、学校での測定は後日に回す。
+次の確認は[P8.2](#p8)。Pythonを導入していないWindows 11で[テスト版を展開し、録再・中断・結果の再読込を確認](windows-test.md#checks)する。[P7.4の算出方法をいったん確定](decisions.md#d085)し、学校での測定は後日に回す。
 
 [自宅での再表示](history/2026-12-13.md#p74-home-500)で500 Hzの追加検査と低域の採否を確認した。[実測の保留理由と模擬試験](history/2026-12-13.md#p74-home-diagnostics)から、無補正試算の観測長への依存を確認。[D084](decisions.md#d084)で改訂し、[同じ保存測定の判定と図](history/2026-12-13.md#p74-home-tail)を照合した。[D085](decisions.md#d085)で低域の再推定の不成立理由を可視化し、交点後の成分を変えたときの時間差と、境界付近の交点を検証した。[同じ保存測定の再表示](history/2026-12-13.md#p74-home-review)で、250 HzのT20・T30と500 HzのT60が注意付きで得られ、500 Hzの交点後の試算による時間差は最大1.78%だった。実室での複数位置・反復と、基準データや原本の照合は別々に進める。
 

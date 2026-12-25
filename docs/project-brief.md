@@ -6,7 +6,7 @@
 
 PC の音声入出力を使い、励振信号の再生、録音、インパルス応答（IR）の推定、保存と再解析を行う。
 最初は室内のスピーカー→マイク間の総合応答を対象とし、将来は機器単体の特性測定にも拡張する。
-Python APIとCLIの検証を経て、P7.2で[Windows 11向けGUI](gui-quickstart.md)を実装した。Python未導入のPCで使えるexeはP8で扱う。
+Python APIとCLIの検証を経て、P7.2で[Windows 11向けGUI](gui-quickstart.md)を実装した。P8.1では[Pythonを導入せずに使えるWindows x64テスト版](windows-test.md)を作成する。
 
 初期版は対数／指数スイープ（ESS）、1出力・1入力、API＋CLI。
 録音される応答には DAC・アンプ・スピーカー・室・マイク・プリアンプ・ADC 等が含まれる。
@@ -92,7 +92,7 @@ P1.3で[測定仕様](measurement-spec.md)と[数値受入基準](numerical-acce
 | 診断図 | Matplotlib | 研究用途の静的な図と保存。数値コアから分離 |
 | テスト・静的チェック | pytest、Ruff | 数値、設定、保存、失敗経路の検証。実機試験は別管理 |
 | GUI | PySide6 Widgets、Matplotlib | [D017](decisions.md#d017-gui)で3画面の自由切替を採用。音声機器なしでも保存結果を開ける |
-| exe 化 | PyInstaller、未決定 | Windows 上でビルドし、Python 未導入環境で確認する |
+| exe 化 | [PyInstallerのフォルダ形式](decisions.md#d018) | Windows上でビルドし、Python未導入の実機で別途確認する |
 
 sounddevice を音響研究全体の唯一の標準とは位置付けない。必要性の薄い専門ライブラリは増やさない。
 pyfar / pyrato 等は関連実践の調査・比較候補で、初期必須依存ではない。

@@ -3,7 +3,9 @@
 PC に接続した音声入出力機器を使う、インパルス応答測定ツールの開発プロジェクトです。
 Pythonの数値処理・測定API、CLIと、Windows 11向けのPySide6 GUIを開発しています。
 
-**GUIを起動するには**、開発環境を更新して `.\.venv\Scripts\python.exe -m pyrir gui` を実行します。音声機器がなくても、「結果」から保存済みの音響測定やI/O遅延測定の記録を開けます。[WindowsでGUIを起動し、最初の測定を行う](docs/gui-quickstart.md)
+**Windows 11 x64のテスト版を受け取った方は**、ZIPを「すべて展開」して `PyRIR.exe` を開きます。Pythonのインストールは不要です。同じフォルダに測定のコツをまとめた9枚のPDFがあります。[テスト版の使い方と実機での確認項目](docs/windows-test.md)
+
+**ソースからGUIを起動するには**、開発環境を更新して `.\.venv\Scripts\python.exe -m pyrir gui` を実行します。音声機器がなくても、「結果」から保存済みの音響測定やI/O遅延測定の記録を開けます。[WindowsでGUIを起動し、最初の測定を行う](docs/gui-quickstart.md)
 
 **[残響時間を調べる](docs/gui-quickstart.md#reverberation)** には「結果」→「残響時間」を開きます。保存済みの測定から、周波数帯域ごとの減衰曲線とT20・T30・T60（参考）を確認できます。算出できない欄は「—」で示し、選ぶと理由が表示されます。
 

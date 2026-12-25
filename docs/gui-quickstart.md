@@ -10,6 +10,10 @@
 
 ## 起動する
 
+**Windowsテスト版のZIPを受け取った場合**は、「すべて展開」してから、展開先の `PyRIR` フォルダで `PyRIR.exe` を開く。Pythonの導入や以下のコマンド操作は不要。[テスト版の使い方](windows-test.md)／[設定の調べ方](#設定に迷ったら)
+
+### ソースから起動する場合
+
 エクスプローラーで、クローンしたPyRIRの中の `pyproject.toml` と `requirements-dev.lock` が見えるフォルダを開く。アドレスバーに `powershell` と入力してEnterを押す。以下は**1行ずつ**実行し、エラーが出たらその行で止める。
 
 ### 初回だけ　このフォルダ用のPython環境を作る
@@ -46,7 +50,7 @@ py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pyrir gui
 ```
 
-「接続」「測定」「結果」が表示されたら起動成功。Ctrl+Hで[測定データ一覧](#history)に移れる。次回からは起動の1行だけでよい。仮想環境に入る `pyrir-gui.exe` からも同じ画面を開ける。Python未導入PCへ配布するexeはP8で扱う。[依存と導入](dependencies.md)
+「接続」「測定」「結果」が表示されたら起動成功。Ctrl+Hで[測定データ一覧](#history)に移れる。次回からは起動の1行だけでよい。仮想環境に入る `pyrir-gui.exe` からも同じ画面を開ける。[依存と導入](dependencies.md)
 
 Windowsの画面ではメイリオを優先し、利用できない場合は同梱のBIZ UDPゴシックを自動で使用する。
 

@@ -1,12 +1,14 @@
 # 現在地
 
-更新: 2026-12-25（Asia/Tokyo）。計画版 0.61。
+更新: 2026-12-25（Asia/Tokyo）。計画版 0.62。
 
 ## 今回の到達点
 
+**Windows 11 x64のテスト版を作成した。** Pythonのインストールは不要。ZIPを「すべて展開」して `PyRIR.exe` を起動する。隣に測定ガイドのPDFと「はじめに.txt」がある。Windows Server 2025でビルド・展開後の自己検査に成功。配布用ZIPはWindows互換環境で通常起動・終了と自己検査に成功。Windows 11の実機録再は未確認。[使い方](windows-test.md)／[D018](decisions.md#d018)／[検証の範囲](history/2026-12-25.md#windows-test)
+
 **スペクトログラムを開くと、録音信号やインパルス応答ごとに色の範囲が決まる。** 「色の範囲を自動調整」をオフにするか、上限・下限を手入力で変更すると、同じ目盛でほかの測定を比べられる。[D095](decisions.md#d095)／[操作例](gui-quickstart.md#spectrogram)／[要求と検証](history/2026-12-25.md#spectrogram-auto)。Windows 11での実測表示は未確認。
 
-**初学者向けの測定ガイドを全9枚で作成した。**　[配布用PDF](handouts/PyRIR-Field-Guide-ja.pdf)／[編集用PowerPoint](handouts/PyRIR-Field-Guide-ja.pptx)／[D094](decisions.md#d094)／[実測例と確認内容](history/2026-12-25.md#field-guide)。P8.1でWindows版にPDFを同梱予定。
+**初学者向けの測定ガイドを全9枚で作成した。**　[配布用PDF](handouts/PyRIR-Field-Guide-ja.pdf)／[編集用PowerPoint](handouts/PyRIR-Field-Guide-ja.pptx)／[D094](decisions.md#d094)／[実測例と確認内容](history/2026-12-25.md#field-guide)。P8.1でWindows版にPDFを同梱した。
 
 **「接続」のサンプルレートを7候補から選択、または手入力できる。** 既定は 48000 Hz。候補は一般的な設定例。機器の対応状況は「接続テスト」で確認する。[D093](decisions.md#d093)／[要求と検証](history/2026-12-25.md#rates)／[画面例](design/p7-redesign-connection.png)
 
@@ -451,10 +453,10 @@ D067のLinuxでのwheel試験は2,279件成功、Windows固有の1件は対象�
 
 ## 次の一歩
 
+- **[P8.2　Windows 11実機でのテスト](roadmap.md#p8)。** Python未導入の標準ユーザー環境で[起動、既存データの表示、機器選択、録再、中断・停止、保存と再読込](windows-test.md#checks)を確認する。
 - **接続画面の実機確認。** Windows 11のノートPCでサンプルレートの選択と手入力、チェック欄の強調と移動先、テスト結果の読みやすさを確認する。機器の同期が不明なときは個別テストまでにする。
 - **新しい3画面の実機確認。** Windows 11で表示倍率と読みやすさを確認し、測定前に音量を下げてから、接続、レベル確認、I/O遅延測定、RIR測定、保存した結果の比較と補正を確認する。録再の試験と、機器を使わない保存結果の閲覧を区別する。
 
-- **次の開発項目は[P8.1　Windows版の配布準備](roadmap.md#p8)。** 依存ライブラリとライセンスの確認、Windowsでの試作を予定。フォルダ形式は候補で、D018の方式選定と実装は未着手。
 - **残響時間の実室での検証（後日）。** [自宅でのD085の再表示](history/2026-12-13.md#p74-home-review)は確認済み。今回の保存測定の原波形は未入手。実室の複数位置・反復での再現性、基準データや他の解析系との照合は未確認。
 - **実機での反復測定の検証。** 学校での5回平均の画面は受領済み。マイク、スピーカー、ゲインを固定し、1回と複数回で主ピークの時刻・高域・無音部の雑音、全回の取得状態、合計時間、中断時の保存を確認する。機器ごとの同期精度と雑音低減量は未確定。[検証計画](validation-plan.md#sweep-averaging)
 - **P7.2bのWindows 11で残る確認。** 未補正に戻したときの表示、数値表の選択行、2件比較での参照値。[学校の音響測定01〜03](research/p5-4-school-acoustic-ir-repeats.md)の保存データを使って確認できる。
