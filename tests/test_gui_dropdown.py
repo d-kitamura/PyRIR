@@ -81,6 +81,50 @@ def test_focus_keeps_text_in_place_and_popup_rows_have_space(qapp, window, inven
     box.hidePopup()
 
 
+def test_rate_presets_and_custom_input_share_the_same_connection_setting(window, inventory):
+    page = window.connection
+    _wasapi(page, inventory)
+    page.clock_confirmed.click()
+    box = page.rate
+    presets = ["16000", "44100", "48000", "88200", "96000", "176400", "192000"]
+    assert [box.itemText(i) for i in range(box.count())] == presets
+    assert box.currentText() == "48000"
+    page.check.click()
+    window.runner.complete()
+    assert not page.check_status.isHidden()
+    _popup(box, Qt.Key.Key_Down, Qt.Key.Key_Return)
+    assert page.request_settings()["selection"]["sample_rate_hz"] == 88200
+    assert page.check_status.isHidden() and "88.2 kHz" in page.format_label.text()
+    editor = box.lineEdit()
+    editor.selectAll()
+    QTest.keyClicks(editor, "45000")
+    QTest.keyClick(editor, Qt.Key.Key_Return)
+    _popup(box, Qt.Key.Key_Up, Qt.Key.Key_Escape)
+    assert page.request_settings()["selection"]["sample_rate_hz"] == 45000
+    assert [box.itemText(i) for i in range(box.count())] == presets
+    page.check.click()
+    assert window.runner.requests[-1][1]["selection"]["sample_rate_hz"] == 45000
+    window.runner.complete()
+    page.reset_button.click()
+    assert box.currentText() == "48000" and box.currentIndex() == presets.index("48000")
+
+
+def test_16_khz_preset_keeps_sweep_settings_and_reports_the_new_limit(window, inventory):
+    page = window.connection
+    _wasapi(page, inventory)
+    page.clock_confirmed.click()
+    _popup(page.rate, Qt.Key.Key_Home, Qt.Key.Key_Return)
+    assert page.request_settings()["selection"]["sample_rate_hz"] == 16000
+    measurement = window.measurement
+    assert "8000 Hz 未満" in measurement.preparation.issue.text()
+    assert float(measurement.sweep["stop_frequency_hz"].text()) == 20000
+    measurement.sweep["stop_frequency_hz"].setText("7500")
+    measurement.sweep["passband_stop_hz"].setText("7000")
+    params = measurement.excitation_parameters(page.sample_rate())["measurement"]
+    assert params["sample_rate_hz"] == 16000 and params["passband_stop_hz"] == 7000
+    assert not window.runner.requests
+
+
 def test_cancel_preserves_connection_and_typed_latency(window, inventory):
     page = window.connection
     _wasapi(page, inventory)

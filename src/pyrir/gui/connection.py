@@ -37,6 +37,7 @@ _SAME_ENTRY_DECLARATION = (
     "共通クロックで使用する入出力として、利用者が同じデバイス項目を選択（物理同期は未検証）"
 )
 _ASIO_PAIR_HINT = "ASIOでは、入力と出力に同じデバイス項目を選んでください。"
+_COMMON_SAMPLE_RATES_HZ = (16000, 44100, 48000, 88200, 96000, 176400, 192000)
 
 
 def _choices(prompt: str) -> QComboBox:
@@ -111,7 +112,14 @@ class ConnectionPage(ColumnPage):
         self.mode.addItem("WASAPI 排他", "exclusive")
         self.input = _Endpoint("入力")
         self.output = _Endpoint("出力")
-        self.rate = QuantityEdit("", "Hz")
+        self.rate = QComboBox()
+        self.rate.setEditable(True)
+        self.rate.setLineEdit(QuantityEdit("", "Hz"))
+        self.rate.lineEdit().setPlaceholderText("選択または手入力")
+        # 候補は機器の対応表ではない。手入力を自動補完せず、Enterでも候補に追加しない。
+        self.rate.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        self.rate.setCompleter(None)
+        self.rate.addItems([str(hz) for hz in _COMMON_SAMPLE_RATES_HZ])
         self.clock_confirmed = QCheckBox("同じ機器とドライバを使い、入出力のクロックも共通です")
         self.blocksize = QLineEdit()
         self.latency = QComboBox()
@@ -139,8 +147,8 @@ class ConnectionPage(ColumnPage):
             )
             route.channel.currentIndexChanged.connect(self._edited)
             route.stream_channels.valueChanged.connect(self._edited)
-        for field in (self.rate, self.blocksize):
-            field.textChanged.connect(self._edited)
+        self.rate.currentTextChanged.connect(self._edited)
+        self.blocksize.textChanged.connect(self._edited)
         self.latency.currentTextChanged.connect(self._edited)
         self._reset_hosts()
 
@@ -182,7 +190,13 @@ class ConnectionPage(ColumnPage):
             1,
         )
         first.addWidget(
-            FieldBox("サンプルレート", self.rate, "p01", accessible_name="サンプルレート（Hz）"), 1
+            FieldBox(
+                "サンプルレート（手入力可）",
+                self.rate,
+                "p01",
+                accessible_name="サンプルレート（Hz、手入力可）",
+            ),
+            1,
         )
         panel.addLayout(first)
         self.mode_field = FieldBox("WASAPIのモード", self.mode, "wasapi-mode")
@@ -364,7 +378,7 @@ class ConnectionPage(ColumnPage):
 
     def sample_rate(self) -> float | None:
         try:
-            rate = float(self.rate.text())
+            rate = float(self.rate.currentText())
         except ValueError:
             return None
         return rate if math.isfinite(rate) and rate > 0 else None
@@ -573,7 +587,7 @@ class ConnectionPage(ColumnPage):
             QSignalBlocker(self.blocksize),
             QSignalBlocker(self.latency),
         ):
-            self.rate.setText(f"{MeasurementConfig().sample_rate_hz:g}")
+            self.rate.setCurrentIndex(self.rate.findText(f"{MeasurementConfig().sample_rate_hz:g}"))
             self.blocksize.setText(str(defaults.blocksize))
             self.latency.clear()
             self.latency.addItems(["high", "low"])

@@ -259,7 +259,7 @@ def test_seven_runs_entered_in_gui_reach_one_stream_and_one_saved_result(
         endpoint.device.setCurrentIndex(0)
         endpoint.channel.setCurrentIndex(endpoint.channel.findData(1))
     config = excitation.measurement_config
-    con.rate.setText(str(config.sample_rate_hz))
+    con.rate.setEditText(str(config.sample_rate_hz))
     window.navigation.button(1).click()
     page = window.measurement
     for name, field in page.sweep.items():

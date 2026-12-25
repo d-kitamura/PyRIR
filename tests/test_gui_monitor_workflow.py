@@ -24,7 +24,7 @@ def window(qapp, apparatus):
         endpoint.device.setCurrentIndex(0)
         endpoint.channel.setCurrentIndex(0)
     config = signal.measurement_config
-    con.rate.setText(str(config.sample_rate_hz))
+    con.rate.setEditText(str(config.sample_rate_hz))
     page = win.measurement
     for name, field in page.sweep.items():
         field.setText(str(getattr(config, name)))

@@ -38,7 +38,7 @@ def _connect(window, apparatus):
         endpoint.device.setCurrentIndex(0)
         endpoint.channel.setCurrentIndex(endpoint.channel.findData(1))
     config = signal.measurement_config
-    con.rate.setText(str(config.sample_rate_hz))
+    con.rate.setEditText(str(config.sample_rate_hz))
     for name, field in window.measurement.sweep.items():
         field.setText(str(getattr(config, name)))
 

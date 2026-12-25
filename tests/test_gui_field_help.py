@@ -98,6 +98,7 @@ def test_connection_hints_f1_and_question_marks_follow_each_field(qapp, window, 
     buttons = {help_topic(button): button for button in _help_buttons(page)}
     for field, key in (
         (page.host, "p12"),
+        (page.rate, "p01"),
         (page.mode, "wasapi-mode"),
         (page.input.device, "p13"),
         (page.output.device, "output-device"),

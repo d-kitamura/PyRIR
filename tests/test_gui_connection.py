@@ -42,7 +42,7 @@ def test_route_diagram_tracks_live_settings_and_reflows(qapp, page, inventory):
     assert page.mode_field.isHidden()
     _wasapi(page, inventory)
     page.clock_confirmed.click()
-    page.rate.setText("44100")
+    page.rate.setEditText("44100")
     assert not page.mode_field.isHidden()
     assert "WASAPI 共有" in page.format_label.text() and "44.1 kHz" in page.format_label.text()
     assert page.flow._drawing.isValid()
@@ -155,12 +155,12 @@ def test_clock_shortcut_reveals_the_unchecked_box_on_a_narrow_screen(qapp, page,
 def test_reset_restores_connection_defaults_and_preserves_host_inventory(page, inventory):
     assert page.reset_button.text() == "設定をリセット" and page.check.text() == "接続テスト"
     # 一覧を取得する前に編集したレートもリセットできる。
-    page.rate.setText("96000")
+    page.rate.setEditText("96000")
     page.reset_button.click()
-    assert page.rate.text() == "48000" and page.host.count() == 0
+    assert page.rate.currentText() == "48000" and page.host.count() == 0
 
     _wasapi(page, inventory)
-    page.rate.setText("44100")
+    page.rate.setEditText("44100")
     page.input.stream_channels.setValue(2)
     page.output.stream_channels.setValue(2)
     page.blocksize.setText("960")
@@ -175,7 +175,7 @@ def test_reset_restores_connection_defaults_and_preserves_host_inventory(page, i
     assert [(page.host.itemText(i), page.host.itemData(i)) for i in range(page.host.count())] == [
         (host.name, host.index) for host in inventory.hostapis if host.device_indices
     ]
-    assert page.rate.text() == "48000" and page.blocksize.text() == "0"
+    assert page.rate.currentText() == "48000" and page.blocksize.text() == "0"
     assert page.latency.currentText() == "high"
     for endpoint in (page.input, page.output):
         assert endpoint.device.currentData() is None and endpoint.channel.currentData() is None
@@ -196,7 +196,7 @@ def test_reported_rate_defaults_track_devices_without_changing_the_requested_rat
     _choose(page.output.device, 3)
     assert "出力 不明" in page.rate_defaults.text()
     assert page.sample_rate() == 48000
-    page.rate.setText("45000")
+    page.rate.setEditText("45000")
     _choose(page.host, 0)
     assert page.rate_defaults.isHidden()
     for route in (page.input, page.output):
@@ -221,7 +221,7 @@ def test_distinct_mme_ids_keep_format_check_separate_from_clock_confirmation(pag
     assert not page.probe_hint.isHidden()
     with pytest.raises(ValueError, match="共通クロック"):
         page.request_settings()
-    page.rate.setText("45000")
+    page.rate.setEditText("45000")
     selection = audio.AudioSelection(**page.request_settings(require_clock=False)["selection"])
     backend.input_failure = True
     page.set_check_result(audio.check_audio_configuration(inventory, selection).to_dict())
@@ -229,7 +229,7 @@ def test_distinct_mme_ids_keep_format_check_separate_from_clock_confirmation(pag
     assert not page.check_status.isHidden() and "入力の設定：失敗" in page.check_status.text()
     assert "出力の設定：成功" in page.check_status.text()
     assert not backend.stream_calls
-    page.rate.setText("48000")
+    page.rate.setEditText("48000")
     assert page.check_status.isHidden() and not page.probe.isEnabled()
     page.clock_confirmed.click()
     assert page.probe.isEnabled() and page.probe_hint.isHidden()
@@ -502,11 +502,11 @@ def test_header_fits_one_line_and_keeps_full_route_when_resized(qapp, inventory)
 def test_invalid_settings_and_individual_driver_error(page, inventory, backend):
     _wasapi(page, inventory)
     page.clock_confirmed.setChecked(True)
-    page.rate.setText("nan")
+    page.rate.setEditText("nan")
     assert page.sample_rate() is None
     with pytest.raises(ValueError, match="サンプルレート"):
         page.request_settings()
-    page.rate.setText("48000")
+    page.rate.setEditText("48000")
     page.input.stream_channels.setValue(1)
     with pytest.raises(audio.AudioConfigurationError, match="入力チャンネル数.*2以上"):
         page.request_settings()
