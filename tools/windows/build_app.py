@@ -6,6 +6,7 @@ import os
 import shutil
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import zipfile
 from pathlib import Path
@@ -119,24 +120,27 @@ def _build_id() -> str:
     return "local"
 
 
+def _archive(app: Path, work: Path, revision: str) -> Path:
+    shutil.copyfile(PDF, app / PDF.name)
+    text = (HERE / "readme-ja.txt").read_text(encoding="utf-8")
+    (app / "はじめに.txt").write_text(text.replace("{revision}", revision), encoding="utf-8-sig")
+    _check_files(app)
+    archive = work / f"PyRIR-Windows-x64-{revision[:7]}.zip"
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
+        for path in sorted(app.rglob("*")):
+            if path.is_file():
+                bundle.write(path, path.relative_to(app.parent))
+    return archive
+
+
 def main() -> None:
-    if sys.platform != "win32" or sys.version_info[:2] != (3, 12) or sys.maxsize <= 2**32:
+    if sysconfig.get_platform() != "win-amd64" or sys.version_info[:2] != (3, 12):
         raise SystemExit("ビルドにはWindows版のPython 3.12 x64を使ってください。")
     revision = _build_id()
     with tempfile.TemporaryDirectory(prefix="pyrir-") as tmp:
         work = Path(tmp)
         app = _freeze(work)
-        shutil.copyfile(PDF, app / PDF.name)
-        text = (HERE / "readme-ja.txt").read_text(encoding="utf-8")
-        (app / "はじめに.txt").write_text(
-            text.replace("{revision}", revision), encoding="utf-8-sig"
-        )
-        _check_files(app)
-        archive = work / f"PyRIR-Windows-x64-{revision[:7]}.zip"
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as bundle:
-            for path in sorted(app.rglob("*")):
-                if path.is_file():
-                    bundle.write(path, path.relative_to(app.parent))
+        archive = _archive(app, work, revision)
         _test_zip(archive, work)
         dist = ROOT / "dist"
         dist.mkdir(exist_ok=True)

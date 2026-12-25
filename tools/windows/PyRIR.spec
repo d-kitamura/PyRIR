@@ -17,9 +17,9 @@ analysis = Analysis(
     hooksconfig={"matplotlib": {"backends": ["QtAgg"]}},
     excludes=["tkinter", "pytest", "IPython", "PyQt5", "PyQt6", "PySide2"],
 )
-# sounddeviceのwheelに含まれる他のCPU向けのDLLはx64版では使わない。
-binaries = [
-    item for item in analysis.binaries
+# 別のOSやCPU向けのPortAudioは配布しない。PyInstallerはdylibをデータに分類する。
+files = [
+    item for item in analysis.binaries + analysis.datas
     if not Path(item[0]).name.startswith("libportaudio")
     or Path(item[0]).name in {"libportaudio64bit.dll", "libportaudio64bit-asio.dll"}
 ]
@@ -36,8 +36,7 @@ worker = EXE(
 COLLECT(
     gui,
     [("PyRIR-worker.exe", worker.name, "BINARY")],
-    binaries,
-    analysis.datas,
+    files,
     name="PyRIR",
     upx=False,
 )

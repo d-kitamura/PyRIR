@@ -100,7 +100,7 @@ https://doc.qt.io/qt-6/licenses-used-in-qt.html
 
 【音声入出力】
 CFFIで使用するlibffiの通知は libffi.txt に収録しています。
-PortAudio v19.7.0 — PortAudio.txt および sounddevice 内の README.md
+PortAudio V19.7.0-devel（DLLの報告値、リビジョン不明） — PortAudio.txt および sounddevice 内の README.md
 https://github.com/PortAudio/portaudio/blob/v19.7.0/LICENSE.txt
 Steinberg Audio Stream I/O API by Steinberg Media Technologies GmbH.
 ASIO is a trademark of Steinberg Media Technologies GmbH.
