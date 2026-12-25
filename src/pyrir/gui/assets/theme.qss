@@ -16,6 +16,11 @@ QWidget#measurementActions { border: 1px solid #c5dce9; border-radius: 9px; }
 QLabel[note="true"] { background: #eaf5fb; color: #25475f; padding: 9px; border-radius: 6px; }
 QLabel#preparationTitle { font-weight: bold; color: #075c83; }
 QLabel[attention="true"] { color: #883b07; }
+QFrame#clockPanel {
+    background: #eaf5fb; border-left: 4px solid #6997b1; border-radius: 6px;
+}
+QFrame#clockPanel[attention="true"] { background: #fff3d9; border-left-color: #ba6207; }
+QLabel#clockTitle { font-weight: bold; }
 QLabel#pageTitle { font-size: 19pt; font-weight: 700; }
 QLabel[muted="true"] { color: #465e70; }
 QLabel#statusMessage { color: #405a70; padding: 2px 4px; }

@@ -5,6 +5,7 @@ from dataclasses import replace
 import pytest
 from PySide6.QtCore import Qt
 from PySide6.QtTest import QTest
+from PySide6.QtWidgets import QCheckBox
 
 from pyrir import audio_devices as audio
 from pyrir.gui.connection import ConnectionPage
@@ -91,34 +92,64 @@ def test_connection_result_and_next_step_follow_settings_and_clock(qapp, invento
         window.resize(1280, 610)
         window.show()
         qapp.processEvents()
-        assert page.go_measure.isHidden() and page.test_details.isHidden()
+        assert page.go_measure.isHidden() and page.check_status.isHidden()
+        assert all("テスト結果" not in box.text() for box in page.findChildren(QCheckBox))
+        assert page.probe_hint.isVisible() and "共通クロック" in page.probe_hint.text()
         selection = audio.AudioSelection(**page.request_settings(require_clock=False)["selection"])
         report = audio.check_audio_configuration(inventory, selection)
         page.set_check_result(report.to_dict())
-        assert page.go_measure.isHidden() and page.check_status.isHidden()
-        page.test_details.click()
+        assert page.go_measure.isHidden() and page.probe_hint.isVisible()
         qapp.processEvents()
-        assert not page.check_status.isHidden() and "同時接続：未実施" in page.check_status.text()
+        assert page.check_status.isVisible() and "同時接続：未実施" in page.check_status.text()
         last_line = page.check_status.mapTo(page.viewport(), page.check_status.rect().bottomLeft())
         assert page.viewport().rect().contains(last_line)
         page.clock_confirmed.click()
         assert not page.go_measure.isHidden()
+        assert page.probe_hint.isHidden() and page.probe.isEnabled()
+        assert page.check_status.isVisible()
         assert window.pages.currentWidget() is page
         page.go_measure.click()
         assert window.pages.currentWidget() is window.measurement
         assert window._active is None
         window.navigation.button(0).click()
         page.check_failed("応答なし")
-        assert page.go_measure.isHidden() and page.test_details.isHidden()
+        assert page.go_measure.isHidden()
         assert not page.check_status.isHidden() and "応答なし" in page.check_status.text()
         page.set_check_result(report.to_dict())
         assert not page.go_measure.isHidden()
         _choose(page.input.channel, 1)
-        assert page.go_measure.isHidden() and page.test_details.isHidden()
+        assert page.go_measure.isHidden()
         assert page.check_status.isHidden() and page.test_summary == "未実施"
     finally:
         window.close()
         window.deleteLater()
+
+
+def test_clock_shortcut_reveals_the_unchecked_box_on_a_narrow_screen(qapp, page, inventory):
+    _wasapi(page, inventory)
+    page.resize(50 * page.fontMetrics().horizontalAdvance("測"), 460)
+    page.show()
+    page.activateWindow()
+    qapp.processEvents()
+    page.verticalScrollBar().setValue(page.verticalScrollBar().maximum())
+    assert page.clock_panel.property("attention") and page.jump_to_clock.isVisible()
+    assert "同時接続" in page.clock_status.text()
+    viewport = page.viewport()
+    panel = page.clock_panel
+    assert not viewport.rect().contains(panel.mapTo(viewport, panel.rect().topLeft()))
+    page.jump_to_clock.click()
+    qapp.processEvents()
+    assert page.clock_confirmed.hasFocus() and not page.clock_confirmed.isChecked()
+    assert not page.probe.isEnabled()
+    assert viewport.rect().contains(panel.mapTo(viewport, panel.rect().topLeft()))
+    QTest.keyClick(page.clock_confirmed, Qt.Key.Key_Space)
+    assert not page.clock_panel.property("attention") and page.clock_status.text() == "確認済み"
+    assert page.jump_to_clock.isHidden() and page.probe.isEnabled()
+    _choose(page.mode, "exclusive")
+    assert page.clock_panel.property("attention") and not page.clock_confirmed.isChecked()
+    assert page.jump_to_clock.isVisible() and not page.probe.isEnabled()
+    page.reset_button.click()
+    assert page.clock_panel.isHidden() and page.jump_to_clock.isHidden()
 
 
 def test_reset_restores_connection_defaults_and_preserves_host_inventory(page, inventory):
@@ -153,6 +184,59 @@ def test_reset_restores_connection_defaults_and_preserves_host_inventory(page, i
     assert "未確認" in page.check_status.text()
 
 
+def test_reported_rate_defaults_track_devices_without_changing_the_requested_rate(page, inventory):
+    devices = list(inventory.devices)
+    devices[2] = replace(devices[2], default_sample_rate_hz=44100)
+    devices[3] = replace(devices[3], default_sample_rate_hz=0)
+    page.set_inventory(replace(inventory, devices=tuple(devices)))
+    assert page.rate_defaults.isHidden()
+    _choose(page.host, 1)
+    _choose(page.input.device, 2)
+    assert "入力 44,100 Hz" in page.rate_defaults.text() and "出力" not in page.rate_defaults.text()
+    _choose(page.output.device, 3)
+    assert "出力 不明" in page.rate_defaults.text()
+    assert page.sample_rate() == 48000
+    page.rate.setText("45000")
+    _choose(page.host, 0)
+    assert page.rate_defaults.isHidden()
+    for route in (page.input, page.output):
+        _choose(route.device, 0)
+        _choose(route.channel, 1)
+    assert page.rate_defaults.text().count("48,000 Hz") == 2
+    assert page.request_settings()["selection"]["sample_rate_hz"] == 45000
+    page.reset_button.click()
+    assert page.rate_defaults.isHidden()
+
+
+def test_distinct_mme_ids_keep_format_check_separate_from_clock_confirmation(page, backend):
+    # 同一ブランドの入出力でも、別IDならクロックは自動で判定できない。
+    backend.hostapis[1]["name"] = "MME"
+    inventory = audio.discover_audio_devices()
+    page.set_inventory(inventory)
+    _choose(page.host, 1)
+    for route, index in ((page.input, 2), (page.output, 3)):
+        _choose(route.device, index)
+        _choose(route.channel, 1)
+    assert page.check.isEnabled() and not page.probe.isEnabled()
+    assert not page.probe_hint.isHidden()
+    with pytest.raises(ValueError, match="共通クロック"):
+        page.request_settings()
+    page.rate.setText("45000")
+    selection = audio.AudioSelection(**page.request_settings(require_clock=False)["selection"])
+    backend.input_failure = True
+    page.set_check_result(audio.check_audio_configuration(inventory, selection).to_dict())
+    assert backend.input_calls[-1]["samplerate"] == backend.output_calls[-1]["samplerate"] == 45000
+    assert not page.check_status.isHidden() and "入力の設定：失敗" in page.check_status.text()
+    assert "出力の設定：成功" in page.check_status.text()
+    assert not backend.stream_calls
+    page.rate.setText("48000")
+    assert page.check_status.isHidden() and not page.probe.isEnabled()
+    page.clock_confirmed.click()
+    assert page.probe.isEnabled() and page.probe_hint.isHidden()
+    page.clock_confirmed.click()
+    assert not page.probe.isEnabled() and not page.probe_hint.isHidden()
+
+
 def test_channel_choices_follow_each_device_and_require_explicit_selection(page, inventory):
     # 入出力のch数が異なる機器と、出力が1chだけの機器を切り替える。
     devices = list(inventory.devices)
@@ -178,7 +262,7 @@ def test_channel_choices_follow_each_device_and_require_explicit_selection(page,
         _choose(combo, count)
     assert page.check.isEnabled()
     # 同じデバイス項目を選べば二重の申告は不要。IDは物理クロックの実測値ではない。
-    assert page.probe.isEnabled() and page.clock_confirmed.isHidden()
+    assert page.probe.isEnabled() and not page.clock_confirmed.isVisibleTo(page)
     assert "同じデバイス項目を選択" in page.request_settings()["selection"]["clock_evidence"]
     _choose(page.output.device, 1)
     assert page.input.channel.currentData() == 8
@@ -253,6 +337,7 @@ def test_refresh_reconnect_and_reported_values(page, inventory):
     selection = audio.AudioSelection(**page.request_settings()["selection"])
     report = audio.check_audio_configuration(inventory, selection, probe_duplex=True)
     page.set_check_result(report.to_dict())
+    assert not page.check_status.isHidden()
     assert "入出力の同時接続：成功" in page.check_status.text()
     assert "ドライバの報告値（実測値ではありません）" in page.check_status.text()
     assert "入力レイテンシ：20 ms" in page.check_status.text()
@@ -327,7 +412,7 @@ def test_asio_must_use_one_device_entry_even_when_names_match(page, inventory):
     _choose(page.input.channel, 5)
     _choose(page.output.channel, 2)
     assert (
-        page.clock_confirmed.isHidden()
+        not page.clock_confirmed.isVisibleTo(page)
         and not page.check.isEnabled()
         and not page.probe.isEnabled()
     )
@@ -353,7 +438,7 @@ def test_same_named_endpoints_require_confirmation_after_switching_hosts(page, i
     for endpoint in (page.input, page.output):
         _choose(endpoint.device, 4)
         _choose(endpoint.channel, 1)
-    assert page.clock_confirmed.isHidden() and page.probe.isEnabled()
+    assert not page.clock_confirmed.isVisibleTo(page) and page.probe.isEnabled()
     selection = audio.AudioSelection(**page.request_settings()["selection"])
     report = audio.check_audio_configuration(inventory, selection, probe_duplex=True)
     assert report.selection.clock_evidence and "物理同期は未検証" in report.selection.clock_evidence
@@ -369,7 +454,7 @@ def test_same_named_endpoints_require_confirmation_after_switching_hosts(page, i
     _choose(page.output.channel, 1)
     assert "入力 同じ表示名 [ID 2] ch 1" in page.route_summary()
     assert "出力 同じ表示名 [ID 3] ch 1" in page.route_summary()
-    assert not page.clock_confirmed.isHidden()
+    assert page.clock_confirmed.isVisibleTo(page)
     assert page.check.isEnabled() and not page.probe.isEnabled()
     assert page.request_settings(require_clock=False)["selection"]["clock_evidence"] is None
 

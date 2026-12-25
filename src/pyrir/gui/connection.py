@@ -13,11 +13,13 @@ from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
     QFormLayout,
+    QFrame,
     QHBoxLayout,
     QLabel,
     QLineEdit,
     QPushButton,
     QSpinBox,
+    QVBoxLayout,
     QWidget,
 )
 
@@ -50,6 +52,13 @@ def _text(value: str) -> QLabel:
     label.setTextFormat(Qt.TextFormat.PlainText)
     label.setWordWrap(True)
     return label
+
+
+def _set_attention(widget: QWidget, needed: bool) -> None:
+    if widget.property("attention") != needed:
+        widget.setProperty("attention", needed)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
 
 
 class _Endpoint:
@@ -193,6 +202,12 @@ class ConnectionPage(ColumnPage):
             )
             panel.addLayout(row)
 
+        self.rate_defaults = _text("")
+        self.rate_defaults.setProperty("muted", True)
+        self.rate_defaults.setToolTip(
+            "デバイス一覧で機器が報告した値です。入力した値が使えるかは「接続テスト」で確認します。"
+        )
+        panel.addWidget(self.rate_defaults)
         self.route_note = QLabel(
             '<p style="line-height:145%">マイクとスピーカーは同じ機器につなぎます。<br>'
             "ケーブルをつないだ端子の番号を選んでください。</p>"
@@ -201,14 +216,8 @@ class ConnectionPage(ColumnPage):
         self.route_note.setWordWrap(True)
         self.route_note.setProperty("note", True)
         panel.addWidget(self.route_note)
-        self.clock_confirmed.setAccessibleName("共通クロック：" + self.clock_confirmed.text())
-        attach_help(self.clock_confirmed, "p40")
-        self.clock_help = help_button(self.clock_confirmed, "p40")
-        clock = QHBoxLayout()
-        clock.addWidget(self.clock_confirmed)
-        clock.addWidget(self.clock_help)
-        clock.addStretch()
-        panel.addLayout(clock)
+        self.clock_panel = self._clock_panel()
+        panel.addWidget(self.clock_panel)
         self.details_toggle = QCheckBox("ストリーム設定とデータ形式を表示")
         attach_help(self.details_toggle, "stream-settings")
         panel.addWidget(self.details_toggle)
@@ -217,6 +226,32 @@ class ConnectionPage(ColumnPage):
         right.addWidget(self._route_card())
         right.addWidget(self._check_card())
         right.addStretch()
+
+    def _clock_panel(self) -> QFrame:
+        frame = QFrame()
+        frame.setObjectName("clockPanel")
+        layout = QVBoxLayout(frame)
+        layout.setContentsMargins(10, 8, 10, 8)
+        layout.setSpacing(4)
+        heading = QHBoxLayout()
+        title = QLabel("共通クロックの確認")
+        title.setBuddy(self.clock_confirmed)
+        title.setObjectName("clockTitle")
+        self.clock_confirmed.setAccessibleName("共通クロック：" + self.clock_confirmed.text())
+        attach_help(self.clock_confirmed, "p40")
+        heading.addWidget(title)
+        heading.addWidget(help_button(self.clock_confirmed, "p40"))
+        heading.addStretch()
+        self.clock_status = _text("")
+        heading.addWidget(self.clock_status)
+        layout.addLayout(heading)
+        layout.addWidget(self.clock_confirmed)
+        return frame
+
+    def _focus_clock(self) -> None:
+        # 縦に並ぶ場合も、見出しとチェック欄を一緒に見せる。申告自体は利用者が行う。
+        self.clock_confirmed.setFocus()
+        self.ensureWidgetVisible(self.clock_panel, 0, 20)
 
     def _stream_options(self) -> QWidget:
         details, panel, _ = card("ストリーム設定とデータ形式")
@@ -285,12 +320,17 @@ class ConnectionPage(ColumnPage):
         probe.addWidget(self.probe, 1)
         probe.addWidget(help_button(self.probe, "p41"))
         panel.addLayout(probe)
-        self.test_details = QCheckBox("テスト結果の詳細を表示")
-        attach_help(self.test_details, "check")
-        self.test_details.toggled.connect(
-            lambda shown: self._show_section(self.check_status, shown)
-        )
-        panel.addWidget(self.test_details)
+        reason = QHBoxLayout()
+        self.probe_hint = _text("同時接続には共通クロックの確認が必要です。")
+        self.probe_hint.setProperty("attention", True)
+        self.jump_to_clock = QPushButton("確認欄へ移動")
+        self.jump_to_clock.setProperty("link", True)
+        self.jump_to_clock.setAccessibleName("共通クロックの確認欄へ移動")
+        self.jump_to_clock.clicked.connect(self._focus_clock)
+        attach_help(self.jump_to_clock, "p40")
+        reason.addWidget(self.probe_hint, 1)
+        reason.addWidget(self.jump_to_clock)
+        panel.addLayout(reason)
         panel.addWidget(self.check_status)
         return frame
 
@@ -317,7 +357,7 @@ class ConnectionPage(ColumnPage):
         elif not src or not dst:
             hint = "入力と出力を選ぶと、ここに端子の番号が表示されます。"
         elif pair == "separate_entries" and not self.clock_confirmed.isChecked():
-            hint = "同じ機器の端子であることを確かめて、共通クロックにチェックを入れます。"
+            hint = "入力と出力のIDが異なります。機器の仕様で共通クロックか確かめてください。"
         else:
             hint = f"入力 ch {src} で録音し、出力 ch {dst} からスイープ音を流します。"
         self.route_hint.setText(hint)
@@ -395,7 +435,20 @@ class ConnectionPage(ColumnPage):
     def _reset_confirmation(self) -> None:
         with QSignalBlocker(self.clock_confirmed):
             self.clock_confirmed.setChecked(False)
+        self._show_rate_defaults()
         self._forget_test()
+
+    def _show_rate_defaults(self) -> None:
+        # 列挙時の既定値は、指定値の可否や現在の動作レートを示さない。
+        values = []
+        for label, route in (("入力", self.input), ("出力", self.output)):
+            index = route.device.currentData()
+            if index is not None and self._inventory is not None:
+                hz = self._inventory.devices[index].default_sample_rate_hz
+                value = f"{int(hz) if hz.is_integer() else hz:,} Hz" if hz > 0 else "不明"
+                values.append(f"{label} {value}")
+        self.rate_defaults.setText("　".join(["既定のサンプルレート", *values]))
+        self.rate_defaults.setVisible(bool(values))
 
     def _forget_test(self) -> None:
         self.test_summary = "未実施"
@@ -414,13 +467,8 @@ class ConnectionPage(ColumnPage):
 
     def _show_test(self, state: Literal["untested", "passed", "failed"]) -> None:
         self._test_passed = state == "passed"
-        self.test_details.setChecked(False)
-        self.test_details.setVisible(self._test_passed)
-        self._show_section(self.check_status, state == "failed")
-        if bool(self.check_hint.property("attention")) != (state == "failed"):
-            self.check_hint.setProperty("attention", state == "failed")
-            self.check_hint.style().unpolish(self.check_hint)
-            self.check_hint.style().polish(self.check_hint)
+        self._show_section(self.check_status, state != "untested")
+        _set_attention(self.check_hint, state == "failed")
         if state == "failed":
             self.check_hint.setText("入力・出力の選択とサンプルレートを確認してください。")
         elif self._test_passed:
@@ -483,8 +531,7 @@ class ConnectionPage(ColumnPage):
 
     def _update_buttons(self) -> None:
         pair = self._device_pair()
-        self.clock_confirmed.setVisible(pair == "separate_entries")
-        self.clock_help.setVisible(pair == "separate_entries")
+        self.clock_panel.setVisible(pair == "separate_entries")
         self.route_note.setVisible(pair != "separate_entries")
         self._update_diagram(pair)
         routes_selected = all(
@@ -496,6 +543,16 @@ class ConnectionPage(ColumnPage):
         self.clock_confirmed.setEnabled(complete and pair == "separate_entries")
         can_probe = complete and self._clock_evidence(pair) is not None
         self.probe.setEnabled(can_probe)
+        needs_clock = complete and not can_probe
+        self.clock_status.setText(
+            "確認済み" if self.clock_confirmed.isChecked() else "同時接続・測定に必要"
+        )
+        _set_attention(self.clock_panel, needs_clock)
+        self.probe_hint.setVisible(needs_clock)
+        self.jump_to_clock.setVisible(needs_clock)
+        self.probe.setAccessibleDescription(
+            self.probe_hint.text() if needs_clock else self.probe.toolTip()
+        )
         # テストは任意。確認済みの設定を変えたら前回の成功を示す案内も消す。
         ready = can_probe and self._test_passed
         self.go_measure.setVisible(ready)
