@@ -156,6 +156,7 @@ SNR の確保と機材条件の最終判断は利用者が担う。雑音条件�
 ## P8 — Windows exe と個人・研究室内利用
 
 - P8.1: GUI・native library・ASIO 等の依存とライセンスを確認し、Windows で配布物を作る。まず診断しやすいフォルダ形式を候補とする。
+  - [初学者向けの測定ガイド](handouts/PyRIR-Field-Guide-ja.pdf)を同梱し、配布先でPDFを開けることを確認する。[編集用の原稿](handouts/PyRIR-Field-Guide-ja.pptx)はリポジトリに置く。[D094](decisions.md#d094)
 - P8.2: Python 未導入の Windows 11 で起動、機器列挙、測定、停止、保存、再読込を確認する。
 - P8.3: 個人・研究室内の必要性に応じて単一 exe、インストーラ、更新・不具合報告手順を整える。公開配布・コード署名等は方針変更時に検討する。
 

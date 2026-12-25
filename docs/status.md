@@ -4,6 +4,8 @@
 
 ## 今回の到達点
 
+**初学者向けの測定ガイドを全9枚で作成した。**　[配布用PDF](handouts/PyRIR-Field-Guide-ja.pdf)／[編集用PowerPoint](handouts/PyRIR-Field-Guide-ja.pptx)／[D094](decisions.md#d094)／[実測例と確認内容](history/2026-12-25.md#field-guide)。P8.1でWindows版にPDFを同梱予定。
+
 **「接続」のサンプルレートを7候補から選択、または手入力できる。** 既定は 48000 Hz。候補は一般的な設定例。機器の対応状況は「接続テスト」で確認する。[D093](decisions.md#d093)／[要求と検証](history/2026-12-25.md#rates)／[画面例](design/p7-redesign-connection.png)
 
 **「接続」で共通クロックの確認が必要なときに、確認欄を強調する。** 無音テストの下に押せない理由と「確認欄へ移動」を表示する。テスト結果の詳細は自動で表示し、機器が報告したサンプルレートの既定値も入出力別に確認できる。[D092](decisions.md#d092)／[要求と検証](history/2026-12-25.md)／[画面例](design/p7-redesign-connection.png)

@@ -1,5 +1,7 @@
 # Windows 11でPyRIRの測定画面を使う
 
+**初めて測る方へ**　[図で見る測定のコツ（PDF・全9枚）](handouts/PyRIR-Field-Guide-ja.pdf)では、音量の調整、雑音を減らす工夫、残響時間の表の見方を紹介します。[説明用ノート付きのPowerPoint](handouts/PyRIR-Field-Guide-ja.pptx)もあります。
+
 画面上部の「接続」「測定」「結果」で画面を切り替える。保存した結果を見たり比べたりするときは、オーディオインターフェースの電源は不要。**「測定信号を反復」「レベル確認」「測定開始」「I/O遅延測定を開始」を押すと、選んだ出力から測定信号が出る。**
 
 [測定データ一覧を開く](#history)　[図を拡大・移動する](#zoom)　[周波数軸を選ぶ](#frequency-axis)　[基本波応答を切り出す](#fundamental)　[全長と比べる](#compare-gate)　[スペクトログラムを読む](#spectrogram)　[残響時間を調べる](#reverberation)　[複数の測定を比べる](#compare)　[保存済みのRIRの位相を補正する](#phase-delay)　[スイープを繰り返して平均する](#repetitions)　[I/O遅延を測る](#loopback)
