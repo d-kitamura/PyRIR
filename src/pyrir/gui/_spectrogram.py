@@ -1,4 +1,4 @@
-"""録音信号またはIRの時間周波数表示。色の基準と時刻を測定ごとに動かさない。"""
+"""録音信号またはIRの時間周波数表示。振幅の基準を保ち、表示色の範囲だけを調整する。"""
 
 import math
 import unicodedata
@@ -9,10 +9,20 @@ from matplotlib.cm import ScalarMappable
 from matplotlib.colors import Normalize
 from matplotlib.ticker import MaxNLocator, NullFormatter, StrMethodFormatter
 from PySide6.QtCore import QObject, QRunnable, QSignalBlocker, QThreadPool, QTimer, Signal, Slot
-from PySide6.QtWidgets import QBoxLayout, QComboBox, QGridLayout, QLabel, QLineEdit, QWidget
+from PySide6.QtWidgets import (
+    QBoxLayout,
+    QCheckBox,
+    QComboBox,
+    QGridLayout,
+    QLabel,
+    QLineEdit,
+    QWidget,
+)
 
 from ._plot_area import PlotArea
 from .common import attach_help, help_button
+
+_SILENT_RANGE_DB = (-120.0, 0.0)
 
 
 class _Controls(QWidget):
@@ -171,6 +181,17 @@ def _bands(data, limits, logarithmic):
     return frequencies, levels
 
 
+def _automatic_color_range(levels: np.ndarray) -> tuple[float, float]:
+    """全時間・正周波数の最大振幅を基準にする。無音やゼロ詰めは−∞のまま扱う。"""
+    # 全体図の各列は時間方向の最大値を保持しているので、短いIRのピークも残る。
+    peak = float(levels.max())
+    if not math.isfinite(peak):
+        return _SILENT_RANGE_DB
+    # ちょうど目盛上の音がFFTの丸め誤差だけで次の5 dBに移るのを避ける。
+    ceiling = min(0, 5 * math.ceil(round(peak, 9) / 5))
+    return ceiling - 80, ceiling
+
+
 def _color_ticks(floor_db: float, ceiling_db: float) -> list[float]:
     """入力した上下限を必ず表示し、そのすぐ隣に別の目盛が重なるのを避ける。"""
     ticks = MaxNLocator(nbins=7, steps=[1, 2, 2.5, 5, 10]).tick_values(floor_db, ceiling_db)
@@ -202,7 +223,7 @@ class SpectrogramView(PlotArea):
         self.widget().layout().insertWidget(0, self.controls)
         self.controls.changed.connect(self._recalculate)
         self.controls.frequency.currentIndexChanged.connect(self._switch_axis)
-        self._floor_db, self._ceiling_db = -120.0, 0.0
+        self._floor_db, self._ceiling_db = _SILENT_RANGE_DB
         self._setup_color_range()
         self._delivery = _Delivery()
         self._delivery.ready.connect(self._accept)
@@ -239,8 +260,23 @@ class SpectrogramView(PlotArea):
             field.editingFinished.connect(lambda: self._apply_color_limit(field))
             return field
 
-        self.color_ceiling = add_field(0, "カラー上限", self._ceiling_db, "color-ceiling")
-        self.color_floor = add_field(1, "カラー下限", self._floor_db, "color-floor")
+        self.auto_color = QCheckBox("色の範囲を自動調整")
+        self.auto_color.setChecked(True)
+        attach_help(self.auto_color, "color-auto")
+        self.auto_color.toggled.connect(self._auto_color_changed)
+        grid.addWidget(self.auto_color, 0, 0, 1, 3)
+        self.color_ceiling = add_field(1, "カラー上限", self._ceiling_db, "color-ceiling")
+        self.color_floor = add_field(2, "カラー下限", self._floor_db, "color-floor")
+
+    def _enable_color_controls(self, enabled: bool):
+        # 全体図を待つ間に入力した値を、計算完了時の自動調整で上書きしない。
+        for control in (self.auto_color, self.color_ceiling, self.color_floor):
+            control.setEnabled(enabled)
+
+    def _auto_color_changed(self, enabled: bool):
+        if enabled and self._overview is not None:
+            self._color_warning.hide()
+            self._set_color_range(*_automatic_color_range(self._overview.amplitude_db))
 
     def _apply_color_limit(self, field: QLineEdit):
         # 一方を変更しても他方を動かさず、矛盾する場合は編集した値だけを戻す。
@@ -272,12 +308,16 @@ class SpectrogramView(PlotArea):
             self._color_warning.setText(error + "前の値に戻しました。")
             self._color_warning.show()
             value = self._ceiling_db if upper else self._floor_db
+            field.setText(str(value).removesuffix(".0"))
         else:
             self._color_warning.hide()
+            if (floor, ceiling) != (self._floor_db, self._ceiling_db):
+                self.auto_color.setChecked(False)
             self._set_color_range(floor, ceiling)
-        field.setText(str(value).removesuffix(".0"))
 
     def _set_color_range(self, floor: float, ceiling: float):
+        self.color_ceiling.setText(str(ceiling).removesuffix(".0"))
+        self.color_floor.setText(str(floor).removesuffix(".0"))
         if (floor, ceiling) == (self._floor_db, self._ceiling_db):
             return
         self._floor_db, self._ceiling_db = floor, ceiling
@@ -304,8 +344,11 @@ class SpectrogramView(PlotArea):
         self._settled.stop()
         self._report = self._kind = None
         self._samples = self._scale = self._bar = None
-        self._color_warning.hide()
         self._overview = self._visible = self._mesh = self._axes = None
+        self._enable_color_controls(False)
+        self._color_warning.hide()
+        if self.auto_color.isChecked():
+            self._set_color_range(*_SILENT_RANGE_DB)
         self.zoom.clear()
         self.update_reset()
         self.figure.clear()
@@ -342,6 +385,7 @@ class SpectrogramView(PlotArea):
         self._settled.stop()
         # 設定を変えて比較するときは拡大範囲を保ち、古い条件の色だけを消す。
         self._overview = self._visible = None
+        self._enable_color_controls(False)
         if self._mesh is not None:
             self._mesh.remove()
             self._mesh = None
@@ -379,7 +423,11 @@ class SpectrogramView(PlotArea):
             self.note.setText("スペクトログラムを計算できません。" + error)
             return
         if self._overview is None:
+            # 全体図だけで色を決める。拡大・移動で届く部分図には合わせ直さない。
+            if self.auto_color.isChecked():
+                self._set_color_range(*_automatic_color_range(data.amplitude_db))
             self._overview = data
+            self._enable_color_controls(True)
             self._configure_axes()
             if self.zoom.active:
                 self._refine()
@@ -423,7 +471,7 @@ class SpectrogramView(PlotArea):
         raw = self._kind == "raw"
         axes.set_xlabel("録音開始からの時間 [s]" if raw else "時間（I/O遅延を含む） [s]")
         axes.set_ylabel("周波数 [Hz]")
-        # 測定を切り替えても同じ色の範囲を使う。無音の−∞は描画時だけ下端の色にする。
+        # 無音の−∞は描画時だけ下端の色にする。
         self._scale = ScalarMappable(
             norm=Normalize(self._floor_db, self._ceiling_db, clip=True), cmap="viridis"
         )

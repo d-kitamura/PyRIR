@@ -64,10 +64,71 @@ def _check_scale(view, floor, ceiling=0):
     assert float(labels[0]) == floor and float(labels[-1]) == ceiling
 
 
+def test_auto_range_follows_measurement_and_signal_including_quiet_ir(view):
+    assert view.auto_color.isChecked()
+    _check_scale(view, -110, -30)
+    raw = view._samples * 10 ** (-33 / 20)
+    # 同じ測定のIRは、旧下限−120 dBよりも小さい単発のピークだけを持つ。
+    # N=128 のハン窓の中央で片側振幅は 2 × 10⁻⁵ / 64 ≈ −130.1 dB。
+    ir = np.zeros(1024)
+    ir[512] = 1e-5
+    report = {
+        "document": {"settings": {"measurement": {"sample_rate_hz": 1024}}},
+        "_zoom": {"raw": raw, "ir": ir},
+        "offset_samples": 512,
+    }
+    view.select(report, "raw", True)
+    _wait(view)
+    _check_scale(view, -140, -60)
+    view.select(report, "ir", True)
+    _wait(view)
+    _check_scale(view, -210, -130)
+    assert view._mesh.get_array().max() == pytest.approx(20 * np.log10(2e-5 / 64))
+    assert np.ptp(view._mesh.get_array()) > 79
+    view.controls.fft.setCurrentIndex(1)
+    _wait(view)
+    _check_scale(view, -200, -120)
+    view.select({**report, "_zoom": {"raw": np.zeros(1024)}}, "raw", True)
+    _wait(view)
+    _check_scale(view, -120)
+    assert np.all(view._mesh.get_array() == -120)
+
+
+def test_auto_range_uses_entire_signal_even_when_only_silence_is_visible(qapp, view, monkeypatch):
+    report = view._report
+    # 1200列を超える長さ。先頭にだけ信号を置き、拡大して無音部分を再計算する。
+    samples = np.zeros(128 * 400)
+    samples[:1024] = view._samples
+    view.select({**report, "_zoom": {"raw": samples}}, "raw", True)
+    _wait(view)
+    _wheel(qapp, view.canvas, view._axes.transAxes.transform((0.5, 0.5)), steps=5)
+    _wait(view)
+    assert view._visible is not view._overview
+    assert np.isneginf(view._visible.amplitude_db).all()
+    _check_scale(view, -110, -30)
+    transform = Mock(wraps=_stft.spectrogram)
+    monkeypatch.setattr(_stft, "spectrogram", transform)
+    _enter(view, "0")
+    assert view._color_warning.isVisible() and view.auto_color.isChecked()
+    _enter(view, "-90")
+    assert not view.auto_color.isChecked()
+    _check_scale(view, -90, -30)
+    view.auto_color.click()
+    _check_scale(view, -110, -30)
+    assert view.zoom.active
+    view.controls.frequency.setCurrentText("線形")
+    view.reset_zoom.click()
+    _wait(view)
+    _check_scale(view, -110, -30)
+    transform.assert_not_called()
+
+
 def test_floor_recolors_cells_reversibly_without_fft_or_zoom_change(qapp, view, monkeypatch):
     (label,) = [item for item in view.findChildren(QLabel) if item.buddy() is view.color_floor]
     assert label.text() == view.color_floor.accessibleName() == "カラー下限"
     assert view.color_floor.geometry().top() > view.canvas.geometry().bottom()
+    _enter(view, "0", upper=True)
+    _enter(view, "-120")
     _check_scale(view, -120)
     axes = view._axes
     _wheel(qapp, view.canvas, axes.transAxes.transform((0.5, 0.5)), ctrl=True)
@@ -102,6 +163,7 @@ def test_floor_recolors_cells_reversibly_without_fft_or_zoom_change(qapp, view, 
 def test_unsigned_entry_on_focus_change_survives_settings_and_reset(qapp, view):
     _enter(view, "20", Qt.Key.Key_Tab, upper=True)
     assert view.color_floor.hasFocus()
+    assert not view.auto_color.isChecked()
     _enter(view, "65", Qt.Key.Key_Tab)
     assert not view.color_floor.hasFocus()
     _check_scale(view, -65, -20)
@@ -127,9 +189,16 @@ def test_unsigned_entry_on_focus_change_survives_settings_and_reset(qapp, view):
     )
     _wait(view)
     _check_scale(view, -65, -20)
+    view.auto_color.click()
+    _check_scale(view, -80, 0)
+    view.auto_color.click()
+    view.controls.window_function.setCurrentText("矩形窓")
+    _wait(view)
+    _check_scale(view, -80, 0)
 
 
 def test_invalid_floor_restores_previous_value_and_warns(view):
+    _enter(view, "0", upper=True)
     _enter(view, "-65")
     for text in ("0", "nan", "abc"):
         _enter(view, text)
@@ -147,6 +216,7 @@ def test_ceiling_recolors_clipped_peaks_reversibly_without_fft_or_zoom_change(
 ):
     (label,) = [item for item in view.findChildren(QLabel) if item.buddy() is view.color_ceiling]
     assert label.text() == view.color_ceiling.accessibleName() == "カラー上限"
+    _enter(view, "0", upper=True)
     axes = view._axes
     _wheel(qapp, view.canvas, axes.transAxes.transform((0.5, 0.5)), ctrl=True)
     _wait(view)

@@ -4,6 +4,8 @@
 
 ## 今回の到達点
 
+**スペクトログラムを開くと、録音信号やインパルス応答ごとに色の範囲が決まる。** 「色の範囲を自動調整」をオフにするか、上限・下限を手入力で変更すると、同じ目盛でほかの測定を比べられる。[D095](decisions.md#d095)／[操作例](gui-quickstart.md#spectrogram)／[要求と検証](history/2026-12-25.md#spectrogram-auto)。Windows 11での実測表示は未確認。
+
 **初学者向けの測定ガイドを全9枚で作成した。**　[配布用PDF](handouts/PyRIR-Field-Guide-ja.pdf)／[編集用PowerPoint](handouts/PyRIR-Field-Guide-ja.pptx)／[D094](decisions.md#d094)／[実測例と確認内容](history/2026-12-25.md#field-guide)。P8.1でWindows版にPDFを同梱予定。
 
 **「接続」のサンプルレートを7候補から選択、または手入力できる。** 既定は 48000 Hz。候補は一般的な設定例。機器の対応状況は「接続テスト」で確認する。[D093](decisions.md#d093)／[要求と検証](history/2026-12-25.md#rates)／[画面例](design/p7-redesign-connection.png)
@@ -42,7 +44,7 @@
 
 **基本波応答を切り出して振幅・位相を確認できる。** 初期設定は全長IRのFFT。「インパルス応答」→「時間波形」で「基本波応答を切り出してFFT」にチェックを入れると、測定ごとに自動で区間を選ぶ。両端の縦線か開始・終了の秒数で調整できる。時間原点と保存したデータを保ち、I/O遅延補正も切り替えられる。[操作と画面例](gui-quickstart.md#fundamental)／[D076](decisions.md#d076)／[根拠と限界](research/p7-3-fundamental.md)／[要求と検証](history/2026-12-13.md#p73-gate)
 
-**スペクトログラムのカラー上限と下限を変更できる。** 初期値は上限0 dB、下限−120 dB。上限に「20」、下限に「65」と入力すると−65〜−20 dBの範囲で色が変わる。[D077](decisions.md#d077)で上限の固定を解除した。最大化しても設定名とプルダウンを近づけた。比較中はスペクトログラムを開くとAだけにチェックが付き、別の表示へ移るとチェックと順序が元に戻る。[操作手順](gui-quickstart.md#spectrogram)／[D075](decisions.md#d075)／[要求と高調波の質問への回答](history/2026-12-13.md#p73-floor)
+**スペクトログラムのカラー上限と下限を手入力でも変更できる。** 上限に「20」、下限に「65」と入力すると−65〜−20 dBの範囲で色が変わる。[D077](decisions.md#d077)で上限の固定を解除した。最大化しても設定名とプルダウンを近づけた。比較中はスペクトログラムを開くとAだけにチェックが付き、別の表示へ移るとチェックと順序が元に戻る。[操作手順](gui-quickstart.md#spectrogram)／[D075](decisions.md#d075)／[要求と高調波の質問への回答](history/2026-12-13.md#p73-floor)
 
 **P7.3で録音信号とインパルス応答の[スペクトログラム](gui-quickstart.md#spectrogram)を追加した。** 時間波形の隣で開き、FFT長、シフト長、窓関数、周波数軸を選べる。縦軸の初期値は対数。線形に切り替えると時間範囲を保ち、0 Hzも表示する。[設定ガイド](parameter-guide.md#p58)／[実施記録](history/2026-12-13.md#p73-display)
 

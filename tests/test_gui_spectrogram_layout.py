@@ -24,7 +24,11 @@ def test_fields_stay_in_pairs_when_maximized_and_reflow_when_narrow(qapp):
         assert not view.horizontalScrollBar().isVisible()
         # 画面幅を変えてもカラーバーと同じ上下順を保ち、窓長の注記と重ねない。
         upper, lower = view.color_ceiling.geometry(), view.color_floor.geometry()
-        assert view.canvas.geometry().bottom() < upper.top()
+        auto = view.auto_color.geometry()
+        assert view.canvas.geometry().bottom() < auto.top()
+        assert view.note.geometry().right() < auto.left()
+        assert auto.width() >= view.auto_color.sizeHint().width()
+        assert auto.bottom() < upper.top()
         assert upper.bottom() < lower.top()
         assert view.note.geometry().right() < upper.left() == lower.left()
         assert upper.width() == lower.width()

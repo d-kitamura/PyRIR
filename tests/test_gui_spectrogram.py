@@ -53,7 +53,11 @@ def test_child_tabs_and_axes_follow_the_selected_quantity(qapp, page, measuremen
         assert ("I/O遅延を含む" in axes.get_xlabel()) == (kind == "ir")
         assert view.figure.axes[1].get_ylabel() == f"振幅 [{unit}]"
         assert view._mesh.get_cmap().name == "viridis"
-        assert view._mesh.get_clim() == (-120, 0)
+        floor, ceiling = view._mesh.get_clim()
+        peak = view._overview.amplitude_db.max()
+        assert view.auto_color.isChecked()
+        assert floor == ceiling - 80
+        assert ceiling - 5 < min(peak, 0) <= ceiling + 1e-9
         assert view.controls.isVisible() and not page.table_source.isVisible()
         assert axes.get_xlim()[0] == pytest.approx((-0.5 - origin) / 1024)
         assert view._samples is report["_zoom"][kind]
@@ -137,16 +141,23 @@ def test_source_and_controls_only_finish_the_latest_request(monkeypatch, page, m
     controls.fft.setCurrentIndex(1)
     page.show_result(second)
     assert len(jobs) == 1
+    initial_range = view.color_floor.text(), view.color_ceiling.text()
+    fields = (view.color_floor, view.color_ceiling, view.auto_color)
     jobs.pop().run()
     assert view._mesh is None and len(jobs) == 1
+    assert not any(field.isEnabled() for field in fields)
+    assert (view.color_floor.text(), view.color_ceiling.text()) == initial_range
     assert jobs[0].samples is second["_zoom"]["raw"]
     assert jobs[0].options["fft_size"] == 1024
     jobs.pop().run()
     assert view._overview.window_size == 1024
+    assert all(field.isEnabled() for field in fields)
     controls.window_function.setCurrentIndex(2)
     page.clear()
     jobs.pop().run()
     assert not view.pending and view._mesh is None and not view.figure.axes
+    assert not any(field.isEnabled() for field in fields)
+    assert (view.color_floor.text(), view.color_ceiling.text()) == initial_range
     assert not jobs
 
 

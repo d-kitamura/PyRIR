@@ -103,6 +103,7 @@ _GROUPS = {
         "spec-shift",
         "spec-window",
         "spec-axis",
+        "color-auto",
         "color-ceiling",
         "color-floor",
     },

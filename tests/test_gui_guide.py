@@ -183,6 +183,7 @@ def test_installed_topic_anchors_match_guide():
         ("窓関数", "spec-window"),
         ("周波数軸", "spec-axis"),
         ("カラー上限", "color-ceiling"),
+        ("カラーレンジ", "color-auto"),
         ("色の上限", "color-ceiling"),
         ("カラー下限", "color-floor"),
         ("カラーバー", "p58"),
@@ -589,8 +590,8 @@ def test_spectrogram_help_links_overview_to_calculation_details(qapp):
         assert "dB re 1" in summary and "振幅1を0 dB" in summary
         assert "1件ずつ" in summary and "最初にチェックしたA" in summary
         assert "名前かチェック欄" in summary and "元のチェック" in summary
-        assert "カラー上限" in summary and "−20 dB" in summary
-        assert "カラー下限" in summary and "−120 dB" in summary and "−65 dB" in summary
+        assert "色の範囲を自動調整" in summary and "信号ごと" in summary
+        assert "カラー上限" in summary and "カラー下限" in summary and "固定" in summary
         assert "FFT長" in summary and "シフト長" in summary and "窓関数" in summary
         assert "周波数軸" in summary and "対数" in summary and "線形" in summary
         assert "1/4" in summary and "ハン窓" in summary
@@ -644,6 +645,11 @@ def test_spectrogram_settings_match_guide_examples_and_rate_change(qapp):
         controls.configure(48000)
         topic = guide_topics()["p58"]
         details = topic.markdown
+        auto = guide_topics()["color-auto"]
+        assert view.auto_color.isChecked() and view.auto_color.text() == auto.title
+        assert help_topic(view.auto_color) == auto.key and auto.key in topic.related
+        assert "5 dB刻み" in auto.markdown and "80 dB" in auto.markdown
+        assert "−140 dB" in auto.markdown and "−60 dB" in auto.markdown
         ceiling = view.color_ceiling
         assert ceiling.accessibleName() == "カラー上限" and help_topic(ceiling) == "color-ceiling"
         assert ceiling.text() == "0" and "上限が0 dB" in details
