@@ -1,0 +1,53 @@
+name: Windows test build
+
+on:
+  workflow_dispatch:
+    inputs:
+      recipient_certificate:
+        description: 'Optional base64 PEM public certificate for encrypted delivery. Leave blank to test only. Never submit private keys.'
+        required: false
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - name: Build, extract and run the Windows application without Python on PATH
+        env:
+          PYTHONUTF8: '1'
+        run: python -X utf8 tools/windows/build_app.py
+      # 配布先は研究室内。公開リポジトリの成果物に実行ファイルを平文で置かない。
+      - name: Encrypt the tested ZIP for the recipient
+        if: inputs.recipient_certificate != ''
+        shell: pwsh
+        env:
+          CERTIFICATE: ${{ inputs.recipient_certificate }}
+        run: |
+          $cert = Join-Path $env:RUNNER_TEMP 'recipient.pem'
+          [IO.File]::WriteAllBytes($cert, [Convert]::FromBase64String($env:CERTIFICATE))
+          $zip = Get-Item dist/PyRIR-Windows-x64-*.zip
+          if ($zip.Count -ne 1) { throw 'Expected one test ZIP' }
+          openssl cms -encrypt -binary -aes256 -outform DER -in $zip.FullName -out dist/PyRIR.zip.cms $cert
+          if ($LASTEXITCODE -ne 0) { throw 'Encryption failed' }
+      - name: Keep encrypted delivery for one day
+        if: inputs.recipient_certificate != ''
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: windows-x64-encrypted
+          path: |
+            dist/PyRIR.zip.cms
+            dist/*.zip.sha256
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1

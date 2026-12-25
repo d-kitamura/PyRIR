@@ -1,6 +1,7 @@
 """設定ガイドの読込みと、画面の言葉や利用者の困りごとを使った検索。"""
 
 import re
+import sys
 import unicodedata
 from dataclasses import dataclass
 from functools import cache
@@ -720,6 +721,8 @@ _RELATED = {
 
 
 def _guide_path() -> Path:
+    if getattr(sys, "frozen", False):
+        return Path(sys._MEIPASS) / "share" / "pyrir" / "parameter-guide.md"
     # 開発中は現在のチェックアウトを使い、wheelではRECORDから実際の導入先を得る。
     # --user や --target では sys.prefix/share 以下とは限らない。
     root = Path(__file__).resolve().parents[3]

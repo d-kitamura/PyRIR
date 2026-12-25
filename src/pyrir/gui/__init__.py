@@ -12,10 +12,11 @@ def main() -> int:
         from .common import install_theme
         from .window import MainWindow
     except ImportError as error:
-        message = (
-            "PyRIRのGUIを起動できません。Python 3.12の仮想環境に "
-            "requirements-gui.lock の依存を導入してください。\n" + str(error)
-        )
+        if getattr(sys, "frozen", False):
+            advice = "配布用のZIPを新しいフォルダにすべて展開してから、PyRIR.exeを開いてください。"
+        else:
+            advice = "Python 3.12の仮想環境に requirements-gui.lock の依存を導入してください。"
+        message = f"PyRIRのGUIを起動できません。{advice}\n{error}"
         if sys.stderr is not None:
             print(message, file=sys.stderr)
         elif sys.platform == "win32":

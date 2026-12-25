@@ -60,7 +60,11 @@ class JobRunner(QObject):
         process.readyReadStandardError.connect(self._read_errors)
         process.errorOccurred.connect(self._process_error)
         process.finished.connect(self._finished)
-        process.start(_worker_program(), ["-m", "pyrir.gui.worker"])
+        if getattr(sys, "frozen", False):
+            # 配布版の sys.executable はGUI本体。標準入出力のある専用の子を使う。
+            process.start(str(Path(sys._MEIPASS) / "PyRIR-worker.exe"), [])
+        else:
+            process.start(_worker_program(), ["-m", "pyrir.gui.worker"])
 
     def _started(self):
         request = self._request
